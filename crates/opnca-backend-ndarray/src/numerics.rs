@@ -38,6 +38,27 @@ pub fn stable_phi2(q: f64) -> f64 {
     }
 }
 
+/// Evaluate `phi1` and `phi2` together while sharing the transcendental evaluation.
+/// Panel and segment kernels almost always need both values; computing them as a pair
+/// avoids issuing separate `expm1` and `exp` calls while retaining the same near-zero
+/// series branches as [`stable_phi1`] and [`stable_phi2`].
+#[inline]
+pub fn stable_phi1_phi2(q: f64) -> (f64, f64) {
+    // The paired kernel can use the series across a slightly wider neighborhood
+    // than the standalone helpers: its first omitted terms remain below practical
+    // `f64` NCA tolerances at 1e-3. Away from that neighborhood the direct formulas
+    // share one `exp` call and no longer face consequential cancellation.
+    if q.abs() < 1e-3 {
+        (
+            1.0 - q / 2.0 + q * q / 6.0 - q * q * q / 24.0,
+            0.5 - q / 3.0 + q * q / 8.0,
+        )
+    } else {
+        let exp = (-q).exp();
+        ((1.0 - exp) / q, (1.0 - (1.0 + q) * exp) / (q * q))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -84,5 +105,14 @@ mod tests {
     #[test]
     fn phi2_approaches_one_half_as_q_approaches_zero() {
         assert!((stable_phi2(0.0) - 0.5).abs() < 1e-15);
+    }
+
+    #[test]
+    fn paired_evaluation_matches_individual_helpers() {
+        for q in [0.0, 1e-8, 1e-4, 0.25, 1.0, 10.0] {
+            let (phi1, phi2) = stable_phi1_phi2(q);
+            assert!((phi1 - stable_phi1(q)).abs() < 1e-12);
+            assert!((phi2 - stable_phi2(q)).abs() < 1e-8);
+        }
     }
 }

@@ -4,14 +4,14 @@
 //! comparison). Numerical-kernel-only layer (spec §12.4 layer 1): batch already
 //! constructed, both calls measured from prebuilt input.
 //!
-//! Two groups: `simple_metrics` (Cmax/Tmax/linear-AUC-last, Phase 2's original panel)
-//! and `exposure_metrics` (Cmax/Tmax/Cmin/Tmin/Clast/Tlast plus linear- and
-//! linear-up/log-down AUC/AUMC-last, Phase 3's richer `compute_exposure_metrics`
-//! panel). Both are kept: `simple_metrics` is the smallest possible apples-to-apples
-//! comparison, `exposure_metrics` reflects what either engine actually computes for a
-//! real request today — a documented gap from Phase 3 through Phase 4 (this bench
-//! target only exercised `simple_metrics`) closed here now that the user has asked
-//! for the benches to be brought current alongside Phase 5.
+//! Three groups: `simple_metrics` (Cmax/Tmax/linear-AUC-last, Phase 2's original
+//! panel), `exposure_metrics` (Cmax/Tmax/Cmin/Tmin/Clast/Tlast plus linear- and
+//! linear-up/log-down AUC/AUMC-last). The exposure group has three causally distinct
+//! controls: independently implemented profile-wise reference, the original eager
+//! tensor operator graph, and the I/O-aware fused tensor panel. That comparison
+//! isolates fusion/materialization cost without changing formulas, input preparation,
+//! policies, toolchain, or thread count (issues #13 and #15).
+//! `exposure_metrics_by_time` repeats those controls while varying T.
 
 #[path = "common.rs"]
 mod common;
@@ -25,7 +25,7 @@ use opnca_tensor_engine::TensorEngine;
 
 fn bench_auc(c: &mut Criterion) {
     let mut group = c.benchmark_group("simple_metrics");
-    for &n_profiles in &[8usize, 32, 128, 512] {
+    for &n_profiles in &[8usize, 32, 128, 512, 2_048] {
         let batch = synthetic_batch(n_profiles, 24);
 
         let reference = ReferenceEngine::new(ReferenceTerminalMode::RefitEachSuffix);
@@ -52,7 +52,7 @@ fn bench_exposure(c: &mut Criterion) {
         bridge_missing: true,
         actual_time_required: true,
     };
-    for &n_profiles in &[8usize, 32, 128, 512] {
+    for &n_profiles in &[8usize, 32, 128, 512, 2_048] {
         let batch = synthetic_batch(n_profiles, 24);
 
         let reference = ReferenceEngine::new(ReferenceTerminalMode::RefitEachSuffix);
@@ -64,7 +64,18 @@ fn bench_exposure(c: &mut Criterion) {
 
         let tensor = TensorEngine::new(NdarrayBackend);
         group.bench_with_input(
-            BenchmarkId::new("tensor", n_profiles),
+            BenchmarkId::new("tensor:eager", n_profiles),
+            &batch,
+            |b, batch| {
+                b.iter(|| {
+                    tensor
+                        .compute_exposure_metrics_eager(batch, &policy)
+                        .unwrap()
+                })
+            },
+        );
+        group.bench_with_input(
+            BenchmarkId::new("tensor:fused", n_profiles),
             &batch,
             |b, batch| b.iter(|| tensor.compute_exposure_metrics(batch, &policy).unwrap()),
         );
@@ -72,5 +83,42 @@ fn bench_exposure(c: &mut Criterion) {
     group.finish();
 }
 
-criterion_group!(benches, bench_auc, bench_exposure);
+fn bench_exposure_by_time(c: &mut Criterion) {
+    let mut group = c.benchmark_group("exposure_metrics_by_time");
+    let policy = IntegrationPolicy {
+        method: IntegrationMethod::LinearUpLogDown,
+        bridge_missing: true,
+        actual_time_required: true,
+    };
+    // Hold N fixed while varying T so the crossover, if any, cannot be mistaken for
+    // merely amortizing per-result allocation across more profiles.
+    for &n_time in &[12usize, 24, 48, 96] {
+        let batch = synthetic_batch(128, n_time);
+        let reference = ReferenceEngine::new(ReferenceTerminalMode::RefitEachSuffix);
+        group.bench_with_input(BenchmarkId::new("reference", n_time), &batch, |b, batch| {
+            b.iter(|| reference.compute_exposure_metrics(batch))
+        });
+
+        let tensor = TensorEngine::new(NdarrayBackend);
+        group.bench_with_input(
+            BenchmarkId::new("tensor:eager", n_time),
+            &batch,
+            |b, batch| {
+                b.iter(|| {
+                    tensor
+                        .compute_exposure_metrics_eager(batch, &policy)
+                        .unwrap()
+                })
+            },
+        );
+        group.bench_with_input(
+            BenchmarkId::new("tensor:fused", n_time),
+            &batch,
+            |b, batch| b.iter(|| tensor.compute_exposure_metrics(batch, &policy).unwrap()),
+        );
+    }
+    group.finish();
+}
+
+criterion_group!(benches, bench_auc, bench_exposure, bench_exposure_by_time);
 criterion_main!(benches);

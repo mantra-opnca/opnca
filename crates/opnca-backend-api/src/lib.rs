@@ -145,6 +145,27 @@ pub struct ExposureTensorSet<B: TensorNcaBackend> {
     pub cumulative_auc: Option<B::FloatTensor>,
 }
 
+/// Fully reduced exposure/extrema panel produced by a single whole-batch kernel.
+///
+/// Unlike [`ExposureTensorSet`], this result deliberately retains no `[profile,
+/// time]` intermediates. It is the I/O-aware execution path for callers that need
+/// only final per-profile metrics: every field is `[profile, 1]`, and profiles with
+/// no usable observation (or no valid segment for exposure fields) contain `NaN`.
+/// Keeping this contract separate from `integrate_segments` preserves the latter's
+/// segment/cumulative outputs for partial-interval queries and diagnostics.
+pub struct ExposureMetricsTensorSet<B: TensorNcaBackend> {
+    pub cmax: B::FloatTensor,
+    pub tmax: B::FloatTensor,
+    pub cmin: B::FloatTensor,
+    pub tmin: B::FloatTensor,
+    pub clast: B::FloatTensor,
+    pub tlast: B::FloatTensor,
+    pub auc_last_linear: B::FloatTensor,
+    pub aumc_last_linear: B::FloatTensor,
+    pub auc_last_hybrid: B::FloatTensor,
+    pub aumc_last_hybrid: B::FloatTensor,
+}
+
 /// The fused reverse-scan kernel's output (spec §7.2, §11.4): a numerically stable
 /// centered-moment terminal-regression state, each retained at every
 /// `[profile, time]` position — position `j`'s entry is the terminal-suffix candidate
@@ -166,12 +187,31 @@ pub struct TerminalStatistics<B: TensorNcaBackend> {
 
 /// Fused scientific kernels (spec §11.4) — first-class backend contracts for
 /// computations that would otherwise force callers to materialize and scan several
-/// independent temporary tensors. `integrate_segments` (Phase 3) gives linear and
-/// linear-up/log-down exposure integration (spec §5.2, §5.4, §5.5);
+/// independent temporary tensors. `exposure_metrics` gives an I/O-aware fully reduced
+/// observed panel; `integrate_segments` (Phase 3) gives linear and linear-up/log-down
+/// exposure integration when segment or cumulative outputs are required (spec §5.2,
+/// §5.4, §5.5);
 /// `reverse_terminal_statistics` (Phase 4; centered-moment representation adopted
 /// post-Phase-5) gives the fused reverse centered-moment terminal-regression scan
 /// (spec §7.2).
 pub trait FusedNcaKernels: TensorNcaBackend {
+    /// Compute extrema, last-observed values, and linear plus linear-up/log-down
+    /// AUC/AUMC reductions in one whole-batch pass without materializing any
+    /// `[profile, time]` predecessor, gathered-value, or segment tensors.
+    ///
+    /// This is intentionally a panel-level kernel: callers needing segment exposure
+    /// or cumulative AUC must use [`Self::integrate_segments`] instead. `usable` and
+    /// `barrier` have the same semantics as `integrate_segments`.
+    fn exposure_metrics(
+        &self,
+        time: &Self::FloatTensor,
+        conc: &Self::FloatTensor,
+        usable: &Self::BoolTensor,
+        barrier: &Self::BoolTensor,
+    ) -> Result<ExposureMetricsTensorSet<Self>, Self::Error>
+    where
+        Self: Sized;
+
     /// Compute segment-level exposure and whichever reductions `requested` asks for,
     /// in one pass over the previous-valid bridging structure (spec §5.1-§5.5).
     /// `usable` is the caller's already-combined `observed & !missing & !excluded`

@@ -61,7 +61,41 @@ where
     /// `integration`'s `method` field is ignored here — both the linear and the
     /// linear-up/log-down variants are always produced — only `bridge_missing` and
     /// `actual_time_required` are taken from the caller's policy.
+    #[inline]
     pub fn compute_exposure_metrics(
+        &self,
+        batch: &BatchInput,
+        integration: &IntegrationPolicy,
+    ) -> Result<ExposureMetricsBatch, B::Error> {
+        let usable = crate::usable_mask(batch);
+        let barrier = crate::barrier_mask(batch, integration.bridge_missing);
+        let metrics = self.backend.exposure_metrics(
+            &batch.actual_time,
+            &batch.concentration,
+            &usable,
+            &barrier,
+        )?;
+
+        Ok(ExposureMetricsBatch {
+            cmax: metrics.cmax,
+            tmax: metrics.tmax,
+            cmin: metrics.cmin,
+            tmin: metrics.tmin,
+            clast: metrics.clast,
+            tlast: metrics.tlast,
+            auc_last_linear: metrics.auc_last_linear,
+            aumc_last_linear: metrics.aumc_last_linear,
+            auc_last_hybrid: metrics.auc_last_hybrid,
+            aumc_last_hybrid: metrics.aumc_last_hybrid,
+        })
+    }
+
+    /// Eager operator-graph control retained for causal benchmarks and differential
+    /// tests of the fused panel. This is the pre-fusion implementation: extrema are
+    /// separate reductions/gathers and linear versus hybrid exposure are separate
+    /// `integrate_segments` calls that materialize `[profile, time]` intermediates.
+    /// Production callers should use [`Self::compute_exposure_metrics`].
+    pub fn compute_exposure_metrics_eager(
         &self,
         batch: &BatchInput,
         integration: &IntegrationPolicy,

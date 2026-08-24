@@ -13,9 +13,10 @@ pub mod numerics;
 
 use error::NdarrayBackendError;
 use ndarray::{Array1, Array2, Axis, Zip};
-use numerics::{stable_phi1, stable_phi2};
+use numerics::stable_phi1_phi2;
 use opnca_backend_api::{
-    ExposureOutputs, ExposureTensorSet, FusedNcaKernels, TensorNcaBackend, TerminalStatistics,
+    ExposureMetricsTensorSet, ExposureOutputs, ExposureTensorSet, FusedNcaKernels,
+    TensorNcaBackend, TerminalStatistics,
 };
 use opnca_policy::{IntegrationMethod, IntegrationPolicy};
 
@@ -208,6 +209,158 @@ impl TensorNcaBackend for NdarrayBackend {
 /// several separately-materialized `opnca-tensor-engine`-level primitive calls as
 /// Phase 2's simple metrics did.
 impl FusedNcaKernels for NdarrayBackend {
+    #[inline]
+    fn exposure_metrics(
+        &self,
+        time: &Self::FloatTensor,
+        conc: &Self::FloatTensor,
+        usable: &Self::BoolTensor,
+        barrier: &Self::BoolTensor,
+    ) -> Result<ExposureMetricsTensorSet<Self>, Self::Error> {
+        check_same_shape(time, usable)?;
+        check_same_shape(conc, usable)?;
+        if barrier.dim() != usable.dim() {
+            return Err(NdarrayBackendError::ShapeMismatch {
+                expected: usable.dim(),
+                got: barrier.dim(),
+            });
+        }
+
+        let (n_profiles, n_time) = conc.dim();
+        let mut cmax = Array2::<f64>::from_elem((n_profiles, 1), f64::NAN);
+        let mut tmax = Array2::<f64>::from_elem((n_profiles, 1), f64::NAN);
+        let mut cmin = Array2::<f64>::from_elem((n_profiles, 1), f64::NAN);
+        let mut tmin = Array2::<f64>::from_elem((n_profiles, 1), f64::NAN);
+        let mut clast = Array2::<f64>::from_elem((n_profiles, 1), f64::NAN);
+        let mut tlast = Array2::<f64>::from_elem((n_profiles, 1), f64::NAN);
+        let mut auc_linear = Array2::<f64>::zeros((n_profiles, 1));
+        let mut aumc_linear = Array2::<f64>::zeros((n_profiles, 1));
+        let mut auc_hybrid = Array2::<f64>::zeros((n_profiles, 1));
+        let mut aumc_hybrid = Array2::<f64>::zeros((n_profiles, 1));
+
+        // One backend dispatch over the whole batch, blocked across profiles so time
+        // remains the recurrence axis and no profile is dispatched as the scientific
+        // execution unit. Eight profile lanes keep independent predecessor/reduction
+        // state in a small fixed working set; the final partial block handles tails.
+        // This is portable blocked scalar code first (issue #14); compiler SIMD can be
+        // inspected separately before claiming vector instructions.
+        const PROFILE_LANES: usize = 8;
+        for profile_base in (0..n_profiles).step_by(PROFILE_LANES) {
+            let active_lanes = (n_profiles - profile_base).min(PROFILE_LANES);
+            let mut previous_time = [0.0; PROFILE_LANES];
+            let mut previous_conc = [0.0; PROFILE_LANES];
+            let mut has_previous = [false; PROFILE_LANES];
+            let mut local_cmax = [f64::NAN; PROFILE_LANES];
+            let mut local_tmax = [f64::NAN; PROFILE_LANES];
+            let mut local_cmin = [f64::NAN; PROFILE_LANES];
+            let mut local_tmin = [f64::NAN; PROFILE_LANES];
+            let mut local_clast = [f64::NAN; PROFILE_LANES];
+            let mut local_tlast = [f64::NAN; PROFILE_LANES];
+            let mut local_auc_linear = [0.0; PROFILE_LANES];
+            let mut local_aumc_linear = [0.0; PROFILE_LANES];
+            let mut local_auc_hybrid = [0.0; PROFILE_LANES];
+            let mut local_aumc_hybrid = [0.0; PROFILE_LANES];
+            let mut has_segment = [false; PROFILE_LANES];
+
+            for sample in 0..n_time {
+                for lane in 0..active_lanes {
+                    let profile = profile_base + lane;
+                    if !usable[[profile, sample]] {
+                        if barrier[[profile, sample]] {
+                            has_previous[lane] = false;
+                        }
+                        continue;
+                    }
+
+                    let current_time = time[[profile, sample]];
+                    let current_conc = conc[[profile, sample]];
+                    if local_cmax[lane].is_nan() || current_conc > local_cmax[lane] {
+                        local_cmax[lane] = current_conc;
+                        local_tmax[lane] = current_time;
+                    }
+                    if local_cmin[lane].is_nan() || current_conc < local_cmin[lane] {
+                        local_cmin[lane] = current_conc;
+                        local_tmin[lane] = current_time;
+                    }
+                    local_clast[lane] = current_conc;
+                    local_tlast[lane] = current_time;
+
+                    if has_previous[lane] {
+                        let h = current_time - previous_time[lane];
+                        let linear_e = h * (previous_conc[lane] + current_conc) / 2.0;
+                        let linear_m = (h / 6.0)
+                            * ((2.0 * previous_time[lane] + current_time) * previous_conc[lane]
+                                + (previous_time[lane] + 2.0 * current_time) * current_conc);
+                        local_auc_linear[lane] += linear_e;
+                        local_aumc_linear[lane] += linear_m;
+
+                        if previous_conc[lane] > 0.0
+                            && current_conc > 0.0
+                            && current_conc < previous_conc[lane]
+                        {
+                            let q = previous_conc[lane].ln() - current_conc.ln();
+                            let (phi1, phi2) = stable_phi1_phi2(q);
+                            let hybrid_e = h * previous_conc[lane] * phi1;
+                            local_auc_hybrid[lane] += hybrid_e;
+                            local_aumc_hybrid[lane] +=
+                                previous_time[lane] * hybrid_e + h * h * previous_conc[lane] * phi2;
+                        } else {
+                            local_auc_hybrid[lane] += linear_e;
+                            local_aumc_hybrid[lane] += linear_m;
+                        }
+                        has_segment[lane] = true;
+                    }
+                    previous_time[lane] = current_time;
+                    previous_conc[lane] = current_conc;
+                    has_previous[lane] = true;
+                }
+            }
+
+            for lane in 0..active_lanes {
+                let profile = profile_base + lane;
+                cmax[[profile, 0]] = local_cmax[lane];
+                tmax[[profile, 0]] = local_tmax[lane];
+                cmin[[profile, 0]] = local_cmin[lane];
+                tmin[[profile, 0]] = local_tmin[lane];
+                clast[[profile, 0]] = local_clast[lane];
+                tlast[[profile, 0]] = local_tlast[lane];
+                auc_linear[[profile, 0]] = if has_segment[lane] {
+                    local_auc_linear[lane]
+                } else {
+                    f64::NAN
+                };
+                aumc_linear[[profile, 0]] = if has_segment[lane] {
+                    local_aumc_linear[lane]
+                } else {
+                    f64::NAN
+                };
+                auc_hybrid[[profile, 0]] = if has_segment[lane] {
+                    local_auc_hybrid[lane]
+                } else {
+                    f64::NAN
+                };
+                aumc_hybrid[[profile, 0]] = if has_segment[lane] {
+                    local_aumc_hybrid[lane]
+                } else {
+                    f64::NAN
+                };
+            }
+        }
+
+        Ok(ExposureMetricsTensorSet {
+            cmax,
+            tmax,
+            cmin,
+            tmin,
+            clast,
+            tlast,
+            auc_last_linear: auc_linear,
+            aumc_last_linear: aumc_linear,
+            auc_last_hybrid: auc_hybrid,
+            aumc_last_hybrid: aumc_hybrid,
+        })
+    }
+
     fn integrate_segments(
         &self,
         time: &Self::FloatTensor,
@@ -287,8 +440,7 @@ impl FusedNcaKernels for NdarrayBackend {
                 };
                 let (e, m) = if use_log {
                     let q = c_minus.ln() - c_plus.ln();
-                    let phi1 = stable_phi1(q);
-                    let phi2 = stable_phi2(q);
+                    let (phi1, phi2) = stable_phi1_phi2(q);
                     let e = h * c_minus * phi1;
                     let m = a_minus * e + h * h * c_minus * phi2;
                     (e, m)

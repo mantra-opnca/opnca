@@ -44,6 +44,9 @@ proptest! {
 
         let tensor = TensorEngine::new(NdarrayBackend);
         let tensor_results = tensor.compute_exposure_metrics(&batch, &linear_policy()).unwrap();
+        let eager_results = tensor
+            .compute_exposure_metrics_eager(&batch, &linear_policy())
+            .unwrap();
 
         for (i, r) in reference_results.iter().enumerate() {
             let cmax = r.cmax.expect("generator guarantees usable data");
@@ -56,6 +59,33 @@ proptest! {
             let aumc_lin = r.aumc_last_linear.expect("generator guarantees usable data");
             let auc_hyb = r.auc_last_hybrid.expect("generator guarantees usable data");
             let aumc_hyb = r.aumc_last_hybrid.expect("generator guarantees usable data");
+
+            prop_assert_eq!(tensor_results.cmax[[i, 0]], eager_results.cmax[[i, 0]]);
+            prop_assert_eq!(tensor_results.tmax[[i, 0]], eager_results.tmax[[i, 0]]);
+            prop_assert_eq!(tensor_results.cmin[[i, 0]], eager_results.cmin[[i, 0]]);
+            prop_assert_eq!(tensor_results.tmin[[i, 0]], eager_results.tmin[[i, 0]]);
+            prop_assert_eq!(tensor_results.clast[[i, 0]], eager_results.clast[[i, 0]]);
+            prop_assert_eq!(tensor_results.tlast[[i, 0]], eager_results.tlast[[i, 0]]);
+            prop_assert!(close_enough(
+                tensor_results.auc_last_linear[[i, 0]],
+                eager_results.auc_last_linear[[i, 0]],
+                1e-10,
+            ));
+            prop_assert!(close_enough(
+                tensor_results.aumc_last_linear[[i, 0]],
+                eager_results.aumc_last_linear[[i, 0]],
+                1e-10,
+            ));
+            prop_assert!(close_enough(
+                tensor_results.auc_last_hybrid[[i, 0]],
+                eager_results.auc_last_hybrid[[i, 0]],
+                1e-10,
+            ));
+            prop_assert!(close_enough(
+                tensor_results.aumc_last_hybrid[[i, 0]],
+                eager_results.aumc_last_hybrid[[i, 0]],
+                1e-10,
+            ));
 
             prop_assert!((tensor_results.cmax[[i, 0]] - cmax).abs() < 1e-9);
             prop_assert!((tensor_results.tmax[[i, 0]] - tmax).abs() < 1e-9);

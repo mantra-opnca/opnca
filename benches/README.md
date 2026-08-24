@@ -3,13 +3,15 @@
 Criterion harness (`opnca-benches` package, `harness = false` bench targets, spec
 §12.6). Spec §11.1 names five bench targets; four exist so far (Phase 2-7):
 
-- `auc.rs` — **exists, two groups.** `simple_metrics` (Cmax/Tmax/linear-AUC-last,
-  Phase 2's original panel) and `exposure_metrics` (Cmax/Tmax/Cmin/Tmin/Clast/Tlast
-  plus linear- and linear-up/log-down AUC/AUMC-last, via Phase 3's richer
-  `compute_exposure_metrics`), both `reference:refit` vs `tensor`, at N=8/32/128/512
-  profiles. The `exposure_metrics` group closes a gap carried since Phase 3 (noted
-  again at Phase 4 close): this target only ever exercised the older, narrower
-  `simple_metrics` panel until now.
+- `auc.rs` — **exists, three groups.** `simple_metrics`
+  (Cmax/Tmax/linear-AUC-last, Phase 2's original eager panel) compares reference vs
+  tensor at N=8/32/128/512/2,048. `exposure_metrics` compares the independently
+  implemented fused profile-wise reference, the original eager tensor graph, and the
+  I/O-aware fused tensor summary at the same N values. `exposure_metrics_by_time`
+  holds N=128 and varies T=12/24/48/96 across those same three execution conditions.
+  The latter two groups are the first #13/#15 causal controls: they separate the cost
+  of tensor notation plus materialized intermediates from a fused tensor execution
+  plan without changing inputs, outputs, policy, precision, or thread count.
 - `terminal.rs` — **exists (Phase 4), all three conditions.** `reference:refit` vs
   `reference:rolling` vs `tensor` (the fused reverse sufficient-statistic scan, spec
   §11.4) for terminal-slope selection, at T=12/24/48/96 sampling points, N=64
@@ -53,27 +55,53 @@ backend swap) rather than letting it go stale.
 | 32 | 2.313 µs | 4.085 µs |
 | 128 | 9.259 µs | 15.43 µs |
 | 512 | 37.57 µs | 61.33 µs |
+| 2,048 | 152.8 µs | 289.0 µs |
 
 **`auc.rs`**, `exposure_metrics` group (Cmax/Tmax/Cmin/Tmin/Clast/Tlast plus linear
-and linear-up/log-down AUC/AUMC-last, `reference:refit` vs `tensor` — new this
-refresh, see the target list above):
+and linear-up/log-down AUC/AUMC-last; reference vs eager tensor vs fused tensor):
 
-| N | reference | tensor |
-|---:|---:|---:|
-| 8 | 1.842 µs | 5.212 µs |
-| 32 | 7.279 µs | 17.76 µs |
-| 128 | 29.44 µs | 68.60 µs |
-| 512 | 117.4 µs | 269.5 µs |
+| N | reference | tensor eager | tensor fused |
+|---:|---:|---:|---:|
+| 8 | 1.832 µs | 4.713 µs | 2.005 µs |
+| 32 | 7.215 µs | 15.19 µs | 7.336 µs |
+| 128 | 29.19 µs | 59.00 µs | 28.74 µs |
+| 512 | 118.55 µs | 238.11 µs | 114.26 µs |
+| 2,048 | 477.88 µs | 1,003.2 µs | 476.23 µs |
 
-At both panel sizes, the reference engine's per-profile loop has lower
-constant-factor overhead than the tensor engine's several whole-batch primitive
-calls; both scale linearly with N in this range, as expected since none of these
-metrics has the quadratic-vs-linear structure the terminal-scan comparison below is
-designed to expose (spec §18's list of claims to avoid: this is not evidence a
-tensor backend guarantees faster execution, and is not offered as such). The richer
-`exposure_metrics` panel costs roughly 3-5x `simple_metrics` on both engines — it
-computes strictly more outputs (extrema in both directions, last-observed values, and
-both AUC/AUMC integration methods at once) — not a regression, just a wider panel.
+The eager tensor graph is about 2.0-2.6x slower than the reference here because it
+performs separate extrema reductions/gathers and two exposure-kernel calls while
+materializing predecessor, gathered-value, validity, segment-AUC, and segment-AUMC
+tensors. The fused tensor panel reads each cell once and retains only ten
+`[profile,1]` outputs. Its eight-profile blocked recurrence keeps time as the scan
+axis, preserving the no-profile-dispatch production invariant while exposing a
+cross-profile lane dimension (issue #14's portable blocked baseline; no SIMD
+instruction claim is made). It removes roughly half the eager runtime: after
+small-batch allocation overhead, it reaches parity and is modestly faster than the
+optimized reference. At N=512, a full 100-sample Criterion run gave non-overlapping
+intervals of 117.97-118.31 µs (reference) and 114.10-114.45 µs (fused tensor), about
+a 3.3% measured advantage. At N=2,048 the full intervals were 475.66-476.20 µs and
+474.45-475.35 µs respectively—effective parity, illustrating that the advantage is
+not monotone in batch size. This is a narrow fusion/materialization result on one
+machine, not evidence that tensor notation or a tensor backend guarantees faster
+execution.
+
+**`auc.rs`**, `exposure_metrics_by_time` group (N=128):
+
+| T | reference | tensor eager | tensor fused |
+|---:|---:|---:|---:|
+| 12 | 14.36 µs | 31.22 µs | 14.33 µs |
+| 24 | 29.48 µs | 59.82 µs | 28.88 µs |
+| 48 | 59.89 µs | 121.99 µs | 57.72 µs |
+| 96 | 122.31 µs | 241.01 µs | 115.45 µs |
+
+This orthogonal T sweep shows the same crossover: fused tensor is effectively tied at
+T=12 and 2-4% faster at T=24-96, while eager tensor remains about twice as slow. A
+full 100-sample T=96 run measured 121.37-121.63 µs for reference versus
+115.23-115.49 µs for fused tensor (about 5.0% faster). The fused/reference comparison
+is deliberately against the competent manually fused Rust reference, not against R;
+the much larger eager/fused difference is the causal evidence for issue #13's reduced
+memory traffic, while the small fused/reference difference is reported only as the
+net execution result.
 
 **`terminal.rs`** (terminal-slope selection, `reference:refit` vs `reference:rolling`
 vs `tensor`, N=64):
