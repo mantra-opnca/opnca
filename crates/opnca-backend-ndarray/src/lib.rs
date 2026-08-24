@@ -9,10 +9,13 @@
 
 pub mod error;
 pub mod memory;
+pub mod numerics;
 
 use error::NdarrayBackendError;
 use ndarray::{Array1, Array2, Axis, Zip};
-use opnca_backend_api::TensorNcaBackend;
+use numerics::{stable_phi1, stable_phi2};
+use opnca_backend_api::{ExposureOutputs, ExposureTensorSet, FusedNcaKernels, TensorNcaBackend};
+use opnca_policy::{IntegrationMethod, IntegrationPolicy};
 
 /// The Phase 1 CPU backend. Stateless: all state lives in the tensors passed to each
 /// call.
@@ -163,6 +166,142 @@ impl TensorNcaBackend for NdarrayBackend {
             .and(when_false)
             .map_collect(|&m, &t, &f| if m { t } else { f }))
     }
+
+    fn searchsorted_right_time(
+        &self,
+        values: &Self::FloatTensor,
+        query: &Self::FloatTensor,
+    ) -> Result<Self::IndexTensor, Self::Error> {
+        let (n, t) = values.dim();
+        let (n_query, k) = query.dim();
+        if n != n_query {
+            return Err(NdarrayBackendError::ProfileCountMismatch(n, n_query));
+        }
+        let mut out = Array2::<i64>::from_elem((n, k), NO_INDEX);
+        for kk in 0..k {
+            let query_col = query.column(kk);
+            let mut count = Array1::<i64>::zeros(n);
+            for tt in 0..t {
+                let value_col = values.column(tt);
+                Zip::from(&mut count)
+                    .and(&value_col)
+                    .and(&query_col)
+                    .for_each(|c, &v, &q| {
+                        if v <= q {
+                            *c += 1;
+                        }
+                    });
+            }
+            Zip::from(out.column_mut(kk))
+                .and(&count)
+                .for_each(|o, &c| *o = c - 1);
+        }
+        Ok(out)
+    }
+}
+
+/// Phase 3's fused exposure kernel (spec §5.1-§5.5, §11.4). One pass over the
+/// previous-valid bridging structure produces the per-segment linear-or-log exposure
+/// and moment tensors together, rather than composing the same computation from
+/// several separately-materialized `opnca-tensor-engine`-level primitive calls as
+/// Phase 2's simple metrics did.
+impl FusedNcaKernels for NdarrayBackend {
+    fn integrate_segments(
+        &self,
+        time: &Self::FloatTensor,
+        conc: &Self::FloatTensor,
+        usable: &Self::BoolTensor,
+        policy: &IntegrationPolicy,
+        requested: ExposureOutputs,
+    ) -> Result<ExposureTensorSet<Self>, Self::Error> {
+        check_same_shape(time, usable)?;
+        check_same_shape(conc, usable)?;
+
+        let previous_valid = self.previous_valid_index(usable)?;
+        let prev_time = self.gather_time(time, &previous_valid)?;
+        let prev_conc = self.gather_time(conc, &previous_valid)?;
+        let has_predecessor = previous_valid.map(|&i| i >= 0);
+        let segment_valid = Zip::from(usable)
+            .and(&has_predecessor)
+            .map_collect(|&u, &p| u && p);
+
+        let (n, t) = conc.dim();
+        let mut segment_exposure = Array2::<f64>::zeros((n, t));
+        let mut segment_moment = Array2::<f64>::zeros((n, t));
+        // Direct double-indexed loop rather than a single `Zip` chain: this kernel
+        // needs seven arrays in lockstep (two outputs, five inputs), past `ndarray`'s
+        // `Zip::and` tuple arity. Still a per-element transform bounded by `(n, t)`,
+        // the same shape as `gather_time`'s own indexed loop above — not a per-profile
+        // production loop.
+        for i in 0..n {
+            for j in 0..t {
+                if !segment_valid[[i, j]] {
+                    continue;
+                }
+                let a_plus = time[[i, j]];
+                let a_minus = prev_time[[i, j]];
+                let c_plus = conc[[i, j]];
+                let c_minus = prev_conc[[i, j]];
+                let h = a_plus - a_minus;
+                // Log-integration domain and branch-selection rule (spec §5.4): always
+                // active for `LogDown` wherever the domain supports it in either
+                // direction; restricted to strictly declining segments for
+                // `LinearUpLogDown`'s explicit `B^log` mask. `LogDown` alone isn't
+                // separately formularized in spec §5.4 (only the linear-up/log-down
+                // branch mask is) — treating it as "log wherever valid, linear as a
+                // formal fallback for degenerate segments" is this implementation's own
+                // documented scope decision, not a spec transcription.
+                let use_log = match policy.method {
+                    IntegrationMethod::Linear => false,
+                    IntegrationMethod::LogDown => {
+                        c_minus > 0.0 && c_plus > 0.0 && c_minus != c_plus
+                    }
+                    IntegrationMethod::LinearUpLogDown => {
+                        c_minus > 0.0 && c_plus > 0.0 && c_plus < c_minus
+                    }
+                };
+                let (e, m) = if use_log {
+                    let q = c_minus.ln() - c_plus.ln();
+                    let phi1 = stable_phi1(q);
+                    let phi2 = stable_phi2(q);
+                    let e = h * c_minus * phi1;
+                    let m = a_minus * e + h * h * c_minus * phi2;
+                    (e, m)
+                } else {
+                    let e = h * (c_minus + c_plus) / 2.0;
+                    let m = (h / 6.0)
+                        * ((2.0 * a_minus + a_plus) * c_minus + (a_minus + 2.0 * a_plus) * c_plus);
+                    (e, m)
+                };
+                segment_exposure[[i, j]] = e;
+                segment_moment[[i, j]] = m;
+            }
+        }
+
+        let auc_last = if requested.auc {
+            Some(self.masked_sum_time(&segment_exposure, &segment_valid)?)
+        } else {
+            None
+        };
+        let aumc_last = if requested.aumc {
+            Some(self.masked_sum_time(&segment_moment, &segment_valid)?)
+        } else {
+            None
+        };
+        let cumulative_auc = if requested.cumulative {
+            Some(self.cumsum_time(&segment_exposure)?)
+        } else {
+            None
+        };
+
+        Ok(ExposureTensorSet {
+            segment_valid,
+            segment_exposure,
+            auc_last,
+            aumc_last,
+            cumulative_auc,
+        })
+    }
 }
 
 fn check_same_shape(values: &Array2<f64>, mask: &Array2<bool>) -> Result<(), NdarrayBackendError> {
@@ -294,6 +433,79 @@ mod tests {
             backend.broadcast_over_time(&not_scalar, 5),
             Err(NdarrayBackendError::NotBroadcastable((2, 2)))
         );
+    }
+
+    #[test]
+    fn searchsorted_right_time_finds_last_position_at_or_below_query() {
+        let backend = NdarrayBackend;
+        let time = array![[0.0, 1.0, 2.0, 3.0]];
+        let query = array![[-1.0, 0.0, 1.5, 3.0, 10.0]];
+        let idx = backend.searchsorted_right_time(&time, &query).unwrap();
+        assert_eq!(idx, array![[NO_INDEX, 0, 1, 3, 3]]);
+    }
+
+    #[test]
+    fn integrate_segments_computes_linear_auc_and_aumc_on_constant_concentration() {
+        let backend = NdarrayBackend;
+        let time = array![[0.0, 1.0, 2.0, 3.0]];
+        let conc = array![[5.0, 5.0, 5.0, 5.0]];
+        let usable = array![[true, true, true, true]];
+        let policy = IntegrationPolicy {
+            method: IntegrationMethod::Linear,
+            bridge_missing: true,
+            actual_time_required: true,
+        };
+        let out = backend
+            .integrate_segments(
+                &time,
+                &conc,
+                &usable,
+                &policy,
+                ExposureOutputs {
+                    auc: true,
+                    aumc: true,
+                    cumulative: true,
+                },
+            )
+            .unwrap();
+        // Constant concentration over [0,3]: AUC = 5*3 = 15, AUMC = integral of 5t dt
+        // from 0 to 3 = 5*3^2/2 = 22.5.
+        assert!((out.auc_last.unwrap()[[0, 0]] - 15.0).abs() < 1e-9);
+        assert!((out.aumc_last.unwrap()[[0, 0]] - 22.5).abs() < 1e-9);
+        let cumulative = out.cumulative_auc.unwrap();
+        assert!((cumulative[[0, 3]] - 15.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn integrate_segments_log_down_recovers_exact_monoexponential_auc() {
+        let backend = NdarrayBackend;
+        let lambda = 0.25_f64;
+        let c0 = 100.0_f64;
+        let time = array![[0.0, 1.0, 2.0, 3.0]];
+        let conc = time.mapv(|t| c0 * (-lambda * t).exp());
+        let usable = array![[true, true, true, true]];
+        let policy = IntegrationPolicy {
+            method: IntegrationMethod::LogDown,
+            bridge_missing: true,
+            actual_time_required: true,
+        };
+        let out = backend
+            .integrate_segments(
+                &time,
+                &conc,
+                &usable,
+                &policy,
+                ExposureOutputs {
+                    auc: true,
+                    aumc: false,
+                    cumulative: false,
+                },
+            )
+            .unwrap();
+        // Exact AUC of a pure monoexponential decline: (C0 - C_last) / lambda.
+        let c_last = conc[[0, 3]];
+        let expected = (c0 - c_last) / lambda;
+        assert!((out.auc_last.unwrap()[[0, 0]] - expected).abs() < 1e-9);
     }
 
     /// Layout test (Phase 1 deliverable, spec §3.4: "The time dimension should

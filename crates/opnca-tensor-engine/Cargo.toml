@@ -6,6 +6,7 @@ publish.workspace = true
 
 [dependencies]
 opnca-types = { path = "../opnca-types" }
+opnca-policy = { path = "../opnca-policy" }
 opnca-backend-api = { path = "../opnca-backend-api" }
 ndarray.workspace = true
 

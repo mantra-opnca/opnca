@@ -106,4 +106,65 @@ pub trait TensorNcaBackend {
         when_true: &Self::FloatTensor,
         when_false: &Self::FloatTensor,
     ) -> Result<Self::FloatTensor, Self::Error>;
+
+    /// Batched right-sided search (spec §5.6's `j = searchsorted_right(A, boundary) -
+    /// 1`): for every `(profile, query)` pair, the index of the last time position `t`
+    /// with `values[p, t] <= query[p, k]`, or sentinel `-1` when no such position
+    /// exists. `values` must be non-decreasing along time per profile (spec §3.2's
+    /// actual-time monotonicity invariant) — the caller's responsibility, not checked
+    /// here. Bounded loop over `(time, query)` positions, vectorized across profiles at
+    /// every step, matching the same "scan bounded by a small axis, not by profile
+    /// count" shape as [`Self::previous_valid_index`].
+    fn searchsorted_right_time(
+        &self,
+        values: &Self::FloatTensor,
+        query: &Self::FloatTensor,
+    ) -> Result<Self::IndexTensor, Self::Error>;
+}
+
+/// Which exposure tensors [`FusedNcaKernels::integrate_segments`] should actually
+/// compute (spec §3.5: "Materialize cumulative exposure only when requested metrics
+/// need it").
+#[derive(Debug, Clone, Copy, Default)]
+pub struct ExposureOutputs {
+    pub auc: bool,
+    pub aumc: bool,
+    pub cumulative: bool,
+}
+
+/// The fused exposure kernel's output (spec §11.4). `segment_exposure` (the per-segment
+/// linear-or-log AUC contribution `E`, zero at invalid segments) and `segment_valid`
+/// are always returned — they are the shared basis every other requested tensor is
+/// reduced or scanned from, and partial-interval reuse (spec §5.6) needs
+/// `segment_exposure` directly rather than only the fully-reduced `auc_last`.
+pub struct ExposureTensorSet<B: TensorNcaBackend> {
+    pub segment_valid: B::BoolTensor,
+    pub segment_exposure: B::FloatTensor,
+    pub auc_last: Option<B::FloatTensor>,
+    pub aumc_last: Option<B::FloatTensor>,
+    pub cumulative_auc: Option<B::FloatTensor>,
+}
+
+/// Fused scientific kernels (spec §11.4) — first-class backend contracts for
+/// computations that would otherwise force callers to materialize and scan several
+/// independent temporary tensors. Phase 3 gives this trait `integrate_segments`
+/// (linear and linear-up/log-down exposure integration, spec §5.2, §5.4, §5.5);
+/// `reverse_terminal_statistics` (the fused six-field reverse sufficient-statistic
+/// scan, spec §7.2) is explicitly Phase 4 scope and is not declared here yet.
+pub trait FusedNcaKernels: TensorNcaBackend {
+    /// Compute segment-level exposure and whichever reductions `requested` asks for,
+    /// in one pass over the previous-valid bridging structure (spec §5.1-§5.5).
+    /// `usable` is the caller's already-combined `observed & !missing & !excluded`
+    /// mask (spec §3.3) — this kernel does not itself know about the individual mask
+    /// tensors.
+    fn integrate_segments(
+        &self,
+        time: &Self::FloatTensor,
+        conc: &Self::FloatTensor,
+        usable: &Self::BoolTensor,
+        policy: &opnca_policy::IntegrationPolicy,
+        requested: ExposureOutputs,
+    ) -> Result<ExposureTensorSet<Self>, Self::Error>
+    where
+        Self: Sized;
 }

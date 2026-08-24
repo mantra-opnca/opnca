@@ -22,3 +22,8 @@ path = "auc.rs"
 name = "terminal"
 harness = false
 path = "terminal.rs"
+
+[[bench]]
+name = "partial_interval"
+harness = false
+path = "partial_interval.rs"

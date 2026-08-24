@@ -1,0 +1,119 @@
+//! Randomized tensor-versus-reference differential testing for Phase 3's exposure,
+//! extrema, and partial-interval surface (spec §14.1 Layer 2; Phase 3 gate:
+//! "Analytical and reference-engine exposure results agree").
+
+use ndarray::Array2;
+use opnca_backend_ndarray::NdarrayBackend;
+use opnca_policy::{IntegrationMethod, IntegrationPolicy};
+use opnca_reference_engine::{ReferenceEngine, ReferenceTerminalMode};
+use opnca_tensor_engine::TensorEngine;
+use opnca_validation::strategies::arbitrary_batch;
+use proptest::prelude::*;
+
+fn linear_policy() -> IntegrationPolicy {
+    IntegrationPolicy {
+        method: IntegrationMethod::Linear,
+        bridge_missing: true,
+        actual_time_required: true,
+    }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(200))]
+
+    #[test]
+    fn tensor_and_reference_agree_on_exposure_metrics(
+        batch in arbitrary_batch(4, 7)
+    ) {
+        let reference = ReferenceEngine::new(ReferenceTerminalMode::RefitEachSuffix);
+        let reference_results = reference.compute_exposure_metrics(&batch);
+
+        let tensor = TensorEngine::new(NdarrayBackend);
+        let tensor_results = tensor.compute_exposure_metrics(&batch, &linear_policy()).unwrap();
+
+        for (i, r) in reference_results.iter().enumerate() {
+            let cmax = r.cmax.expect("generator guarantees usable data");
+            let tmax = r.tmax.expect("generator guarantees usable data");
+            let cmin = r.cmin.expect("generator guarantees usable data");
+            let tmin = r.tmin.expect("generator guarantees usable data");
+            let clast = r.clast.expect("generator guarantees usable data");
+            let tlast = r.tlast.expect("generator guarantees usable data");
+            let auc_lin = r.auc_last_linear.expect("generator guarantees usable data");
+            let aumc_lin = r.aumc_last_linear.expect("generator guarantees usable data");
+            let auc_hyb = r.auc_last_hybrid.expect("generator guarantees usable data");
+            let aumc_hyb = r.aumc_last_hybrid.expect("generator guarantees usable data");
+
+            prop_assert!((tensor_results.cmax[[i, 0]] - cmax).abs() < 1e-9);
+            prop_assert!((tensor_results.tmax[[i, 0]] - tmax).abs() < 1e-9);
+            prop_assert!((tensor_results.cmin[[i, 0]] - cmin).abs() < 1e-9);
+            prop_assert!((tensor_results.tmin[[i, 0]] - tmin).abs() < 1e-9);
+            prop_assert!((tensor_results.clast[[i, 0]] - clast).abs() < 1e-9);
+            prop_assert!((tensor_results.tlast[[i, 0]] - tlast).abs() < 1e-9);
+            prop_assert!(
+                (tensor_results.auc_last_linear[[i, 0]] - auc_lin).abs() < 1e-6,
+                "auc_last_linear mismatch: tensor={}, reference={}",
+                tensor_results.auc_last_linear[[i, 0]],
+                auc_lin
+            );
+            prop_assert!(
+                (tensor_results.aumc_last_linear[[i, 0]] - aumc_lin).abs() < 1e-5,
+                "aumc_last_linear mismatch: tensor={}, reference={}",
+                tensor_results.aumc_last_linear[[i, 0]],
+                aumc_lin
+            );
+            prop_assert!(
+                (tensor_results.auc_last_hybrid[[i, 0]] - auc_hyb).abs() < 1e-6,
+                "auc_last_hybrid mismatch: tensor={}, reference={}",
+                tensor_results.auc_last_hybrid[[i, 0]],
+                auc_hyb
+            );
+            prop_assert!(
+                (tensor_results.aumc_last_hybrid[[i, 0]] - aumc_hyb).abs() < 1e-5,
+                "aumc_last_hybrid mismatch: tensor={}, reference={}",
+                tensor_results.aumc_last_hybrid[[i, 0]],
+                aumc_hyb
+            );
+        }
+    }
+
+    #[test]
+    fn partial_auc_reuse_naive_and_reference_all_agree(
+        batch in arbitrary_batch(3, 6),
+        frac_a in 0.0f64..1.0,
+        frac_b in 0.0f64..1.0,
+    ) {
+        let n_profiles = batch.concentration.nrows();
+        let last_col = batch.actual_time.ncols() - 1;
+        let mut bounds = Array2::<f64>::zeros((n_profiles, 2));
+        for i in 0..n_profiles {
+            let max_time = batch.actual_time[[i, last_col]];
+            bounds[[i, 0]] = max_time * frac_a;
+            bounds[[i, 1]] = max_time * frac_b;
+        }
+
+        let tensor = TensorEngine::new(NdarrayBackend);
+        let reuse = tensor.partial_auc_reuse(&batch, &bounds, &linear_policy()).unwrap();
+        let naive_tensor = tensor.partial_auc_naive(&batch, &bounds, &linear_policy()).unwrap();
+
+        let reference = ReferenceEngine::new(ReferenceTerminalMode::RefitEachSuffix);
+        let reference_partial =
+            reference.compute_partial_auc(&batch, &bounds, IntegrationMethod::Linear);
+
+        for i in 0..n_profiles {
+            for k in 0..2 {
+                prop_assert!(
+                    (reuse[[i, k]] - naive_tensor[[i, k]]).abs() < 1e-6,
+                    "reuse vs naive mismatch at [{i},{k}]: reuse={}, naive={}",
+                    reuse[[i, k]],
+                    naive_tensor[[i, k]]
+                );
+                prop_assert!(
+                    (reuse[[i, k]] - reference_partial[[i, k]]).abs() < 1e-6,
+                    "reuse vs reference mismatch at [{i},{k}]: reuse={}, reference={}",
+                    reuse[[i, k]],
+                    reference_partial[[i, k]]
+                );
+            }
+        }
+    }
+}

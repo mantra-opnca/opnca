@@ -7,6 +7,7 @@
 //! types in `opnca-types`/`opnca-policy` (CLAUDE.md's non-negotiable constraint: the
 //! two engines must not share algorithm code).
 
+pub mod exposure;
 pub mod terminal;
 
 use opnca_policy::TerminalSelectionPolicy;
@@ -14,6 +15,8 @@ use opnca_types::BatchInput;
 use terminal::{
     candidates_refit, candidates_rolling, select_terminal, EligiblePoint, TerminalCandidate,
 };
+
+pub use exposure::ExposureMetrics;
 
 /// Which suffix-enumeration strategy the reference engine uses for terminal-slope
 /// candidates (spec §11.5, §12.3).

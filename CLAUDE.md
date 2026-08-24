@@ -109,66 +109,96 @@ the code still "works":
 
 ## Current stage
 
-**Phase 2 closed 2026-08-24 — Phase 3 (tensor exposure, moments, extrema, and
-intervals) is next** (issue #4, spec §15).
+**Phase 3 closed 2026-08-24 — Phase 4 (tensor terminal scans and extrapolation) is
+next** (issue #5, spec §15).
 
 **Phase 0** (issue #1): independent-reviewer sign-off against the existing spec text
 (no spec edits needed) confirmed every performance/correctness claim is either a
 closed-form proof, an explicit architectural contract, or hedged as requiring
-measurement — full write-up is issue #1's closing comment. Carried-forward note: spec
-§1.2 hypothesis 2 (actual-time irregularity needs no tensor-native departure) is really
-an implementation-verification claim, worth remembering during actual-time-handling
-code review.
+measurement. Carried-forward note: spec §1.2 hypothesis 2 (actual-time irregularity
+needs no tensor-native departure) is really an implementation-verification claim,
+worth remembering during actual-time-handling code review.
 
-**Phase 1** (issue #2): the Cargo workspace and its first four crates —
-`opnca-types`, `opnca-policy`, `opnca-backend-api`, `opnca-backend-ndarray` — with the
+**Phase 1** (issue #2) built the Cargo workspace and its first four crates —
+`opnca-types`, `opnca-policy`, `opnca-backend-api`, `opnca-backend-ndarray` — with
 `NdarrayBackend` implementing `TensorNcaBackend` (spec §11.3) over dense
-`[profile, time]` arrays. `FusedNcaKernels` (§11.4) and everything past the minimal
-dense representation (§3.1) were deliberately deferred; see `crates/README.md` for
-current per-crate status and issue #2's closing comment for the full write-up.
+`[profile, time]` arrays.
 
-**Phase 2** (issue #3) is real: two more crates, `opnca-reference-engine` and
-`opnca-tensor-engine`, plus `opnca-validation` (differential-testing harness) and a
-working `opnca-benches` Criterion package.
+**Phase 2** (issue #3) added `opnca-reference-engine` and `opnca-tensor-engine`
+(Cmax/Tmax/linear-AUC-last on both, plus real terminal-slope candidate selection —
+spec §7.1-§7.4 — on the reference engine in both `RefitEachSuffix` and
+`RollingSufficientStatistics` modes), `opnca-validation` (differential-testing
+harness), and the `opnca-benches` Criterion package (`auc.rs`, `terminal.rs`). See
+`crates/README.md` for current per-crate status and issues #2/#3's closing comments
+for the full write-ups.
 
-- `opnca-tensor-engine::TensorEngine<B>` computes Cmax, Tmax, and linear-trapezoidal
-  AUC-last (spec §5.1-§5.2, §6.2) as a composition of Phase 1 primitives — real
-  numbers, not a toy, but explicitly **not** the fused kernel spec §11.4 describes;
-  Phase 3 either replaces or supersedes it with `FusedNcaKernels::integrate_segments`.
-  No non-linear (log-down) integration yet.
-- `opnca-reference-engine::ReferenceEngine` computes the same three simple metrics via
-  an ordinary per-profile Rust loop (independently written, not sharing algorithm code
-  with the tensor engine per CLAUDE.md's non-negotiable constraint), plus real
-  terminal-slope candidate selection (spec §7.1-§7.4: reverse sufficient statistics,
-  lexicographic point-count/adjusted-R²/earliest-start tie-breaking, both PKNCA and
-  sign-first compatibility modes) in both `RefitEachSuffix` (naive, `O(m²)` per
-  profile) and `RollingSufficientStatistics` (`O(m)` per profile) modes.
-- Gate ("Both engines compute equivalent simple metrics and benchmark boundaries are
-  demonstrably fair") is met by: `opnca-validation/tests/tensor_vs_reference.rs` — 200
-  randomized-batch `proptest` cases per run, tensor vs reference agreeing on
-  Cmax/Tmax/AUC-last within `1e-6`-`1e-9` tolerance; and
-  `opnca-reference-engine/tests/terminal_modes_agree.rs` — an analytical
-  monoexponential fixture (exact known `lambda_z`) plus a `proptest` property test
-  confirming `refit` and `rolling` always select the identical terminal candidate.
-  `benches/auc.rs` (`reference` vs `tensor`, N=8..512) and `benches/terminal.rs`
-  (`reference:refit` vs `reference:rolling`, T=12..96) both build and run
-  (`cargo bench --bench <name> -- --test`); fairness (spec §12.2) holds by construction
-  since neither engine spawns worker threads, so Criterion's default single-threaded
-  harness already satisfies "the same thread count, primarily one."
-- Full write-up is issue #3's closing comment. 19 `cargo test` cases pass across the
-  workspace (one of which is the 200-case `proptest` differential test, so the actual
-  number of checked scenarios is much higher), `cargo clippy --workspace --all-targets`
-  is clean.
+**Phase 3** (issue #4) is real: Phase 3's own exposure/moments/extrema/intervals
+deliverables landed in the existing crates rather than new ones.
 
-Known gaps left open on purpose, carried into Phase 3/4:
+- `opnca-backend-api`/`opnca-backend-ndarray` gained `searchsorted_right_time` (spec
+  §5.6) and `FusedNcaKernels::integrate_segments` (spec §11.4) — one fused pass over
+  the previous-valid bridging structure producing per-segment linear-or-log exposure
+  and first-moment tensors together, plus `opnca-backend-ndarray::numerics`'s stable
+  `phi1`/`phi2` log-mean/log-moment helpers (spec §5.4-§5.5, `expm1`-based away from
+  `q=0`, the spec's own truncated series near it).
+- `opnca-tensor-engine::exposure` and `opnca-reference-engine::exposure` both gained
+  Cmin/Tmin/Clast/Tlast, linear and linear-up/log-down AUC-last/AUMC-last, and `L=0`
+  partial-interval AUC (`AUC_[0,U]`, i.e. `AUC_tau`-shaped queries) — independently
+  written per CLAUDE.md's constraint (the tensor side composes `integrate_segments`
+  plus `searchsorted_right_time`/gather; the reference side is a plain per-profile
+  loop with direct `ln`/`exp`, not the tensor side's stable `expm1` formulas). The
+  tensor engine exposes both `partial_auc_reuse` (one `integrate_segments` call, reused
+  across every query column) and `partial_auc_naive` (a fresh `integrate_segments` call
+  per query column, spec §5.6's `O(NKT)` baseline) so the reuse benefit is directly
+  benchmarkable.
+- Gate ("Analytical and reference-engine exposure results agree; partial-interval
+  reuse is measurable") is met by: `opnca-validation/tests/analytical_exposure.rs`
+  (closed-form constant/linear-ramp/monoexponential fixtures, spec §14.2, both engines
+  exact to `1e-9`); `opnca-validation/tests/exposure_vs_reference.rs` (200-case
+  proptest, tensor vs reference agreement on every Phase 3 metric, plus
+  `partial_auc_reuse`/`partial_auc_naive`/reference-naive three-way agreement);
+  `opnca-validation/tests/exposure_properties.rs` (spec §14.3: linear-AUC homogeneity
+  and time-translation invariance, the exact AUMC-translates-by-`shift*AUC` identity,
+  direct-vs-cumulative-difference agreement, hybrid-branch NaN safety, and the exact
+  actual-time timing-deviation identity of spec §5.3); and
+  `benches/partial_interval.rs` (`reuse` vs `naive`, K=1/4/16/64 query boundaries,
+  N=64 profiles) — a `--quick` run showed reuse and naive roughly tied at K=1 widening
+  to reuse ~53µs vs naive ~625µs (~12x) at K=64, growing with K as the analysis
+  predicts.
+- 44 `cargo test` cases pass across the workspace (several are `proptest` suites at
+  200 cases each, so the actual number of checked scenarios is much higher),
+  `cargo clippy --workspace --all-targets` is clean, and all three bench targets build
+  and run under `cargo bench --bench <name> -- --test`.
+
+Interpretive/scope decisions made during Phase 3, worth knowing before touching this
+code:
+- Partial-interval support is `L=0` only (`AUC_[0,U]`, not general `AUC_[L,U]`) — the
+  common case, and enough to demonstrate measurable reuse; general two-sided intervals
+  are deferred, not implemented and silently wrong.
+- The boundary fractional-remainder correction (`Γ` in spec §5.6) always uses *linear*
+  interpolation between the bracketing samples, even when the segment's full-width
+  exposure used the log branch — a documented simplification in both engines, not a
+  transcription of a segment-model-matched correction.
+- `IntervalPolicy.out_of_support` is not wired up: a partial-AUC boundary past the last
+  usable sample silently gets "no additional exposure" rather than either explicit
+  rejection or extrapolation.
+- `IntegrationMethod::LogDown` (as opposed to `LinearUpLogDown`) isn't separately
+  formularized in spec §5.4 — only the linear-up/log-down branch mask is. This
+  implementation treats `LogDown` as "log wherever the domain supports it in either
+  direction, linear only as a fallback for a degenerate (equal-concentration) segment";
+  this is this implementation's own scope decision, documented inline in both engines'
+  `integrate_segments`/`segment_exposure_and_moment`, not a spec transcription.
+- `benches/auc.rs` was not rewired to the new `compute_exposure_metrics` — it still
+  benchmarks Phase 2's original linear-only `compute_simple_metrics`; nothing in the
+  Phase 3 gate required changing it, so it was left alone rather than churned.
+
+Known gaps left open on purpose, carried into Phase 4/7:
 - The tensor engine does not compute a terminal slope yet — that's the fused
   reverse-sufficient-statistic scan, explicitly Phase 4 (`opnca-tensor-engine`'s
   terminal support and the three-condition `reference:refit`/`reference:rolling`/
   `tensor` benchmark both land there; `benches/terminal.rs` only has the two
   `reference` arms today).
-- BLQ handling, non-linear (log-down/linear-up-log-down) integration, and partial
-  intervals are all still absent from both engines — Phase 3 (integration branches,
-  intervals) and Phase 7 (BLQ) respectively.
+- BLQ handling is still absent from both engines — Phase 7.
 - `TerminalSelectionPolicy.min_adjusted_r2`, `.min_half_life_span`, and
   `.max_auc_extrapolated_pct` are defined but not yet applied in
   `opnca-reference-engine`'s selection logic — they need half-life/AUC context this

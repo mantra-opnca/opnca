@@ -14,9 +14,13 @@
 //! sufficient to give Phase 2 a real (not toy) tensor-side computation to check the
 //! reference engine against.
 
+pub mod exposure;
+
 use ndarray::{Array2, Zip};
 use opnca_backend_api::TensorNcaBackend;
 use opnca_types::BatchInput;
+
+pub use exposure::ExposureMetricsBatch;
 
 pub struct TensorEngine<B> {
     pub backend: B,
