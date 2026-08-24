@@ -67,6 +67,7 @@ where
         integration: &IntegrationPolicy,
     ) -> Result<ExposureMetricsBatch, B::Error> {
         let usable = crate::usable_mask(batch);
+        let barrier = crate::barrier_mask(batch, integration.bridge_missing);
 
         let cmax_index = self
             .backend
@@ -108,6 +109,7 @@ where
             &batch.actual_time,
             &batch.concentration,
             &usable,
+            &barrier,
             &linear_policy,
             requested,
         )?;
@@ -115,6 +117,7 @@ where
             &batch.actual_time,
             &batch.concentration,
             &usable,
+            &barrier,
             &hybrid_policy,
             requested,
         )?;
@@ -146,10 +149,12 @@ where
         integration: &IntegrationPolicy,
     ) -> Result<Array2<f64>, B::Error> {
         let usable = crate::usable_mask(batch);
+        let barrier = crate::barrier_mask(batch, integration.bridge_missing);
         let set = self.backend.integrate_segments(
             &batch.actual_time,
             &batch.concentration,
             &usable,
+            &barrier,
             integration,
             ExposureOutputs {
                 auc: false,
@@ -158,7 +163,7 @@ where
             },
         )?;
         let cumulative = set.cumulative_auc.expect("cumulative requested");
-        self.partial_auc_from_cumulative(batch, &usable, &cumulative, upper_bounds)
+        self.partial_auc_from_cumulative(batch, &usable, &barrier, &cumulative, upper_bounds)
     }
 
     /// Same result as [`Self::partial_auc_reuse`], computed by rerunning the full
@@ -175,6 +180,7 @@ where
         integration: &IntegrationPolicy,
     ) -> Result<Array2<f64>, B::Error> {
         let usable = crate::usable_mask(batch);
+        let barrier = crate::barrier_mask(batch, integration.bridge_missing);
         let (n, k) = upper_bounds.dim();
         let mut out = Array2::<f64>::zeros((n, k));
         for col in 0..k {
@@ -183,6 +189,7 @@ where
                 &batch.actual_time,
                 &batch.concentration,
                 &usable,
+                &barrier,
                 integration,
                 ExposureOutputs {
                     auc: false,
@@ -191,8 +198,13 @@ where
                 },
             )?;
             let cumulative = set.cumulative_auc.expect("cumulative requested");
-            let partial =
-                self.partial_auc_from_cumulative(batch, &usable, &cumulative, &query_col)?;
+            let partial = self.partial_auc_from_cumulative(
+                batch,
+                &usable,
+                &barrier,
+                &cumulative,
+                &query_col,
+            )?;
             out.column_mut(col).assign(&partial.column(0));
         }
         Ok(out)
@@ -202,6 +214,7 @@ where
         &self,
         batch: &BatchInput,
         usable: &Array2<bool>,
+        barrier: &Array2<bool>,
         cumulative: &Array2<f64>,
         upper_bounds: &Array2<f64>,
     ) -> Result<Array2<f64>, B::Error> {
@@ -244,6 +257,10 @@ where
                 let jn = next_idx[[p, j]];
                 if jn >= 0 {
                     let jn = jn as usize;
+                    if ((j + 1)..jn).any(|k| barrier[[p, k]]) {
+                        out[[p, kk]] = value;
+                        continue;
+                    }
                     let t_j = batch.actual_time[[p, j]];
                     let t_next = batch.actual_time[[p, jn]];
                     let width_full = t_next - t_j;
@@ -305,6 +322,7 @@ mod tests {
             concentration,
             actual_time,
             nominal_time: None,
+            structural: Array2::from_elem((1, n), false),
             observed: Array2::from_elem((1, n), true),
             blq: Array2::from_elem((1, n), false),
             missing: Array2::from_elem((1, n), false),

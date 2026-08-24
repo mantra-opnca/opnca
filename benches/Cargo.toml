@@ -28,3 +28,8 @@ path = "terminal.rs"
 name = "partial_interval"
 harness = false
 path = "partial_interval.rs"
+
+[[bench]]
+name = "missingness"
+harness = false
+path = "missingness.rs"

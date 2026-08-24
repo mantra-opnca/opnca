@@ -8,7 +8,7 @@
 //! means, so cross-engine agreement is actually informative.
 
 use ndarray::Array2;
-use opnca_policy::IntegrationMethod;
+use opnca_policy::{IntegrationMethod, IntegrationPolicy};
 use opnca_types::BatchInput;
 
 use crate::ReferenceEngine;
@@ -72,6 +72,24 @@ impl ReferenceEngine {
     /// Compute every Phase 3 exposure/extrema metric for every profile, one profile at
     /// a time (this crate's entire reason to exist per spec §11.5).
     pub fn compute_exposure_metrics(&self, batch: &BatchInput) -> Vec<ExposureMetrics> {
+        self.compute_exposure_metrics_impl(batch, true)
+    }
+
+    /// Policy-aware exposure path used by production gathering. Missing cells may
+    /// bridge, but structural padding and explicit exclusions always break a segment.
+    pub fn compute_exposure_metrics_with_policy(
+        &self,
+        batch: &BatchInput,
+        policy: &IntegrationPolicy,
+    ) -> Vec<ExposureMetrics> {
+        self.compute_exposure_metrics_impl(batch, policy.bridge_missing)
+    }
+
+    fn compute_exposure_metrics_impl(
+        &self,
+        batch: &BatchInput,
+        bridge_missing: bool,
+    ) -> Vec<ExposureMetrics> {
         let (n_profiles, n_time) = batch.concentration.dim();
         let mut results = Vec::with_capacity(n_profiles);
 
@@ -87,9 +105,18 @@ impl ReferenceEngine {
             let mut previous: Option<(f64, f64)> = None;
 
             for t in 0..n_time {
-                let usable =
-                    batch.observed[[i, t]] && !batch.missing[[i, t]] && !batch.excluded[[i, t]];
+                let usable = batch.observed[[i, t]]
+                    && !batch.structural[[i, t]]
+                    && !batch.blq[[i, t]]
+                    && !batch.missing[[i, t]]
+                    && !batch.excluded[[i, t]];
                 if !usable {
+                    if batch.structural[[i, t]]
+                        || batch.excluded[[i, t]]
+                        || (!bridge_missing && batch.missing[[i, t]])
+                    {
+                        previous = None;
+                    }
                     continue;
                 }
                 let time = batch.actual_time[[i, t]];
@@ -158,24 +185,54 @@ impl ReferenceEngine {
         upper_bounds: &Array2<f64>,
         method: IntegrationMethod,
     ) -> Array2<f64> {
+        self.compute_partial_auc_impl(batch, upper_bounds, method, true)
+    }
+
+    pub fn compute_partial_auc_with_policy(
+        &self,
+        batch: &BatchInput,
+        upper_bounds: &Array2<f64>,
+        policy: &IntegrationPolicy,
+    ) -> Array2<f64> {
+        self.compute_partial_auc_impl(batch, upper_bounds, policy.method, policy.bridge_missing)
+    }
+
+    fn compute_partial_auc_impl(
+        &self,
+        batch: &BatchInput,
+        upper_bounds: &Array2<f64>,
+        method: IntegrationMethod,
+        bridge_missing: bool,
+    ) -> Array2<f64> {
         let (n_profiles, n_time) = batch.concentration.dim();
         let (_, k) = upper_bounds.dim();
         let mut out = Array2::<f64>::zeros((n_profiles, k));
 
         for i in 0..n_profiles {
-            let mut points: Vec<(f64, f64)> = Vec::new();
+            let mut runs: Vec<Vec<(f64, f64)>> = vec![Vec::new()];
             for t in 0..n_time {
-                let usable =
-                    batch.observed[[i, t]] && !batch.missing[[i, t]] && !batch.excluded[[i, t]];
+                let usable = batch.observed[[i, t]]
+                    && !batch.structural[[i, t]]
+                    && !batch.blq[[i, t]]
+                    && !batch.missing[[i, t]]
+                    && !batch.excluded[[i, t]];
                 if usable {
-                    points.push((batch.actual_time[[i, t]], batch.concentration[[i, t]]));
+                    runs.last_mut()
+                        .expect("one run")
+                        .push((batch.actual_time[[i, t]], batch.concentration[[i, t]]));
+                } else if (batch.structural[[i, t]]
+                    || batch.excluded[[i, t]]
+                    || (!bridge_missing && batch.missing[[i, t]]))
+                    && !runs.last().expect("one run").is_empty()
+                {
+                    runs.push(Vec::new());
                 }
             }
 
             for kk in 0..k {
                 let boundary = upper_bounds[[i, kk]];
                 let mut auc = 0.0;
-                for w in points.windows(2) {
+                for w in runs.iter().flat_map(|run| run.windows(2)) {
                     let (t0, c0) = w[0];
                     let (t1, c1) = w[1];
                     if boundary <= t0 {
@@ -221,6 +278,7 @@ mod tests {
             concentration,
             actual_time,
             nominal_time: None,
+            structural: Array2::from_elem((1, n), false),
             observed: Array2::from_elem((1, n), true),
             blq: Array2::from_elem((1, n), false),
             missing: Array2::from_elem((1, n), false),

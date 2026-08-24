@@ -6,7 +6,7 @@
 //! grid is required — `actual_time` is `[profile, T]` and each profile's own row is
 //! independent (confirmed from how `opnca-tensor-engine`/`opnca-reference-engine`
 //! process rows), so `T` is simply `max(observations per profile)` with shorter
-//! profiles padded with `missing = true` filler cells.
+//! profiles padded with `structural = true` filler cells.
 //!
 //! Each profile's rows are sorted into ascending actual-time order before the dense
 //! tensor is built (several backend primitives assume ascending time per profile).
@@ -19,8 +19,8 @@ use std::path::Path;
 
 use ndarray::Array2;
 use opnca_policy::{
-    CompatibilityMode, IntegrationMethod, IntegrationPolicy, RoutePolicy, TerminalEstimator,
-    TerminalSelectionPolicy,
+    BlqPolicy, BlqSubstitution, CompatibilityMode, IntegrationMethod, IntegrationPolicy,
+    MissingnessPolicy, RoutePolicy, TerminalEstimator, TerminalSelectionPolicy,
 };
 use opnca_types::{AxisLayout, BatchInput, BatchMetadata, ProfileId, Route, UnitSpecification};
 use serde::{Deserialize, Serialize};
@@ -32,10 +32,14 @@ use crate::error::IoError;
 pub struct RawColumns {
     pub ids: Vec<String>,
     pub actual_time: Vec<f64>,
+    pub nominal_time: Option<Vec<f64>>,
     pub concentration: Vec<f64>,
     pub dose: Vec<f64>,
     pub route: Vec<String>,
     pub lloq: Option<Vec<f64>>,
+    pub blq: Option<Vec<bool>>,
+    pub missing: Option<Vec<bool>>,
+    pub excluded: Option<Vec<bool>>,
 }
 
 /// Column names to read, matching spec §13.2's own CLI example defaults.
@@ -43,10 +47,14 @@ pub struct RawColumns {
 pub struct CsvColumns {
     pub id: String,
     pub actual_time: String,
+    pub nominal_time: Option<String>,
     pub concentration: String,
     pub dose: String,
     pub route: String,
     pub lloq: Option<String>,
+    pub blq: Option<String>,
+    pub missing: Option<String>,
+    pub excluded: Option<String>,
 }
 
 impl Default for CsvColumns {
@@ -54,10 +62,14 @@ impl Default for CsvColumns {
         Self {
             id: "USUBJID".into(),
             actual_time: "ACTUAL_TIME".into(),
+            nominal_time: None,
             concentration: "CONC".into(),
             dose: "DOSE".into(),
             route: "ROUTE".into(),
             lloq: None,
+            blq: None,
+            missing: None,
+            excluded: None,
         }
     }
 }
@@ -87,17 +99,25 @@ pub fn read_csv(path: &Path, columns: &CsvColumns) -> Result<RawColumns, IoError
 
     let id_idx = index_of(&columns.id)?;
     let time_idx = index_of(&columns.actual_time)?;
+    let nominal_time_idx = columns.nominal_time.as_deref().map(index_of).transpose()?;
     let conc_idx = index_of(&columns.concentration)?;
     let dose_idx = index_of(&columns.dose)?;
     let route_idx = index_of(&columns.route)?;
     let lloq_idx = columns.lloq.as_deref().map(index_of).transpose()?;
+    let blq_idx = columns.blq.as_deref().map(index_of).transpose()?;
+    let missing_idx = columns.missing.as_deref().map(index_of).transpose()?;
+    let excluded_idx = columns.excluded.as_deref().map(index_of).transpose()?;
 
     let mut ids = Vec::new();
     let mut actual_time = Vec::new();
+    let mut nominal_time = nominal_time_idx.map(|_| Vec::new());
     let mut concentration = Vec::new();
     let mut dose = Vec::new();
     let mut route = Vec::new();
     let mut lloq = lloq_idx.map(|_| Vec::new());
+    let mut blq = blq_idx.map(|_| Vec::new());
+    let mut missing = missing_idx.map(|_| Vec::new());
+    let mut excluded = excluded_idx.map(|_| Vec::new());
 
     for (row_num, record) in reader.records().enumerate() {
         let record = record.map_err(|source| IoError::Csv {
@@ -115,14 +135,60 @@ pub fn read_csv(path: &Path, columns: &CsvColumns) -> Result<RawColumns, IoError
                     reason: e.to_string(),
                 })
         };
+        let parse_bool = |col: &str, idx: usize| -> Result<bool, IoError> {
+            let raw = record[idx].trim().to_ascii_lowercase();
+            match raw.as_str() {
+                "1" | "true" | "t" | "yes" | "y" => Ok(true),
+                "0" | "false" | "f" | "no" | "n" | "" => Ok(false),
+                _ => Err(IoError::InvalidValue {
+                    column: col.to_string(),
+                    row: row_num,
+                    value: record[idx].to_string(),
+                    reason: "expected boolean (true/false, 1/0, yes/no)".into(),
+                }),
+            }
+        };
+
+        let row_blq = blq_idx
+            .map(|idx| parse_bool(columns.blq.as_deref().unwrap_or("BLQ"), idx))
+            .transpose()?
+            .unwrap_or(false);
+        let row_missing = missing_idx
+            .map(|idx| parse_bool(columns.missing.as_deref().unwrap_or("MISSING"), idx))
+            .transpose()?
+            .unwrap_or(false);
+        let row_excluded = excluded_idx
+            .map(|idx| parse_bool(columns.excluded.as_deref().unwrap_or("EXCLUDED"), idx))
+            .transpose()?
+            .unwrap_or(false);
 
         ids.push(record[id_idx].trim().to_string());
         actual_time.push(parse_f64(&columns.actual_time, time_idx)?);
-        concentration.push(parse_f64(&columns.concentration, conc_idx)?);
+        if let (Some(idx), Some(values)) = (nominal_time_idx, nominal_time.as_mut()) {
+            values.push(parse_f64(
+                columns.nominal_time.as_deref().unwrap_or("NOMINAL_TIME"),
+                idx,
+            )?);
+        }
+        let raw_conc = record[conc_idx].trim();
+        if raw_conc.is_empty() && (row_missing || row_blq) {
+            concentration.push(0.0);
+        } else {
+            concentration.push(parse_f64(&columns.concentration, conc_idx)?);
+        }
         dose.push(parse_f64(&columns.dose, dose_idx)?);
         route.push(record[route_idx].trim().to_string());
         if let (Some(idx), Some(values)) = (lloq_idx, lloq.as_mut()) {
             values.push(parse_f64(columns.lloq.as_deref().unwrap_or("LLOQ"), idx)?);
+        }
+        if let Some(values) = blq.as_mut() {
+            values.push(row_blq);
+        }
+        if let Some(values) = missing.as_mut() {
+            values.push(row_missing);
+        }
+        if let Some(values) = excluded.as_mut() {
+            values.push(row_excluded);
         }
     }
 
@@ -133,10 +199,14 @@ pub fn read_csv(path: &Path, columns: &CsvColumns) -> Result<RawColumns, IoError
     Ok(RawColumns {
         ids,
         actual_time,
+        nominal_time,
         concentration,
         dose,
         route,
         lloq,
+        blq,
+        missing,
+        excluded,
     })
 }
 
@@ -162,6 +232,43 @@ pub fn batch_from_columns(cols: &RawColumns) -> Result<BatchInput, IoError> {
     if n_rows == 0 {
         return Err(IoError::Empty);
     }
+    let require_len = |column: &str, len: usize| -> Result<(), IoError> {
+        if len == n_rows {
+            Ok(())
+        } else {
+            Err(IoError::InvalidValue {
+                column: column.into(),
+                row: len,
+                value: len.to_string(),
+                reason: format!("expected {n_rows} rows"),
+            })
+        }
+    };
+    require_len("ACTUAL_TIME", cols.actual_time.len())?;
+    require_len("CONC", cols.concentration.len())?;
+    require_len("DOSE", cols.dose.len())?;
+    require_len("ROUTE", cols.route.len())?;
+    for (name, values) in [
+        ("NOMINAL_TIME", cols.nominal_time.as_ref().map(Vec::len)),
+        ("LLOQ", cols.lloq.as_ref().map(Vec::len)),
+        ("BLQ", cols.blq.as_ref().map(Vec::len)),
+        ("MISSING", cols.missing.as_ref().map(Vec::len)),
+        ("EXCLUDED", cols.excluded.as_ref().map(Vec::len)),
+    ] {
+        if let Some(len) = values {
+            require_len(name, len)?;
+        }
+    }
+    if let (Some(blq), Some(missing)) = (&cols.blq, &cols.missing) {
+        if let Some(row) = (0..n_rows).find(|&i| blq[i] && missing[i]) {
+            return Err(IoError::InvalidValue {
+                column: "BLQ/MISSING".into(),
+                row,
+                value: "true/true".into(),
+                reason: "a BLQ assay result is not an absent sample".into(),
+            });
+        }
+    }
 
     let mut order: Vec<String> = Vec::new();
     let mut groups: HashMap<String, Vec<usize>> = HashMap::new();
@@ -183,8 +290,15 @@ pub fn batch_from_columns(cols: &RawColumns) -> Result<BatchInput, IoError> {
 
     let mut actual_time = Array2::<f64>::zeros((n_profiles, n_time));
     let mut concentration = Array2::<f64>::zeros((n_profiles, n_time));
+    let mut structural = Array2::<bool>::from_elem((n_profiles, n_time), true);
     let mut observed = Array2::<bool>::from_elem((n_profiles, n_time), false);
-    let mut missing = Array2::<bool>::from_elem((n_profiles, n_time), true);
+    let mut blq = Array2::<bool>::from_elem((n_profiles, n_time), false);
+    let mut missing = Array2::<bool>::from_elem((n_profiles, n_time), false);
+    let mut excluded = Array2::<bool>::from_elem((n_profiles, n_time), false);
+    let mut nominal_time = cols
+        .nominal_time
+        .as_ref()
+        .map(|_| Array2::<f64>::zeros((n_profiles, n_time)));
     let mut lloq_tensor = cols
         .lloq
         .as_ref()
@@ -202,25 +316,35 @@ pub fn batch_from_columns(cols: &RawColumns) -> Result<BatchInput, IoError> {
         for (t, &row) in rows.iter().enumerate() {
             actual_time[[i, t]] = cols.actual_time[row];
             concentration[[i, t]] = cols.concentration[row];
-            observed[[i, t]] = true;
-            missing[[i, t]] = false;
+            structural[[i, t]] = false;
+            let row_blq = cols.blq.as_ref().map(|x| x[row]).unwrap_or(false);
+            let row_missing = cols.missing.as_ref().map(|x| x[row]).unwrap_or(false);
+            let row_excluded = cols.excluded.as_ref().map(|x| x[row]).unwrap_or(false);
+            blq[[i, t]] = row_blq;
+            missing[[i, t]] = row_missing;
+            excluded[[i, t]] = row_excluded;
+            observed[[i, t]] = !row_blq && !row_missing;
+            if let (Some(values), Some(tensor)) = (&cols.nominal_time, nominal_time.as_mut()) {
+                tensor[[i, t]] = values[row];
+            }
             if let (Some(values), Some(tensor)) = (&cols.lloq, lloq_tensor.as_mut()) {
                 tensor[[i, t]] = values[row];
             }
         }
         // Padding cells (t >= rows.len()) keep actual_time = 0.0 / concentration = 0.0
-        // but stay missing = true, observed = false, so no downstream primitive reads
-        // them as real observations.
+        // but stay structural = true, observed = false. They are not genuine missing
+        // scheduled samples and never enter provenance as such.
     }
 
     Ok(BatchInput {
         concentration,
         actual_time,
-        nominal_time: None,
+        nominal_time,
+        structural,
         observed,
-        blq: Array2::from_elem((n_profiles, n_time), false),
+        blq,
         missing,
-        excluded: Array2::from_elem((n_profiles, n_time), false),
+        excluded,
         lloq: lloq_tensor,
         layout: AxisLayout::DenseRectangular,
         metadata: BatchMetadata {
@@ -242,9 +366,7 @@ pub fn batch_from_columns(cols: &RawColumns) -> Result<BatchInput, IoError> {
 
 /// Versioned analysis configuration (spec §13.5), extended with a required top-level
 /// `schema_version` (the spec's own example predates the "versioned configuration"
-/// deliverable). `[blq]`/`[missingness]` are parsed and round-tripped into output
-/// provenance but never passed to an engine call — neither policy is consumed by
-/// either engine yet (BLQ handling is Phase 7; CLAUDE.md's known-gaps list).
+/// deliverable). Phase 7 activates `[blq]`/`[missingness]` in both gather paths.
 pub const CONFIG_SCHEMA_VERSION: u32 = 1;
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -322,7 +444,6 @@ pub struct RouteSection {
     pub require_identifiable_systemic_volume: bool,
 }
 
-/// Parsed but inert (see module doc) — kept for round-tripping into output provenance.
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct BlqSection {
     pub predose: String,
@@ -330,7 +451,6 @@ pub struct BlqSection {
     pub terminal: String,
 }
 
-/// Parsed but inert (see module doc) — kept for round-tripping into output provenance.
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct MissingnessSection {
     pub policy: String,
@@ -423,6 +543,46 @@ impl RouteSection {
     }
 }
 
+pub fn parse_blq_substitution(raw: &str) -> Result<BlqSubstitution, IoError> {
+    match raw {
+        "exclude" => Ok(BlqSubstitution::Exclude),
+        "zero" => Ok(BlqSubstitution::Zero),
+        "half-lloq" | "lloq/2" => Ok(BlqSubstitution::HalfLloq),
+        "lloq-over-sqrt2" | "lloq/sqrt2" => Ok(BlqSubstitution::LloqOverSqrt2),
+        other => Err(IoError::InvalidValue {
+            column: "blq".into(),
+            row: 0,
+            value: other.into(),
+            reason: "expected exclude, zero, half-lloq, or lloq-over-sqrt2".into(),
+        }),
+    }
+}
+
+impl BlqSection {
+    pub fn to_policy(&self) -> Result<BlqPolicy, IoError> {
+        Ok(BlqPolicy {
+            predose: parse_blq_substitution(&self.predose)?,
+            postdose: parse_blq_substitution(&self.postdose)?,
+            terminal: parse_blq_substitution(&self.terminal)?,
+        })
+    }
+}
+
+impl MissingnessSection {
+    pub fn to_policy(&self) -> Result<MissingnessPolicy, IoError> {
+        match self.policy.as_str() {
+            "exclude-and-bridge" | "bridge" => Ok(MissingnessPolicy::ExcludeAndBridge),
+            "exclude-no-bridge" | "no-bridge" => Ok(MissingnessPolicy::ExcludeNoBridge),
+            other => Err(IoError::InvalidValue {
+                column: "missingness.policy".into(),
+                row: 0,
+                value: other.into(),
+                reason: "expected exclude-and-bridge or exclude-no-bridge".into(),
+            }),
+        }
+    }
+}
+
 /// A deterministic monoexponential-decline batch: `n_profiles` profiles, `n_time`
 /// evenly spaced time points, no missingness. Shared by `benches/common.rs` and
 /// `opnca-cli`'s `benchmark` command (moved here from `benches/common.rs` to avoid
@@ -444,6 +604,7 @@ pub fn synthetic_batch(n_profiles: usize, n_time: usize) -> BatchInput {
         concentration,
         actual_time,
         nominal_time: None,
+        structural: Array2::from_elem((n_profiles, n_time), false),
         observed: Array2::from_elem((n_profiles, n_time), true),
         blq: Array2::from_elem((n_profiles, n_time), false),
         missing: Array2::from_elem((n_profiles, n_time), false),
@@ -479,6 +640,7 @@ mod tests {
         let cols = RawColumns {
             ids: vec!["A".into(), "A".into(), "B".into()],
             actual_time: vec![1.0, 0.0, 0.0],
+            nominal_time: None,
             concentration: vec![5.0, 10.0, 20.0],
             dose: vec![100.0, 100.0, 50.0],
             route: vec![
@@ -487,6 +649,9 @@ mod tests {
                 "iv-bolus".into(),
             ],
             lloq: None,
+            blq: None,
+            missing: None,
+            excluded: None,
         };
         let batch = batch_from_columns(&cols).unwrap();
         assert_eq!(batch.concentration.dim(), (2, 2));
@@ -498,7 +663,8 @@ mod tests {
         // Profile B has only one real observation; the second column is padding.
         assert!(batch.observed[[1, 0]]);
         assert!(!batch.observed[[1, 1]]);
-        assert!(batch.missing[[1, 1]]);
+        assert!(batch.structural[[1, 1]]);
+        assert!(!batch.missing[[1, 1]]);
         assert_eq!(batch.metadata.route[1], Route::IntravenousBolus);
     }
 

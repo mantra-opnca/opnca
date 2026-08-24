@@ -182,6 +182,10 @@ pub trait FusedNcaKernels: TensorNcaBackend {
         time: &Self::FloatTensor,
         conc: &Self::FloatTensor,
         usable: &Self::BoolTensor,
+        // Cells that a segment may not cross. This is separate from `usable`:
+        // bridgeable missing cells are unusable but not barriers, while structural
+        // padding, explicit exclusions, and no-bridge missing cells are barriers.
+        barrier: &Self::BoolTensor,
         policy: &opnca_policy::IntegrationPolicy,
         requested: ExposureOutputs,
     ) -> Result<ExposureTensorSet<Self>, Self::Error>

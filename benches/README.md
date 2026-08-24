@@ -1,7 +1,7 @@
 # benches/
 
 Criterion harness (`opnca-benches` package, `harness = false` bench targets, spec
-§12.6). Spec §11.1 names five bench targets; three exist so far (Phase 2-4):
+§12.6). Spec §11.1 names five bench targets; four exist so far (Phase 2-7):
 
 - `auc.rs` — **exists, two groups.** `simple_metrics` (Cmax/Tmax/linear-AUC-last,
   Phase 2's original panel) and `exposure_metrics` (Cmax/Tmax/Cmin/Tmin/Clast/Tlast
@@ -20,8 +20,11 @@ Criterion harness (`opnca-benches` package, `harness = false` bench targets, spe
   baseline), at K=1/4/16/64 query boundaries, N=64 profiles, T=24 points.
 - `full_panel.rs` — not yet created — later phase, once more of the metric panel
   exists.
-- `missingness.rs` — not yet created — Phase 7 (bridged/non-bridged missing-value and
-  BLQ scenarios).
+- `missingness.rs` — **exists (Phase 7).** `missing_gap_exposure` compares bridged and
+  non-bridged exposure at three missing-sample densities for both engines;
+  `deterministic_blq_policy` measures the independent conventional-policy transforms
+  at three BLQ densities. These are constant-factor measurements, not an algorithmic
+  speed claim.
 
 Phase 5 (dose/route/steady-state/urine, spec §6.4-§6.7) deliberately added no new
 bench target or group: every Phase 5 metric is an `O(N)` elementwise division or a
@@ -46,10 +49,10 @@ backend swap) rather than letting it go stale.
 
 | N | reference | tensor |
 |---:|---:|---:|
-| 8 | 0.569 µs | 1.191 µs |
-| 32 | 2.301 µs | 2.906 µs |
-| 128 | 9.260 µs | 11.251 µs |
-| 512 | 38.73 µs | 43.16 µs |
+| 8 | 0.583 µs | 1.461 µs |
+| 32 | 2.313 µs | 4.085 µs |
+| 128 | 9.259 µs | 15.43 µs |
+| 512 | 37.57 µs | 61.33 µs |
 
 **`auc.rs`**, `exposure_metrics` group (Cmax/Tmax/Cmin/Tmin/Clast/Tlast plus linear
 and linear-up/log-down AUC/AUMC-last, `reference:refit` vs `tensor` — new this
@@ -57,10 +60,10 @@ refresh, see the target list above):
 
 | N | reference | tensor |
 |---:|---:|---:|
-| 8 | 1.736 µs | 4.653 µs |
-| 32 | 6.877 µs | 15.22 µs |
-| 128 | 27.61 µs | 60.74 µs |
-| 512 | 111.3 µs | 235.5 µs |
+| 8 | 1.842 µs | 5.212 µs |
+| 32 | 7.279 µs | 17.76 µs |
+| 128 | 29.44 µs | 68.60 µs |
+| 512 | 117.4 µs | 269.5 µs |
 
 At both panel sizes, the reference engine's per-profile loop has lower
 constant-factor overhead than the tensor engine's several whole-batch primitive
@@ -77,14 +80,14 @@ vs `tensor`, N=64):
 
 | T | refit | rolling | tensor |
 |---:|---:|---:|---:|
-| 12 | 28.56 µs | 27.01 µs | 31.03 µs |
-| 24 | 54.14 µs | 47.95 µs | 59.39 µs |
-| 48 | 118.9 µs | 85.34 µs | 119.9 µs |
-| 96 | 305.9 µs | 162.7 µs | 258.6 µs |
+| 12 | 30.28 µs | 29.63 µs | 34.20 µs |
+| 24 | 59.04 µs | 52.51 µs | 64.98 µs |
+| 48 | 125.9 µs | 92.66 µs | 128.6 µs |
+| 96 | 322.4 µs | 172.4 µs | 269.9 µs |
 
-`refit`'s T=12→96 growth (~10.7x over an 8x increase in T) trends toward the
-predicted `O(T^2)`; `rolling` and `tensor` both grow closer to linearly (~6.0x and
-~8.3x respectively) — the phase gate's "measured scaling distinguishes quadratic
+`refit`'s T=12→96 growth (~10.6x over an 8x increase in T) trends toward the
+predicted `O(T^2)`; `rolling` and `tensor` both grow closer to linearly (~5.8x and
+~7.9x respectively) — the phase gate's "measured scaling distinguishes quadratic
 naïve behavior from linear sufficient-statistic behavior" holds. `tensor` has a
 higher constant-factor overhead than `rolling` at every T in this range (more
 intermediate array allocations for the batch-wide candidate/diagnostic tensors) and
@@ -105,20 +108,52 @@ T=24):
 
 | K | reuse | naive | ratio |
 |---:|---:|---:|---:|
-| 1 | 10.07 µs | 10.17 µs | ~1.0x |
-| 4 | 12.44 µs | 41.37 µs | ~3.3x |
-| 16 | 21.43 µs | 170.3 µs | ~7.9x |
-| 64 | 58.19 µs | 673.6 µs | ~11.6x |
+| 1 | 12.08 µs | 12.77 µs | ~1.1x |
+| 4 | 14.68 µs | 49.47 µs | ~3.4x |
+| 16 | 23.30 µs | 195.6 µs | ~8.4x |
+| 64 | 59.40 µs | 794.0 µs | ~13.4x |
 
 Reuse and naive start tied at K=1 (no reuse opportunity yet) and diverge as K grows,
 matching the `O(NT)` vs `O(NKT)` analysis (spec §5.6) — the Phase 3 gate's
 "partial-interval reuse is measurable" evidence.
 
+**`missingness.rs`**, `missing_gap_exposure` group (N=128, T=48; `gap every` is the
+raw time-axis spacing between missing samples):
+
+| gap every | reference bridge | tensor bridge | reference no-bridge | tensor no-bridge |
+|---:|---:|---:|---:|---:|
+| 4 | 45.61 µs | 119.7 µs | 36.37 µs | 107.0 µs |
+| 8 | 54.23 µs | 132.1 µs | 49.76 µs | 172.7 µs |
+| 16 | 58.87 µs | 140.2 µs | 57.01 µs | 136.8 µs |
+
+Both policies retain the raw tensor axis. No-bridge rejects predecessor edges that
+cross a barrier; bridge skips ordinary missing cells but still rejects structural or
+explicit-exclusion barriers. The reference engine is faster in this fixed workload;
+the comparison demonstrates policy cost only, not a tensor speed advantage.
+
+**`missingness.rs`**, `deterministic_blq_policy` group (N=128, T=48; predose zero,
+postdose LLOQ/2, terminal excluded):
+
+| BLQ every | reference | tensor |
+|---:|---:|---:|
+| 4 | 29.78 µs | 32.64 µs |
+| 8 | 26.19 µs | 30.00 µs |
+| 16 | 24.70 µs | 28.48 µs |
+
+The tensor implementation is a batch reverse scan plus element transforms and
+reductions; the reference implementation is independently profile-wise. Their close
+constant factors here are not an algorithmic claim—both do linear work in `N*T`.
+
+This refresh followed Phase 7's new semantic-barrier argument to the fused exposure
+kernel. Simple/exposure/partial/terminal tensor timings now include barrier and
+no-valid-segment bookkeeping; reference exposure also gained structural/BLQ checks.
+The terminal and partial-interval scaling conclusions remain unchanged.
+
 `common.rs` (not a bench target itself, included via `#[path = "common.rs"]`) builds a
-deterministic synthetic batch shared by all three existing benches, so runs are
+deterministic synthetic batch shared by the existing benches, so runs are
 reproducible.
 
-Fairness invariants (spec §12.2): all three existing benches run under Criterion's
+Fairness invariants (spec §12.2): all four existing benches run under Criterion's
 default single-threaded harness, and neither engine spawns worker threads, so "the same
 thread count, primarily one" already holds without extra configuration — revisit this
 note if optional parallelism (spec §11.9) is ever added to either engine. Measurement
@@ -126,5 +161,5 @@ layer is numerical-kernel-only (spec §12.4 layer 1): the batch is prebuilt befo
 benchmark closure runs.
 
 Run with `cargo bench --bench auc` / `cargo bench --bench terminal` /
-`cargo bench --bench partial_interval` from the repo root, or
+`cargo bench --bench partial_interval` / `cargo bench --bench missingness` from the repo root, or
 `cargo bench --bench <name> -- --test` for a fast correctness-only smoke run.

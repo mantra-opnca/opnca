@@ -59,6 +59,7 @@ pub fn arbitrary_batch(n_profiles: usize, n_time: usize) -> impl Strategy<Value 
             concentration,
             actual_time,
             nominal_time: None,
+            structural: Array2::from_elem((n_profiles, n_time), false),
             observed: Array2::from_elem((n_profiles, n_time), true),
             blq: Array2::from_elem((n_profiles, n_time), false),
             missing,

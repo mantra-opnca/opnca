@@ -9,7 +9,9 @@ use std::path::Path;
 
 use ndarray::Array2;
 use opnca_backend_ndarray::NdarrayBackend;
-use opnca_policy::{RoutePolicy, TerminalSelectionPolicy};
+use opnca_policy::{
+    BlqPolicy, BlqSubstitution, MissingnessPolicy, RoutePolicy, TerminalSelectionPolicy,
+};
 use opnca_reference_engine::{ReferenceEngine, ReferenceTerminalMode};
 use opnca_tensor_engine::TensorEngine;
 use opnca_types::{
@@ -22,7 +24,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::IoError;
 use crate::gather::{gather_reference, gather_tensor};
-use crate::input::{IntegrationSection, RouteSection, TerminalSection};
+use crate::input::{
+    BlqSection, IntegrationSection, MissingnessSection, RouteSection, TerminalSection,
+};
 use crate::metric_id;
 
 /// Relative-or-absolute agreement (see `opnca-validation/tests/terminal_vs_reference.rs`'s
@@ -88,6 +92,14 @@ const ALL_SCALAR_METRICS: &[MetricId] = &[
     MetricId::AucLastDoseNormalized,
 ];
 
+fn conventional_blq_policy() -> BlqPolicy {
+    BlqPolicy {
+        predose: BlqSubstitution::Zero,
+        postdose: BlqSubstitution::Exclude,
+        terminal: BlqSubstitution::Exclude,
+    }
+}
+
 fn compare(
     profile: usize,
     tensor_row: &[opnca_types::MetricResult],
@@ -122,6 +134,7 @@ fn run_case(
 ) -> CaseReport {
     let tensor_engine = TensorEngine::new(NdarrayBackend);
     let reference_engine = ReferenceEngine::new(ReferenceTerminalMode::RollingSufficientStatistics);
+    let blq = conventional_blq_policy();
 
     let tensor_results = gather_tensor(
         &tensor_engine,
@@ -130,6 +143,8 @@ fn run_case(
         integration,
         terminal,
         route,
+        &blq,
+        MissingnessPolicy::ExcludeAndBridge,
     );
     let reference_results = gather_reference(
         &reference_engine,
@@ -138,6 +153,8 @@ fn run_case(
         integration,
         terminal,
         route,
+        &blq,
+        MissingnessPolicy::ExcludeAndBridge,
         "reference:rolling",
     );
 
@@ -230,6 +247,10 @@ pub struct Fixture {
     pub terminal: TerminalSection,
     #[serde(default)]
     pub route: Option<RouteSection>,
+    #[serde(default)]
+    pub blq: Option<BlqSection>,
+    #[serde(default)]
+    pub missingness: Option<MissingnessSection>,
     pub profiles: Vec<FixtureProfile>,
     #[serde(default = "default_tolerance")]
     pub tolerance: f64,
@@ -245,6 +266,14 @@ pub struct FixtureProfile {
     pub route: String,
     pub times: Vec<f64>,
     pub concentrations: Vec<f64>,
+    #[serde(default)]
+    pub blq: Vec<bool>,
+    #[serde(default)]
+    pub missing: Vec<bool>,
+    #[serde(default)]
+    pub excluded: Vec<bool>,
+    #[serde(default)]
+    pub lloq: Option<Vec<f64>>,
     pub expected: std::collections::BTreeMap<String, f64>,
 }
 
@@ -268,8 +297,13 @@ fn fixture_batch(fixture: &Fixture) -> BatchInput {
         .unwrap_or(0);
     let mut actual_time = Array2::<f64>::zeros((n_profiles, n_time));
     let mut concentration = Array2::<f64>::zeros((n_profiles, n_time));
+    let mut structural = Array2::<bool>::from_elem((n_profiles, n_time), true);
     let mut observed = Array2::<bool>::from_elem((n_profiles, n_time), false);
-    let mut missing = Array2::<bool>::from_elem((n_profiles, n_time), true);
+    let mut blq = Array2::<bool>::from_elem((n_profiles, n_time), false);
+    let mut missing = Array2::<bool>::from_elem((n_profiles, n_time), false);
+    let mut excluded = Array2::<bool>::from_elem((n_profiles, n_time), false);
+    let has_lloq = fixture.profiles.iter().any(|p| p.lloq.is_some());
+    let mut lloq = has_lloq.then(|| Array2::<f64>::zeros((n_profiles, n_time)));
     let mut dose = Array2::<f64>::zeros((n_profiles, 1));
     let mut route = Vec::with_capacity(n_profiles);
     let mut profile_ids = Vec::with_capacity(n_profiles);
@@ -281,8 +315,14 @@ fn fixture_batch(fixture: &Fixture) -> BatchInput {
         for (t, (&time, &conc)) in p.times.iter().zip(p.concentrations.iter()).enumerate() {
             actual_time[[i, t]] = time;
             concentration[[i, t]] = conc;
-            observed[[i, t]] = true;
-            missing[[i, t]] = false;
+            structural[[i, t]] = false;
+            blq[[i, t]] = p.blq.get(t).copied().unwrap_or(false);
+            missing[[i, t]] = p.missing.get(t).copied().unwrap_or(false);
+            excluded[[i, t]] = p.excluded.get(t).copied().unwrap_or(false);
+            observed[[i, t]] = !blq[[i, t]] && !missing[[i, t]];
+            if let (Some(values), Some(tensor)) = (&p.lloq, lloq.as_mut()) {
+                tensor[[i, t]] = values[t];
+            }
         }
     }
 
@@ -290,11 +330,12 @@ fn fixture_batch(fixture: &Fixture) -> BatchInput {
         concentration,
         actual_time,
         nominal_time: None,
+        structural,
         observed,
-        blq: Array2::from_elem((n_profiles, n_time), false),
+        blq,
         missing,
-        excluded: Array2::from_elem((n_profiles, n_time), false),
-        lloq: None,
+        excluded,
+        lloq,
         layout: AxisLayout::DenseRectangular,
         metadata: BatchMetadata {
             profile_ids,
@@ -340,6 +381,18 @@ pub fn run_fixture(fixture: &Fixture) -> Result<CaseReport, IoError> {
         .unwrap_or(RoutePolicy {
             require_identifiable_systemic_volume: true,
         });
+    let blq = fixture
+        .blq
+        .as_ref()
+        .map(BlqSection::to_policy)
+        .transpose()?
+        .unwrap_or_else(conventional_blq_policy);
+    let missingness = fixture
+        .missingness
+        .as_ref()
+        .map(MissingnessSection::to_policy)
+        .transpose()?
+        .unwrap_or(MissingnessPolicy::ExcludeAndBridge);
 
     let metrics: Vec<MetricId> = fixture.profiles[0]
         .expected
@@ -356,6 +409,8 @@ pub fn run_fixture(fixture: &Fixture) -> Result<CaseReport, IoError> {
         &integration,
         &terminal,
         &route,
+        &blq,
+        missingness,
     )
     .map_err(|e| IoError::InvalidValue {
         column: "fixture".into(),
@@ -370,6 +425,8 @@ pub fn run_fixture(fixture: &Fixture) -> Result<CaseReport, IoError> {
         &integration,
         &terminal,
         &route,
+        &blq,
+        missingness,
         "reference:rolling",
     )
     .map_err(|e| IoError::InvalidValue {
@@ -455,6 +512,15 @@ mod tests {
             .join("validation/analytical")
     }
 
+    fn pknca_fixtures_dir() -> std::path::PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .unwrap()
+            .parent()
+            .unwrap()
+            .join("validation/pknca-fixtures")
+    }
+
     #[test]
     fn analytical_fixtures_pass() {
         let report = run_fixture_dir(&fixtures_dir()).unwrap();
@@ -466,6 +532,22 @@ mod tests {
             );
         }
         assert!(report.cases.len() >= 3, "expected at least 3 fixtures");
+    }
+
+    #[test]
+    fn pknca_comparator_fixtures_pass() {
+        let report = run_fixture_dir(&pknca_fixtures_dir()).unwrap();
+        assert!(
+            !report.cases.is_empty(),
+            "expected a PKNCA comparator fixture"
+        );
+        for case in &report.cases {
+            assert!(
+                case.agree,
+                "PKNCA fixture {:?} disagreed: {:?}",
+                case.description, case.disagreements
+            );
+        }
     }
 
     #[test]

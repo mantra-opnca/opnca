@@ -7,8 +7,10 @@
 //! types in `opnca-types`/`opnca-policy` (CLAUDE.md's non-negotiable constraint: the
 //! two engines must not share algorithm code).
 
+pub mod conventional;
 pub mod dose;
 pub mod exposure;
+pub mod sparse;
 pub mod terminal;
 
 use opnca_policy::{IntegrationMethod, IntegrationPolicy, TerminalSelectionPolicy};
@@ -77,8 +79,8 @@ pub struct TerminalResult {
 impl ReferenceEngine {
     /// Compute Cmax, Tmax, and linear-trapezoidal AUC-last for every profile in the
     /// batch, one profile at a time. Concentrations are usable only where `observed`
-    /// is true and neither `missing` nor `excluded` is set (spec §3.3); BLQ handling
-    /// and non-linear integration are out of Phase 2 scope (Phase 7/3 respectively).
+    /// is true and no structural/BLQ/missing/excluded state is set (spec §3.3).
+    /// Phase 7's gather path applies conventional BLQ policy before this method.
     pub fn compute_simple_metrics(&self, batch: &BatchInput) -> Vec<SimpleMetrics> {
         let (n_profiles, n_time) = batch.concentration.dim();
         let mut results = Vec::with_capacity(n_profiles);
@@ -91,9 +93,15 @@ impl ReferenceEngine {
             let mut previous: Option<(f64, f64)> = None; // (time, concentration)
 
             for t in 0..n_time {
-                let usable =
-                    batch.observed[[i, t]] && !batch.missing[[i, t]] && !batch.excluded[[i, t]];
+                let usable = batch.observed[[i, t]]
+                    && !batch.structural[[i, t]]
+                    && !batch.blq[[i, t]]
+                    && !batch.missing[[i, t]]
+                    && !batch.excluded[[i, t]];
                 if !usable {
+                    if batch.structural[[i, t]] || batch.excluded[[i, t]] {
+                        previous = None;
+                    }
                     continue;
                 }
                 let time = batch.actual_time[[i, t]];
@@ -139,6 +147,8 @@ impl ReferenceEngine {
                 }
             }
             let usable = batch.observed[[profile, t]]
+                && !batch.structural[[profile, t]]
+                && !batch.blq[[profile, t]]
                 && !batch.missing[[profile, t]]
                 && !batch.excluded[[profile, t]];
             let conc = batch.concentration[[profile, t]];
@@ -196,7 +206,7 @@ impl ReferenceEngine {
         policy: &TerminalSelectionPolicy,
     ) -> Vec<Option<TerminalResult>> {
         let n_profiles = batch.concentration.dim().0;
-        let exposure = self.compute_exposure_metrics(batch);
+        let exposure = self.compute_exposure_metrics_with_policy(batch, integration);
         let mut results = Vec::with_capacity(n_profiles);
 
         for (i, e) in exposure.iter().enumerate() {
@@ -257,6 +267,8 @@ impl ReferenceEngine {
         let mut best: Option<(usize, f64)> = None;
         for t in 0..n_time {
             let usable = batch.observed[[profile, t]]
+                && !batch.structural[[profile, t]]
+                && !batch.blq[[profile, t]]
                 && !batch.missing[[profile, t]]
                 && !batch.excluded[[profile, t]];
             if !usable {

@@ -115,8 +115,8 @@ the code still "works":
 
 ## Current stage
 
-**Phase 6 closed 2026-08-24 — Phase 7 (conventional BLQ, missingness, and sparse
-designs) is next** (issue #8, spec §15).
+**Phase 7 closed 2026-08-24 — Phase 8 (censored terminal estimation and maximum
+likelihood) is next** (issue #9, spec §15).
 
 **Phase 0** (issue #1): independent-reviewer sign-off against the existing spec text
 (no spec edits needed) confirmed every performance/correctness claim is either a
@@ -435,12 +435,69 @@ are explicit") is met by all of the below.
   terminal window; that was never in this phase's scope decisions and remains open,
   now carried forward without a specific phase attached (see below).
 
+**Phase 7** (issue #8) added conventional BLQ, missingness barriers, observation
+provenance, and sparse-design estimators.
+
+- `BatchInput` now has an explicit `structural` mask. Dense padding is structural,
+  not mislabeled as a genuinely missing scheduled sample; CSV/R inputs can supply
+  independent BLQ, missing, and excluded columns plus optional LLOQ and nominal time.
+- `opnca-tensor-engine::conventional` applies predose/postdose/terminal deterministic
+  BLQ rules in one batch reverse scan plus element transforms/reductions;
+  `opnca-reference-engine::conventional` implements the same rules independently as
+  ordinary profile-wise reference code. Supported lifts are exclude, zero, LLOQ/2,
+  and LLOQ/sqrt(2). Missing and BLQ are rejected as simultaneous raw states.
+- `FusedNcaKernels::integrate_segments` now accepts a semantic barrier mask. Ordinary
+  missing cells are bridgeable only under `ExcludeAndBridge`; structural padding and
+  explicit exclusions always break an edge. No production path compacts a profile or
+  re-enters a per-profile algorithm. The reference exposure path independently resets
+  its predecessor at the same barriers.
+- `ObservationProvenance` records structural/missing/excluded/BLQ counts, substituted
+  and excluded BLQ counts, and bridged/unbridged gap counts per profile. Gathered
+  results add the existing `BlqSubstituted`/`MissingSegmentBridged`/
+  `MissingSegmentNotBridged` flags, JSON nests the counts, CSV and R flatten them, and
+  the result envelope advanced from `opnca-results/v1` to `/v2`.
+- Both engines gained independently implemented scheduled-occasion composite sparse
+  AUC plus the two explicitly supported variance designs from spec §9.1:
+  independent occasions (`sum w_t^2 s_t^2/n_t`) and repeated-subject complete cases
+  (`w' Sigma_mean w`, evaluated equivalently as the variance of complete subject AUCs
+  divided by subject count). Outputs include nominal occasion times and observed
+  actual-time mean/min/max so schedule-based and actual-time estimands stay distinct.
+- `validation/pknca-fixtures/conventional_blq_missing.json` is the first real Layer 3
+  comparator fixture, generated independently with PKNCA 0.12.1 and reproducible via
+  its adjacent R script (PKNCA remains a correctness comparator, never a speed
+  baseline). `conventional_and_sparse.rs` adds exact and cross-engine tests for all
+  new paths. 86 workspace tests pass; workspace and separate R crates are clippy- and
+  fmt-clean; the R package was installed and exercised end-to-end on the comparator
+  scenario.
+- Added `benches/missingness.rs` (bridged/no-bridge exposure and deterministic BLQ
+  transforms) and reran all four Criterion targets with `--quick`. The dated tables
+  and honest constant-factor results are in `benches/README.md`; the reference path
+  remains faster on the fixed missingness workload, and no tensor speed claim is made.
+
+Interpretive/scope decisions made during Phase 7:
+- A postdose BLQ is classified as terminal when it occurs after the last original
+  quantifiable observation; predose (`actual_time <= 0`) takes precedence. Terminal
+  zero values do not silently extend `Tlast` under the default policy because the
+  default terminal rule is exclusion, matching the pinned PKNCA comparator.
+- An explicit analytical exclusion takes precedence over a simultaneous BLQ state;
+  deterministic substitution never silently re-includes an explicitly excluded cell.
+- `MissingnessPolicy` is authoritative at gather time and sets the effective
+  `IntegrationPolicy.bridge_missing`; the duplicated integration field remains for
+  direct engine API compatibility.
+- The repeated-subject sparse variance estimator deliberately requires at least two
+  complete subjects. Pairwise-incomplete covariance estimators need additional design
+  assumptions and are not fabricated; variance is `None` when its stated design is
+  unsupported by the data.
+- Sparse results are engine APIs, not per-profile `MetricResult` variants: their
+  estimand is cohort-level and forcing them into the current per-profile gather schema
+  would be misleading. A future cohort-result presentation surface may expose them.
+
 Interpretive/scope decisions made during Phase 4, worth knowing before touching this
 code:
 - The eligibility mask `B` (spec §7.1) is `usable & concentration > 0`, optionally
   excluding `Tmax` and earlier via `TerminalSelectionPolicy.exclude_tmax`. Manual
-  override masks (spec §7.6), BLQ inclusion/exclusion, and a restricted manual
-  terminal window are not implemented — later-phase surface (Phase 6/7).
+  override masks (spec §7.6) and a restricted manual terminal window are not
+  implemented. Conventional BLQ inclusion/exclusion is now applied before this mask.
 - Time-origin centering (spec §7.3) is always applied, anchored at each profile's own
   last *eligible* time; `NumericalPolicy.time_origin_centering` is not wired up to
   disable it — same "documented, not wired" pattern as Phase 3's
@@ -464,7 +521,7 @@ code:
   post-Phase-5 (2026-08-24) by adding a second `exposure_metrics` bench group
   alongside the original `simple_metrics` one, see `benches/README.md`.
 
-Known gaps left open on purpose, carried into Phase 7/8/9:
+Known gaps left open on purpose, carried into Phase 8/9:
 - ~~`MetricResult`/`QualityFlag`/`ResultStatus` output records are still not
   assembled~~ — **closed by Phase 6**'s `opnca-io::gather` module.
 - Cross-analyte parent/metabolite ratios and period-to-period exposure ratios (spec
@@ -473,7 +530,8 @@ Known gaps left open on purpose, carried into Phase 7/8/9:
 - Multi-dose profile segmentation into per-interval steady-state occasions (Phase 5
   assumes one profile row is already one dosing interval) is not implemented — no
   phase currently scheduled.
-- BLQ handling is still absent from both engines — Phase 7.
+- Censored/model-assisted BLQ handling is intentionally absent; Phase 7 implements
+  only conventional deterministic policies. Censored likelihood is Phase 8.
 - Censored terminal regression (spec §7.7) is not implemented — Phase 8.
 - Manual/hybrid terminal override masks and a restricted manual terminal window
   (spec §7.6) are **still not implemented** — Phase 6 did not add this (a prior-phase
@@ -484,9 +542,9 @@ Known gaps left open on purpose, carried into Phase 7/8/9:
   across shared bases when only some metrics are requested) does not exist —
   Phase 6's gather step calls every applicable engine method unconditionally instead;
   a documented efficiency gap, not currently scheduled.
-- `validation/pknca-fixtures/` (Layer 3 — PKNCA-generated comparison fixtures) is
-  still empty; generating it needs R + PKNCA installed and a generation script — not
-  currently scheduled.
+- The PKNCA Layer 3 matrix has one pinned conventional BLQ/missingness comparator;
+  the remaining complete-dose, partial-interval, steady-state, and sparse scenarios
+  are not yet populated.
 - `bindings/r/` only installs in place from the monorepo checkout (path dependencies
   don't resolve from a portable `R CMD build` tarball) — vendoring `src/rust`'s
   dependencies would fix this for real distribution; not currently scheduled.
@@ -525,12 +583,12 @@ opnca/
   AGENTS.md          # mirror of CLAUDE.md for non-Claude agent tooling; keep in sync
   README.md
   docs/opnca_tensor_native_specification.md   # authoritative spec
-  crates/            # 9 of 11 planned crates exist (Phase 1-6); see crates/README.md
-  bindings/r/        # extendr R package (Phase 6); see bindings/r/README.md
-  benches/           # Criterion harness, 3 targets (Phase 2+); see benches/README.md
+  crates/            # 9 of 11 planned crates exist (Phase 1-7); see crates/README.md
+  bindings/r/        # extendr R package (Phase 6-7); see bindings/r/README.md
+  benches/           # Criterion harness, 4 targets (Phase 2+); see benches/README.md
   validation/
     analytical/      # Layer 1 — exact closed-form fixtures (Phase 6 added 3 real ones)
-    pknca-fixtures/  # Layer 3 — PKNCA comparison fixtures (AGPL-3, not vendored) — empty
+    pknca-fixtures/  # Layer 3 — generated PKNCA comparison data; source not vendored
     randomized/      # Layer 2 — tensor-vs-reference differential testing
     reports/         # generated output only, nothing hand-written
 ```

@@ -47,6 +47,7 @@ fn single_profile_batch(times: &[f64], concentrations: &[f64]) -> BatchInput {
         concentration,
         actual_time,
         nominal_time: None,
+        structural: Array2::from_elem((1, n), false),
         observed: Array2::from_elem((1, n), true),
         blq: Array2::from_elem((1, n), false),
         missing: Array2::from_elem((1, n), false),

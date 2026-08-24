@@ -197,8 +197,11 @@ impl ReferenceEngine {
             let mut cmax_ss: Option<f64> = None;
             let mut cmin_ss: Option<f64> = None;
             for t in 0..n_time {
-                let usable =
-                    batch.observed[[i, t]] && !batch.missing[[i, t]] && !batch.excluded[[i, t]];
+                let usable = batch.observed[[i, t]]
+                    && !batch.structural[[i, t]]
+                    && !batch.blq[[i, t]]
+                    && !batch.missing[[i, t]]
+                    && !batch.excluded[[i, t]];
                 if !usable || batch.actual_time[[i, t]] > tau {
                     continue;
                 }
@@ -261,7 +264,7 @@ impl ReferenceEngine {
             return out;
         };
         let n_intervals = urine.concentration.dim().1;
-        let exposure = self.compute_exposure_metrics(batch);
+        let exposure = self.compute_exposure_metrics_with_policy(batch, integration);
 
         for i in 0..n_profiles {
             let mut complete = true;
@@ -302,7 +305,7 @@ impl ReferenceEngine {
         batch: &BatchInput,
         integration: &IntegrationPolicy,
     ) -> Vec<DoseNormalizedResult> {
-        let exposure = self.compute_exposure_metrics(batch);
+        let exposure = self.compute_exposure_metrics_with_policy(batch, integration);
         let n_profiles = batch.concentration.dim().0;
         let mut out = Vec::with_capacity(n_profiles);
 
@@ -345,6 +348,7 @@ mod tests {
             concentration,
             actual_time,
             nominal_time: None,
+            structural: Array2::from_elem((1, n), false),
             observed: Array2::from_elem((1, n), true),
             blq: Array2::from_elem((1, n), false),
             missing: Array2::from_elem((1, n), false),

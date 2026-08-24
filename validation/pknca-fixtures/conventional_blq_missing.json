@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "description": "PKNCA 0.12.1 comparator: predose BLQ zero, terminal BLQ excluded, one internal missing sample bridged, linear-up/log-down AUC.",
+  "comparator": {
+    "package": "PKNCA",
+    "version": "0.12.1",
+    "generated_by": "generate_conventional_blq_missing.R",
+    "role": "scientific correctness comparator, never a speed baseline"
+  },
+  "integration": {
+    "method": "linear-up-log-down",
+    "bridge_missing": true,
+    "actual_time_required": true
+  },
+  "terminal": {
+    "min_points": 3,
+    "adjusted_r2_tolerance": 0.0001,
+    "exclude_tmax": true,
+    "require_positive_lambda": true,
+    "min_adjusted_r2": null,
+    "min_half_life_span": null,
+    "max_auc_extrapolated_pct": null,
+    "estimator": "ols",
+    "compatibility": "pknca"
+  },
+  "blq": {
+    "predose": "zero",
+    "postdose": "exclude",
+    "terminal": "exclude"
+  },
+  "missingness": {
+    "policy": "exclude-and-bridge"
+  },
+  "tolerance": 1e-10,
+  "profiles": [
+    {
+      "id": "S1",
+      "dose": 100,
+      "route": "extravascular",
+      "times": [0, 1, 2, 4, 6],
+      "concentrations": [0, 10, 0, 5, 0],
+      "blq": [true, false, false, false, true],
+      "missing": [false, false, true, false, false],
+      "excluded": [false, false, false, false, false],
+      "lloq": [1, 1, 1, 1, 1],
+      "expected": {
+        "auclast": 26.64042561333445,
+        "cmax": 10,
+        "tmax": 1,
+        "clast": 5,
+        "tlast": 4
+      }
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 //! Argument definitions (spec §13.2-13.4). Flag names match the spec's own CLI
-//! examples where the underlying policy is actually wired to an engine this phase —
-//! see the Phase 6 plan's scope decision #2 for what's deliberately excluded
-//! (BLQ/imputation flags: no engine consumes that policy yet).
+//! examples where the underlying policy is wired to an engine. Phase 7 adds
+//! conventional deterministic BLQ and bridge/no-bridge controls; censored likelihood
+//! and imputation controls remain absent until their estimators exist.
 
 use std::path::PathBuf;
 
@@ -15,6 +15,7 @@ pub struct Cli {
 }
 
 #[derive(Subcommand)]
+#[allow(clippy::large_enum_variant)]
 pub enum Command {
     Calculate(CalculateArgs),
     Validate(ValidateArgs),
@@ -44,6 +45,8 @@ pub struct CalculateArgs {
     pub id_col: String,
     #[arg(long, default_value = "ACTUAL_TIME")]
     pub time_col: String,
+    #[arg(long)]
+    pub nominal_time_col: Option<String>,
     #[arg(long, default_value = "CONC")]
     pub conc_col: String,
     #[arg(long, default_value = "DOSE")]
@@ -52,6 +55,21 @@ pub struct CalculateArgs {
     pub route_col: String,
     #[arg(long)]
     pub lloq_col: Option<String>,
+    #[arg(long)]
+    pub blq_col: Option<String>,
+    #[arg(long)]
+    pub missing_col: Option<String>,
+    #[arg(long)]
+    pub excluded_col: Option<String>,
+
+    #[arg(long, value_enum, default_value = "zero")]
+    pub blq_predose: BlqChoice,
+    #[arg(long, value_enum, default_value = "exclude")]
+    pub blq_postdose: BlqChoice,
+    #[arg(long, value_enum, default_value = "exclude")]
+    pub blq_terminal: BlqChoice,
+    #[arg(long, value_enum, default_value = "exclude-and-bridge")]
+    pub missingness: MissingnessChoice,
 
     #[arg(long, value_enum, default_value = "tensor")]
     pub engine: EngineChoice,
@@ -108,6 +126,22 @@ pub enum IntegrationChoice {
 pub enum CompatibilityChoice {
     Pknca,
     SignFirst,
+}
+
+#[derive(Clone, Copy, ValueEnum, Debug)]
+#[value(rename_all = "kebab-case")]
+pub enum BlqChoice {
+    Exclude,
+    Zero,
+    HalfLloq,
+    LloqOverSqrt2,
+}
+
+#[derive(Clone, Copy, ValueEnum, Debug)]
+#[value(rename_all = "kebab-case")]
+pub enum MissingnessChoice {
+    ExcludeAndBridge,
+    ExcludeNoBridge,
 }
 
 #[derive(Parser)]

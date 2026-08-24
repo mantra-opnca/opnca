@@ -10,11 +10,15 @@
 
 use ndarray::Array2;
 use opnca_backend_api::FusedNcaKernels;
-use opnca_policy::{IntegrationMethod, IntegrationPolicy, RoutePolicy, TerminalSelectionPolicy};
+use opnca_policy::{
+    BlqPolicy, IntegrationMethod, IntegrationPolicy, MissingnessPolicy, RoutePolicy,
+    TerminalSelectionPolicy,
+};
 use opnca_reference_engine::ReferenceEngine;
 use opnca_tensor_engine::TensorEngine;
 use opnca_types::{
-    BatchInput, MetricId, MetricProvenance, MetricResult, QualityFlag, ResultStatus,
+    BatchInput, MetricId, MetricProvenance, MetricResult, ObservationProvenance, QualityFlag,
+    ResultStatus,
 };
 
 use crate::error::GatherError;
@@ -73,17 +77,23 @@ fn unavailable() -> (Option<f64>, ResultStatus, Vec<QualityFlag>) {
     (None, ResultStatus::InsufficientData, Vec::new())
 }
 
-fn provenance(engine: &str, backend: &str) -> MetricProvenance {
+fn provenance(
+    engine: &str,
+    backend: &str,
+    observations: Option<ObservationProvenance>,
+) -> MetricProvenance {
     MetricProvenance {
         engine: engine.to_string(),
         backend: backend.to_string(),
         // Plan hashing is an `opnca-metric-graph`-era concept (spec §11.6) that
         // doesn't exist yet — left `None` rather than fabricated.
         plan_hash: None,
+        observations,
     }
 }
 
 /// Compute [`MetricResult`]s for every profile in `batch` using the tensor engine.
+#[allow(clippy::too_many_arguments)]
 pub fn gather_tensor<B>(
     engine: &TensorEngine<B>,
     batch: &BatchInput,
@@ -91,6 +101,8 @@ pub fn gather_tensor<B>(
     integration: &IntegrationPolicy,
     terminal: &TerminalSelectionPolicy,
     route: &RoutePolicy,
+    blq: &BlqPolicy,
+    missingness: MissingnessPolicy,
 ) -> Result<Vec<Vec<MetricResult>>, GatherError>
 where
     B: FusedNcaKernels<
@@ -101,6 +113,13 @@ where
     B::Error: std::fmt::Display,
 {
     check_supported(metrics)?;
+    let prepared = engine
+        .apply_conventional_policies(batch, blq, missingness)
+        .map_err(GatherError::Backend)?;
+    let batch = &prepared.batch;
+    let mut effective_integration = *integration;
+    effective_integration.bridge_missing = missingness == MissingnessPolicy::ExcludeAndBridge;
+    let integration = &effective_integration;
     let n_profiles = batch.concentration.dim().0;
     let backend_name = "ndarray-cpu";
 
@@ -148,7 +167,7 @@ where
         let mut row = Vec::with_capacity(metrics.len());
         for &metric in metrics {
             let selected = term.selected[[i, 0]];
-            let (value, status, flags) = match metric {
+            let (value, status, mut flags) = match metric {
                 MetricId::Cmax => ok_or_insufficient(simple.cmax[[i, 0]]),
                 MetricId::Tmax => ok_or_insufficient(simple.tmax[[i, 0]]),
                 MetricId::Cmin => ok_or_insufficient(exposure.cmin[[i, 0]]),
@@ -263,13 +282,26 @@ where
                     return Err(GatherError::UnsupportedMetric(metric))
                 }
             };
+            if prepared.provenance[i].blq_substituted_cells > 0 {
+                flags.push(QualityFlag::BlqSubstituted);
+            }
+            if prepared.provenance[i].bridged_gaps > 0 {
+                flags.push(QualityFlag::MissingSegmentBridged);
+            }
+            if prepared.provenance[i].unbridged_gaps > 0 {
+                flags.push(QualityFlag::MissingSegmentNotBridged);
+            }
             row.push(MetricResult {
                 metric,
                 value,
                 unit: unit_for(metric, batch),
                 status,
                 flags,
-                provenance: provenance("tensor", backend_name),
+                provenance: provenance(
+                    "tensor",
+                    backend_name,
+                    Some(prepared.provenance[i].clone()),
+                ),
             });
         }
         let _ = URINE_GATED; // referenced for documentation purposes above
@@ -284,6 +316,7 @@ where
 /// (see [`URINE_GATED`] and the `Cl`/`Vz`/... list below) map a `None` to
 /// `NotIdentifiable` with the matching flag; every other metric maps `None` to plain
 /// `InsufficientData`.
+#[allow(clippy::too_many_arguments)]
 pub fn gather_reference(
     engine: &ReferenceEngine,
     batch: &BatchInput,
@@ -291,13 +324,22 @@ pub fn gather_reference(
     integration: &IntegrationPolicy,
     terminal: &TerminalSelectionPolicy,
     route: &RoutePolicy,
+    blq: &BlqPolicy,
+    missingness: MissingnessPolicy,
     engine_label: &str,
 ) -> Result<Vec<Vec<MetricResult>>, GatherError> {
     check_supported(metrics)?;
+    let prepared = engine
+        .apply_conventional_policies(batch, blq, missingness)
+        .map_err(GatherError::Backend)?;
+    let batch = &prepared.batch;
+    let mut effective_integration = *integration;
+    effective_integration.bridge_missing = missingness == MissingnessPolicy::ExcludeAndBridge;
+    let integration = &effective_integration;
     let n_profiles = batch.concentration.dim().0;
 
     let simple = engine.compute_simple_metrics(batch);
-    let exposure = engine.compute_exposure_metrics(batch);
+    let exposure = engine.compute_exposure_metrics_with_policy(batch, integration);
     let term = engine.compute_terminal(batch, integration, terminal);
     let dose = engine.compute_dose_metrics(batch, integration, terminal, route);
     let steady = if batch.metadata.interval_bounds.is_some() {
@@ -344,7 +386,7 @@ pub fn gather_reference(
 
         let mut row = Vec::with_capacity(metrics.len());
         for &metric in metrics {
-            let (value, status, flags) = match metric {
+            let (value, status, mut flags) = match metric {
                 MetricId::Cmax => plain(simple[i].cmax),
                 MetricId::Tmax => plain(simple[i].tmax),
                 MetricId::Cmin => plain(e.cmin),
@@ -411,13 +453,26 @@ pub fn gather_reference(
                     return Err(GatherError::UnsupportedMetric(metric))
                 }
             };
+            if prepared.provenance[i].blq_substituted_cells > 0 {
+                flags.push(QualityFlag::BlqSubstituted);
+            }
+            if prepared.provenance[i].bridged_gaps > 0 {
+                flags.push(QualityFlag::MissingSegmentBridged);
+            }
+            if prepared.provenance[i].unbridged_gaps > 0 {
+                flags.push(QualityFlag::MissingSegmentNotBridged);
+            }
             row.push(MetricResult {
                 metric,
                 value,
                 unit: unit_for(metric, batch),
                 status,
                 flags,
-                provenance: provenance(engine_label, "reference"),
+                provenance: provenance(
+                    engine_label,
+                    "reference",
+                    Some(prepared.provenance[i].clone()),
+                ),
             });
         }
         out.push(row);
@@ -471,7 +526,9 @@ fn unit_for(metric: MetricId, batch: &BatchInput) -> String {
 mod tests {
     use super::*;
     use opnca_backend_ndarray::NdarrayBackend;
-    use opnca_policy::{CompatibilityMode, IntegrationMethod as IM, TerminalEstimator};
+    use opnca_policy::{
+        BlqSubstitution, CompatibilityMode, IntegrationMethod as IM, TerminalEstimator,
+    };
     use opnca_reference_engine::ReferenceTerminalMode;
 
     fn integration() -> IntegrationPolicy {
@@ -502,14 +559,26 @@ mod tests {
         }
     }
 
+    fn blq() -> BlqPolicy {
+        BlqPolicy {
+            predose: BlqSubstitution::Zero,
+            postdose: BlqSubstitution::Exclude,
+            terminal: BlqSubstitution::Exclude,
+        }
+    }
+
     fn monoexponential_batch() -> BatchInput {
         crate::input::batch_from_columns(&crate::input::RawColumns {
             ids: vec!["S1".into(); 6],
             actual_time: (0..6).map(|i| i as f64).collect(),
+            nominal_time: None,
             concentration: (0..6).map(|i| 80.0 * (-0.2 * i as f64).exp()).collect(),
             dose: vec![500.0; 6],
             route: vec!["iv-bolus".into(); 6],
             lloq: None,
+            blq: None,
+            missing: None,
+            excluded: None,
         })
         .unwrap()
     }
@@ -532,6 +601,8 @@ mod tests {
             &integration(),
             &terminal(),
             &route(),
+            &blq(),
+            MissingnessPolicy::ExcludeAndBridge,
         )
         .unwrap();
 
@@ -544,6 +615,8 @@ mod tests {
             &integration(),
             &terminal(),
             &route(),
+            &blq(),
+            MissingnessPolicy::ExcludeAndBridge,
             "reference:rolling",
         )
         .unwrap();
@@ -580,6 +653,8 @@ mod tests {
             &integration(),
             &terminal(),
             &route(),
+            &blq(),
+            MissingnessPolicy::ExcludeAndBridge,
         )
         .unwrap_err();
         assert!(matches!(err, GatherError::UnsupportedMetric(MetricId::C0)));

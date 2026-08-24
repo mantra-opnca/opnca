@@ -6,7 +6,8 @@
 //! Only the policy *shapes* and the option values the spec text actually names (the
 //! `[integration]`/`[terminal]`/`[blq]`/`[missingness]` TOML example in spec §13.5, the
 //! BLQ policy list in spec §8.2, and the compatibility-mode note in spec §7.4) are
-//! implemented here. Applying these policies is later-phase work.
+//! implemented here. Phase 7 applies conventional deterministic BLQ and missingness
+//! policies; censored likelihood and multiple imputation remain Phase 8/9 work.
 
 use opnca_types::MetricId;
 use serde::{Deserialize, Serialize};

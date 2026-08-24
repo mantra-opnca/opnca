@@ -213,21 +213,44 @@ impl FusedNcaKernels for NdarrayBackend {
         time: &Self::FloatTensor,
         conc: &Self::FloatTensor,
         usable: &Self::BoolTensor,
+        barrier: &Self::BoolTensor,
         policy: &IntegrationPolicy,
         requested: ExposureOutputs,
     ) -> Result<ExposureTensorSet<Self>, Self::Error> {
         check_same_shape(time, usable)?;
         check_same_shape(conc, usable)?;
+        if barrier.dim() != usable.dim() {
+            return Err(NdarrayBackendError::ShapeMismatch {
+                expected: usable.dim(),
+                got: barrier.dim(),
+            });
+        }
 
         let previous_valid = self.previous_valid_index(usable)?;
         let prev_time = self.gather_time(time, &previous_valid)?;
         let prev_conc = self.gather_time(conc, &previous_valid)?;
         let has_predecessor = previous_valid.map(|&i| i >= 0);
-        let segment_valid = Zip::from(usable)
+        let mut segment_valid = Zip::from(usable)
             .and(&has_predecessor)
             .map_collect(|&u, &p| u && p);
 
+        // A predecessor scan deliberately compacts only the *edge relation*, not the
+        // profile. Reject an edge if any intervening cell is a semantic barrier.
+        // The kernel remains one whole-batch call; this bounded element traversal is
+        // the backend execution unit permitted by spec §10.1.
         let (n, t) = conc.dim();
+        for i in 0..n {
+            for j in 0..t {
+                if !segment_valid[[i, j]] {
+                    continue;
+                }
+                let previous = previous_valid[[i, j]] as usize;
+                if ((previous + 1)..j).any(|k| barrier[[i, k]]) {
+                    segment_valid[[i, j]] = false;
+                }
+            }
+        }
+
         let mut segment_exposure = Array2::<f64>::zeros((n, t));
         let mut segment_moment = Array2::<f64>::zeros((n, t));
         // Direct double-indexed loop rather than a single `Zip` chain: this kernel
@@ -280,13 +303,28 @@ impl FusedNcaKernels for NdarrayBackend {
             }
         }
 
+        let has_segment: Vec<bool> = (0..n)
+            .map(|i| segment_valid.row(i).iter().any(|&valid| valid))
+            .collect();
         let auc_last = if requested.auc {
-            Some(self.masked_sum_time(&segment_exposure, &segment_valid)?)
+            let mut reduced = self.masked_sum_time(&segment_exposure, &segment_valid)?;
+            for i in 0..n {
+                if !has_segment[i] {
+                    reduced[[i, 0]] = f64::NAN;
+                }
+            }
+            Some(reduced)
         } else {
             None
         };
         let aumc_last = if requested.aumc {
-            Some(self.masked_sum_time(&segment_moment, &segment_valid)?)
+            let mut reduced = self.masked_sum_time(&segment_moment, &segment_valid)?;
+            for i in 0..n {
+                if !has_segment[i] {
+                    reduced[[i, 0]] = f64::NAN;
+                }
+            }
+            Some(reduced)
         } else {
             None
         };
@@ -520,6 +558,7 @@ mod tests {
         let time = array![[0.0, 1.0, 2.0, 3.0]];
         let conc = array![[5.0, 5.0, 5.0, 5.0]];
         let usable = array![[true, true, true, true]];
+        let barrier = array![[false, false, false, false]];
         let policy = IntegrationPolicy {
             method: IntegrationMethod::Linear,
             bridge_missing: true,
@@ -530,6 +569,7 @@ mod tests {
                 &time,
                 &conc,
                 &usable,
+                &barrier,
                 &policy,
                 ExposureOutputs {
                     auc: true,
@@ -554,6 +594,7 @@ mod tests {
         let time = array![[0.0, 1.0, 2.0, 3.0]];
         let conc = time.mapv(|t| c0 * (-lambda * t).exp());
         let usable = array![[true, true, true, true]];
+        let barrier = array![[false, false, false, false]];
         let policy = IntegrationPolicy {
             method: IntegrationMethod::LogDown,
             bridge_missing: true,
@@ -564,6 +605,7 @@ mod tests {
                 &time,
                 &conc,
                 &usable,
+                &barrier,
                 &policy,
                 ExposureOutputs {
                     auc: true,

@@ -10,7 +10,7 @@ use serde::Serialize;
 use crate::error::IoError;
 use crate::metric_id;
 
-pub const RESULTS_SCHEMA_VERSION: &str = "opnca-results/v1";
+pub const RESULTS_SCHEMA_VERSION: &str = "opnca-results/v2";
 
 #[derive(Debug, Serialize)]
 pub struct ResultsEnvelope<'a> {
@@ -98,6 +98,14 @@ pub fn write_csv(path: &Path, envelope: &ResultsEnvelope) -> Result<(), IoError>
             "flags",
             "engine",
             "backend",
+            "structural_cells",
+            "missing_cells",
+            "excluded_cells",
+            "blq_cells",
+            "blq_substituted_cells",
+            "blq_excluded_cells",
+            "bridged_gaps",
+            "unbridged_gaps",
         ])
         .map_err(|source| IoError::Csv {
             path: path.display().to_string(),
@@ -112,6 +120,16 @@ pub fn write_csv(path: &Path, envelope: &ResultsEnvelope) -> Result<(), IoError>
                 .map(|f| flag_str(*f))
                 .collect::<Vec<_>>()
                 .join(";");
+            let observations = r.provenance.observations.as_ref();
+            let count = |value: Option<usize>| value.map(|x| x.to_string()).unwrap_or_default();
+            let structural_cells = count(observations.map(|x| x.structural_cells));
+            let missing_cells = count(observations.map(|x| x.missing_cells));
+            let excluded_cells = count(observations.map(|x| x.excluded_cells));
+            let blq_cells = count(observations.map(|x| x.blq_cells));
+            let blq_substituted_cells = count(observations.map(|x| x.blq_substituted_cells));
+            let blq_excluded_cells = count(observations.map(|x| x.blq_excluded_cells));
+            let bridged_gaps = count(observations.map(|x| x.bridged_gaps));
+            let unbridged_gaps = count(observations.map(|x| x.unbridged_gaps));
             writer
                 .write_record([
                     profile.profile_id.as_str(),
@@ -122,6 +140,14 @@ pub fn write_csv(path: &Path, envelope: &ResultsEnvelope) -> Result<(), IoError>
                     flags.as_str(),
                     r.provenance.engine.as_str(),
                     r.provenance.backend.as_str(),
+                    structural_cells.as_str(),
+                    missing_cells.as_str(),
+                    excluded_cells.as_str(),
+                    blq_cells.as_str(),
+                    blq_substituted_cells.as_str(),
+                    blq_excluded_cells.as_str(),
+                    bridged_gaps.as_str(),
+                    unbridged_gaps.as_str(),
                 ])
                 .map_err(|source| IoError::Csv {
                     path: path.display().to_string(),
@@ -163,6 +189,7 @@ mod tests {
                 engine: "tensor".into(),
                 backend: "ndarray-cpu".into(),
                 plan_hash: None,
+                observations: None,
             },
         }]]
     }
@@ -182,7 +209,7 @@ mod tests {
         let json_path = dir.join(format!("opnca-io-out-{}.json", std::process::id()));
         write_json(&json_path, &envelope).unwrap();
         let content = std::fs::read_to_string(&json_path).unwrap();
-        assert!(content.contains("opnca-results/v1"));
+        assert!(content.contains("opnca-results/v2"));
         std::fs::remove_file(&json_path).ok();
     }
 }

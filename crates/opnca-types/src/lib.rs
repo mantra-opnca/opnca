@@ -103,6 +103,9 @@ pub struct BatchInput {
     pub concentration: TensorF64,
     pub actual_time: TensorF64,
     pub nominal_time: Option<TensorF64>,
+    /// Dense-layout padding, distinct from a scheduled sample that is genuinely
+    /// missing (spec §3.3). Structural cells never enter any scientific reduction.
+    pub structural: TensorBool,
     pub observed: TensorBool,
     pub blq: TensorBool,
     pub missing: TensorBool,
@@ -191,12 +194,40 @@ pub enum QualityFlag {
     UrineCollectionIncomplete,
 }
 
+/// Conventional missingness/BLQ transformations applied before metric evaluation.
+/// Counts are per profile and are repeated on each metric result so a row remains
+/// self-describing after filtering or serialization (spec §8.3, §11.11).
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct ObservationProvenance {
+    pub structural_cells: usize,
+    pub missing_cells: usize,
+    pub excluded_cells: usize,
+    pub blq_cells: usize,
+    pub blq_substituted_cells: usize,
+    pub blq_excluded_cells: usize,
+    pub bridged_gaps: usize,
+    pub unbridged_gaps: usize,
+}
+
 /// Where a metric value came from, for provenance/diagnostics (spec §11.11, §13.7).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MetricProvenance {
     pub engine: String,
     pub backend: String,
     pub plan_hash: Option<String>,
+    /// Present when conventional observation-state policies were applied.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub observations: Option<ObservationProvenance>,
+}
+
+/// Variance design for a scheduled-occasion composite sparse AUC (spec §9.1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SparseVarianceDesign {
+    /// Different, independent subjects may contribute at each occasion; uses
+    /// `sum(w_t^2 s_t^2 / n_t)`.
+    IndependentOccasions,
+    /// The same subjects contribute complete curves; uses `w' Sigma_mean w`.
+    RepeatedSubjectsCompleteCase,
 }
 
 /// One metric result for one profile.
@@ -221,6 +252,7 @@ mod tests {
             concentration: array![[1.0, 2.0], [3.0, 4.0]],
             actual_time: array![[0.0, 1.0], [0.0, 1.0]],
             nominal_time: None,
+            structural: array![[false, false], [false, true]],
             observed: array![[true, true], [true, false]],
             blq: array![[false, false], [false, false]],
             missing: array![[false, false], [false, true]],

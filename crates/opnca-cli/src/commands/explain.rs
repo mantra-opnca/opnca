@@ -26,10 +26,14 @@ pub fn run(args: ExplainArgs) -> Result<(), String> {
     let columns = CsvColumns {
         id: args.id_col.clone(),
         actual_time: args.time_col.clone(),
+        nominal_time: None,
         concentration: args.conc_col.clone(),
         dose: args.dose_col.clone(),
         route: args.route_col.clone(),
         lloq: None,
+        blq: None,
+        missing: None,
+        excluded: None,
     };
     let raw = input::read_csv(&args.input, &columns).map_err(|e| e.to_string())?;
     let batch = input::batch_from_columns(&raw).map_err(|e| e.to_string())?;

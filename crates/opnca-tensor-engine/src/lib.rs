@@ -14,8 +14,10 @@
 //! sufficient to give Phase 2 a real (not toy) tensor-side computation to check the
 //! reference engine against.
 
+pub mod conventional;
 pub mod dose;
 pub mod exposure;
+pub mod sparse;
 pub mod terminal;
 
 use ndarray::{Array2, Zip};
@@ -26,6 +28,7 @@ pub use dose::{
     DoseMetricsBatch, DoseNormalizedMetricsBatch, SteadyStateMetricsBatch, UrineMetricsBatch,
 };
 pub use exposure::ExposureMetricsBatch;
+pub use sparse::SparseAucBatch;
 pub use terminal::TerminalMetricsBatch;
 
 pub struct TensorEngine<B> {
@@ -55,8 +58,8 @@ where
 
     /// Compute Cmax, Tmax, and linear AUC-last for the whole batch at once (spec
     /// §5.1-§5.2, §6.2). Usability follows spec §3.3's orthogonal masks: observed,
-    /// not missing, not excluded. BLQ substitution and non-linear integration are out
-    /// of scope here (Phase 7 and Phase 3 respectively).
+    /// not structural/BLQ/missing/excluded. Phase 7's gather path first applies the
+    /// selected conventional BLQ policy to a retained-axis batch.
     pub fn compute_simple_metrics(
         &self,
         batch: &BatchInput,
@@ -83,7 +86,20 @@ where
         // A segment ending at t is valid only if t itself is usable AND it has a
         // valid predecessor (spec §5.1's V_it = M_usable_it AND [J^-_it exists]).
         let has_predecessor = index_is_valid(&previous_valid);
-        let segment_valid = elementwise_and(&usable, &has_predecessor);
+        let mut segment_valid = elementwise_and(&usable, &has_predecessor);
+        let barrier = barrier_mask(batch, true);
+        let (n_profiles, n_time) = segment_valid.dim();
+        for p in 0..n_profiles {
+            for t in 0..n_time {
+                if !segment_valid[[p, t]] {
+                    continue;
+                }
+                let previous = previous_valid[[p, t]] as usize;
+                if ((previous + 1)..t).any(|k| barrier[[p, k]]) {
+                    segment_valid[[p, t]] = false;
+                }
+            }
+        }
 
         let widths = elementwise_sub(&batch.actual_time, &prev_time);
         let midpoints = elementwise_mean(&batch.concentration, &prev_conc);
@@ -92,7 +108,12 @@ where
         let segment_auc = self
             .backend
             .select(&segment_valid, &raw_segment_auc, &zeros)?;
-        let auc_last_linear = self.backend.masked_sum_time(&segment_auc, &segment_valid)?;
+        let mut auc_last_linear = self.backend.masked_sum_time(&segment_auc, &segment_valid)?;
+        for p in 0..n_profiles {
+            if !segment_valid.row(p).iter().any(|&valid| valid) {
+                auc_last_linear[[p, 0]] = f64::NAN;
+            }
+        }
 
         Ok(SimpleMetricsBatch {
             cmax,
@@ -108,9 +129,21 @@ where
 /// contract abstracts over).
 fn usable_mask(batch: &BatchInput) -> Array2<bool> {
     Zip::from(&batch.observed)
+        .and(&batch.structural)
+        .and(&batch.blq)
         .and(&batch.missing)
         .and(&batch.excluded)
-        .map_collect(|&o, &m, &e| o && !m && !e)
+        .map_collect(|&o, &s, &b, &m, &e| o && !s && !b && !m && !e)
+}
+
+/// Semantic segment barriers (spec §5.1, §8.2): structural padding and explicit
+/// exclusions are never bridgeable; ordinary missing cells are barriers only under
+/// the no-bridge policy.
+fn barrier_mask(batch: &BatchInput, bridge_missing: bool) -> Array2<bool> {
+    Zip::from(&batch.structural)
+        .and(&batch.excluded)
+        .and(&batch.missing)
+        .map_collect(|&s, &e, &m| s || e || (!bridge_missing && m))
 }
 
 fn index_is_valid(index: &Array2<i64>) -> Array2<bool> {
