@@ -109,19 +109,28 @@ the code still "works":
 
 ## Current stage
 
-**Phase 0 — scientific contract and benchmark protocol** (spec §15). As of 2026-08-24,
-only this directory scaffold exists: the spec doc, this file, placeholder READMEs under
-`crates/`, `bindings/r/`, `benches/`, `validation/*/` describing what each will hold, and
-no `Cargo.toml`/code anywhere yet. That's intentional — Phase 1 (creating the actual
-workspace and crates) hasn't started.
+**Phase 0 closed 2026-08-24 — Phase 1 (tensor types, backend primitives, and dense
+masks) is next** (issue #2, spec §15). Directory scaffold only so far: the spec doc,
+this file, placeholder READMEs under `crates/`, `bindings/r/`, `benches/`,
+`validation/*/` describing what each will hold, and no `Cargo.toml`/code anywhere yet.
+Phase 1 (creating the actual workspace and crates) hasn't started.
 
-Phase 0's actual deliverables — named-axis definitions, exact metric formulas, explicit
+Phase 0's gate ("An independent reviewer can tell which claims are mathematical, which
+are architectural, and which require empirical testing," spec §15) was closed via an
+independent-reviewer sign-off pass against the existing spec text, not a from-scratch
+write-up — the deliverables (named-axis definitions, exact metric formulas, explicit
 actual-time semantics, the tensor-native execution definition, the reference-engine
-fairness contract, analytical-fixture and benchmark-matrix design — are already
-substantially written into the spec doc itself (see the section table above). The open
-Phase 0 issue is framed as a final independent-reviewer sign-off pass (spec §15's gate:
-"An independent reviewer can tell which claims are mathematical, which are architectural,
-and which require empirical testing"), not a from-scratch write-up.
+fairness contract, analytical-fixture and benchmark-matrix design) were already
+substantially written into the spec doc. Full sign-off is issue #1's closing comment;
+summary: every performance/correctness claim in the doc is either backed by a
+closed-form proof (§4.1, §5.3, §5.5), scoped to an explicit architectural contract
+(§10.1, §11.5, §12.2), or hedged as requiring measurement (§10.3, §10.4, §12.3) — no
+unhedged claim was found outside the §18 "claims to avoid" list itself, and no spec
+edits were needed. One non-blocking interpretive note carried forward: spec §1.2
+hypothesis 2 (actual-time irregularity needs no tensor-native departure) is really an
+implementation-verification claim, not a mathematically uncertain one — worth
+remembering during Phase 1–3 code review of actual-time handling, not worth editing the
+spec over.
 
 ## Resuming work ("continue work")
 
