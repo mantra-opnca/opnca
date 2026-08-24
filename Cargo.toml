@@ -1,0 +1,18 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/opnca-types",
+    "crates/opnca-policy",
+    "crates/opnca-backend-api",
+    "crates/opnca-backend-ndarray",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace.dependencies]
+ndarray = { version = "0.17", features = ["serde"] }
+serde = { version = "1", features = ["derive"] }
+thiserror = "2"

@@ -1,0 +1,214 @@
+//! Shared, engine-independent types for `opnca`.
+//!
+//! These types describe the batch input contract (spec §11.2) and the result/quality
+//! model (spec §11.11). They intentionally know nothing about which execution engine
+//! (`tensor` or `reference`) or backend produces or consumes them.
+
+use ndarray::{Array2, ArrayD};
+use serde::{Deserialize, Serialize};
+
+/// A dense `f64` tensor. Phase 1 primitives operate on the 2-D `[profile, time]` case
+/// (spec §3.1's minimal representation); the richer `S×N×P×J×T×R` layout (spec §3.1)
+/// is deferred until a phase actually needs the extra axes.
+pub type TensorF64 = Array2<f64>;
+
+/// A dense boolean mask tensor, same shape convention as [`TensorF64`].
+pub type TensorBool = Array2<bool>;
+
+/// An arbitrary-rank `f64` tensor, used only where an axis-generic shape is
+/// unavoidable (for example per-study or per-analyte metadata).
+pub type TensorNd = ArrayD<f64>;
+
+/// Opaque subject/profile identifier. Kept as a string rather than an index so that
+/// provenance and diagnostics survive reordering, bucketing, or filtering.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct ProfileId(pub String);
+
+/// Administration route, used to determine which derived metrics are identifiable
+/// (spec §6.4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Route {
+    IntravenousBolus,
+    IntravenousInfusion,
+    Extravascular,
+}
+
+/// Minimal unit bookkeeping. Full unit-consistency checking (spec §11.10) is not a
+/// Phase 1 deliverable; this only carries the labels through.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UnitSpecification {
+    pub concentration: String,
+    pub time: String,
+    pub dose: String,
+}
+
+/// How the dense batch tensors are laid out in memory. Phase 1 only supports the
+/// dense rectangular layout (spec §3.4 layer 1); bucketed and segmented layouts are
+/// later, measurement-driven phases.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum AxisLayout {
+    DenseRectangular,
+}
+
+/// Per-batch metadata that is not itself a `[profile, time]` tensor (spec §11.2).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BatchMetadata {
+    pub profile_ids: Vec<ProfileId>,
+    pub dose: TensorF64,
+    pub route: Vec<Route>,
+    pub infusion_duration: Option<TensorF64>,
+    pub interval_bounds: Option<TensorF64>,
+    pub units: UnitSpecification,
+}
+
+/// The shared engine input contract (spec §11.2). `observed`, `blq`, `missing`, and
+/// `excluded` are the orthogonal observation-state masks of spec §3.3 — deliberately
+/// separate tensors rather than encoded sentinel values, so censoring and missingness
+/// keep distinct likelihood/handling meaning.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BatchInput {
+    pub concentration: TensorF64,
+    pub actual_time: TensorF64,
+    pub nominal_time: Option<TensorF64>,
+    pub observed: TensorBool,
+    pub blq: TensorBool,
+    pub missing: TensorBool,
+    pub excluded: TensorBool,
+    pub lloq: Option<TensorF64>,
+    pub layout: AxisLayout,
+    pub metadata: BatchMetadata,
+}
+
+/// Named NCA outputs (spec §6). This enumerates the metric vocabulary the spec has
+/// already fully defined; it carries no computation of its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum MetricId {
+    Cmax,
+    Tmax,
+    Cmin,
+    Tmin,
+    Clast,
+    Tlast,
+    C0,
+    Tlag,
+    AucLast,
+    AucPartial,
+    AucTau,
+    AumcLast,
+    LambdaZ,
+    HalfLife,
+    AucInfObs,
+    AucInfPred,
+    PctAucExtrapolated,
+    AumcInfObs,
+    AumcInfPred,
+    TerminalSpan,
+    NumberTerminalHalfLives,
+    Cl,
+    Vz,
+    ClOverF,
+    VzOverF,
+    MrtInf,
+    Vss,
+    MrtSystem,
+    Cavgss,
+    FluctuationPct,
+    SwingPct,
+    PeakTroughRatio,
+    RaccAuc,
+    AmountExcreted,
+    FractionExcreted,
+    RenalClearance,
+}
+
+/// Result status for a single metric on a single profile. Distinguishing "not
+/// requested," "not computed because unsupported for this route/design," and
+/// "computed" keeps silent gaps out of the output (spec §11.11, §17 risk register).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ResultStatus {
+    Ok,
+    NotIdentifiable,
+    InsufficientData,
+    Failed,
+}
+
+/// Quality flags (spec §11.11). `ModelAssistedEstimate` and
+/// `MultipleImputationEstimate` are load-bearing: per CLAUDE.md's non-negotiable
+/// constraints, a model-assisted or imputed value must never be silently blended into
+/// a plain observed-only result, and these flags are how a consumer tells them apart.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum QualityFlag {
+    NonIncreasingActualTime,
+    DuplicateTimeResolved,
+    NoQuantifiableObservation,
+    MissingSegmentBridged,
+    MissingSegmentNotBridged,
+    BlqSubstituted,
+    BlqCensoredLikelihood,
+    TerminalInsufficientPoints,
+    TerminalNonDescending,
+    TerminalLowAdjustedR2,
+    TerminalHighExtrapolation,
+    TerminalNonConverged,
+    ModelAssistedEstimate,
+    MultipleImputationEstimate,
+    RouteMetricNotIdentifiable,
+}
+
+/// Where a metric value came from, for provenance/diagnostics (spec §11.11, §13.7).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MetricProvenance {
+    pub engine: String,
+    pub backend: String,
+    pub plan_hash: Option<String>,
+}
+
+/// One metric result for one profile.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MetricResult {
+    pub metric: MetricId,
+    pub value: Option<f64>,
+    pub unit: String,
+    pub status: ResultStatus,
+    pub flags: Vec<QualityFlag>,
+    pub provenance: MetricProvenance,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ndarray::array;
+
+    #[test]
+    fn batch_input_round_trips_through_serde_json() {
+        let batch = BatchInput {
+            concentration: array![[1.0, 2.0], [3.0, 4.0]],
+            actual_time: array![[0.0, 1.0], [0.0, 1.0]],
+            nominal_time: None,
+            observed: array![[true, true], [true, false]],
+            blq: array![[false, false], [false, false]],
+            missing: array![[false, false], [false, true]],
+            excluded: array![[false, false], [false, false]],
+            lloq: None,
+            layout: AxisLayout::DenseRectangular,
+            metadata: BatchMetadata {
+                profile_ids: vec![ProfileId("A".into()), ProfileId("B".into())],
+                dose: array![[100.0], [100.0]],
+                route: vec![Route::Extravascular, Route::Extravascular],
+                infusion_duration: None,
+                interval_bounds: None,
+                units: UnitSpecification {
+                    concentration: "ng/mL".into(),
+                    time: "h".into(),
+                    dose: "mg".into(),
+                },
+            },
+        };
+
+        let json = serde_json::to_string(&batch).expect("BatchInput must serialize");
+        let round_tripped: BatchInput =
+            serde_json::from_str(&json).expect("BatchInput must deserialize");
+        assert_eq!(round_tripped.concentration, batch.concentration);
+        assert_eq!(round_tripped.metadata.profile_ids, batch.metadata.profile_ids);
+    }
+}

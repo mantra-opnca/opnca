@@ -1,18 +1,14 @@
 # crates/
 
-Not yet created. Creating the actual Cargo workspace and these crates is Phase 1's
-deliverable (`docs/opnca_tensor_native_specification.md` §15) — Phase 0 is
-documentation/contract only. This file is a map for when that phase starts.
+Per spec §11.1 and §11.5, the workspace holds:
 
-Per spec §11.1 and §11.5, the workspace will hold:
-
-| Crate | Role |
-|---|---|
-| `opnca-types` | Shared tensor/policy-independent types: `BatchInput`, `BatchMetadata`, result and quality-flag types (§11.2, §11.11). |
-| `opnca-policy` | Scientific handling policies: integration method, terminal-selection rules, BLQ/missingness policy, `ExecutionPlan` (§11.6). |
-| `opnca-backend-api` | The `TensorNcaBackend` / `FusedNcaKernels` trait contracts — backend-agnostic (§11.3, §11.4). |
-| `opnca-backend-ndarray` | Phase-1 CPU backend implementation using `ndarray`, `f64` (§11.7). |
-| `opnca-tensor-engine` | The production `TensorEngine<B>` — whole-batch operator graph, no per-profile production loop (§10.1, §11.5). |
+| Crate | Role | Status |
+|---|---|---|
+| `opnca-types` | Shared tensor/policy-independent types: `BatchInput`, `BatchMetadata`, result and quality-flag types (§11.2, §11.11). | **Phase 1: exists.** |
+| `opnca-policy` | Scientific handling policies: integration method, terminal-selection rules, BLQ/missingness policy, `ExecutionPlan` (§11.6). | **Phase 1: exists.** |
+| `opnca-backend-api` | The `TensorNcaBackend` trait contract — backend-agnostic (§11.3). `FusedNcaKernels` (§11.4) is Phase 3/4 scope, not added yet. | **Phase 1: exists.** |
+| `opnca-backend-ndarray` | Phase-1 CPU backend implementation using `ndarray`, `f64` (§11.7): broadcast, mask selection, time-axis difference, prefix/reverse scan, masked reduction/argmax, gather, and the previous-valid-index bridging scan, plus peak-memory instrumentation (`memory` module). | **Phase 1: exists.** |
+| `opnca-tensor-engine` | The production `TensorEngine<B>` — whole-batch operator graph, no per-profile production loop (§10.1, §11.5). | Not yet created — Phase 3+. |
 | `opnca-reference-engine` | Independently implemented profile-wise `ReferenceEngine`, with `RefitEachSuffix` and `RollingSufficientStatistics` terminal modes (§7.5, §11.5, §12). |
 | `opnca-metric-graph` | Execution planner: dependency graph over requested metrics, shared-node evaluation (§6.1, §11.6). |
 | `opnca-likelihood` | Censored terminal regression and multiple-imputation machinery (§7.7, §8). |

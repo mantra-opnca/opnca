@@ -109,28 +109,58 @@ the code still "works":
 
 ## Current stage
 
-**Phase 0 closed 2026-08-24 — Phase 1 (tensor types, backend primitives, and dense
-masks) is next** (issue #2, spec §15). Directory scaffold only so far: the spec doc,
-this file, placeholder READMEs under `crates/`, `bindings/r/`, `benches/`,
-`validation/*/` describing what each will hold, and no `Cargo.toml`/code anywhere yet.
-Phase 1 (creating the actual workspace and crates) hasn't started.
+**Phase 1 closed 2026-08-24 — Phase 2 (sister reference engine and differential
+framework) is next** (issue #3, spec §15).
 
-Phase 0's gate ("An independent reviewer can tell which claims are mathematical, which
-are architectural, and which require empirical testing," spec §15) was closed via an
-independent-reviewer sign-off pass against the existing spec text, not a from-scratch
-write-up — the deliverables (named-axis definitions, exact metric formulas, explicit
-actual-time semantics, the tensor-native execution definition, the reference-engine
-fairness contract, analytical-fixture and benchmark-matrix design) were already
-substantially written into the spec doc. Full sign-off is issue #1's closing comment;
-summary: every performance/correctness claim in the doc is either backed by a
-closed-form proof (§4.1, §5.3, §5.5), scoped to an explicit architectural contract
-(§10.1, §11.5, §12.2), or hedged as requiring measurement (§10.3, §10.4, §12.3) — no
-unhedged claim was found outside the §18 "claims to avoid" list itself, and no spec
-edits were needed. One non-blocking interpretive note carried forward: spec §1.2
-hypothesis 2 (actual-time irregularity needs no tensor-native departure) is really an
-implementation-verification claim, not a mathematically uncertain one — worth
-remembering during Phase 1–3 code review of actual-time handling, not worth editing the
-spec over.
+**Phase 0** (issue #1) closed via an independent-reviewer sign-off pass against the
+existing spec text, not a from-scratch write-up: every performance/correctness claim in
+the doc is either backed by a closed-form proof (§4.1, §5.3, §5.5), scoped to an
+explicit architectural contract (§10.1, §11.5, §12.2), or hedged as requiring
+measurement (§10.3, §10.4, §12.3) — no unhedged claim found outside the §18 "claims to
+avoid" list, no spec edits needed. Full write-up is issue #1's closing comment. One
+non-blocking note carried forward: spec §1.2 hypothesis 2 (actual-time irregularity
+needs no tensor-native departure) is really an implementation-verification claim, not a
+mathematically uncertain one — worth remembering during actual-time-handling code
+review.
+
+**Phase 1** (issue #2) is real: a Cargo workspace exists at repo root with four crates
+under `crates/` — `opnca-types`, `opnca-policy`, `opnca-backend-api`, and
+`opnca-backend-ndarray` (see `crates/README.md` for what's implemented in each). The
+`NdarrayBackend` implements `TensorNcaBackend` (spec §11.3) over dense `[profile, time]`
+`f64`/`bool`/`i64` arrays: broadcast, `select`, `diff_time`, `cumsum_time`/
+`reverse_cumsum_time`, masked sum/argmax reductions, `gather_time`, and the
+`previous_valid_index` bridging scan (spec §5.1's exclusive masked prefix-max). 17
+tests pass (`cargo test --workspace`), `cargo clippy --workspace --all-targets` is
+clean, and `crates/opnca-backend-ndarray/tests/full_batch.rs` is the Phase 1 gate
+test — one synthetic 3-profile batch pushed through the primitive chain in whole-batch
+calls, with a deliberately poisoned placeholder value at a masked-out position to prove
+masking is actually applied rather than accidentally correct.
+
+Interpretive decisions made along the way, documented inline where they land:
+- The spec's backend trait pseudocode (§11.3) keeps every primitive at one
+  `Self::FloatTensor` type, including reductions. A concrete Rust backend can't do that
+  once rank genuinely differs, so reductions (`masked_sum_time`,
+  `masked_argmax_time`) return a `[profile, 1]` "keepdims" tensor instead of dropping
+  to `[profile]` — same associated type, same rank, just `time_len == 1`. Documented in
+  `opnca-backend-api/src/lib.rs`'s module doc.
+- `gather_time` emits `NaN` at a sentinel/out-of-range index; callers must combine with
+  a validity mask before using the result in a sum, log, or denominator (spec §3.2)
+  rather than being protected against that by the primitive itself.
+- `FusedNcaKernels` (spec §11.4: `integrate_segments`, `reverse_terminal_statistics`)
+  is deliberately **not** implemented yet — it's Phase 3/4 scope per the phase table,
+  and Phase 1's own deliverable list only names the primitive trait.
+- `opnca-policy`'s types implement only the option values the spec text actually names
+  (the §13.5 TOML example, the §8.2 BLQ list, the §7.4 compatibility-mode note) — not
+  speculative extra fields. `ExecutionPlan` is `Serialize`/`Deserialize` (ready for
+  config files and output provenance) but not yet `Hash`; NaN-safe hashing for the
+  `f64` policy fields is deferred until something actually consumes a plan hash
+  (spec §11.6 mentions this but no later phase gate needs it yet).
+
+Known gaps left open on purpose: only the minimal dense `[profile, time]`
+representation (spec §3.1) is implemented — the richer `S×N×P×J×T×R` axes are a
+later, measurement-driven addition per §3.4's own ordering. There is no engine yet
+(`opnca-tensor-engine` doesn't exist) — Phase 1 delivers primitives, not an execution
+planner or dispatch layer; nothing here is wired to `BatchInput`/`ExecutionPlan` yet.
 
 ## Resuming work ("continue work")
 
@@ -165,9 +195,9 @@ opnca/
   CLAUDE.md
   README.md
   docs/opnca_tensor_native_specification.md   # authoritative spec
-  crates/            # not yet created — Phase 1; see crates/README.md for the 11 planned crates
+  crates/            # 4 of 11 planned crates exist (Phase 1); see crates/README.md
   bindings/r/        # not yet created — Phase 6; extendr R package
-  benches/           # not yet created — Phase 1+; Criterion harness, 5 targets
+  benches/           # not yet created — Phase 2+; Criterion harness, 5 targets
   validation/
     analytical/      # Layer 1 — exact closed-form fixtures
     pknca-fixtures/  # Layer 3 — PKNCA comparison fixtures (AGPL-3, not vendored)
@@ -175,10 +205,17 @@ opnca/
     reports/         # generated output only, nothing hand-written
 ```
 
-Once Phase 1 creates the workspace, add a `Cargo.toml` at repo root and update the
-"Setup" section below with the real build/test commands.
-
 ## Setup
 
-None yet — no `Cargo.toml` exists before Phase 1. This section gets real build/test/bench
-commands once that lands.
+Standard Cargo workspace at repo root.
+
+```
+cargo build --workspace
+cargo test --workspace
+cargo clippy --workspace --all-targets
+```
+
+`Cargo.lock` is gitignored (pre-existing repo decision, from when this was a
+placeholder scaffold) — this is a library workspace with no binary crate yet, so an
+uncommitted lockfile isn't a reproducibility problem the way it would be for the future
+`opnca-cli` binary. Revisit once `opnca-cli` exists.
