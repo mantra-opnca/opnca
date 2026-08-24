@@ -115,8 +115,10 @@ the code still "works":
 
 ## Current stage
 
-**Phase 7 closed 2026-08-24 — Phase 8 (censored terminal estimation and maximum
-likelihood) is next** (issue #9, spec §15).
+**Phase 8 (censored terminal estimation and maximum likelihood) began 2026-08-24 and
+is in progress** (issue #9, spec §15). The supplied-parameter likelihood foundation is
+implemented; optimization, tiled terminal-candidate fitting, presentation wiring, and
+simulation assessment remain.
 
 **Phase 0** (issue #1): independent-reviewer sign-off against the existing spec text
 (no spec edits needed) confirmed every performance/correctness claim is either a
@@ -493,7 +495,7 @@ Interpretive/scope decisions made during Phase 7:
   would be misleading. A future cohort-result presentation surface may expose them.
 
 **Post-Phase-7 execution follow-up, 2026-08-24 (issues #13-#15)** — not a new phase;
-Phase 8 remains next.
+at that point Phase 8 remained next.
 
 - Added `FusedNcaKernels::select_terminal_candidate`, a memory-light staged OLS suffix
   selector. The caller forms the batch eligibility/Tmax mask; the backend finds each
@@ -523,6 +525,39 @@ Phase 8 remains next.
   bytes eager versus 246,272 staged (~50.5x lower). These are narrow
   recomputation-vs-materialization results on one machine, not a general claim that a
   tensor backend guarantees speed; `benches/README.md` holds the full tables.
+
+**Phase 8 in progress — first likelihood slice, 2026-08-24 (issue #9).**
+
+- Created `opnca-likelihood`. Its public numerical foundation includes an
+  extreme-negative-tail-stable `normal_log_cdf` (Cephes rational approximations,
+  rearranged to stay in log space) and spec §8.7's exact lognormal left-censoring
+  conditional mean, with the CDF ratio evaluated in log space.
+- Added batch-native supplied-parameter evaluators for spec §8.4's local log-linear
+  censored normal model (`[profile,1]` intercept/slope/sigma; time-major scan across
+  the retained profile axis) and spec §8.5's cohort occasion model (`[1,time]`
+  mean/sigma; profile-axis reduction). Occasion evaluation requires explicit common
+  nominal labels per retained column; actual times are never reconstructed at nominal
+  occasions. Both return observed/BLQ counts, finite-state flags, and deliberately
+  conservative structural-identifiability masks based on quantifiable information.
+- `opnca-reference-engine::likelihood` independently implements mask handling, model
+  construction, accumulation, and diagnostics profile-wise; it shares only the stable
+  scalar normal log-CDF, which is an allowed low-level numerical helper under the
+  reference-independence rule. A 200-case differential proptest covers both models,
+  and a closed-form fixture checks exact normal-density and `log Phi(0)` terms.
+- Added `benches/likelihood.rs`. Every same-model reference/tensor pair is asserted
+  equivalent before timing. On the development machine's `--quick` N sweep at T=24,
+  the batch-native evaluator was about 2-10% slower for the local model and 2-5%
+  slower for the occasion model; both are `O(NT)` supplied-parameter evaluations, so
+  no speed advantage is claimed. Local-profile and cohort-occasion likelihoods are
+  different statistical models and do not return the same result; their timings are
+  explicitly not compared as a speedup. `benches/README.md` now states the same-result
+  rule and identifies all deliberately non-equivalent benchmark conditions.
+- This is not yet a model-assisted NCA output surface: no fitted value is gathered
+  into `MetricResult`, so nothing can yet bypass the required
+  `ModelAssistedEstimate`/`BlqCensoredLikelihood` labeling. Remaining Phase 8 work is
+  bounded batched optimization with convergence/separation diagnostics, OLS candidate
+  prescreening plus candidate-axis tiling, censored terminal selection/scoring,
+  labeled presentation/CLI/R wiring, and simulation-based censoring assessment.
 
 Interpretive/scope decisions made during Phase 4, worth knowing before touching this
 code:
@@ -613,9 +648,9 @@ opnca/
   AGENTS.md          # mirror of CLAUDE.md for non-Claude agent tooling; keep in sync
   README.md
   docs/opnca_tensor_native_specification.md   # authoritative spec
-  crates/            # 9 of 11 planned crates exist (Phase 1-7); see crates/README.md
+  crates/            # 10 of 11 planned crates exist (Phase 1-8); see crates/README.md
   bindings/r/        # extendr R package (Phase 6-7); see bindings/r/README.md
-  benches/           # Criterion harness, 4 targets (Phase 2+); see benches/README.md
+  benches/           # Criterion harness, 5 targets (Phase 2+); see benches/README.md
   validation/
     analytical/      # Layer 1 — exact closed-form fixtures (Phase 6 added 3 real ones)
     pknca-fixtures/  # Layer 3 — generated PKNCA comparison data; source not vendored

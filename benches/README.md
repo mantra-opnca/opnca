@@ -1,7 +1,8 @@
 # benches/
 
 Criterion harness (`opnca-benches` package, `harness = false` bench targets, spec
-§12.6). Spec §11.1 names five bench targets; four exist so far (Phase 2-7):
+§12.6). Five targets now exist: four of spec §11.1's named targets plus the Phase 8
+likelihood evaluator benchmark (`full_panel.rs` remains deferred):
 
 - `auc.rs` — **exists, three groups.** `simple_metrics`
   (Cmax/Tmax/linear-AUC-last, Phase 2's original eager panel) compares reference vs
@@ -28,6 +29,26 @@ Criterion harness (`opnca-benches` package, `harness = false` bench targets, spe
   `deterministic_blq_policy` measures the independent conventional-policy transforms
   at three BLQ densities. These are constant-factor measurements, not an algorithmic
   speed claim.
+- `likelihood.rs` — **exists (Phase 8, supplied-parameter evaluation only).** Separate
+  local-profile and cohort-occasion groups compare the batch-native evaluator with an
+  independently accumulated reference evaluator at N=8..2,048 and T=24. Each pair is
+  checked for value/count/diagnostic agreement before Criterion starts timing.
+
+## Result-equivalence discipline
+
+Timing ratios are reported as implementation comparisons only when the timed paths
+produce the same scientific output. Reference/tensor pairs in `auc.rs`, each fixed
+policy pair in `missingness.rs`, all four terminal conditions, partial-AUC reuse versus
+naive reintegration, and each individual likelihood group are intended to be
+equivalent and are covered by analytical/differential validation. The new likelihood
+harness additionally asserts equality immediately before timing.
+
+Some conditions intentionally do **not** produce the same result and must not be read
+as speedup comparisons: bridge versus no-bridge missingness applies different
+scientific policies, and local-profile versus cohort-occasion likelihood evaluates
+different statistical models with differently shaped outputs. Their timings describe
+the cost of their own policy/model only. Likewise, benchmark groups exposing different
+metric panels are not compared to one another as though they returned the same panel.
 
 Phase 5 (dose/route/steady-state/urine, spec §6.4-§6.7) deliberately added no new
 bench target or group: every Phase 5 metric is an `O(N)` elementwise division or a
@@ -179,6 +200,26 @@ The tensor implementation is a batch reverse scan plus element transforms and
 reductions; the reference implementation is independently profile-wise. Their close
 constant factors here are not an algorithmic claim—both do linear work in `N*T`.
 
+**`likelihood.rs`**, supplied-parameter censored likelihood evaluation (T=24;
+`--quick`; each reference/tensor pair verified equivalent before timing):
+
+| N | local reference | local tensor | occasion reference | occasion tensor |
+|---:|---:|---:|---:|---:|
+| 8 | 3.268 µs | 3.524 µs | 4.146 µs | 4.358 µs |
+| 32 | 13.30 µs | 13.89 µs | 16.42 µs | 16.69 µs |
+| 128 | 53.95 µs | 55.24 µs | 65.33 µs | 66.66 µs |
+| 512 | 222.6 µs | 229.8 µs | 274.6 µs | 282.1 µs |
+| 2,048 | 910.6 µs | 1,004.8 µs | 1,193.2 µs | 1,236.0 µs |
+
+The batch-native evaluator is about 2-10% slower than the profile-wise reference for
+the local model and about 2-5% slower for the occasion model on this workload. Both
+paths do `O(NT)` work and currently share the same stable scalar normal-log-CDF
+primitive, so no algorithmic speed advantage is expected or claimed at this stage.
+Local and occasion timings are not cross-compared: those models do not return the same
+result. Future optimization benchmarks must separately measure candidate prescreening,
+candidate-axis tiling, and optimizer iterations rather than treating this evaluator
+timing as censored-terminal optimization performance.
+
 This refresh followed Phase 7's new semantic-barrier argument to the fused exposure
 kernel. Simple/exposure/partial/terminal tensor timings now include barrier and
 no-valid-segment bookkeeping; reference exposure also gained structural/BLQ checks.
@@ -188,7 +229,7 @@ The terminal and partial-interval scaling conclusions remain unchanged.
 deterministic synthetic batch shared by the existing benches, so runs are
 reproducible.
 
-Fairness invariants (spec §12.2): all four existing benches run under Criterion's
+Fairness invariants (spec §12.2): all five existing benches run under Criterion's
 default single-threaded harness, and neither engine spawns worker threads, so "the same
 thread count, primarily one" already holds without extra configuration — revisit this
 note if optional parallelism (spec §11.9) is ever added to either engine. Measurement
@@ -196,5 +237,6 @@ layer is numerical-kernel-only (spec §12.4 layer 1): the batch is prebuilt befo
 benchmark closure runs.
 
 Run with `cargo bench --bench auc` / `cargo bench --bench terminal` /
-`cargo bench --bench partial_interval` / `cargo bench --bench missingness` from the repo root, or
-`cargo bench --bench <name> -- --test` for a fast correctness-only smoke run.
+`cargo bench --bench partial_interval` / `cargo bench --bench missingness` /
+`cargo bench --bench likelihood` from the repo root, or `cargo bench --bench <name>
+-- --test` for a fast correctness-only smoke run.

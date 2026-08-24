@@ -10,6 +10,7 @@
 pub mod conventional;
 pub mod dose;
 pub mod exposure;
+pub mod likelihood;
 pub mod sparse;
 pub mod terminal;
 

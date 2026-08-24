@@ -11,6 +11,7 @@ opnca-tensor-engine = { path = "../crates/opnca-tensor-engine" }
 opnca-reference-engine = { path = "../crates/opnca-reference-engine" }
 opnca-policy = { path = "../crates/opnca-policy" }
 opnca-io = { path = "../crates/opnca-io" }
+opnca-likelihood = { path = "../crates/opnca-likelihood" }
 ndarray.workspace = true
 criterion.workspace = true
 
@@ -33,3 +34,8 @@ path = "partial_interval.rs"
 name = "missingness"
 harness = false
 path = "missingness.rs"
+
+[[bench]]
+name = "likelihood"
+harness = false
+path = "likelihood.rs"
