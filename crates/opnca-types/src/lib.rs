@@ -209,6 +209,9 @@ mod tests {
         let round_tripped: BatchInput =
             serde_json::from_str(&json).expect("BatchInput must deserialize");
         assert_eq!(round_tripped.concentration, batch.concentration);
-        assert_eq!(round_tripped.metadata.profile_ids, batch.metadata.profile_ids);
+        assert_eq!(
+            round_tripped.metadata.profile_ids,
+            batch.metadata.profile_ids
+        );
     }
 }

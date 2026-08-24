@@ -1,0 +1,124 @@
+//! The production tensor-native engine (spec §11.5's `TensorEngine<B>`).
+//!
+//! Phase 2 gives it exactly the "simple metrics" the Phase 2 gate needs for
+//! cross-engine differential testing: Cmax, Tmax, and linear-trapezoidal AUC-last,
+//! composed from [`opnca_backend_api::TensorNcaBackend`] primitives. Every step below
+//! is one whole-batch primitive call — there is no `for profile in ...` loop anywhere
+//! in this crate (spec §10.1's invariant; enforced by construction, since the backend
+//! trait has no per-profile entry point to call).
+//!
+//! This is deliberately *not* the fused exposure kernel spec §11.4 describes
+//! (`FusedNcaKernels::integrate_segments`) — that kernel, plus non-linear
+//! (linear-up/log-down) integration and terminal-slope computation, is Phase 3/4
+//! scope. What's here is a correct, unfused composition of Phase 1's primitives,
+//! sufficient to give Phase 2 a real (not toy) tensor-side computation to check the
+//! reference engine against.
+
+use ndarray::{Array2, Zip};
+use opnca_backend_api::TensorNcaBackend;
+use opnca_types::BatchInput;
+
+pub struct TensorEngine<B> {
+    pub backend: B,
+}
+
+/// Per-profile simple-metric outputs, `[profile, 1]` each (spec §11.3's "keepdims"
+/// reduction convention — see `opnca-backend-api`'s module doc).
+#[derive(Debug, Clone)]
+pub struct SimpleMetricsBatch {
+    pub cmax: Array2<f64>,
+    pub tmax: Array2<f64>,
+    pub auc_last_linear: Array2<f64>,
+}
+
+impl<B> TensorEngine<B>
+where
+    B: TensorNcaBackend<
+        FloatTensor = Array2<f64>,
+        BoolTensor = Array2<bool>,
+        IndexTensor = Array2<i64>,
+    >,
+{
+    pub fn new(backend: B) -> Self {
+        Self { backend }
+    }
+
+    /// Compute Cmax, Tmax, and linear AUC-last for the whole batch at once (spec
+    /// §5.1-§5.2, §6.2). Usability follows spec §3.3's orthogonal masks: observed,
+    /// not missing, not excluded. BLQ substitution and non-linear integration are out
+    /// of scope here (Phase 7 and Phase 3 respectively).
+    pub fn compute_simple_metrics(
+        &self,
+        batch: &BatchInput,
+    ) -> Result<SimpleMetricsBatch, B::Error> {
+        let usable = usable_mask(batch);
+
+        let cmax_index = self
+            .backend
+            .masked_argmax_time(&batch.concentration, &usable)?;
+        let cmax = self
+            .backend
+            .gather_time(&batch.concentration, &cmax_index)?;
+        let tmax = self.backend.gather_time(&batch.actual_time, &cmax_index)?;
+
+        // Bridge to the nearest earlier usable observation (spec §5.1).
+        let previous_valid = self.backend.previous_valid_index(&usable)?;
+        let prev_conc = self
+            .backend
+            .gather_time(&batch.concentration, &previous_valid)?;
+        let prev_time = self
+            .backend
+            .gather_time(&batch.actual_time, &previous_valid)?;
+
+        // A segment ending at t is valid only if t itself is usable AND it has a
+        // valid predecessor (spec §5.1's V_it = M_usable_it AND [J^-_it exists]).
+        let has_predecessor = index_is_valid(&previous_valid);
+        let segment_valid = elementwise_and(&usable, &has_predecessor);
+
+        let widths = elementwise_sub(&batch.actual_time, &prev_time);
+        let midpoints = elementwise_mean(&batch.concentration, &prev_conc);
+        let raw_segment_auc = elementwise_mul(&widths, &midpoints);
+        let zeros = Array2::<f64>::zeros(raw_segment_auc.dim());
+        let segment_auc = self
+            .backend
+            .select(&segment_valid, &raw_segment_auc, &zeros)?;
+        let auc_last_linear = self.backend.masked_sum_time(&segment_auc, &segment_valid)?;
+
+        Ok(SimpleMetricsBatch {
+            cmax,
+            tmax,
+            auc_last_linear,
+        })
+    }
+}
+
+/// `observed & !missing & !excluded` (spec §3.3). Plain elementwise boolean algebra —
+/// not part of [`TensorNcaBackend`] (spec §4's "Comparisons"/"Elementwise arithmetic"
+/// families are ordinary array operations, not axis-specific primitives the backend
+/// contract abstracts over).
+fn usable_mask(batch: &BatchInput) -> Array2<bool> {
+    Zip::from(&batch.observed)
+        .and(&batch.missing)
+        .and(&batch.excluded)
+        .map_collect(|&o, &m, &e| o && !m && !e)
+}
+
+fn index_is_valid(index: &Array2<i64>) -> Array2<bool> {
+    index.map(|&i| i >= 0)
+}
+
+fn elementwise_and(a: &Array2<bool>, b: &Array2<bool>) -> Array2<bool> {
+    Zip::from(a).and(b).map_collect(|&x, &y| x && y)
+}
+
+fn elementwise_sub(a: &Array2<f64>, b: &Array2<f64>) -> Array2<f64> {
+    Zip::from(a).and(b).map_collect(|&x, &y| x - y)
+}
+
+fn elementwise_mean(a: &Array2<f64>, b: &Array2<f64>) -> Array2<f64> {
+    Zip::from(a).and(b).map_collect(|&x, &y| (x + y) / 2.0)
+}
+
+fn elementwise_mul(a: &Array2<f64>, b: &Array2<f64>) -> Array2<f64> {
+    Zip::from(a).and(b).map_collect(|&x, &y| x * y)
+}

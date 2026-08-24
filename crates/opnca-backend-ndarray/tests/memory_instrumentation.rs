@@ -19,7 +19,10 @@ fn peak_memory_grows_with_batch_size_and_is_measurable() {
     let small = Array2::<f64>::zeros((8, 12));
     let _ = backend.cumsum_time(&small).unwrap();
     let small_peak = memory::peak_bytes();
-    assert!(small_peak > 0, "allocator must observe the small batch's allocations");
+    assert!(
+        small_peak > 0,
+        "allocator must observe the small batch's allocations"
+    );
 
     memory::reset_peak();
     let large = Array2::<f64>::zeros((512, 96));

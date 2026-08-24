@@ -101,11 +101,13 @@ impl TensorNcaBackend for NdarrayBackend {
             return Err(NdarrayBackendError::ProfileCountMismatch(n, n_index));
         }
         let mut out = Array2::<f64>::from_elem((n, t_out), f64::NAN);
-        Zip::indexed(&mut out).and(index).for_each(|(p, _j), o, &idx| {
-            if idx >= 0 && (idx as usize) < t_values {
-                *o = values[[p, idx as usize]];
-            }
-        });
+        Zip::indexed(&mut out)
+            .and(index)
+            .for_each(|(p, _j), o, &idx| {
+                if idx >= 0 && (idx as usize) < t_values {
+                    *o = values[[p, idx as usize]];
+                }
+            });
         Ok(out)
     }
 
@@ -163,10 +165,7 @@ impl TensorNcaBackend for NdarrayBackend {
     }
 }
 
-fn check_same_shape(
-    values: &Array2<f64>,
-    mask: &Array2<bool>,
-) -> Result<(), NdarrayBackendError> {
+fn check_same_shape(values: &Array2<f64>, mask: &Array2<bool>) -> Result<(), NdarrayBackendError> {
     if values.dim() != mask.dim() {
         return Err(NdarrayBackendError::ShapeMismatch {
             expected: values.dim(),
@@ -222,7 +221,10 @@ mod tests {
         // predecessor). t=3: nearest earlier valid is t=2.
         assert_eq!(
             prev,
-            array![[NO_INDEX, 0, 0, 2], [NO_INDEX, NO_INDEX, NO_INDEX, NO_INDEX]]
+            array![
+                [NO_INDEX, 0, 0, 2],
+                [NO_INDEX, NO_INDEX, NO_INDEX, NO_INDEX]
+            ]
         );
     }
 

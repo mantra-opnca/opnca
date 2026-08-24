@@ -42,13 +42,19 @@ fn batch_flows_through_primitives_with_no_profile_loop() {
     let interval_widths = backend.diff_time(&actual_time).unwrap();
     assert_eq!(
         interval_widths,
-        array![[1.0, 1.0, 1.0, 1.0], [1.0, 1.0, 1.0, 1.0], [1.0, 1.0, 1.0, 1.0]]
+        array![
+            [1.0, 1.0, 1.0, 1.0],
+            [1.0, 1.0, 1.0, 1.0],
+            [1.0, 1.0, 1.0, 1.0]
+        ]
     );
 
     // Bridging: previous-valid index, then gather concentration and time through it
     // (spec §5.1). Both calls operate on the whole [3, 5] batch at once.
     let previous_valid = backend.previous_valid_index(&usable).unwrap();
-    let bridged_concentration = backend.gather_time(&concentration, &previous_valid).unwrap();
+    let bridged_concentration = backend
+        .gather_time(&concentration, &previous_valid)
+        .unwrap();
     let bridged_time = backend.gather_time(&actual_time, &previous_valid).unwrap();
 
     // Profile 1's missing placeholder (-999.0) must never appear: position t=3's
@@ -56,12 +62,17 @@ fn batch_flows_through_primitives_with_no_profile_loop() {
     assert_eq!(previous_valid.row(1).to_vec(), vec![-1, 0, 1, 1, 3]);
     assert_eq!(bridged_concentration[[1, 3]], 10.0);
     assert_eq!(bridged_time[[1, 3]], 1.0);
-    assert!(bridged_concentration[[0, 0]].is_nan(), "no predecessor at t=0");
+    assert!(
+        bridged_concentration[[0, 0]].is_nan(),
+        "no predecessor at t=0"
+    );
 
     // A carried-forward "filled" series built with `select`, combining the raw and
     // bridged tensors in one whole-batch call — the -999.0 placeholder must be fully
     // replaced for profile 1 at its missing position.
-    let filled = backend.select(&usable, &concentration, &bridged_concentration).unwrap();
+    let filled = backend
+        .select(&usable, &concentration, &bridged_concentration)
+        .unwrap();
     assert_eq!(filled.row(1).to_vec(), vec![0.0, 10.0, 10.0, 6.0, 4.0]);
 
     // Masked reduction (spec §4's masked `sum`): one call reduces all three profiles.
@@ -83,6 +94,10 @@ fn batch_flows_through_primitives_with_no_profile_loop() {
     let anchor_broadcast = backend.broadcast_over_time(&tmax, 5).unwrap();
     assert_eq!(
         anchor_broadcast,
-        array![[1.0, 1.0, 1.0, 1.0, 1.0], [1.0, 1.0, 1.0, 1.0, 1.0], [1.0, 1.0, 1.0, 1.0, 1.0]]
+        array![
+            [1.0, 1.0, 1.0, 1.0, 1.0],
+            [1.0, 1.0, 1.0, 1.0, 1.0],
+            [1.0, 1.0, 1.0, 1.0, 1.0]
+        ]
     );
 }
