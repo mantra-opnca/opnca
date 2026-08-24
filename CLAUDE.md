@@ -328,15 +328,19 @@ phases stay sequential per spec §15, and Phase 6 is still next.
   proptest-discovered `aumc_last_hybrid` tensor-vs-reference tolerance mismatch in
   `exposure_vs_reference.rs`, confirmed (via `git stash`) to reproduce on unmodified
   `main` — not a regression from this change, not fixed here, out of scope.
-- Doc stages deliberately **not** implemented, no phase currently scheduled for them:
-  Stage 2 (explicit missing-value barrier/bridge states — likely folds into a future
-  BLQ phase), Stage 4 (retaining a full PKNCA candidate frontier beyond the existing
-  two-stage `min_adjusted_r2`/sign-first selection rule), Stage 5 (execution-strategy
-  exploration — SIMD subject-axis layouts, recompute-vs-materialize tradeoffs), Stage 6
-  (streaming updates, segment-tree point corrections, imputation-replicate axis,
-  differentiable/dual-number metrics). Same "known gaps left open on purpose" pattern
-  as elsewhere in this file — revisit if a later phase's scope makes one of these
-  natural.
+- Doc stages deliberately **not** implemented here. Audited against currently open
+  issues (2026-08-24) so this doesn't need re-deriving next time: Stage 2 (missing-
+  value identity/barrier states, bridge vs. no-bridge) is substantively #8 (Phase 7).
+  Stage 4's remaining piece (retaining a full PKNCA candidate frontier beyond the
+  existing two-stage selection rule, which is already correct) isn't separately
+  tracked but is low-priority per the doc's own "two-stage is likely simpler" framing.
+  Stage 5 (execution-strategy exploration) is #13 (I/O-fusion)/#14 (SIMD)/#15
+  (benchmark matrix). Stage 6's imputation-replicate axis is #10; differentiation/
+  accelerator-resident work is #16. **Not tracked anywhere**: streaming updates (doc
+  §23), segment-tree local point-correction (doc §24), and multi-dose segmented-scan
+  resets for per-interval steady-state occasions (doc §21 — the mechanism for the gap
+  already flagged in the Phase 5 notes above). Issue #12 was reopened 2026-08-24 to
+  hold these three as next steps rather than opening a near-duplicate issue.
 
 Interpretive/scope decisions made during Phase 4, worth knowing before touching this
 code:
