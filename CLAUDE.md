@@ -109,8 +109,8 @@ the code still "works":
 
 ## Current stage
 
-**Phase 4 closed 2026-08-24 — Phase 5 (dose, route, urine, and steady-state
-coverage) is next** (issue #6, spec §15).
+**Phase 5 closed 2026-08-24 — Phase 6 (CLI, R frontend, and user diagnostics) is
+next** (issue #7, spec §15).
 
 **Phase 0** (issue #1): independent-reviewer sign-off against the existing spec text
 (no spec edits needed) confirmed every performance/correctness claim is either a
@@ -195,6 +195,78 @@ closing comment for the full write-up.
   three bench targets (not just `terminal.rs`) — keep it updated whenever a change
   could plausibly move these numbers, rather than letting it drift stale.
 
+**Phase 5** (issue #6) added the dose/route, steady-state, and urine surface.
+
+- `opnca-tensor-engine::dose` and `opnca-reference-engine::dose` both gained CL/Vz
+  (IV) or CL/F, Vz/F (extravascular), MRT∞, the infusion-duration-corrected
+  MRT_system/Vss (spec §6.4); AUCtau (reusing Phase 3's `partial_auc_reuse`
+  machinery, `BatchMetadata.interval_bounds` read as each profile's own dosing
+  interval `tau`), steady-state Cmax/Cmin/Cavg, fluctuation/swing/peak-trough ratio,
+  and the accumulation ratio via an explicit `BatchMetadata.first_dose_profile_index`
+  join (spec §6.5); urinary amount/fraction excreted and renal clearance (spec §6.6,
+  new `BatchMetadata.urine: Option<UrineCollectionData>`); and dose-normalized
+  Cmax/AUC-last (spec §6.7, new `MetricId::CmaxDoseNormalized`/
+  `::AucLastDoseNormalized`) — independently written per CLAUDE.md's non-negotiable
+  constraint (the tensor side reduces urine-interval completeness via
+  `masked_sum_time` with no per-profile loop at all; the reference side uses a direct
+  per-profile `all(...)`-style check).
+- Every route- or completeness-gated value carries a companion `Array2<bool>`
+  (tensor) / `Option<f64>` (reference) identifiability signal computed the same
+  batch-first way as every value itself (spec §11.11: "quality masks should be
+  computed in batch ... gathered or expanded into output records only at the
+  presentation boundary") — `QualityFlag::RouteMetricNotIdentifiable`/
+  `::UrineCollectionIncomplete` (the latter new this phase) are what a Phase 6
+  presentation layer would gather these into; that gathering step itself isn't
+  implemented yet (no phase has wired `MetricResult`/`QualityFlag` output records to
+  either engine so far — Phase 5 is the first phase to actually compute the
+  underlying masks the gate's "useful quality flags" language calls for).
+- Gate ("Route-specific identifiability rules are correct and unsupported metrics
+  fail with useful quality flags") is met by: per-engine unit tests covering IV
+  bolus (CL/Vz/Vss identifiable, CL/F not), extravascular (the reverse), IV infusion
+  (MRT_system's duration correction), the `RoutePolicy.require_identifiable_
+  systemic_volume` opt-out switch, steady-state AUCtau/extrema/ratios on a hand-
+  computed linear ramp, the accumulation-ratio join, and urine completeness gating
+  (both engines; 9 new tensor-side, 5 new reference-side); `opnca-validation/tests/
+  analytical_dose.rs` (closed-form CL/Vz/Vss on a one-compartment IV-bolus
+  monoexponential decline, both engines: `MRT_inf = 1/lambda_z` exactly, so
+  `CL = dose·lambda_z/C0`, `Vz = Vss = dose/C0`); and `opnca-validation/tests/
+  dose_vs_reference.rs` (five proptest suites: dose metrics under each of the three
+  routes, steady-state metrics, and urine metrics — tensor/reference agreement on
+  both identifiability and value). 71 `cargo test` cases now pass across the
+  workspace (up from 51 at Phase 4 close), `cargo clippy --workspace --all-targets`
+  is clean, and `cargo fmt --check` is clean.
+- While writing `dose_vs_reference.rs`, `exposure_vs_reference.rs`'s
+  `aumc_last_hybrid`/`aumc_last_linear` assertions were caught failing on a
+  previously-unexplored random case (a fixed `1e-5` absolute tolerance is too tight
+  once AUMC reaches magnitudes in the thousands) — the same cancellation-sensitivity
+  class Phase 4 already fixed once for terminal quantities, not a Phase 5 change
+  itself. Fixed the same way: relative-or-absolute agreement instead of a fixed
+  absolute tolerance. Carried-forward note in case a similar scale-sensitive
+  assertion surfaces again elsewhere.
+
+Interpretive/scope decisions made during Phase 5, worth knowing before touching this
+code:
+- `BatchMetadata.interval_bounds` (`[profile, 1]`) is read as each profile's own
+  dosing-interval duration `tau`, not given any other interpretation.
+- Each profile is assumed to already hold exactly one steady-state dosing interval's
+  worth of data for Cmax,ss/Cmin,ss — segmenting a longer multi-dose profile into
+  per-interval occasions itself is not implemented (later-phase surface).
+- Renal clearance uses `AUC_last` (plasma) as spec §6.6's `AUC_plasma,matched` —
+  matching the urine collection window to an arbitrary plasma partial-AUC interval is
+  deferred; only the common case (urine collection spans the whole observed plasma
+  profile) is supported.
+- `RoutePolicy.require_identifiable_systemic_volume` is read as an opt-out switch for
+  whether `Vss` is ever computed at all, not as a relaxation of route identifiability
+  — spec §6.4's ban on an identifiable systemic `Vss` under extravascular dosing is
+  unconditional and always enforced regardless of this flag's value.
+- Cross-analyte parent/metabolite ratios and period-to-period exposure ratios (spec
+  §6.7) need an analyte/period join axis the dense `[profile, time]` representation
+  doesn't yet materialize — deferred, not attempted. Dose-normalized Cmax/AUC, needing
+  no join, are implemented.
+- No new `benches/` target was added this phase — dose/steady-state/urine metrics are
+  all `O(N)` elementwise-or-single-reduction computations with no complexity claim to
+  demonstrate (unlike Phase 3's partial-AUC reuse or Phase 4's terminal scan).
+
 Interpretive/scope decisions made during Phase 4, worth knowing before touching this
 code:
 - The eligibility mask `B` (spec §7.1) is `usable & concentration > 0`, optionally
@@ -223,9 +295,17 @@ code:
   Phase 3's richer `compute_exposure_metrics` — unchanged from Phase 3's note, no
   gate has required rewiring it yet.
 
-Known gaps left open on purpose, carried into Phase 5/6/7:
-- Route/dose-dependent metrics (CL, Vz, Vss, steady-state, urine) are not computed by
-  either engine yet — explicitly Phase 5.
+Known gaps left open on purpose, carried into Phase 6/7/8:
+- `MetricResult`/`QualityFlag`/`ResultStatus` output records are still not assembled
+  by either engine — every phase so far (including Phase 5's route/completeness
+  identifiability masks) computes the underlying batch masks but stops short of
+  gathering them into presentation-layer records — explicitly Phase 6.
+- Cross-analyte parent/metabolite ratios and period-to-period exposure ratios (spec
+  §6.7) need an analyte/period join axis not yet materialized — no phase currently
+  scheduled; revisit if a later phase's multi-analyte work makes it natural.
+- Multi-dose profile segmentation into per-interval steady-state occasions (Phase 5
+  assumes one profile row is already one dosing interval) is not implemented — no
+  phase currently scheduled.
 - BLQ handling is still absent from both engines — Phase 7.
 - Censored terminal regression (spec §7.7) and manual/hybrid terminal override masks
   (spec §7.6) are not implemented — Phase 6 (CLI/manual overrides) and Phase 8

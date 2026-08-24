@@ -10,6 +10,20 @@ use opnca_tensor_engine::TensorEngine;
 use opnca_validation::strategies::arbitrary_batch;
 use proptest::prelude::*;
 
+/// Relative-or-absolute agreement for AUMC, which can reach magnitudes in the
+/// thousands (it scales as concentration times time-squared): a fixed `1e-5` absolute
+/// tolerance is too tight at that scale for two independently-implemented formulas
+/// (the tensor engine's `expm1`-based stable `phi1`/`phi2` versus the reference
+/// engine's direct `ln`/`exp`) to clear, even though they agree to relative
+/// double-precision noise. Same fix, same rationale, as
+/// `terminal_vs_reference.rs`'s `close_enough` (spec §7.3's cancellation-sensitivity
+/// note applies here too, not only to `1/lambda_z`-scaled terminal quantities) —
+/// discovered incidentally by Phase 5's differential tests, not a Phase 5 change
+/// itself.
+fn close_enough(a: f64, b: f64, abs_tol: f64) -> bool {
+    (a - b).abs() <= abs_tol.max(1e-8 * a.abs().max(b.abs()))
+}
+
 fn linear_policy() -> IntegrationPolicy {
     IntegrationPolicy {
         method: IntegrationMethod::Linear,
@@ -56,7 +70,7 @@ proptest! {
                 auc_lin
             );
             prop_assert!(
-                (tensor_results.aumc_last_linear[[i, 0]] - aumc_lin).abs() < 1e-5,
+                close_enough(tensor_results.aumc_last_linear[[i, 0]], aumc_lin, 1e-5),
                 "aumc_last_linear mismatch: tensor={}, reference={}",
                 tensor_results.aumc_last_linear[[i, 0]],
                 aumc_lin
@@ -68,7 +82,7 @@ proptest! {
                 auc_hyb
             );
             prop_assert!(
-                (tensor_results.aumc_last_hybrid[[i, 0]] - aumc_hyb).abs() < 1e-5,
+                close_enough(tensor_results.aumc_last_hybrid[[i, 0]], aumc_hyb, 1e-5),
                 "aumc_last_hybrid mismatch: tensor={}, reference={}",
                 tensor_results.aumc_last_hybrid[[i, 0]],
                 aumc_hyb

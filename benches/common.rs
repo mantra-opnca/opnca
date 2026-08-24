@@ -44,6 +44,8 @@ pub fn synthetic_batch(n_profiles: usize, n_time: usize) -> BatchInput {
             route: vec![Route::Extravascular; n_profiles],
             infusion_duration: None,
             interval_bounds: None,
+            urine: None,
+            first_dose_profile_index: None,
             units: UnitSpecification {
                 concentration: "ng/mL".into(),
                 time: "h".into(),

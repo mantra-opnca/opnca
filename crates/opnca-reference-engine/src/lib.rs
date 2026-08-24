@@ -7,6 +7,7 @@
 //! types in `opnca-types`/`opnca-policy` (CLAUDE.md's non-negotiable constraint: the
 //! two engines must not share algorithm code).
 
+pub mod dose;
 pub mod exposure;
 pub mod terminal;
 
@@ -17,6 +18,7 @@ use terminal::{
     TerminalCandidate,
 };
 
+pub use dose::{DoseNormalizedResult, DoseResult, SteadyStateResult, UrineResult};
 pub use exposure::ExposureMetrics;
 
 /// Which suffix-enumeration strategy the reference engine uses for terminal-slope

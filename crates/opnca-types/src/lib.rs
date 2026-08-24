@@ -50,6 +50,24 @@ pub enum AxisLayout {
     DenseRectangular,
 }
 
+/// Urinary collection data for renal-clearance and recovery metrics (spec §6.6). `U`
+/// is a urine-collection-interval axis, kept separate from the plasma sampling-time
+/// axis `T` since urine and plasma are typically collected on different schedules.
+///
+/// Missing collected volume and a known-incomplete collection interval are distinct
+/// quality states (spec §6.6) — represented as their own orthogonal masks, the same
+/// pattern as spec §3.3's plasma observation-state masks, rather than folded into a
+/// sentinel value on `volume` or `concentration`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct UrineCollectionData {
+    pub concentration: TensorF64,
+    pub volume: TensorF64,
+    /// `false` where the collected volume for that interval was not recorded/known.
+    pub volume_known: TensorBool,
+    /// `false` where that interval's collection is known to be incomplete.
+    pub interval_complete: TensorBool,
+}
+
 /// Per-batch metadata that is not itself a `[profile, time]` tensor (spec §11.2).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BatchMetadata {
@@ -57,7 +75,22 @@ pub struct BatchMetadata {
     pub dose: TensorF64,
     pub route: Vec<Route>,
     pub infusion_duration: Option<TensorF64>,
+    /// Per profile, the dosing-interval duration `tau` measured from that profile's
+    /// own time origin (spec §6.5's AUCtau upper boundary) — reused as-is by
+    /// `AUCtau`'s `[profile, 1]` upper-bound input to the existing partial-AUC
+    /// machinery (spec §5.6). Not yet given any other interpretation.
     pub interval_bounds: Option<TensorF64>,
+    /// Urinary collection data, batch-wide (spec §6.6). `None` when no profile in the
+    /// batch has urine data.
+    pub urine: Option<UrineCollectionData>,
+    /// Explicit join from a steady-state profile row to its matching first-dose
+    /// profile row, for the accumulation ratio `R_acc,AUC` (spec §6.5). `None` at
+    /// index `i`, or a batch-wide `None`, means profile `i` has no matched first-dose
+    /// profile to compare against. Deliberately explicit rather than an assumed
+    /// row-order convention — spec §6.5: "Dose, analyte, and occasion matching are
+    /// explicit tensor joins or gathers, not an assumption that profile rows happen
+    /// to appear in the correct order."
+    pub first_dose_profile_index: Option<Vec<Option<usize>>>,
     pub units: UnitSpecification,
 }
 
@@ -119,6 +152,8 @@ pub enum MetricId {
     AmountExcreted,
     FractionExcreted,
     RenalClearance,
+    CmaxDoseNormalized,
+    AucLastDoseNormalized,
 }
 
 /// Result status for a single metric on a single profile. Distinguishing "not
@@ -153,6 +188,7 @@ pub enum QualityFlag {
     ModelAssistedEstimate,
     MultipleImputationEstimate,
     RouteMetricNotIdentifiable,
+    UrineCollectionIncomplete,
 }
 
 /// Where a metric value came from, for provenance/diagnostics (spec §11.11, §13.7).
@@ -197,6 +233,8 @@ mod tests {
                 route: vec![Route::Extravascular, Route::Extravascular],
                 infusion_duration: None,
                 interval_bounds: None,
+                urine: None,
+                first_dose_profile_index: None,
                 units: UnitSpecification {
                     concentration: "ng/mL".into(),
                     time: "h".into(),

@@ -4,6 +4,22 @@ use ndarray::Array2;
 use opnca_types::{AxisLayout, BatchInput, BatchMetadata, ProfileId, Route, UnitSpecification};
 use proptest::prelude::*;
 
+/// Same random batch as [`arbitrary_batch`], but every profile is given `route`
+/// instead of the default `Extravascular` (spec §6.4's route-dependent identifiability
+/// rules need route variety to exercise). Dose is left at `arbitrary_batch`'s fixed
+/// `100.0` — nonzero and shared is all Phase 5's dose-metric formulas need to check
+/// agreement, no need to randomize it too.
+pub fn arbitrary_batch_with_route(
+    n_profiles: usize,
+    n_time: usize,
+    route: Route,
+) -> impl Strategy<Value = BatchInput> {
+    arbitrary_batch(n_profiles, n_time).prop_map(move |mut batch| {
+        batch.metadata.route = vec![route; n_profiles];
+        batch
+    })
+}
+
 /// A random batch with `n_profiles` profiles and `n_time` time positions (`n_time`
 /// must be at least 3). Actual times are strictly increasing (spec §3.2's invariant).
 /// Each profile's first two positions are always usable, so every profile has at
@@ -57,6 +73,8 @@ pub fn arbitrary_batch(n_profiles: usize, n_time: usize) -> impl Strategy<Value 
                 route: vec![Route::Extravascular; n_profiles],
                 infusion_duration: None,
                 interval_bounds: None,
+                urine: None,
+                first_dose_profile_index: None,
                 units: UnitSpecification {
                     concentration: "ng/mL".into(),
                     time: "h".into(),

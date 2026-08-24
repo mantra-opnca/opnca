@@ -37,6 +37,8 @@ fn batch(times: &[f64], concentrations: &[f64]) -> BatchInput {
             route: vec![Route::Extravascular],
             infusion_duration: None,
             interval_bounds: None,
+            urine: None,
+            first_dose_profile_index: None,
             units: UnitSpecification {
                 concentration: "ng/mL".into(),
                 time: "h".into(),
