@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "description": "Duplicate-Tmax tie rule (spec sec 14.2): two positions share the maximum concentration (t=1 and t=2 both at 20.0); the earliest-index tie-break means Tmax = 1.0, not 2.0. AUC-last = 15 + 20 + 12.5 = 47.5 exactly.",
+  "integration": {
+    "method": "linear",
+    "bridge_missing": true,
+    "actual_time_required": true
+  },
+  "terminal": {
+    "min_points": 3,
+    "adjusted_r2_tolerance": 0.0001,
+    "exclude_tmax": true,
+    "require_positive_lambda": true,
+    "min_adjusted_r2": null,
+    "min_half_life_span": null,
+    "max_auc_extrapolated_pct": null,
+    "estimator": "ols",
+    "compatibility": "pknca"
+  },
+  "route": {
+    "require_identifiable_systemic_volume": true
+  },
+  "tolerance": 1e-9,
+  "profiles": [
+    {
+      "id": "P0",
+      "dose": 100.0,
+      "route": "extravascular",
+      "times": [0.0, 1.0, 2.0, 3.0],
+      "concentrations": [10.0, 20.0, 20.0, 5.0],
+      "expected": {
+        "cmax": 20.0,
+        "tmax": 1.0,
+        "auclast": 47.5
+      }
+    }
+  ]
+}

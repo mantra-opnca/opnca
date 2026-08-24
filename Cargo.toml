@@ -8,6 +8,8 @@ members = [
     "crates/opnca-reference-engine",
     "crates/opnca-tensor-engine",
     "crates/opnca-validation",
+    "crates/opnca-io",
+    "crates/opnca-cli",
     "benches",
 ]
 
@@ -22,3 +24,6 @@ serde = { version = "1", features = ["derive"] }
 thiserror = "2"
 proptest = "1"
 criterion = "0.5"
+clap = { version = "4", features = ["derive"] }
+csv = "1"
+toml = "0.8"

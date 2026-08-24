@@ -10,6 +10,7 @@ opnca-backend-ndarray = { path = "../crates/opnca-backend-ndarray" }
 opnca-tensor-engine = { path = "../crates/opnca-tensor-engine" }
 opnca-reference-engine = { path = "../crates/opnca-reference-engine" }
 opnca-policy = { path = "../crates/opnca-policy" }
+opnca-io = { path = "../crates/opnca-io" }
 ndarray.workspace = true
 criterion.workspace = true
 

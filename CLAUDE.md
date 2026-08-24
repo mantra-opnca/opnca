@@ -115,8 +115,8 @@ the code still "works":
 
 ## Current stage
 
-**Phase 5 closed 2026-08-24 — Phase 6 (CLI, R frontend, and user diagnostics) is
-next** (issue #7, spec §15).
+**Phase 6 closed 2026-08-24 — Phase 7 (conventional BLQ, missingness, and sparse
+designs) is next** (issue #8, spec §15).
 
 **Phase 0** (issue #1): independent-reviewer sign-off against the existing spec text
 (no spec edits needed) confirmed every performance/correctness claim is either a
@@ -342,6 +342,99 @@ phases stay sequential per spec §15, and Phase 6 is still next.
   already flagged in the Phase 5 notes above). Issue #12 was reopened 2026-08-24 to
   hold these three as next steps rather than opening a near-duplicate issue.
 
+**Phase 6** (issue #7) added the CLI, the I/O/config/schema layer, the
+`MetricResult`/`QualityFlag` presentation-boundary gather step every prior phase
+deferred, and the R package — gate ("Non-R users can run the CLI; R users submit a
+complete dataset through a batch interface; engine selection and benchmark controls
+are explicit") is met by all of the below.
+
+- New `opnca-io` crate: `input::batch_from_columns` (the shared "columns → tensor"
+  boundary both the CLI's CSV reader and the R binding call — no shared plasma
+  sampling grid required, since `actual_time` is `[profile, T]` with each profile's
+  own row independent; `T = max(observations per profile)`, shorter profiles padded
+  with `missing = true`), `input::load_config` (TOML, spec §13.5's shape plus a
+  required `schema_version` key — "versioned configuration" per the issue), the
+  `gather::gather_tensor`/`gather_reference` pair (calls all 7 per-engine methods
+  unconditionally and filters to the requested `--metrics` list only at final
+  `MetricResult` assembly — no `opnca-metric-graph` dependency-graph optimizer exists
+  yet, a documented deferred efficiency gap, not a Phase 6 gate requirement),
+  `output::{write_csv,write_json}` (a versioned `opnca-results/v1` envelope), and
+  `validate.rs` (a built-in tensor-vs-reference differential battery over
+  `opnca-validation::strategies`, plus a JSON-fixture-file runner).
+- New `opnca-cli` binary crate (`opnca`): `calculate`, `validate`, `benchmark`,
+  `explain` — flag names match spec §13.2-13.4 wherever the underlying policy is
+  actually wired to an engine. BLQ/imputation flags from spec §13.3's second example
+  are deliberately **not** exposed: no engine consumes `BlqPolicy`/`MissingnessPolicy`
+  until Phase 7/8/9, and exposing an inert flag would violate the "model-assisted
+  estimates must always be distinguishable" constraint by implying functionality that
+  isn't there. `--config` TOML, when given, fully replaces CLI-flag policy values
+  (no field-level merge — clap's derive defaults make "was this flag explicitly
+  passed" ambiguous without `ArgMatches` inspection).
+- Confirmed during this phase: `MetricId::C0` and `MetricId::Tlag` have **zero**
+  computed source anywhere in either engine (not merely unwired — grepped confirmed
+  `c0`/`tlag` only ever appear as unrelated local variable names in test fixtures).
+  `MetricId::AucPartial` needs an explicit per-interval upper-bound array that
+  doesn't fit the plain per-profile-scalar gather model. All three are rejected as
+  unsupported at both CLI argument-parsing time and defensively inside
+  `gather_tensor`/`gather_reference`, rather than silently returning a wrong or
+  fabricated value.
+- `explain`'s candidate table is sourced from the **reference engine** (rolling
+  mode, matching production numbers), via a new `pub fn
+  ReferenceEngine::terminal_candidate_frontier` (a thin wrapper around the
+  already-private `eligible_points`/`candidates` `compute_terminal` itself uses
+  internally — not new algorithm code). This is a deliberate, labeled deviation from
+  spec §13.7's literal "generated from tensor results, not by re-executing a separate
+  subject-level algorithm" preference, forced by a real gap: the tensor engine has no
+  public per-candidate-frontier type yet, only the final selected
+  `TerminalMetricsBatch`. The command's own output states this plainly
+  ("candidate frontier via reference-engine ... enumeration for display;
+  `calculate`'s production numbers always come from the tensor engine").
+- `benches/common.rs::synthetic_batch` moved into `opnca_io::input::synthetic_batch`;
+  `benches/common.rs` now just re-exports it, so `opnca-cli`'s `benchmark` command and
+  the Criterion `benches/` targets build batches identically rather than maintaining
+  two copies.
+- `opnca benchmark` is an `Instant`-based wall-clock harness (repeated runs, mean ±
+  simple spread) across the three conditions
+  (`reference:refit`/`reference:rolling`/`tensor`) at CLI-specified profile/sample
+  sizes — explicitly not a Criterion replacement; `benches/README.md` remains the
+  source of the rigorous statistical claims.
+- Three real fixture files were written into `validation/analytical/`
+  (`iv_bolus_monoexponential.json`, `linear_ramp_auc.json`, `duplicate_tmax_tie.json`
+  — transcribed from existing `opnca-validation/tests/analytical_*.rs` closed-form
+  math), giving `opnca validate --fixtures` something real to run against (Layer 1).
+  `validation/pknca-fixtures/` (Layer 3 — needs R + PKNCA installed and a generation
+  script) stays empty — a documented, not silently dropped, known gap.
+- `bindings/r/` was built for real: an `extendr` package (`rextendr::use_extendr`
+  scaffold; `src/rust/` is its own Cargo workspace, path-depending on the opnca
+  crates, deliberately **not** an `opnca` workspace member) with four `#[extendr]`
+  entry points (`rust_calculate`, `rust_validate_engines`, `rust_terminal_candidates`,
+  `rust_benchmark_opnca`), each making exactly one batch-level call into
+  `batch_from_columns`/`gather_tensor`/`gather_reference` — the same functions
+  `opnca-cli` calls, not a separately-maintained reimplementation. R wrappers
+  (`opnca()`, `as.data.frame.opnca_fit()`, `diagnostics()`, `terminal_candidates()`,
+  `terminal_rules()`, `validate_engines()`, `benchmark_opnca()`) mirror `opnca-cli`'s
+  own flag vocabulary. Installed via `devtools::load_all("bindings/r")`/`R CMD
+  INSTALL` and independently verified (not just "compiles"): results are
+  bit-identical to `opnca-cli calculate` on the same input for both engines;
+  `terminal_candidates()` matches `explain`'s candidate table exactly.
+  **Known packaging limitation**: only installs correctly in place from the monorepo
+  checkout — a portable `R CMD build` tarball would fail to reinstall elsewhere
+  because `src/rust`'s path dependencies (`../../../../crates/opnca-*`) don't
+  resolve outside this repo tree. Vendoring the Rust sources would fix this for real
+  CRAN-style redistribution but is out of scope — local monorepo development is the
+  only use case so far. `DESCRIPTION`'s `License:` field is still `usethis`'s
+  placeholder text, since the repo has no `LICENSE` file or license decision to draw
+  from.
+- 82 `cargo test` cases pass across the workspace (up from 71 at Phase 5 close),
+  `cargo clippy --workspace --all-targets` is clean, `cargo fmt --check` is clean, and
+  the R package's own `src/rust` crate (a separate Cargo workspace) is independently
+  clippy/fmt-clean too.
+- **Correction to a prior-phase note**: Phase 4's "Known gaps" section said manual
+  override masks (spec §7.6) were "later-phase surface (Phase 6/7)" — Phase 6 did
+  **not** implement manual/hybrid terminal override masks or a restricted manual
+  terminal window; that was never in this phase's scope decisions and remains open,
+  now carried forward without a specific phase attached (see below).
+
 Interpretive/scope decisions made during Phase 4, worth knowing before touching this
 code:
 - The eligibility mask `B` (spec §7.1) is `usable & concentration > 0`, optionally
@@ -371,11 +464,9 @@ code:
   post-Phase-5 (2026-08-24) by adding a second `exposure_metrics` bench group
   alongside the original `simple_metrics` one, see `benches/README.md`.
 
-Known gaps left open on purpose, carried into Phase 6/7/8:
-- `MetricResult`/`QualityFlag`/`ResultStatus` output records are still not assembled
-  by either engine — every phase so far (including Phase 5's route/completeness
-  identifiability masks) computes the underlying batch masks but stops short of
-  gathering them into presentation-layer records — explicitly Phase 6.
+Known gaps left open on purpose, carried into Phase 7/8/9:
+- ~~`MetricResult`/`QualityFlag`/`ResultStatus` output records are still not
+  assembled~~ — **closed by Phase 6**'s `opnca-io::gather` module.
 - Cross-analyte parent/metabolite ratios and period-to-period exposure ratios (spec
   §6.7) need an analyte/period join axis not yet materialized — no phase currently
   scheduled; revisit if a later phase's multi-analyte work makes it natural.
@@ -383,9 +474,22 @@ Known gaps left open on purpose, carried into Phase 6/7/8:
   assumes one profile row is already one dosing interval) is not implemented — no
   phase currently scheduled.
 - BLQ handling is still absent from both engines — Phase 7.
-- Censored terminal regression (spec §7.7) and manual/hybrid terminal override masks
-  (spec §7.6) are not implemented — Phase 6 (CLI/manual overrides) and Phase 8
-  (censored likelihood) respectively.
+- Censored terminal regression (spec §7.7) is not implemented — Phase 8.
+- Manual/hybrid terminal override masks and a restricted manual terminal window
+  (spec §7.6) are **still not implemented** — Phase 6 did not add this (a prior-phase
+  note incorrectly implied it would; see the Phase 6 write-up above); no phase
+  currently scheduled, revisit alongside Phase 6/7 CLI/config work if a concrete need
+  comes up.
+- `opnca-metric-graph`'s dependency-graph optimizer (avoid redundant computation
+  across shared bases when only some metrics are requested) does not exist —
+  Phase 6's gather step calls every applicable engine method unconditionally instead;
+  a documented efficiency gap, not currently scheduled.
+- `validation/pknca-fixtures/` (Layer 3 — PKNCA-generated comparison fixtures) is
+  still empty; generating it needs R + PKNCA installed and a generation script — not
+  currently scheduled.
+- `bindings/r/` only installs in place from the monorepo checkout (path dependencies
+  don't resolve from a portable `R CMD build` tarball) — vendoring `src/rust`'s
+  dependencies would fix this for real distribution; not currently scheduled.
 
 ## Resuming work ("continue work")
 
@@ -418,14 +522,15 @@ Single monorepo (spec §11.1's own proposed layout, adopted as-is):
 ```
 opnca/
   CLAUDE.md
+  AGENTS.md          # mirror of CLAUDE.md for non-Claude agent tooling; keep in sync
   README.md
   docs/opnca_tensor_native_specification.md   # authoritative spec
-  crates/            # 4 of 11 planned crates exist (Phase 1); see crates/README.md
-  bindings/r/        # not yet created — Phase 6; extendr R package
-  benches/           # not yet created — Phase 2+; Criterion harness, 5 targets
+  crates/            # 9 of 11 planned crates exist (Phase 1-6); see crates/README.md
+  bindings/r/        # extendr R package (Phase 6); see bindings/r/README.md
+  benches/           # Criterion harness, 3 targets (Phase 2+); see benches/README.md
   validation/
-    analytical/      # Layer 1 — exact closed-form fixtures
-    pknca-fixtures/  # Layer 3 — PKNCA comparison fixtures (AGPL-3, not vendored)
+    analytical/      # Layer 1 — exact closed-form fixtures (Phase 6 added 3 real ones)
+    pknca-fixtures/  # Layer 3 — PKNCA comparison fixtures (AGPL-3, not vendored) — empty
     randomized/      # Layer 2 — tensor-vs-reference differential testing
     reports/         # generated output only, nothing hand-written
 ```

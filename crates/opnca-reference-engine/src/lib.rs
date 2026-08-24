@@ -160,6 +160,27 @@ impl ReferenceEngine {
         }
     }
 
+    /// The full terminal-suffix candidate frontier for one profile (spec §13.4's
+    /// `opnca explain` command) — a thin public wrapper around the private
+    /// `eligible_points`/`candidates` this engine's own `compute_terminal` already
+    /// uses internally, added for Phase 6 so a caller can inspect every evaluated
+    /// candidate, not just the one `compute_terminal` selects. Not new algorithm code.
+    pub fn terminal_candidate_frontier(
+        &self,
+        batch: &BatchInput,
+        profile: usize,
+        exclude_tmax: bool,
+    ) -> (Vec<EligiblePoint>, Vec<TerminalCandidate>) {
+        let cmax_index = if exclude_tmax {
+            self.simple_metrics_cmax_index(batch, profile)
+        } else {
+            None
+        };
+        let points = self.eligible_points(batch, profile, cmax_index);
+        let candidates = self.candidates(&points);
+        (points, candidates)
+    }
+
     /// Select a terminal slope, and its half-life/AUC∞/AUMC∞/extrapolation
     /// diagnostics, for every profile in the batch (spec §7.4, §6.3), using whichever
     /// candidate-enumeration mode this engine was constructed with. `integration`

@@ -1,0 +1,12 @@
+//! CSV/config/output I/O and the metric-gathering presentation layer (spec §13.8,
+//! §11.11) — Phase 6's `opnca-cli` and (later) the R `extendr` binding both depend on
+//! this crate rather than duplicating batch construction or result assembly.
+
+pub mod error;
+pub mod gather;
+pub mod input;
+pub mod metric_id;
+pub mod output;
+pub mod validate;
+
+pub use error::{GatherError, IoError};

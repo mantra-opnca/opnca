@@ -1,0 +1,188 @@
+//! [`MetricResult`] -> CSV/JSON (spec §13.8's "stable schema versions and unit
+//! metadata"). CSV is a flattened one-row-per-(profile, metric) table; JSON keeps the
+//! per-profile nesting inside a versioned envelope.
+
+use std::path::Path;
+
+use opnca_types::{MetricResult, QualityFlag, ResultStatus};
+use serde::Serialize;
+
+use crate::error::IoError;
+use crate::metric_id;
+
+pub const RESULTS_SCHEMA_VERSION: &str = "opnca-results/v1";
+
+#[derive(Debug, Serialize)]
+pub struct ResultsEnvelope<'a> {
+    pub schema_version: &'a str,
+    pub engine: &'a str,
+    pub profiles: Vec<ProfileResults>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct ProfileResults {
+    pub profile_id: String,
+    pub results: Vec<MetricResult>,
+}
+
+fn status_str(status: ResultStatus) -> &'static str {
+    match status {
+        ResultStatus::Ok => "ok",
+        ResultStatus::NotIdentifiable => "not_identifiable",
+        ResultStatus::InsufficientData => "insufficient_data",
+        ResultStatus::Failed => "failed",
+    }
+}
+
+fn flag_str(flag: QualityFlag) -> &'static str {
+    match flag {
+        QualityFlag::NonIncreasingActualTime => "non_increasing_actual_time",
+        QualityFlag::DuplicateTimeResolved => "duplicate_time_resolved",
+        QualityFlag::NoQuantifiableObservation => "no_quantifiable_observation",
+        QualityFlag::MissingSegmentBridged => "missing_segment_bridged",
+        QualityFlag::MissingSegmentNotBridged => "missing_segment_not_bridged",
+        QualityFlag::BlqSubstituted => "blq_substituted",
+        QualityFlag::BlqCensoredLikelihood => "blq_censored_likelihood",
+        QualityFlag::TerminalInsufficientPoints => "terminal_insufficient_points",
+        QualityFlag::TerminalNonDescending => "terminal_non_descending",
+        QualityFlag::TerminalLowAdjustedR2 => "terminal_low_adjusted_r2",
+        QualityFlag::TerminalHighExtrapolation => "terminal_high_extrapolation",
+        QualityFlag::TerminalNonConverged => "terminal_non_converged",
+        QualityFlag::ModelAssistedEstimate => "model_assisted_estimate",
+        QualityFlag::MultipleImputationEstimate => "multiple_imputation_estimate",
+        QualityFlag::RouteMetricNotIdentifiable => "route_metric_not_identifiable",
+        QualityFlag::UrineCollectionIncomplete => "urine_collection_incomplete",
+    }
+}
+
+/// Build the envelope both `write_csv` and `write_json` consume.
+pub fn to_envelope<'a>(
+    profile_ids: &[String],
+    results: &[Vec<MetricResult>],
+    engine: &'a str,
+) -> ResultsEnvelope<'a> {
+    ResultsEnvelope {
+        schema_version: RESULTS_SCHEMA_VERSION,
+        engine,
+        profiles: profile_ids
+            .iter()
+            .zip(results.iter())
+            .map(|(id, r)| ProfileResults {
+                profile_id: id.clone(),
+                results: r.clone(),
+            })
+            .collect(),
+    }
+}
+
+pub fn write_json(path: &Path, envelope: &ResultsEnvelope) -> Result<(), IoError> {
+    let json = serde_json::to_string_pretty(envelope)?;
+    std::fs::write(path, json).map_err(|source| IoError::Write {
+        path: path.display().to_string(),
+        source,
+    })
+}
+
+pub fn write_csv(path: &Path, envelope: &ResultsEnvelope) -> Result<(), IoError> {
+    let mut writer = csv::Writer::from_path(path).map_err(|source| IoError::Csv {
+        path: path.display().to_string(),
+        source,
+    })?;
+    writer
+        .write_record([
+            "profile_id",
+            "metric",
+            "value",
+            "unit",
+            "status",
+            "flags",
+            "engine",
+            "backend",
+        ])
+        .map_err(|source| IoError::Csv {
+            path: path.display().to_string(),
+            source,
+        })?;
+    for profile in &envelope.profiles {
+        for r in &profile.results {
+            let value = r.value.map(|v| v.to_string()).unwrap_or_default();
+            let flags = r
+                .flags
+                .iter()
+                .map(|f| flag_str(*f))
+                .collect::<Vec<_>>()
+                .join(";");
+            writer
+                .write_record([
+                    profile.profile_id.as_str(),
+                    metric_id::token(r.metric),
+                    value.as_str(),
+                    r.unit.as_str(),
+                    status_str(r.status),
+                    flags.as_str(),
+                    r.provenance.engine.as_str(),
+                    r.provenance.backend.as_str(),
+                ])
+                .map_err(|source| IoError::Csv {
+                    path: path.display().to_string(),
+                    source,
+                })?;
+        }
+    }
+    writer.flush().map_err(|source| IoError::Write {
+        path: path.display().to_string(),
+        source,
+    })?;
+    Ok(())
+}
+
+/// Infer csv/json from the output path's extension; error if ambiguous.
+pub fn infer_format(path: &Path) -> Result<&'static str, IoError> {
+    match path.extension().and_then(|e| e.to_str()) {
+        Some("csv") => Ok("csv"),
+        Some("json") => Ok("json"),
+        other => Err(IoError::UnknownFormat(
+            other.unwrap_or("<none>").to_string(),
+        )),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use opnca_types::{MetricId, MetricProvenance};
+
+    fn sample_results() -> Vec<Vec<MetricResult>> {
+        vec![vec![MetricResult {
+            metric: MetricId::Cmax,
+            value: Some(12.5),
+            unit: "ng/mL".into(),
+            status: ResultStatus::Ok,
+            flags: vec![],
+            provenance: MetricProvenance {
+                engine: "tensor".into(),
+                backend: "ndarray-cpu".into(),
+                plan_hash: None,
+            },
+        }]]
+    }
+
+    #[test]
+    fn csv_and_json_round_trip_write() {
+        let dir = std::env::temp_dir();
+        let envelope = to_envelope(&["S1".to_string()], &sample_results(), "tensor");
+
+        let csv_path = dir.join(format!("opnca-io-out-{}.csv", std::process::id()));
+        write_csv(&csv_path, &envelope).unwrap();
+        let content = std::fs::read_to_string(&csv_path).unwrap();
+        assert!(content.contains("cmax"));
+        assert!(content.contains("12.5"));
+        std::fs::remove_file(&csv_path).ok();
+
+        let json_path = dir.join(format!("opnca-io-out-{}.json", std::process::id()));
+        write_json(&json_path, &envelope).unwrap();
+        let content = std::fs::read_to_string(&json_path).unwrap();
+        assert!(content.contains("opnca-results/v1"));
+        std::fs::remove_file(&json_path).ok();
+    }
+}

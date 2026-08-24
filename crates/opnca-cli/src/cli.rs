@@ -1,0 +1,171 @@
+//! Argument definitions (spec §13.2-13.4). Flag names match the spec's own CLI
+//! examples where the underlying policy is actually wired to an engine this phase —
+//! see the Phase 6 plan's scope decision #2 for what's deliberately excluded
+//! (BLQ/imputation flags: no engine consumes that policy yet).
+
+use std::path::PathBuf;
+
+use clap::{Parser, Subcommand, ValueEnum};
+
+#[derive(Parser)]
+#[command(name = "opnca", version, about = "Tensor-native pharmacokinetic NCA")]
+pub struct Cli {
+    #[command(subcommand)]
+    pub command: Command,
+}
+
+#[derive(Subcommand)]
+pub enum Command {
+    Calculate(CalculateArgs),
+    Validate(ValidateArgs),
+    Benchmark(BenchmarkArgs),
+    Explain(ExplainArgs),
+}
+
+#[derive(Clone, Copy, ValueEnum, Debug, PartialEq, Eq)]
+#[value(rename_all = "kebab-case")]
+pub enum EngineChoice {
+    Tensor,
+    Reference,
+}
+
+#[derive(Clone, Copy, ValueEnum, Debug)]
+#[value(rename_all = "kebab-case")]
+pub enum ReferenceTerminalChoice {
+    Refit,
+    Rolling,
+}
+
+#[derive(Parser)]
+pub struct CalculateArgs {
+    #[arg(long)]
+    pub input: PathBuf,
+    #[arg(long, default_value = "USUBJID")]
+    pub id_col: String,
+    #[arg(long, default_value = "ACTUAL_TIME")]
+    pub time_col: String,
+    #[arg(long, default_value = "CONC")]
+    pub conc_col: String,
+    #[arg(long, default_value = "DOSE")]
+    pub dose_col: String,
+    #[arg(long, default_value = "ROUTE")]
+    pub route_col: String,
+    #[arg(long)]
+    pub lloq_col: Option<String>,
+
+    #[arg(long, value_enum, default_value = "tensor")]
+    pub engine: EngineChoice,
+    #[arg(long, value_enum, default_value = "rolling")]
+    pub reference_terminal: ReferenceTerminalChoice,
+
+    #[arg(long, value_enum, default_value = "linear-up-log-down")]
+    pub integration: IntegrationChoice,
+
+    #[arg(long, value_delimiter = ',', required = true)]
+    pub metrics: Vec<String>,
+
+    #[arg(long, default_value_t = 3)]
+    pub terminal_min_points: usize,
+    #[arg(long, default_value_t = 1e-4)]
+    pub terminal_adjusted_r2_tolerance: f64,
+    #[arg(long, default_value_t = false)]
+    pub terminal_exclude_tmax: bool,
+    #[arg(long, default_value_t = true)]
+    pub terminal_require_positive_lambda: bool,
+    #[arg(long)]
+    pub terminal_min_r2_adjusted: Option<f64>,
+    #[arg(long)]
+    pub terminal_min_half_life_span: Option<f64>,
+    #[arg(long)]
+    pub terminal_max_auc_extrapolated_pct: Option<f64>,
+    #[arg(long, value_enum, default_value = "pknca")]
+    pub terminal_compatibility: CompatibilityChoice,
+
+    #[arg(long, default_value_t = true)]
+    pub route_require_identifiable_systemic_volume: bool,
+
+    #[arg(long)]
+    pub config: Option<PathBuf>,
+
+    #[arg(long)]
+    pub output: PathBuf,
+    #[arg(long)]
+    pub format: Option<String>,
+    #[arg(long)]
+    pub diagnostics: Option<PathBuf>,
+}
+
+#[derive(Clone, Copy, ValueEnum, Debug)]
+#[value(rename_all = "kebab-case")]
+pub enum IntegrationChoice {
+    Linear,
+    LogDown,
+    LinearUpLogDown,
+}
+
+#[derive(Clone, Copy, ValueEnum, Debug)]
+#[value(rename_all = "kebab-case")]
+pub enum CompatibilityChoice {
+    Pknca,
+    SignFirst,
+}
+
+#[derive(Parser)]
+pub struct ValidateArgs {
+    #[arg(long)]
+    pub fixtures: Option<PathBuf>,
+    #[arg(long)]
+    pub report: Option<PathBuf>,
+}
+
+#[derive(Parser)]
+pub struct BenchmarkArgs {
+    #[arg(long, value_delimiter = ',', default_value = "tensor,reference")]
+    pub engines: Vec<String>,
+    #[arg(long, value_delimiter = ',', default_value = "refit,rolling")]
+    pub reference_terminal: Vec<String>,
+    #[arg(long, default_value_t = 1)]
+    pub threads: usize,
+    #[arg(long, value_delimiter = ',', default_value = "32,128")]
+    pub profiles: Vec<usize>,
+    #[arg(long, value_delimiter = ',', default_value = "12,24")]
+    pub samples: Vec<usize>,
+    #[arg(long, value_delimiter = ',', default_value = "terminal")]
+    pub suite: Vec<String>,
+    #[arg(long)]
+    pub report: Option<PathBuf>,
+    #[arg(long, default_value_t = 10)]
+    pub iterations: usize,
+}
+
+#[derive(Parser)]
+pub struct ExplainArgs {
+    #[arg(long)]
+    pub input: PathBuf,
+    #[arg(long)]
+    pub profile: String,
+    #[arg(long, default_value = "lambda_z")]
+    pub metric: String,
+    #[arg(
+        long,
+        value_delimiter = ',',
+        default_value = "candidate-table,selection-rules,quality-flags"
+    )]
+    pub show: Vec<String>,
+    #[arg(long, default_value = "USUBJID")]
+    pub id_col: String,
+    #[arg(long, default_value = "ACTUAL_TIME")]
+    pub time_col: String,
+    #[arg(long, default_value = "CONC")]
+    pub conc_col: String,
+    #[arg(long, default_value = "DOSE")]
+    pub dose_col: String,
+    #[arg(long, default_value = "ROUTE")]
+    pub route_col: String,
+    #[arg(long, value_enum, default_value = "rolling")]
+    pub reference_terminal: ReferenceTerminalChoice,
+    #[arg(long, default_value_t = 3)]
+    pub terminal_min_points: usize,
+    #[arg(long, default_value_t = false)]
+    pub terminal_exclude_tmax: bool,
+}

@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "description": "One-compartment IV bolus monoexponential decline (lambda_z=0.2, C0=80, dose=500): MRT_inf = 1/lambda_z exactly, so CL = dose*lambda_z/C0, Vz = Vss = dose/C0 (spec sec 6.4; opnca-validation/tests/analytical_dose.rs's own fixture, transcribed here as a standalone JSON fixture for `opnca validate --fixtures`).",
+  "integration": {
+    "method": "log-down",
+    "bridge_missing": true,
+    "actual_time_required": true
+  },
+  "terminal": {
+    "min_points": 3,
+    "adjusted_r2_tolerance": 0.0001,
+    "exclude_tmax": false,
+    "require_positive_lambda": true,
+    "min_adjusted_r2": null,
+    "min_half_life_span": null,
+    "max_auc_extrapolated_pct": null,
+    "estimator": "ols",
+    "compatibility": "pknca"
+  },
+  "route": {
+    "require_identifiable_systemic_volume": true
+  },
+  "tolerance": 1e-6,
+  "profiles": [
+    {
+      "id": "P0",
+      "dose": 500.0,
+      "route": "iv-bolus",
+      "times": [0.0, 0.75, 1.5, 2.25, 3.0, 3.75, 4.5, 5.25, 6.0],
+      "concentrations": [80.0, 68.856638, 59.265458, 51.010252, 43.904931, 37.789324, 32.525573, 27.99502, 24.095537],
+      "expected": {
+        "lambda_z": 0.2,
+        "half_life": 3.465735902799726,
+        "cl": 1.25,
+        "vz": 6.25,
+        "vss": 6.25
+      }
+    }
+  ]
+}

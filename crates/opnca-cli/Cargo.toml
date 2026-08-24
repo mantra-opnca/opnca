@@ -1,0 +1,23 @@
+[package]
+name = "opnca-cli"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "opnca"
+path = "src/main.rs"
+
+[dependencies]
+opnca-types = { path = "../opnca-types" }
+opnca-policy = { path = "../opnca-policy" }
+opnca-backend-ndarray = { path = "../opnca-backend-ndarray" }
+opnca-tensor-engine = { path = "../opnca-tensor-engine" }
+opnca-reference-engine = { path = "../opnca-reference-engine" }
+opnca-validation = { path = "../opnca-validation" }
+opnca-io = { path = "../opnca-io" }
+ndarray.workspace = true
+serde.workspace = true
+serde_json = "1"
+clap.workspace = true
+proptest.workspace = true
