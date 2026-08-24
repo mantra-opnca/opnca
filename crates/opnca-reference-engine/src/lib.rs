@@ -10,10 +10,11 @@
 pub mod exposure;
 pub mod terminal;
 
-use opnca_policy::TerminalSelectionPolicy;
+use opnca_policy::{IntegrationMethod, IntegrationPolicy, TerminalSelectionPolicy};
 use opnca_types::BatchInput;
 use terminal::{
-    candidates_refit, candidates_rolling, select_terminal, EligiblePoint, TerminalCandidate,
+    candidates_refit, candidates_rolling, select_terminal, terminal_diagnostics, EligiblePoint,
+    TerminalCandidate,
 };
 
 pub use exposure::ExposureMetrics;
@@ -46,13 +47,29 @@ pub struct SimpleMetrics {
     pub auc_last_linear: Option<f64>,
 }
 
-/// A selected terminal slope for one profile, or `None` if no candidate met policy.
+/// A selected terminal slope, plus half-life/AUC∞/AUMC∞/extrapolation diagnostics
+/// (spec §6.3, §7.4), for one profile — or `None` if no candidate met policy.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TerminalResult {
     pub lambda_z: f64,
     pub intercept: f64,
     pub n_points: usize,
     pub adjusted_r2: f64,
+    pub half_life: f64,
+    pub start_time: f64,
+    pub terminal_span: f64,
+    pub n_half_lives: f64,
+    /// AUC-last/AUMC-last/Clast/Tlast are independent of terminal selection; carried
+    /// here for convenience alongside the AUC∞/AUMC∞ values derived from them.
+    pub auc_last: f64,
+    pub aumc_last: f64,
+    pub clast: f64,
+    pub tlast: f64,
+    pub auc_inf_obs: f64,
+    pub auc_inf_pred: f64,
+    pub aumc_inf_obs: f64,
+    pub aumc_inf_pred: f64,
+    pub pct_auc_extrapolated_obs: f64,
 }
 
 impl ReferenceEngine {
@@ -141,18 +158,25 @@ impl ReferenceEngine {
         }
     }
 
-    /// Select a terminal slope for every profile in the batch (spec §7.4), using
-    /// whichever candidate-enumeration mode this engine was constructed with. Returns
-    /// `None` per profile with no eligible candidate.
+    /// Select a terminal slope, and its half-life/AUC∞/AUMC∞/extrapolation
+    /// diagnostics, for every profile in the batch (spec §7.4, §6.3), using whichever
+    /// candidate-enumeration mode this engine was constructed with. `integration`
+    /// picks the AUC/AUMC basis the same way
+    /// `opnca_tensor_engine::terminal::TensorEngine::compute_terminal_metrics` does:
+    /// `Linear` uses the linear variant, anything else uses the linear-up/log-down
+    /// ("hybrid") variant. Returns `None` per profile with no eligible candidate, or
+    /// with no AUC/AUMC-last basis at all (fewer than two usable points).
     pub fn compute_terminal(
         &self,
         batch: &BatchInput,
+        integration: &IntegrationPolicy,
         policy: &TerminalSelectionPolicy,
     ) -> Vec<Option<TerminalResult>> {
         let n_profiles = batch.concentration.dim().0;
+        let exposure = self.compute_exposure_metrics(batch);
         let mut results = Vec::with_capacity(n_profiles);
 
-        for i in 0..n_profiles {
+        for (i, e) in exposure.iter().enumerate() {
             let cmax_index = if policy.exclude_tmax {
                 self.simple_metrics_cmax_index(batch, i)
             } else {
@@ -160,12 +184,46 @@ impl ReferenceEngine {
             };
             let points = self.eligible_points(batch, i, cmax_index);
             let candidates = self.candidates(&points);
-            let selected = select_terminal(&candidates, policy).map(|c| TerminalResult {
-                lambda_z: -c.slope,
-                intercept: c.intercept,
-                n_points: c.n,
-                adjusted_r2: c.adjusted_r2,
-            });
+
+            let (auc_last, aumc_last) = match integration.method {
+                IntegrationMethod::Linear => (e.auc_last_linear, e.aumc_last_linear),
+                _ => (e.auc_last_hybrid, e.aumc_last_hybrid),
+            };
+
+            let selected = match (auc_last, aumc_last, e.clast, e.tlast) {
+                (Some(auc_last), Some(aumc_last), Some(clast), Some(tlast)) => select_terminal(
+                    &candidates,
+                    &points,
+                    auc_last,
+                    aumc_last,
+                    clast,
+                    tlast,
+                    policy,
+                )
+                .map(|c| {
+                    let diag = terminal_diagnostics(&c, &points, auc_last, aumc_last, clast, tlast);
+                    TerminalResult {
+                        lambda_z: -c.slope,
+                        intercept: c.intercept,
+                        n_points: c.n,
+                        adjusted_r2: c.adjusted_r2,
+                        half_life: diag.half_life,
+                        start_time: diag.start_time,
+                        terminal_span: diag.terminal_span,
+                        n_half_lives: diag.n_half_lives,
+                        auc_last,
+                        aumc_last,
+                        clast,
+                        tlast,
+                        auc_inf_obs: diag.auc_inf_obs,
+                        auc_inf_pred: diag.auc_inf_pred,
+                        aumc_inf_obs: diag.aumc_inf_obs,
+                        aumc_inf_pred: diag.aumc_inf_pred,
+                        pct_auc_extrapolated_obs: diag.pct_auc_extrapolated_obs,
+                    }
+                }),
+                _ => None,
+            };
             results.push(selected);
         }
         results

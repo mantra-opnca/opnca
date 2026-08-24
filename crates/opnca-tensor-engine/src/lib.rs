@@ -15,12 +15,14 @@
 //! reference engine against.
 
 pub mod exposure;
+pub mod terminal;
 
 use ndarray::{Array2, Zip};
 use opnca_backend_api::TensorNcaBackend;
 use opnca_types::BatchInput;
 
 pub use exposure::ExposureMetricsBatch;
+pub use terminal::TerminalMetricsBatch;
 
 pub struct TensorEngine<B> {
     pub backend: B,

@@ -155,22 +155,137 @@ pub fn candidates_rolling(points: &[EligiblePoint]) -> Vec<TerminalCandidate> {
     out
 }
 
+/// Half-life/AUC∞/AUMC∞/extrapolation diagnostics for one terminal candidate (spec
+/// §6.3), given the profile's own AUC-last/AUMC-last/Clast/Tlast (independent of which
+/// candidate is selected). Both the observed-Clast and fitted-line-predicted-Clast
+/// variants are computed.
+#[derive(Debug, Clone, Copy)]
+pub struct TerminalDiagnostics {
+    pub half_life: f64,
+    pub start_time: f64,
+    pub terminal_span: f64,
+    pub n_half_lives: f64,
+    pub auc_inf_obs: f64,
+    pub auc_inf_pred: f64,
+    pub aumc_inf_obs: f64,
+    pub aumc_inf_pred: f64,
+    pub pct_auc_extrapolated_obs: f64,
+}
+
+/// Compute [`TerminalDiagnostics`] for one candidate. `points` is the profile's full
+/// eligible-point list (spec §7.1); `anchor` — the time-origin centering anchor spec
+/// §7.3 recommends, here the last eligible point's time — is also the fitted line's
+/// own evaluation origin, since `candidate.slope`/`.intercept` were fit against
+/// [`anchor`]-centered time.
+pub fn terminal_diagnostics(
+    candidate: &TerminalCandidate,
+    points: &[EligiblePoint],
+    auc_last: f64,
+    aumc_last: f64,
+    clast: f64,
+    tlast: f64,
+) -> TerminalDiagnostics {
+    let lambda_z = -candidate.slope;
+    let start_time = points[candidate.start].time;
+    let anchor = anchor(points);
+    let half_life = if lambda_z > 0.0 {
+        std::f64::consts::LN_2 / lambda_z
+    } else {
+        f64::NAN
+    };
+    // Terminal span is measured to the profile's overall last usable observation
+    // (`tlast`), not the log-slope anchor — they coincide unless the very last usable
+    // point is itself ineligible (out of this phase's BLQ-free scope).
+    let terminal_span = tlast - start_time;
+    let n_half_lives = if half_life > 0.0 {
+        terminal_span / half_life
+    } else {
+        f64::NAN
+    };
+    let (auc_inf_obs, aumc_inf_obs) = if lambda_z > 0.0 {
+        (
+            auc_last + clast / lambda_z,
+            aumc_last + tlast * clast / lambda_z + clast / (lambda_z * lambda_z),
+        )
+    } else {
+        (f64::NAN, f64::NAN)
+    };
+    let clast_pred = (candidate.intercept + candidate.slope * (tlast - anchor)).exp();
+    let (auc_inf_pred, aumc_inf_pred) = if lambda_z > 0.0 {
+        (
+            auc_last + clast_pred / lambda_z,
+            aumc_last + tlast * clast_pred / lambda_z + clast_pred / (lambda_z * lambda_z),
+        )
+    } else {
+        (f64::NAN, f64::NAN)
+    };
+    let pct_auc_extrapolated_obs = if auc_inf_obs.is_finite() && auc_inf_obs > 0.0 {
+        100.0 * (auc_inf_obs - auc_last) / auc_inf_obs
+    } else {
+        f64::NAN
+    };
+    TerminalDiagnostics {
+        half_life,
+        start_time,
+        terminal_span,
+        n_half_lives,
+        auc_inf_obs,
+        auc_inf_pred,
+        aumc_inf_obs,
+        aumc_inf_pred,
+        pct_auc_extrapolated_obs,
+    }
+}
+
 /// Select one terminal candidate from a set already restricted to `n >=
-/// policy.min_points`, using the lexicographic rule of spec §7.4: maximize point
-/// count, then adjusted R^2, then prefer the earliest start as a final deterministic
-/// tie-break (spec §14.3's "deterministic tie-breaking under candidate score ties").
-///
-/// `min_adjusted_r2`, `min_half_life_span`, and `max_auc_extrapolated_pct` from
-/// [`TerminalSelectionPolicy`] are not yet applied — they need half-life/AUC context
-/// this crate's simple-metrics scope doesn't have. Documented gap, not silent scope
-/// creep: Phase 4 is where full terminal diagnostics land.
+/// policy.min_points` and (when set) `policy.min_adjusted_r2`,
+/// `policy.min_half_life_span`, and `policy.max_auc_extrapolated_pct` (spec §7.4's
+/// "typical additional rules" — a previously-documented gap in this crate, closed
+/// this phase now that half-life/AUC∞ context exists via [`terminal_diagnostics`]),
+/// using the lexicographic rule of spec §7.4: maximize point count, then adjusted R^2,
+/// then prefer the earliest start as a final deterministic tie-break (spec §14.3's
+/// "deterministic tie-breaking under candidate score ties").
+#[allow(clippy::too_many_arguments)]
 pub fn select_terminal(
     candidates: &[TerminalCandidate],
+    points: &[EligiblePoint],
+    auc_last: f64,
+    aumc_last: f64,
+    clast: f64,
+    tlast: f64,
     policy: &TerminalSelectionPolicy,
 ) -> Option<TerminalCandidate> {
     let eligible: Vec<&TerminalCandidate> = candidates
         .iter()
-        .filter(|c| c.n >= policy.min_points)
+        .filter(|c| {
+            if c.n < policy.min_points {
+                return false;
+            }
+            if let Some(min_r2) = policy.min_adjusted_r2 {
+                // Explicit NaN check alongside `<`, matching `ols_from_sufficient_stats`
+                // above: a bare `!(x >= min_r2)` also rejects NaN but reads as a double
+                // negative to clippy's `neg_cmp_op_on_partial_ord` lint.
+                if c.adjusted_r2.is_nan() || c.adjusted_r2 < min_r2 {
+                    return false;
+                }
+            }
+            if policy.min_half_life_span.is_some() || policy.max_auc_extrapolated_pct.is_some() {
+                let diag = terminal_diagnostics(c, points, auc_last, aumc_last, clast, tlast);
+                if let Some(min_span) = policy.min_half_life_span {
+                    if !(diag.n_half_lives.is_finite() && diag.n_half_lives >= min_span) {
+                        return false;
+                    }
+                }
+                if let Some(max_pct) = policy.max_auc_extrapolated_pct {
+                    if !(diag.pct_auc_extrapolated_obs.is_finite()
+                        && diag.pct_auc_extrapolated_obs <= max_pct)
+                    {
+                        return false;
+                    }
+                }
+            }
+            true
+        })
         .collect();
     if eligible.is_empty() {
         return None;

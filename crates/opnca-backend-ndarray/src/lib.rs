@@ -14,7 +14,9 @@ pub mod numerics;
 use error::NdarrayBackendError;
 use ndarray::{Array1, Array2, Axis, Zip};
 use numerics::{stable_phi1, stable_phi2};
-use opnca_backend_api::{ExposureOutputs, ExposureTensorSet, FusedNcaKernels, TensorNcaBackend};
+use opnca_backend_api::{
+    ExposureOutputs, ExposureTensorSet, FusedNcaKernels, TensorNcaBackend, TerminalStatistics,
+};
 use opnca_policy::{IntegrationMethod, IntegrationPolicy};
 
 /// The Phase 1 CPU backend. Stateless: all state lives in the tensors passed to each
@@ -302,6 +304,68 @@ impl FusedNcaKernels for NdarrayBackend {
             cumulative_auc,
         })
     }
+
+    fn reverse_terminal_statistics(
+        &self,
+        time: &Self::FloatTensor,
+        log_conc: &Self::FloatTensor,
+        eligible: &Self::BoolTensor,
+    ) -> Result<TerminalStatistics<Self>, Self::Error> {
+        check_same_shape(time, eligible)?;
+        check_same_shape(log_conc, eligible)?;
+
+        let (n_profiles, t) = time.dim();
+        let mut n = Array2::<f64>::zeros((n_profiles, t));
+        let mut sx = Array2::<f64>::zeros((n_profiles, t));
+        let mut sy = Array2::<f64>::zeros((n_profiles, t));
+        let mut sxx = Array2::<f64>::zeros((n_profiles, t));
+        let mut sxy = Array2::<f64>::zeros((n_profiles, t));
+        let mut syy = Array2::<f64>::zeros((n_profiles, t));
+
+        let mut run_n = Array1::<f64>::zeros(n_profiles);
+        let mut run_sx = Array1::<f64>::zeros(n_profiles);
+        let mut run_sy = Array1::<f64>::zeros(n_profiles);
+        let mut run_sxx = Array1::<f64>::zeros(n_profiles);
+        let mut run_sxy = Array1::<f64>::zeros(n_profiles);
+        let mut run_syy = Array1::<f64>::zeros(n_profiles);
+
+        // One backward pass, all six running accumulators updated together (spec
+        // §7.2, §11.4: "update n, S_x, ..., S_yy together rather than materializing
+        // and scanning six independent temporary tensors"). Direct double-indexed
+        // loop rather than `Zip` for the same reason as `integrate_segments`
+        // above — six running accumulators plus three per-column inputs is past
+        // `ndarray`'s `Zip::and` chain arity; still bounded by `(n, t)`, not a
+        // per-profile production loop.
+        for j in (0..t).rev() {
+            for i in 0..n_profiles {
+                if eligible[[i, j]] {
+                    let x = time[[i, j]];
+                    let y = log_conc[[i, j]];
+                    run_n[i] += 1.0;
+                    run_sx[i] += x;
+                    run_sy[i] += y;
+                    run_sxx[i] += x * x;
+                    run_sxy[i] += x * y;
+                    run_syy[i] += y * y;
+                }
+                n[[i, j]] = run_n[i];
+                sx[[i, j]] = run_sx[i];
+                sy[[i, j]] = run_sy[i];
+                sxx[[i, j]] = run_sxx[i];
+                sxy[[i, j]] = run_sxy[i];
+                syy[[i, j]] = run_syy[i];
+            }
+        }
+
+        Ok(TerminalStatistics {
+            n,
+            sx,
+            sy,
+            sxx,
+            sxy,
+            syy,
+        })
+    }
 }
 
 fn check_same_shape(values: &Array2<f64>, mask: &Array2<bool>) -> Result<(), NdarrayBackendError> {
@@ -506,6 +570,54 @@ mod tests {
         let c_last = conc[[0, 3]];
         let expected = (c0 - c_last) / lambda;
         assert!((out.auc_last.unwrap()[[0, 0]] - expected).abs() < 1e-9);
+    }
+
+    #[test]
+    fn reverse_terminal_statistics_accumulates_suffix_sums_backward() {
+        let backend = NdarrayBackend;
+        let time = array![[0.0, 1.0, 2.0, 3.0]];
+        let log_conc = array![[1.0, 2.0, 3.0, 4.0]];
+        let eligible = array![[true, true, true, true]];
+        let stats = backend
+            .reverse_terminal_statistics(&time, &log_conc, &eligible)
+            .unwrap();
+
+        // j=0: the full-batch suffix (all four points).
+        assert_eq!(stats.n[[0, 0]], 4.0);
+        assert_eq!(stats.sx[[0, 0]], 0.0 + 1.0 + 2.0 + 3.0);
+        assert_eq!(stats.sy[[0, 0]], 1.0 + 2.0 + 3.0 + 4.0);
+        assert_eq!(stats.sxx[[0, 0]], 0.0 + 1.0 + 4.0 + 9.0);
+        assert_eq!(
+            stats.sxy[[0, 0]],
+            0.0 * 1.0 + 1.0 * 2.0 + 2.0 * 3.0 + 3.0 * 4.0
+        );
+        assert_eq!(stats.syy[[0, 0]], 1.0 + 4.0 + 9.0 + 16.0);
+
+        // j=3: just the last point.
+        assert_eq!(stats.n[[0, 3]], 1.0);
+        assert_eq!(stats.sx[[0, 3]], 3.0);
+        assert_eq!(stats.sy[[0, 3]], 4.0);
+        assert_eq!(stats.sxx[[0, 3]], 9.0);
+    }
+
+    #[test]
+    fn reverse_terminal_statistics_skips_ineligible_positions() {
+        let backend = NdarrayBackend;
+        let time = array![[0.0, 1.0, 2.0]];
+        let log_conc = array![[1.0, 2.0, 3.0]];
+        let eligible = array![[true, false, true]];
+        let stats = backend
+            .reverse_terminal_statistics(&time, &log_conc, &eligible)
+            .unwrap();
+
+        // Position 1 is ineligible: its own count/sums equal position 2's (unchanged
+        // by the skipped position), and position 0 additionally picks up its own
+        // contribution on top of that.
+        assert_eq!(stats.n[[0, 2]], 1.0);
+        assert_eq!(stats.n[[0, 1]], 1.0);
+        assert_eq!(stats.n[[0, 0]], 2.0);
+        assert_eq!(stats.sx[[0, 0]], 0.0 + 2.0);
+        assert_eq!(stats.sy[[0, 0]], 1.0 + 3.0);
     }
 
     /// Layout test (Phase 1 deliverable, spec §3.4: "The time dimension should

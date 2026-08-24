@@ -24,7 +24,15 @@ monoexponential fixtures, spec §14.2), and `tests/exposure_properties.rs` (spec
 algebraic properties: linear-AUC homogeneity and time-translation invariance, the AUMC
 translation identity, direct-vs-cumulative-difference agreement, masked-log safety
 under the hybrid branch, and the exact actual-time timing-deviation identity of spec
-§5.3). Terminal-slope cross-engine agreement isn't tested here yet — the tensor engine
-doesn't compute a terminal slope until Phase 4; until then, terminal correctness is
-validated by `opnca-reference-engine`'s own `reference:refit` vs
-`reference:rolling` internal agreement test.
+§5.3).
+
+Phase 4 added `tests/terminal_vs_reference.rs` (200 random cases: agreement on
+selected-candidate existence, `lambda_z`, point count, adjusted R², half-life,
+terminal span, AUC∞,obs, and percent-AUC-extrapolated whenever both engines select a
+candidate — and agreement that *neither* selects one when a batch has no eligible
+decaying suffix, which is common under this generator's uniform-random
+concentrations) and `tests/analytical_terminal.rs` (a monoexponential-decline
+fixture checking `lambda_z`, half-life, and the exact `AUC_last + Clast/lambda_z =
+C0/lambda_z` identity on both engines). `opnca-reference-engine`'s own internal
+`reference:refit` vs `reference:rolling` agreement test continues to cover the two
+reference-engine modes against each other independently of this cross-engine check.

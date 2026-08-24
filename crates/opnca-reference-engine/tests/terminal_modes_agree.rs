@@ -5,10 +5,21 @@
 //! `opnca-validation`.
 
 use ndarray::Array2;
-use opnca_policy::{CompatibilityMode, TerminalEstimator, TerminalSelectionPolicy};
+use opnca_policy::{
+    CompatibilityMode, IntegrationMethod, IntegrationPolicy, TerminalEstimator,
+    TerminalSelectionPolicy,
+};
 use opnca_reference_engine::{ReferenceEngine, ReferenceTerminalMode};
 use opnca_types::{AxisLayout, BatchInput, BatchMetadata, ProfileId, Route, UnitSpecification};
 use proptest::prelude::*;
+
+fn integration_policy() -> IntegrationPolicy {
+    IntegrationPolicy {
+        method: IntegrationMethod::LogDown,
+        bridge_missing: true,
+        actual_time_required: true,
+    }
+}
 
 fn policy() -> TerminalSelectionPolicy {
     TerminalSelectionPolicy {
@@ -76,8 +87,8 @@ fn monoexponential_decline_recovers_known_lambda_z() {
         ReferenceTerminalMode::RollingSufficientStatistics,
     ] {
         let engine = ReferenceEngine::new(mode);
-        let result =
-            engine.compute_terminal(&batch, &plan)[0].expect("a terminal slope must be selectable");
+        let result = engine.compute_terminal(&batch, &integration_policy(), &plan)[0]
+            .expect("a terminal slope must be selectable");
         assert!(
             (result.lambda_z - lambda_true).abs() < 1e-9,
             "{mode:?} recovered lambda_z={}, expected {lambda_true}",
@@ -104,9 +115,9 @@ proptest! {
         let plan = policy();
 
         let refit = ReferenceEngine::new(ReferenceTerminalMode::RefitEachSuffix)
-            .compute_terminal(&batch, &plan)[0];
+            .compute_terminal(&batch, &integration_policy(), &plan)[0];
         let rolling = ReferenceEngine::new(ReferenceTerminalMode::RollingSufficientStatistics)
-            .compute_terminal(&batch, &plan)[0];
+            .compute_terminal(&batch, &integration_policy(), &plan)[0];
 
         match (refit, rolling) {
             (Some(a), Some(b)) => {

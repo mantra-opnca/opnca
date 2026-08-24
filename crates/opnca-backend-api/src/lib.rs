@@ -145,12 +145,26 @@ pub struct ExposureTensorSet<B: TensorNcaBackend> {
     pub cumulative_auc: Option<B::FloatTensor>,
 }
 
+/// The fused reverse-scan kernel's output (spec §7.2, §11.4): all six sufficient
+/// statistics, each retained at every `[profile, time]` position — position `j`'s
+/// entry is the terminal-suffix candidate that starts at `j` and runs through the end
+/// of the time axis. `n`, `sx`, `sy`, `sxx`, `sxy`, `syy` correspond exactly to spec
+/// §7.2's `n, S_x, S_y, S_{xx}, S_{xy}, S_{yy}`.
+pub struct TerminalStatistics<B: TensorNcaBackend> {
+    pub n: B::FloatTensor,
+    pub sx: B::FloatTensor,
+    pub sy: B::FloatTensor,
+    pub sxx: B::FloatTensor,
+    pub sxy: B::FloatTensor,
+    pub syy: B::FloatTensor,
+}
+
 /// Fused scientific kernels (spec §11.4) — first-class backend contracts for
 /// computations that would otherwise force callers to materialize and scan several
-/// independent temporary tensors. Phase 3 gives this trait `integrate_segments`
-/// (linear and linear-up/log-down exposure integration, spec §5.2, §5.4, §5.5);
-/// `reverse_terminal_statistics` (the fused six-field reverse sufficient-statistic
-/// scan, spec §7.2) is explicitly Phase 4 scope and is not declared here yet.
+/// independent temporary tensors. `integrate_segments` (Phase 3) gives linear and
+/// linear-up/log-down exposure integration (spec §5.2, §5.4, §5.5);
+/// `reverse_terminal_statistics` (Phase 4) gives the fused six-field reverse
+/// sufficient-statistic scan (spec §7.2).
 pub trait FusedNcaKernels: TensorNcaBackend {
     /// Compute segment-level exposure and whichever reductions `requested` asks for,
     /// in one pass over the previous-valid bridging structure (spec §5.1-§5.5).
@@ -165,6 +179,20 @@ pub trait FusedNcaKernels: TensorNcaBackend {
         policy: &opnca_policy::IntegrationPolicy,
         requested: ExposureOutputs,
     ) -> Result<ExposureTensorSet<Self>, Self::Error>
+    where
+        Self: Sized;
+
+    /// Compute all six reverse suffix sufficient statistics together in one backward
+    /// pass (spec §7.2). `time` should already be centered by the caller (spec §7.3's
+    /// numerical-stability recommendation); `log_conc` may hold any finite placeholder
+    /// where `eligible` is false, since this kernel gates accumulation by `eligible`
+    /// and never reads `log_conc` at an ineligible position.
+    fn reverse_terminal_statistics(
+        &self,
+        time: &Self::FloatTensor,
+        log_conc: &Self::FloatTensor,
+        eligible: &Self::BoolTensor,
+    ) -> Result<TerminalStatistics<Self>, Self::Error>
     where
         Self: Sized;
 }
