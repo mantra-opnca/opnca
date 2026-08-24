@@ -265,7 +265,11 @@ code:
   no join, are implemented.
 - No new `benches/` target was added this phase — dose/steady-state/urine metrics are
   all `O(N)` elementwise-or-single-reduction computations with no complexity claim to
-  demonstrate (unlike Phase 3's partial-AUC reuse or Phase 4's terminal scan).
+  demonstrate (unlike Phase 3's partial-AUC reuse or Phase 4's terminal scan). As a
+  post-close follow-up (2026-08-24), `benches/auc.rs` gained a second bench group
+  (`exposure_metrics`, alongside the original `simple_metrics`) closing a
+  Phase-3-through-4 documentation gap noted below, and `benches/README.md`'s "Latest
+  measured results" were refreshed for all three existing targets — see that file.
 
 Interpretive/scope decisions made during Phase 4, worth knowing before touching this
 code:
@@ -291,9 +295,10 @@ code:
   (`Tlast`), not the log-slope centering anchor (last *eligible* time) — they
   coincide unless the very last usable point is itself ineligible (e.g. nonpositive
   concentration), a BLQ-adjacent case out of this phase's scope.
-- `benches/auc.rs` still benchmarks Phase 2's original `compute_simple_metrics`, not
-  Phase 3's richer `compute_exposure_metrics` — unchanged from Phase 3's note, no
-  gate has required rewiring it yet.
+- `benches/auc.rs` benchmarked only Phase 2's original `compute_simple_metrics`
+  through Phase 4 close, not Phase 3's richer `compute_exposure_metrics` — closed
+  post-Phase-5 (2026-08-24) by adding a second `exposure_metrics` bench group
+  alongside the original `simple_metrics` one, see `benches/README.md`.
 
 Known gaps left open on purpose, carried into Phase 6/7/8:
 - `MetricResult`/`QualityFlag`/`ResultStatus` output records are still not assembled

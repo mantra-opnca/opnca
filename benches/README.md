@@ -3,10 +3,13 @@
 Criterion harness (`opnca-benches` package, `harness = false` bench targets, spec
 §12.6). Spec §11.1 names five bench targets; three exist so far (Phase 2-4):
 
-- `auc.rs` — **exists.** `reference:refit` vs `tensor` for Cmax/Tmax/linear-AUC-last,
-  at N=8/32/128/512 profiles. Still linear-only, from Phase 2's simple metrics; Phase
-  3 added a richer linear-vs-hybrid comparison via `compute_exposure_metrics`, but this
-  bench target itself wasn't rewired to it (no gate required that).
+- `auc.rs` — **exists, two groups.** `simple_metrics` (Cmax/Tmax/linear-AUC-last,
+  Phase 2's original panel) and `exposure_metrics` (Cmax/Tmax/Cmin/Tmin/Clast/Tlast
+  plus linear- and linear-up/log-down AUC/AUMC-last, via Phase 3's richer
+  `compute_exposure_metrics`), both `reference:refit` vs `tensor`, at N=8/32/128/512
+  profiles. The `exposure_metrics` group closes a gap carried since Phase 3 (noted
+  again at Phase 4 close): this target only ever exercised the older, narrower
+  `simple_metrics` panel until now.
 - `terminal.rs` — **exists (Phase 4), all three conditions.** `reference:refit` vs
   `reference:rolling` vs `tensor` (the fused reverse sufficient-statistic scan, spec
   §11.4) for terminal-slope selection, at T=12/24/48/96 sampling points, N=64
@@ -20,6 +23,15 @@ Criterion harness (`opnca-benches` package, `harness = false` bench targets, spe
 - `missingness.rs` — not yet created — Phase 7 (bridged/non-bridged missing-value and
   BLQ scenarios).
 
+Phase 5 (dose/route/steady-state/urine, spec §6.4-§6.7) deliberately added no new
+bench target or group: every Phase 5 metric is an `O(N)` elementwise division or a
+single masked reduction over a small side axis (route, urine intervals), with no
+naive-vs-reused or quadratic-vs-linear structure to demonstrate the way
+`partial_interval.rs` and `terminal.rs` do — benchmarking it would only produce a raw
+constant-factor timing number, which spec §18 explicitly warns against treating as
+evidence of an algorithmic or tensor-execution advantage. Revisit if a later phase's
+metric panel makes a `dose`-focused bench genuinely informative.
+
 ## Latest measured results (`--quick`, 2026-08-24)
 
 Single-run `cargo bench --bench <name> -- --quick` numbers on the development
@@ -29,35 +41,50 @@ provenance are later-phase surface). Update this section whenever a change could
 plausibly move these numbers (a kernel rewrite, a new fused-kernel call site, a
 backend swap) rather than letting it go stale.
 
-**`auc.rs`** (Cmax/Tmax/linear-AUC-last, `reference:refit` vs `tensor`):
+**`auc.rs`**, `simple_metrics` group (Cmax/Tmax/linear-AUC-last, `reference:refit` vs
+`tensor`):
 
 | N | reference | tensor |
 |---:|---:|---:|
-| 8 | 0.567 µs | 1.075 µs |
-| 32 | 2.222 µs | 2.800 µs |
-| 128 | 8.914 µs | 10.914 µs |
-| 512 | 37.06 µs | 41.72 µs |
+| 8 | 0.569 µs | 1.191 µs |
+| 32 | 2.301 µs | 2.906 µs |
+| 128 | 9.260 µs | 11.251 µs |
+| 512 | 38.73 µs | 43.16 µs |
 
-At this metric panel's size, the reference engine's per-profile loop has lower
+**`auc.rs`**, `exposure_metrics` group (Cmax/Tmax/Cmin/Tmin/Clast/Tlast plus linear
+and linear-up/log-down AUC/AUMC-last, `reference:refit` vs `tensor` — new this
+refresh, see the target list above):
+
+| N | reference | tensor |
+|---:|---:|---:|
+| 8 | 1.736 µs | 4.653 µs |
+| 32 | 6.877 µs | 15.22 µs |
+| 128 | 27.61 µs | 60.74 µs |
+| 512 | 111.3 µs | 235.5 µs |
+
+At both panel sizes, the reference engine's per-profile loop has lower
 constant-factor overhead than the tensor engine's several whole-batch primitive
-calls; both scale linearly with N in this range, as expected since neither AUC-last
-nor Cmax/Tmax has the quadratic-vs-linear structure the terminal-scan comparison
-below is designed to expose (spec §18's list of claims to avoid: this is not
-evidence a tensor backend guarantees faster execution, and is not offered as such).
+calls; both scale linearly with N in this range, as expected since none of these
+metrics has the quadratic-vs-linear structure the terminal-scan comparison below is
+designed to expose (spec §18's list of claims to avoid: this is not evidence a
+tensor backend guarantees faster execution, and is not offered as such). The richer
+`exposure_metrics` panel costs roughly 3-5x `simple_metrics` on both engines — it
+computes strictly more outputs (extrema in both directions, last-observed values, and
+both AUC/AUMC integration methods at once) — not a regression, just a wider panel.
 
 **`terminal.rs`** (terminal-slope selection, `reference:refit` vs `reference:rolling`
 vs `tensor`, N=64):
 
 | T | refit | rolling | tensor |
 |---:|---:|---:|---:|
-| 12 | 27.48 µs | 26.41 µs | 29.97 µs |
-| 24 | 52.49 µs | 46.99 µs | 56.71 µs |
-| 48 | 112.9 µs | 80.72 µs | 114.6 µs |
-| 96 | 296.2 µs | 152.4 µs | 241.3 µs |
+| 12 | 28.18 µs | 26.78 µs | 32.14 µs |
+| 24 | 53.86 µs | 45.89 µs | 59.45 µs |
+| 48 | 117.5 µs | 83.07 µs | 120.1 µs |
+| 96 | 312.5 µs | 152.0 µs | 272.9 µs |
 
-`refit`'s T=12→96 growth (~10.8x over an 8x increase in T) trends toward the
-predicted `O(T^2)`; `rolling` and `tensor` both grow closer to linearly (~5.8x and
-~8.0x respectively) — the phase gate's "measured scaling distinguishes quadratic
+`refit`'s T=12→96 growth (~11.1x over an 8x increase in T) trends toward the
+predicted `O(T^2)`; `rolling` and `tensor` both grow closer to linearly (~5.7x and
+~8.5x respectively) — the phase gate's "measured scaling distinguishes quadratic
 naïve behavior from linear sufficient-statistic behavior" holds. `tensor` has a
 higher constant-factor overhead than `rolling` at every T in this range (more
 intermediate array allocations for the batch-wide candidate/diagnostic tensors) and
@@ -70,10 +97,10 @@ T=24):
 
 | K | reuse | naive | ratio |
 |---:|---:|---:|---:|
-| 1 | 9.52 µs | 9.87 µs | ~1.0x |
-| 4 | 11.76 µs | 38.97 µs | ~3.3x |
-| 16 | 19.96 µs | 161.8 µs | ~8.1x |
-| 64 | 54.92 µs | 650.2 µs | ~11.8x |
+| 1 | 10.07 µs | 10.17 µs | ~1.0x |
+| 4 | 12.44 µs | 41.37 µs | ~3.3x |
+| 16 | 21.43 µs | 170.3 µs | ~7.9x |
+| 64 | 58.19 µs | 673.6 µs | ~11.6x |
 
 Reuse and naive start tied at K=1 (no reuse opportunity yet) and diverge as K grows,
 matching the `O(NT)` vs `O(NKT)` analysis (spec §5.6) — the Phase 3 gate's
