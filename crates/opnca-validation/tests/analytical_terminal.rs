@@ -70,6 +70,62 @@ fn terminal_policy() -> TerminalSelectionPolicy {
     }
 }
 
+/// Relative-or-absolute agreement, for `auc_inf_obs`-scale quantities that can be
+/// astronomically large in the adversarial fixture below (mirrors
+/// `terminal_vs_reference.rs`'s helper of the same name/rationale).
+fn close_enough(a: f64, b: f64) -> bool {
+    (a - b).abs() <= 1e-8 * a.abs().max(b.abs()).max(1.0)
+}
+
+/// Regression fixture for the associative-operators companion doc's §14 centered-moment
+/// terminal-regression state (`docs/opnca_associative_pharmacokinetic_operators.md`).
+///
+/// Phase 4's existing time-origin centering (spec §7.3) already protects the *time*
+/// axis from `S_xx - S_x^2/n`-style cancellation: every terminal candidate shares the
+/// same last-eligible-time anchor as its endpoint, so an epoch offset cancels
+/// structurally regardless of how the sufficient statistics are represented. The
+/// *log-concentration* axis has no analogous safeguard — `y_j = ln(C_j)` is used as-is,
+/// so this fixture gives every point a large common additive offset in log-space (a
+/// monoexponential decline multiplied by `exp(300)`, i.e. `C0 ~= 1.9e130`) to exercise
+/// the shape of case `S_yy - S_y^2/n` cancellation would affect. Honest caveat (see
+/// CLAUDE.md's writeup on this change): because `y = ln(C)` is bounded to roughly
+/// `[-700, 700]` by `f64`'s exponent range, the achievable magnitude-to-spread ratio
+/// here is nowhere near large enough to make raw sums fail outright the way an
+/// unbounded absolute timestamp axis could — empirically the centered-moment path's
+/// error stays a modest single-digit-to-low-hundreds factor smaller, not orders of
+/// magnitude. This test therefore confirms the centered-moment implementation stays
+/// accurate under log-space offset, not that it fixes a demonstrated failure.
+#[test]
+fn large_log_concentration_offset_recovers_exact_lambda_z_on_scan_based_paths() {
+    let lambda_true = 0.001_f64;
+    let log_c0 = 300.0_f64;
+    let c0 = log_c0.exp();
+    let times: Vec<f64> = (0..12).map(|i| i as f64 * 0.75).collect();
+    let concentrations: Vec<f64> = times
+        .iter()
+        .map(|&t| c0 * (-lambda_true * t).exp())
+        .collect();
+    let b = batch(&times, &concentrations);
+    let expected_half_life = std::f64::consts::LN_2 / lambda_true;
+    let expected_auc_inf = c0 / lambda_true;
+
+    let tensor = TensorEngine::new(NdarrayBackend);
+    let t_out = tensor
+        .compute_terminal_metrics(&b, &integration_policy(), &terminal_policy())
+        .unwrap();
+    assert!(t_out.selected[[0, 0]]);
+    assert!(close_enough(t_out.lambda_z[[0, 0]], lambda_true));
+    assert!(close_enough(t_out.half_life[[0, 0]], expected_half_life));
+    assert!(close_enough(t_out.auc_inf_obs[[0, 0]], expected_auc_inf));
+
+    let reference = ReferenceEngine::new(ReferenceTerminalMode::RollingSufficientStatistics);
+    let r_out = reference.compute_terminal(&b, &integration_policy(), &terminal_policy())[0]
+        .expect("a terminal slope must be selectable");
+    assert!(close_enough(r_out.lambda_z, lambda_true));
+    assert!(close_enough(r_out.half_life, expected_half_life));
+    assert!(close_enough(r_out.auc_inf_obs, expected_auc_inf));
+}
+
 #[test]
 fn monoexponential_decline_matches_exact_lambda_z_half_life_and_auc_infinity_on_both_engines() {
     let lambda_true = 0.2_f64;

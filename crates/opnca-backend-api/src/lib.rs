@@ -145,26 +145,32 @@ pub struct ExposureTensorSet<B: TensorNcaBackend> {
     pub cumulative_auc: Option<B::FloatTensor>,
 }
 
-/// The fused reverse-scan kernel's output (spec §7.2, §11.4): all six sufficient
-/// statistics, each retained at every `[profile, time]` position — position `j`'s
-/// entry is the terminal-suffix candidate that starts at `j` and runs through the end
-/// of the time axis. `n`, `sx`, `sy`, `sxx`, `sxy`, `syy` correspond exactly to spec
-/// §7.2's `n, S_x, S_y, S_{xx}, S_{xy}, S_{yy}`.
+/// The fused reverse-scan kernel's output (spec §7.2, §11.4): a numerically stable
+/// centered-moment terminal-regression state, each retained at every
+/// `[profile, time]` position — position `j`'s entry is the terminal-suffix candidate
+/// that starts at `j` and runs through the end of the time axis. `mean_t`/`mean_y` are
+/// the suffix's running means of (already caller-centered) time and log-concentration;
+/// `m_tt`/`m_ty`/`m_yy` are the running centered sums of squares/cross-products
+/// (`Qxx`/`Qxy`/`Qyy` in spec §7.2's notation), maintained via pairwise-merge-style
+/// online updates (Welford/Chan/Pébay) rather than raw uncentered sums, to avoid
+/// `S_xx - S_x^2/n`-style cancellation — see the associative-operators companion doc
+/// (`docs/opnca_associative_pharmacokinetic_operators.md`) §14.
 pub struct TerminalStatistics<B: TensorNcaBackend> {
     pub n: B::FloatTensor,
-    pub sx: B::FloatTensor,
-    pub sy: B::FloatTensor,
-    pub sxx: B::FloatTensor,
-    pub sxy: B::FloatTensor,
-    pub syy: B::FloatTensor,
+    pub mean_t: B::FloatTensor,
+    pub mean_y: B::FloatTensor,
+    pub m_tt: B::FloatTensor,
+    pub m_ty: B::FloatTensor,
+    pub m_yy: B::FloatTensor,
 }
 
 /// Fused scientific kernels (spec §11.4) — first-class backend contracts for
 /// computations that would otherwise force callers to materialize and scan several
 /// independent temporary tensors. `integrate_segments` (Phase 3) gives linear and
 /// linear-up/log-down exposure integration (spec §5.2, §5.4, §5.5);
-/// `reverse_terminal_statistics` (Phase 4) gives the fused six-field reverse
-/// sufficient-statistic scan (spec §7.2).
+/// `reverse_terminal_statistics` (Phase 4; centered-moment representation adopted
+/// post-Phase-5) gives the fused reverse centered-moment terminal-regression scan
+/// (spec §7.2).
 pub trait FusedNcaKernels: TensorNcaBackend {
     /// Compute segment-level exposure and whichever reductions `requested` asks for,
     /// in one pass over the previous-valid bridging structure (spec §5.1-§5.5).
@@ -182,11 +188,13 @@ pub trait FusedNcaKernels: TensorNcaBackend {
     where
         Self: Sized;
 
-    /// Compute all six reverse suffix sufficient statistics together in one backward
-    /// pass (spec §7.2). `time` should already be centered by the caller (spec §7.3's
-    /// numerical-stability recommendation); `log_conc` may hold any finite placeholder
-    /// where `eligible` is false, since this kernel gates accumulation by `eligible`
-    /// and never reads `log_conc` at an ineligible position.
+    /// Compute all reverse suffix terminal-regression centered moments together in one
+    /// backward pass (spec §7.2), via an online (Welford-style) update rather than raw
+    /// sufficient-statistic sums. `time` should already be centered by the caller
+    /// (spec §7.3's numerical-stability recommendation, which protects the time axis
+    /// specifically); `log_conc` may hold any finite placeholder where `eligible` is
+    /// false, since this kernel gates accumulation by `eligible` and never reads
+    /// `log_conc` at an ineligible position.
     fn reverse_terminal_statistics(
         &self,
         time: &Self::FloatTensor,

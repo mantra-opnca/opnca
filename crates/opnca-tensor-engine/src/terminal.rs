@@ -131,33 +131,24 @@ where
             self.backend
                 .reverse_terminal_statistics(&centered_time, &log_conc, &eligible)?;
 
-        let qxx = Zip::from(&stats.sxx)
-            .and(&stats.sx)
-            .and(&stats.n)
-            .map_collect(|&sxx, &sx, &n| sxx - sx * sx / n);
-        let qxy = Zip::from(&stats.sxy)
-            .and(&stats.sx)
-            .and(&stats.sy)
-            .and(&stats.n)
-            .map_collect(|&sxy, &sx, &sy, &n| sxy - sx * sy / n);
-        let qyy = Zip::from(&stats.syy)
-            .and(&stats.sy)
-            .and(&stats.n)
-            .map_collect(|&syy, &sy, &n| syy - sy * sy / n);
+        // `stats.m_tt/m_ty/m_yy` are already the centered sums of squares/cross-
+        // products (`Qxx/Qxy/Qyy` in spec §7.2's notation) — the backend kernel
+        // maintains them via an online centered-moment merge (associative-operators
+        // doc §14), so no `S_xx - S_x^2/n`-style conversion is needed here.
+        let qxx = &stats.m_tt;
+        let qxy = &stats.m_ty;
+        let qyy = &stats.m_yy;
 
-        let slope = Zip::from(&qxy).and(&qxx).map_collect(|&xy, &xx| xy / xx);
-        let intercept = Zip::from(&stats.sy)
+        let slope = Zip::from(qxy).and(qxx).map_collect(|&xy, &xx| xy / xx);
+        let intercept = Zip::from(&stats.mean_y)
             .and(&slope)
-            .and(&stats.sx)
-            .and(&stats.n)
-            .map_collect(|&sy, &sl, &sx, &n| (sy - sl * sx) / n);
-        let sse = Zip::from(&qyy)
-            .and(&qxy)
-            .and(&qxx)
+            .and(&stats.mean_t)
+            .map_collect(|&my, &sl, &mt| my - sl * mt);
+        let sse = Zip::from(qyy)
+            .and(qxy)
+            .and(qxx)
             .map_collect(|&yy, &xy, &xx| yy - xy * xy / xx);
-        let r2 = Zip::from(&qyy)
-            .and(&sse)
-            .map_collect(|&yy, &s| 1.0 - s / yy);
+        let r2 = Zip::from(qyy).and(&sse).map_collect(|&yy, &s| 1.0 - s / yy);
         let adjusted_r2 = Zip::from(&r2).and(&stats.n).map_collect(|&r, &n| {
             if n > 2.0 {
                 1.0 - (1.0 - r) * (n - 1.0) / (n - 2.0)
@@ -252,8 +243,8 @@ where
         let min_points = terminal.min_points as f64;
         let mut f_mask = Zip::from(&eligible)
             .and(&stats.n)
-            .and(&qxx)
-            .and(&qyy)
+            .and(qxx)
+            .and(qyy)
             .map_collect(|&e, &n, &xx, &yy| e && n >= min_points && xx > 0.0 && yy > 0.0);
         if let Some(min_r2) = terminal.min_adjusted_r2 {
             f_mask = Zip::from(&f_mask)

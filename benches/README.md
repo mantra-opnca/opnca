@@ -77,20 +77,28 @@ vs `tensor`, N=64):
 
 | T | refit | rolling | tensor |
 |---:|---:|---:|---:|
-| 12 | 28.18 µs | 26.78 µs | 32.14 µs |
-| 24 | 53.86 µs | 45.89 µs | 59.45 µs |
-| 48 | 117.5 µs | 83.07 µs | 120.1 µs |
-| 96 | 312.5 µs | 152.0 µs | 272.9 µs |
+| 12 | 28.56 µs | 27.01 µs | 31.03 µs |
+| 24 | 54.14 µs | 47.95 µs | 59.39 µs |
+| 48 | 118.9 µs | 85.34 µs | 119.9 µs |
+| 96 | 305.9 µs | 162.7 µs | 258.6 µs |
 
-`refit`'s T=12→96 growth (~11.1x over an 8x increase in T) trends toward the
-predicted `O(T^2)`; `rolling` and `tensor` both grow closer to linearly (~5.7x and
-~8.5x respectively) — the phase gate's "measured scaling distinguishes quadratic
+`refit`'s T=12→96 growth (~10.7x over an 8x increase in T) trends toward the
+predicted `O(T^2)`; `rolling` and `tensor` both grow closer to linearly (~6.0x and
+~8.3x respectively) — the phase gate's "measured scaling distinguishes quadratic
 naïve behavior from linear sufficient-statistic behavior" holds. `tensor` has a
 higher constant-factor overhead than `rolling` at every T in this range (more
 intermediate array allocations for the batch-wide candidate/diagnostic tensors) and
 is not shown to be faster than the profile-wise rolling reference at N=64 — reported
 as measured, not assumed, per spec §18's ban on claiming a tensor backend
 guarantees faster execution.
+
+Refreshed 2026-08-24 after `rolling` and `tensor` switched their terminal-regression
+state from raw sufficient-statistic sums to numerically stable centered-moment
+pairwise merges (associative-operators companion doc §14; see CLAUDE.md). Numbers are
+within normal run-to-run noise of the pre-change table (a few extra flops per
+accumulated point for online mean-tracking, not a complexity change) — no
+qualitatively different scaling story, as expected for a representation swap rather
+than an algorithmic one.
 
 **`partial_interval.rs`** (partial-AUC boundary queries, `reuse` vs `naive`, N=64,
 T=24):

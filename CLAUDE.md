@@ -49,6 +49,12 @@ drifts toward any of these, stop and rephrase:
 this file doesn't cover. This file is a map and a set of standing rules, not a
 substitute. Section pointers for what comes up most often:
 
+`docs/opnca_associative_pharmacokinetic_operators.md` (added 2026-08-24, issue #12) is
+a companion research/design doc, not a replacement for the spec above — it formalizes
+NCA summaries as ordered associative merge operators ("Associative Pharmacokinetic
+Summary Operators", APSO) and lays out a 6-stage adoption roadmap. See "Current stage"
+below for which stage has actually been implemented so far.
+
 | Need | Spec section |
 |---|---|
 | Named tensor axes, mask taxonomy, layout choices | §3 |
@@ -270,6 +276,67 @@ code:
   (`exposure_metrics`, alongside the original `simple_metrics`) closing a
   Phase-3-through-4 documentation gap noted below, and `benches/README.md`'s "Latest
   measured results" were refreshed for all three existing targets — see that file.
+
+**Interlude between Phase 5 and Phase 6, 2026-08-24 (issue #12)** — not a new phase;
+phases stay sequential per spec §15, and Phase 6 is still next.
+
+- Added `docs/opnca_associative_pharmacokinetic_operators.md`, a companion doc
+  formalizing NCA summaries as ordered associative merge operators (APSO) with a
+  6-stage adoption roadmap (see "Source of truth" above). Reviewed and judged sound:
+  appropriately hedged, doesn't drift into any of the "claims to actively avoid" list
+  above, and largely formalizes what Phase 3-5 already built (the exposure
+  bridge-merge machinery already *is* this algebra; the reverse sufficient-statistic
+  scan already *is* a reverse associative scan).
+- Implemented the doc's **Stage 3 only** ("centered terminal-regression states"):
+  `TerminalStatistics` (`opnca-backend-api`/`opnca-backend-ndarray`) and the reference
+  engine's `RollingSufficientStatistics` mode (`opnca-reference-engine::terminal`,
+  `candidates_rolling`) both switched from raw sufficient-statistic sums
+  `(n, S_x, S_y, S_xx, S_xy, S_yy)` to numerically stable centered-moment pairwise
+  merges `(n, mean_t, mean_y, M_tt, M_ty, M_yy)`, via an online (Welford/Chan/Pébay)
+  update — independently written in each crate, per the reference/tensor
+  non-sharing constraint. `RefitEachSuffix` intentionally kept raw sums as the
+  naive/complexity baseline. Both `opnca-tensor-engine::terminal` and
+  `opnca-reference-engine::terminal`'s `ols_from_*` helpers were updated to consume
+  the new fields; `Qxx/Qxy/Qyy` are now read directly as `M_tt/M_ty/M_yy` rather than
+  computed via `S_xx - S_x^2/n`-style conversion. All prior terminal tests
+  (hand-computed unit tests, the 200-case tensor-vs-reference differential proptest,
+  the monoexponential analytical fixture) still pass; the two ndarray unit tests that
+  hand-asserted raw sums were rewritten for the centered-moment fields, and a new
+  `opnca-validation/tests/analytical_terminal.rs` fixture exercises a large
+  log-concentration offset.
+- **Honest scope caveat, worth remembering before citing this as a stability win**:
+  the design doc's own motivating example (§13) is large *absolute timestamp*
+  cancellation. That specific failure mode was already structurally prevented before
+  this change — Phase 4's time-origin centering (spec §7.3) anchors every terminal
+  candidate at the same last-eligible-time point, so an epoch offset cancels out
+  regardless of sufficient-statistic representation; it was never a live bug here. The
+  log-concentration axis has no analogous centering and was the honest target of this
+  change, but empirically (`analytical_terminal.rs`'s new fixture, verified against a
+  raw-sum simulation) the achievable magnitude-to-spread ratio on that axis is bounded
+  by `f64`'s exponent range (`y = ln(C)` stays roughly within `[-700, 700]`), so the
+  measured improvement over raw sums is a modest single-digit-to-low-hundreds factor,
+  not orders of magnitude, and no fixture in this codebase demonstrates raw sums
+  actually failing outright. Adopted anyway because it's the literature-standard,
+  more-robust idiom the design doc recommends and removes the one axis with zero
+  existing safeguard — not because it fixes a demonstrated bug.
+- `benches/terminal.rs` was rerun (`--quick`) and `benches/README.md`'s table
+  refreshed; new numbers are within normal run-to-run noise of the prior table (a few
+  extra flops per accumulated point for online mean-tracking, not a complexity
+  change) — see that file's "Latest measured results".
+- Filed [issue #17](https://github.com/jprybylski/opnca/issues/17) for an unrelated
+  pre-existing bug noticed while running the full test suite for this work: a
+  proptest-discovered `aumc_last_hybrid` tensor-vs-reference tolerance mismatch in
+  `exposure_vs_reference.rs`, confirmed (via `git stash`) to reproduce on unmodified
+  `main` — not a regression from this change, not fixed here, out of scope.
+- Doc stages deliberately **not** implemented, no phase currently scheduled for them:
+  Stage 2 (explicit missing-value barrier/bridge states — likely folds into a future
+  BLQ phase), Stage 4 (retaining a full PKNCA candidate frontier beyond the existing
+  two-stage `min_adjusted_r2`/sign-first selection rule), Stage 5 (execution-strategy
+  exploration — SIMD subject-axis layouts, recompute-vs-materialize tradeoffs), Stage 6
+  (streaming updates, segment-tree point corrections, imputation-replicate axis,
+  differentiable/dual-number metrics). Same "known gaps left open on purpose" pattern
+  as elsewhere in this file — revisit if a later phase's scope makes one of these
+  natural.
 
 Interpretive/scope decisions made during Phase 4, worth knowing before touching this
 code:

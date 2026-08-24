@@ -7,10 +7,18 @@
 //! §12.3's first two benchmark conditions:
 //!
 //! - [`candidates_refit`]: naive mode — every suffix is refit from scratch,
-//!   `O(m^2)` work per profile for `m` eligible points (spec §7.5).
-//! - [`candidates_rolling`]: optimized mode — one backward pass accumulates the six
-//!   reverse sufficient statistics incrementally, `O(m)` work per profile (spec §7.2,
-//!   §7.5), still as a profile-wise Rust loop rather than a tensor-wide scan.
+//!   `O(m^2)` work per profile for `m` eligible points (spec §7.5), from raw
+//!   uncentered sufficient-statistic sums — intentionally kept as the naive/raw
+//!   baseline.
+//! - [`candidates_rolling`]: optimized mode — one backward pass accumulates a
+//!   numerically stable centered-moment terminal-regression state incrementally,
+//!   `O(m)` work per profile (spec §7.2, §7.5), still as a profile-wise Rust loop
+//!   rather than a tensor-wide scan. Uses the same online (Welford/Chan/Pébay)
+//!   centered-moment update as `opnca-backend-ndarray`'s
+//!   `reverse_terminal_statistics` — independently written here (a scalar per-profile
+//!   loop, not a tensor kernel), per CLAUDE.md's reference-engine independence
+//!   constraint. See the associative-operators companion doc
+//!   (`docs/opnca_associative_pharmacokinetic_operators.md`) §14.
 //!
 //! They must select the same terminal candidate (up to floating-point tolerance),
 //! since they compute the same mathematics by different means — that agreement is
@@ -73,6 +81,33 @@ fn ols_from_sufficient_stats(
     Some((slope, intercept, r2, adjusted_r2))
 }
 
+/// Ordinary least squares from an already-centered terminal-regression state
+/// (associative-operators doc §14: `n, mean_t, mean_y, M_tt, M_ty, M_yy`), used only
+/// by [`candidates_rolling`] — `M_tt/M_ty/M_yy` are already `Qxx/Qxy/Qyy`, so no
+/// `raw_sum - mean*sum`-style conversion (and its cancellation risk) is needed here.
+fn ols_from_centered_moments(
+    n: f64,
+    mean_t: f64,
+    mean_y: f64,
+    m_tt: f64,
+    m_ty: f64,
+    m_yy: f64,
+) -> Option<(f64, f64, f64, f64)> {
+    if m_tt.is_nan() || m_tt <= 0.0 || m_yy.is_nan() || m_yy <= 0.0 {
+        return None;
+    }
+    let slope = m_ty / m_tt;
+    let intercept = mean_y - slope * mean_t;
+    let sse = m_yy - m_ty * m_ty / m_tt;
+    let r2 = 1.0 - sse / m_yy;
+    let adjusted_r2 = if n > 2.0 {
+        1.0 - (1.0 - r2) * (n - 1.0) / (n - 2.0)
+    } else {
+        f64::NAN
+    };
+    Some((slope, intercept, r2, adjusted_r2))
+}
+
 /// Time-origin centering anchor (spec §7.3): the last eligible time, so accumulated
 /// sums stay well-conditioned even for large absolute timestamps.
 fn anchor(points: &[EligiblePoint]) -> f64 {
@@ -116,30 +151,39 @@ pub fn candidates_refit(points: &[EligiblePoint]) -> Vec<TerminalCandidate> {
     out
 }
 
-/// Optimized mode: one backward pass, accumulating sufficient statistics
-/// incrementally (spec §7.2, §7.5's `O(m)` reference workload) — still a profile-wise
-/// Rust loop, not a tensor-wide scan; the tensor engine's own reverse-scan version is
-/// Phase 4 scope.
+/// Optimized mode: one backward pass, accumulating a centered-moment
+/// terminal-regression state incrementally (spec §7.2, §7.5's `O(m)` reference
+/// workload) — still a profile-wise Rust loop, not a tensor-wide scan; the tensor
+/// engine's own reverse-scan version is Phase 4 scope (its backend kernel adopted the
+/// same centered-moment representation post-Phase-5). Each point is folded in via the
+/// single-observation case of the associative-operators doc's §14 pairwise merge
+/// (Welford/Chan/Pébay online update), independently written from the ndarray
+/// backend's version.
 pub fn candidates_rolling(points: &[EligiblePoint]) -> Vec<TerminalCandidate> {
     let m = points.len();
     let t0 = anchor(points);
-    let (mut sx, mut sy, mut sxx, mut sxy, mut syy) = (0.0, 0.0, 0.0, 0.0, 0.0);
+    let (mut n_acc, mut mean_t, mut mean_y, mut m_tt, mut m_ty, mut m_yy) =
+        (0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
     let mut out = Vec::new();
     for start in (0..m).rev() {
         let p = &points[start];
         let x = p.time - t0;
         let y = p.log_conc;
-        sx += x;
-        sy += y;
-        sxx += x * x;
-        sxy += x * y;
-        syy += y * y;
+        let new_n = n_acc + 1.0;
+        let delta_t = x - mean_t;
+        mean_t += delta_t / new_n;
+        let delta_y = y - mean_y;
+        mean_y += delta_y / new_n;
+        m_tt += delta_t * (x - mean_t);
+        m_ty += delta_t * (y - mean_y);
+        m_yy += delta_y * (y - mean_y);
+        n_acc = new_n;
         let n = m - start;
         if n < 3 {
             continue;
         }
         if let Some((slope, intercept, r2, adjusted_r2)) =
-            ols_from_sufficient_stats(n as f64, sx, sy, sxx, sxy, syy)
+            ols_from_centered_moments(n_acc, mean_t, mean_y, m_tt, m_ty, m_yy)
         {
             out.push(TerminalCandidate {
                 start,

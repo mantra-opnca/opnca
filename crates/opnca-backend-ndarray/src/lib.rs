@@ -316,54 +316,60 @@ impl FusedNcaKernels for NdarrayBackend {
 
         let (n_profiles, t) = time.dim();
         let mut n = Array2::<f64>::zeros((n_profiles, t));
-        let mut sx = Array2::<f64>::zeros((n_profiles, t));
-        let mut sy = Array2::<f64>::zeros((n_profiles, t));
-        let mut sxx = Array2::<f64>::zeros((n_profiles, t));
-        let mut sxy = Array2::<f64>::zeros((n_profiles, t));
-        let mut syy = Array2::<f64>::zeros((n_profiles, t));
+        let mut mean_t = Array2::<f64>::zeros((n_profiles, t));
+        let mut mean_y = Array2::<f64>::zeros((n_profiles, t));
+        let mut m_tt = Array2::<f64>::zeros((n_profiles, t));
+        let mut m_ty = Array2::<f64>::zeros((n_profiles, t));
+        let mut m_yy = Array2::<f64>::zeros((n_profiles, t));
 
         let mut run_n = Array1::<f64>::zeros(n_profiles);
-        let mut run_sx = Array1::<f64>::zeros(n_profiles);
-        let mut run_sy = Array1::<f64>::zeros(n_profiles);
-        let mut run_sxx = Array1::<f64>::zeros(n_profiles);
-        let mut run_sxy = Array1::<f64>::zeros(n_profiles);
-        let mut run_syy = Array1::<f64>::zeros(n_profiles);
+        let mut run_mean_t = Array1::<f64>::zeros(n_profiles);
+        let mut run_mean_y = Array1::<f64>::zeros(n_profiles);
+        let mut run_m_tt = Array1::<f64>::zeros(n_profiles);
+        let mut run_m_ty = Array1::<f64>::zeros(n_profiles);
+        let mut run_m_yy = Array1::<f64>::zeros(n_profiles);
 
-        // One backward pass, all six running accumulators updated together (spec
-        // §7.2, §11.4: "update n, S_x, ..., S_yy together rather than materializing
-        // and scanning six independent temporary tensors"). Direct double-indexed
-        // loop rather than `Zip` for the same reason as `integrate_segments`
-        // above — six running accumulators plus three per-column inputs is past
-        // `ndarray`'s `Zip::and` chain arity; still bounded by `(n, t)`, not a
-        // per-profile production loop.
+        // One backward pass, all six running centered-moment accumulators updated
+        // together (spec §7.2, §11.4). Each eligible point is folded in via the
+        // single-observation case of the associative-operators doc's §14 pairwise
+        // merge (Welford/Chan/Pébay online update) rather than raw uncentered sums —
+        // avoids `S_xx - S_x^2/n`-style cancellation on the log-concentration axis,
+        // which (unlike time, spec §7.3) has no existing centering safeguard. Direct
+        // double-indexed loop rather than `Zip` for the same reason as
+        // `integrate_segments` above — six running accumulators plus three per-column
+        // inputs is past `ndarray`'s `Zip::and` chain arity; still bounded by
+        // `(n, t)`, not a per-profile production loop.
         for j in (0..t).rev() {
             for i in 0..n_profiles {
                 if eligible[[i, j]] {
                     let x = time[[i, j]];
                     let y = log_conc[[i, j]];
-                    run_n[i] += 1.0;
-                    run_sx[i] += x;
-                    run_sy[i] += y;
-                    run_sxx[i] += x * x;
-                    run_sxy[i] += x * y;
-                    run_syy[i] += y * y;
+                    let new_n = run_n[i] + 1.0;
+                    let delta_t = x - run_mean_t[i];
+                    run_mean_t[i] += delta_t / new_n;
+                    let delta_y = y - run_mean_y[i];
+                    run_mean_y[i] += delta_y / new_n;
+                    run_m_tt[i] += delta_t * (x - run_mean_t[i]);
+                    run_m_ty[i] += delta_t * (y - run_mean_y[i]);
+                    run_m_yy[i] += delta_y * (y - run_mean_y[i]);
+                    run_n[i] = new_n;
                 }
                 n[[i, j]] = run_n[i];
-                sx[[i, j]] = run_sx[i];
-                sy[[i, j]] = run_sy[i];
-                sxx[[i, j]] = run_sxx[i];
-                sxy[[i, j]] = run_sxy[i];
-                syy[[i, j]] = run_syy[i];
+                mean_t[[i, j]] = run_mean_t[i];
+                mean_y[[i, j]] = run_mean_y[i];
+                m_tt[[i, j]] = run_m_tt[i];
+                m_ty[[i, j]] = run_m_ty[i];
+                m_yy[[i, j]] = run_m_yy[i];
             }
         }
 
         Ok(TerminalStatistics {
             n,
-            sx,
-            sy,
-            sxx,
-            sxy,
-            syy,
+            mean_t,
+            mean_y,
+            m_tt,
+            m_ty,
+            m_yy,
         })
     }
 }
@@ -582,22 +588,26 @@ mod tests {
             .reverse_terminal_statistics(&time, &log_conc, &eligible)
             .unwrap();
 
-        // j=0: the full-batch suffix (all four points).
+        // j=0: the full-batch suffix (all four points). Expected centered moments
+        // hand-computed from the raw values: mean_t=1.5, mean_y=2.5,
+        // M_tt=sum((x-1.5)^2)=5.0, M_ty=sum((x-1.5)(y-2.5))=5.0,
+        // M_yy=sum((y-2.5)^2)=5.0.
         assert_eq!(stats.n[[0, 0]], 4.0);
-        assert_eq!(stats.sx[[0, 0]], 0.0 + 1.0 + 2.0 + 3.0);
-        assert_eq!(stats.sy[[0, 0]], 1.0 + 2.0 + 3.0 + 4.0);
-        assert_eq!(stats.sxx[[0, 0]], 0.0 + 1.0 + 4.0 + 9.0);
-        assert_eq!(
-            stats.sxy[[0, 0]],
-            0.0 * 1.0 + 1.0 * 2.0 + 2.0 * 3.0 + 3.0 * 4.0
-        );
-        assert_eq!(stats.syy[[0, 0]], 1.0 + 4.0 + 9.0 + 16.0);
+        assert_eq!(stats.mean_t[[0, 0]], 1.5);
+        assert_eq!(stats.mean_y[[0, 0]], 2.5);
+        assert!((stats.m_tt[[0, 0]] - 5.0).abs() < 1e-12);
+        assert!((stats.m_ty[[0, 0]] - 5.0).abs() < 1e-12);
+        assert!((stats.m_yy[[0, 0]] - 5.0).abs() < 1e-12);
 
-        // j=3: just the last point.
+        // j=3: just the last point — a single-observation state has zero centered
+        // moments by definition (spec §14, "for a single observation ... M_tt=M_ty=
+        // M_yy=0").
         assert_eq!(stats.n[[0, 3]], 1.0);
-        assert_eq!(stats.sx[[0, 3]], 3.0);
-        assert_eq!(stats.sy[[0, 3]], 4.0);
-        assert_eq!(stats.sxx[[0, 3]], 9.0);
+        assert_eq!(stats.mean_t[[0, 3]], 3.0);
+        assert_eq!(stats.mean_y[[0, 3]], 4.0);
+        assert_eq!(stats.m_tt[[0, 3]], 0.0);
+        assert_eq!(stats.m_ty[[0, 3]], 0.0);
+        assert_eq!(stats.m_yy[[0, 3]], 0.0);
     }
 
     #[test]
@@ -610,14 +620,20 @@ mod tests {
             .reverse_terminal_statistics(&time, &log_conc, &eligible)
             .unwrap();
 
-        // Position 1 is ineligible: its own count/sums equal position 2's (unchanged
+        // Position 1 is ineligible: its own count/state equal position 2's (unchanged
         // by the skipped position), and position 0 additionally picks up its own
-        // contribution on top of that.
+        // contribution (time=0, log_conc=1) on top of that, merged with position 2's
+        // (time=2, log_conc=3): mean_t=1.0, mean_y=2.0, M_tt=2.0, M_ty=2.0, M_yy=2.0.
         assert_eq!(stats.n[[0, 2]], 1.0);
         assert_eq!(stats.n[[0, 1]], 1.0);
         assert_eq!(stats.n[[0, 0]], 2.0);
-        assert_eq!(stats.sx[[0, 0]], 0.0 + 2.0);
-        assert_eq!(stats.sy[[0, 0]], 1.0 + 3.0);
+        assert_eq!(stats.mean_t[[0, 1]], 2.0);
+        assert_eq!(stats.mean_y[[0, 1]], 3.0);
+        assert_eq!(stats.mean_t[[0, 0]], 1.0);
+        assert_eq!(stats.mean_y[[0, 0]], 2.0);
+        assert!((stats.m_tt[[0, 0]] - 2.0).abs() < 1e-12);
+        assert!((stats.m_ty[[0, 0]] - 2.0).abs() < 1e-12);
+        assert!((stats.m_yy[[0, 0]] - 2.0).abs() < 1e-12);
     }
 
     /// Layout test (Phase 1 deliverable, spec §3.4: "The time dimension should
