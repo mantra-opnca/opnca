@@ -53,68 +53,116 @@ proptest! {
     #![proptest_config(ProptestConfig::with_cases(200))]
 
     #[test]
-    fn tensor_and_reference_agree_on_terminal_selection(
-        batch in arbitrary_batch(4, 8)
+    fn staged_eager_and_reference_agree_on_terminal_selection(
+        batch in arbitrary_batch(4, 8),
+        exclude_tmax in any::<bool>(),
+        sign_first in any::<bool>(),
+        min_adjusted_r2 in prop::option::of(-0.5_f64..0.99),
+        min_half_life_span in prop::option::of(0.0_f64..3.0),
+        max_auc_extrapolated_pct in prop::option::of(5.0_f64..100.0),
     ) {
         let integration = integration_policy();
-        let policy = terminal_policy();
+        let mut policy = terminal_policy();
+        policy.exclude_tmax = exclude_tmax;
+        policy.compatibility = if sign_first {
+            CompatibilityMode::SignFirst
+        } else {
+            CompatibilityMode::Pknca
+        };
+        policy.min_adjusted_r2 = min_adjusted_r2;
+        policy.min_half_life_span = min_half_life_span;
+        policy.max_auc_extrapolated_pct = max_auc_extrapolated_pct;
 
-        let reference = ReferenceEngine::new(ReferenceTerminalMode::RefitEachSuffix);
+        let reference = ReferenceEngine::new(ReferenceTerminalMode::RollingSufficientStatistics);
         let reference_results = reference.compute_terminal(&batch, &integration, &policy);
 
         let tensor = TensorEngine::new(NdarrayBackend);
-        let tensor_results = tensor
+        let staged = tensor
             .compute_terminal_metrics(&batch, &integration, &policy)
             .unwrap();
+        let eager = tensor
+            .compute_terminal_metrics_eager(&batch, &integration, &policy)
+            .unwrap();
+
+        for i in 0..batch.concentration.dim().0 {
+            prop_assert_eq!(staged.selected[[i, 0]], eager.selected[[i, 0]]);
+            prop_assert_eq!(staged.start_index[[i, 0]], eager.start_index[[i, 0]]);
+            if staged.selected[[i, 0]] {
+                for (name, staged_value, eager_value) in [
+                    ("n_points", staged.n_points[[i, 0]], eager.n_points[[i, 0]]),
+                    ("lambda_z", staged.lambda_z[[i, 0]], eager.lambda_z[[i, 0]]),
+                    ("intercept", staged.intercept[[i, 0]], eager.intercept[[i, 0]]),
+                    ("adjusted_r2", staged.adjusted_r2[[i, 0]], eager.adjusted_r2[[i, 0]]),
+                    ("half_life", staged.half_life[[i, 0]], eager.half_life[[i, 0]]),
+                    ("start_time", staged.start_time[[i, 0]], eager.start_time[[i, 0]]),
+                    ("terminal_span", staged.terminal_span[[i, 0]], eager.terminal_span[[i, 0]]),
+                    ("n_half_lives", staged.n_half_lives[[i, 0]], eager.n_half_lives[[i, 0]]),
+                    ("auc_inf_obs", staged.auc_inf_obs[[i, 0]], eager.auc_inf_obs[[i, 0]]),
+                    ("auc_inf_pred", staged.auc_inf_pred[[i, 0]], eager.auc_inf_pred[[i, 0]]),
+                    ("aumc_inf_obs", staged.aumc_inf_obs[[i, 0]], eager.aumc_inf_obs[[i, 0]]),
+                    ("aumc_inf_pred", staged.aumc_inf_pred[[i, 0]], eager.aumc_inf_pred[[i, 0]]),
+                    (
+                        "pct_auc_extrapolated_obs",
+                        staged.pct_auc_extrapolated_obs[[i, 0]],
+                        eager.pct_auc_extrapolated_obs[[i, 0]],
+                    ),
+                ] {
+                    prop_assert!(
+                        close_enough(staged_value, eager_value),
+                        "{name} eager/staged mismatch at profile {i}: staged={staged_value}, eager={eager_value}"
+                    );
+                }
+            }
+        }
 
         for (i, r) in reference_results.iter().enumerate() {
             match r {
                 Some(r) => {
                     prop_assert!(
-                        tensor_results.selected[[i, 0]],
+                        staged.selected[[i, 0]],
                         "profile {i}: reference selected a candidate, tensor did not"
                     );
                     prop_assert!(
-                        (tensor_results.lambda_z[[i, 0]] - r.lambda_z).abs() < 1e-6,
+                        (staged.lambda_z[[i, 0]] - r.lambda_z).abs() < 1e-6,
                         "lambda_z mismatch at profile {i}: tensor={}, reference={}",
-                        tensor_results.lambda_z[[i, 0]],
+                        staged.lambda_z[[i, 0]],
                         r.lambda_z
                     );
-                    prop_assert!((tensor_results.n_points[[i, 0]] - r.n_points as f64).abs() < 1e-9);
+                    prop_assert!((staged.n_points[[i, 0]] - r.n_points as f64).abs() < 1e-9);
                     prop_assert!(
-                        (tensor_results.adjusted_r2[[i, 0]] - r.adjusted_r2).abs() < 1e-6,
+                        (staged.adjusted_r2[[i, 0]] - r.adjusted_r2).abs() < 1e-6,
                         "adjusted_r2 mismatch at profile {i}: tensor={}, reference={}",
-                        tensor_results.adjusted_r2[[i, 0]],
+                        staged.adjusted_r2[[i, 0]],
                         r.adjusted_r2
                     );
                     prop_assert!(
-                        close_enough(tensor_results.half_life[[i, 0]], r.half_life),
+                        close_enough(staged.half_life[[i, 0]], r.half_life),
                         "half_life mismatch at profile {i}: tensor={}, reference={}",
-                        tensor_results.half_life[[i, 0]],
+                        staged.half_life[[i, 0]],
                         r.half_life
                     );
                     prop_assert!(
-                        (tensor_results.terminal_span[[i, 0]] - r.terminal_span).abs() < 1e-9
+                        (staged.terminal_span[[i, 0]] - r.terminal_span).abs() < 1e-9
                     );
                     prop_assert!(
-                        close_enough(tensor_results.auc_inf_obs[[i, 0]], r.auc_inf_obs),
+                        close_enough(staged.auc_inf_obs[[i, 0]], r.auc_inf_obs),
                         "auc_inf_obs mismatch at profile {i}: tensor={}, reference={}",
-                        tensor_results.auc_inf_obs[[i, 0]],
+                        staged.auc_inf_obs[[i, 0]],
                         r.auc_inf_obs
                     );
                     prop_assert!(
                         close_enough(
-                            tensor_results.pct_auc_extrapolated_obs[[i, 0]],
+                            staged.pct_auc_extrapolated_obs[[i, 0]],
                             r.pct_auc_extrapolated_obs
                         ),
                         "pct_auc_extrapolated_obs mismatch at profile {i}: tensor={}, reference={}",
-                        tensor_results.pct_auc_extrapolated_obs[[i, 0]],
+                        staged.pct_auc_extrapolated_obs[[i, 0]],
                         r.pct_auc_extrapolated_obs
                     );
                 }
                 None => {
                     prop_assert!(
-                        !tensor_results.selected[[i, 0]],
+                        !staged.selected[[i, 0]],
                         "profile {i}: tensor selected a candidate, reference did not"
                     );
                 }

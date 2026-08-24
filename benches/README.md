@@ -12,10 +12,11 @@ Criterion harness (`opnca-benches` package, `harness = false` bench targets, spe
   The latter two groups are the first #13/#15 causal controls: they separate the cost
   of tensor notation plus materialized intermediates from a fused tensor execution
   plan without changing inputs, outputs, policy, precision, or thread count.
-- `terminal.rs` — **exists (Phase 4), all three conditions.** `reference:refit` vs
-  `reference:rolling` vs `tensor` (the fused reverse sufficient-statistic scan, spec
-  §11.4) for terminal-slope selection, at T=12/24/48/96 sampling points, N=64
-  profiles — the full three-condition comparison spec §12.3 asks for.
+- `terminal.rs` — **exists (Phase 4), four conditions and two orthogonal sweeps.** It
+  retains spec §12.3's `reference:refit` / `reference:rolling` / production `tensor`
+  comparison and adds `tensor:eager` as a causal control for candidate-frontier
+  materialization. `terminal_by_time` varies T=12/24/48/96 at N=64;
+  `terminal_by_profiles_t24` varies N=8/32/128/512/2,048 at T=24.
 - `partial_interval.rs` — **exists (Phase 3).** `partial_auc_reuse` (one whole-batch
   `integrate_segments` call, cumulative exposure reused across every query column) vs
   `partial_auc_naive` (full reintegration per query column, spec §5.6's `O(NKT)`
@@ -103,33 +104,39 @@ the much larger eager/fused difference is the causal evidence for issue #13's re
 memory traffic, while the small fused/reference difference is reported only as the
 net execution result.
 
-**`terminal.rs`** (terminal-slope selection, `reference:refit` vs `reference:rolling`
-vs `tensor`, N=64):
+**`terminal.rs`, `terminal_by_time`** (N=64; full 100-sample Criterion run):
 
-| T | refit | rolling | tensor |
-|---:|---:|---:|---:|
-| 12 | 30.28 µs | 29.63 µs | 34.20 µs |
-| 24 | 59.04 µs | 52.51 µs | 64.98 µs |
-| 48 | 125.9 µs | 92.66 µs | 128.6 µs |
-| 96 | 322.4 µs | 172.4 µs | 269.9 µs |
+| T | reference refit | reference rolling | tensor eager | tensor staged |
+|---:|---:|---:|---:|---:|
+| 12 | 31.17 µs | 29.99 µs | 24.99 µs | 18.90 µs |
+| 24 | 58.13 µs | 50.87 µs | 46.87 µs | 35.70 µs |
+| 48 | 129.49 µs | 93.69 µs | 93.35 µs | 68.60 µs |
+| 96 | 332.81 µs | 170.23 µs | 198.11 µs | 137.12 µs |
 
-`refit`'s T=12→96 growth (~10.6x over an 8x increase in T) trends toward the
-predicted `O(T^2)`; `rolling` and `tensor` both grow closer to linearly (~5.8x and
-~7.9x respectively) — the phase gate's "measured scaling distinguishes quadratic
-naïve behavior from linear sufficient-statistic behavior" holds. `tensor` has a
-higher constant-factor overhead than `rolling` at every T in this range (more
-intermediate array allocations for the batch-wide candidate/diagnostic tensors) and
-is not shown to be faster than the profile-wise rolling reference at N=64 — reported
-as measured, not assumed, per spec §18's ban on claiming a tensor backend
-guarantees faster execution.
+**`terminal.rs`, `terminal_by_profiles_t24`** (T=24; full 100-sample Criterion run):
 
-Refreshed 2026-08-24 after `rolling` and `tensor` switched their terminal-regression
-state from raw sufficient-statistic sums to numerically stable centered-moment
-pairwise merges (associative-operators companion doc §14; see CLAUDE.md). Numbers are
-within normal run-to-run noise of the pre-change table (a few extra flops per
-accumulated point for online mean-tracking, not a complexity change) — no
-qualitatively different scaling story, as expected for a representation swap rather
-than an algorithmic one.
+| N | reference refit | reference rolling | tensor eager | tensor staged |
+|---:|---:|---:|---:|---:|
+| 8 | 7.640 µs | 6.678 µs | 7.605 µs | 5.748 µs |
+| 32 | 29.21 µs | 25.47 µs | 24.83 µs | 18.61 µs |
+| 128 | 118.40 µs | 103.50 µs | 93.62 µs | 70.45 µs |
+| 512 | 469.74 µs | 410.10 µs | 414.50 µs | 286.74 µs |
+| 2,048 | 1,883.4 µs | 1,636.3 µs | 1,787.0 µs | 1,261.8 µs |
+
+The production staged kernel preserves the centered-moment suffix algebra and exact
+PKNCA/SignFirst selection rules but retains only O(N) running/best/selected state. It
+is 24-31% faster than eager across the T sweep and 19-37% faster than the competent
+rolling reference; the N sweep shows the advantage from N=8 through N=2,048 rather
+than only at one favorable batch size. `refit` still shows the expected quadratic
+separation as T grows, while rolling, eager, and staged remain linear-work paths.
+
+The causal memory control is direct: the dedicated allocator-instrumented test at
+N=512/T=96 measured 12,447,744 incremental peak allocated bytes for eager versus
+246,272 bytes for staged (about 50.5x lower). This is allocator-tracked peak live
+allocation during the kernel call, not process RSS. The runtime result is therefore
+reported narrowly as a benefit of staged recomputation versus materializing the full
+candidate/diagnostic frontier—not as evidence that tensor notation or an arbitrary
+tensor backend guarantees speed.
 
 **`partial_interval.rs`** (partial-AUC boundary queries, `reuse` vs `naive`, N=64,
 T=24):

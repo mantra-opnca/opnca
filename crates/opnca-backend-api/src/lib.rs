@@ -185,6 +185,27 @@ pub struct TerminalStatistics<B: TensorNcaBackend> {
     pub m_yy: B::FloatTensor,
 }
 
+/// The selected terminal-regression state produced by the memory-light staged
+/// terminal kernel. Every field is `[profile, 1]`; `start_index` is negative and the
+/// floating-point fields are `NaN` when no candidate satisfies policy.
+///
+/// Unlike [`TerminalStatistics`], this type never retains a candidate frontier. The
+/// backend scans once to find each profile's policy-eligible best adjusted R², then
+/// rescans to apply the exact near-best/sign/lexicographic rule and retain only the
+/// selected centered-moment state. Callers can consequently compute detailed
+/// diagnostics for one candidate per profile rather than materializing them at every
+/// time position.
+pub struct TerminalSelectionTensorSet<B: TensorNcaBackend> {
+    pub start_index: B::IndexTensor,
+    pub anchor: B::FloatTensor,
+    pub n: B::FloatTensor,
+    pub mean_t: B::FloatTensor,
+    pub mean_y: B::FloatTensor,
+    pub m_tt: B::FloatTensor,
+    pub m_ty: B::FloatTensor,
+    pub m_yy: B::FloatTensor,
+}
+
 /// Fused scientific kernels (spec §11.4) — first-class backend contracts for
 /// computations that would otherwise force callers to materialize and scan several
 /// independent temporary tensors. `exposure_metrics` gives an I/O-aware fully reduced
@@ -192,8 +213,9 @@ pub struct TerminalStatistics<B: TensorNcaBackend> {
 /// exposure integration when segment or cumulative outputs are required (spec §5.2,
 /// §5.4, §5.5);
 /// `reverse_terminal_statistics` (Phase 4; centered-moment representation adopted
-/// post-Phase-5) gives the fused reverse centered-moment terminal-regression scan
-/// (spec §7.2).
+/// post-Phase-5) gives the eager fused reverse centered-moment terminal-regression
+/// scan (spec §7.2); `select_terminal_candidate` provides the equivalent staged,
+/// memory-light production path when the full candidate frontier is not requested.
 pub trait FusedNcaKernels: TensorNcaBackend {
     /// Compute extrema, last-observed values, and linear plus linear-up/log-down
     /// AUC/AUMC reductions in one whole-batch pass without materializing any
@@ -245,6 +267,31 @@ pub trait FusedNcaKernels: TensorNcaBackend {
         log_conc: &Self::FloatTensor,
         eligible: &Self::BoolTensor,
     ) -> Result<TerminalStatistics<Self>, Self::Error>
+    where
+        Self: Sized;
+
+    /// Select one terminal suffix per profile without retaining `[profile, time]`
+    /// sufficient-statistic or diagnostic tensors. `time` is actual time and is
+    /// centered internally at each profile's last eligible observation; `conc` is
+    /// logged only when its cell is eligible. `auc_last`, `clast`, and `tlast` are
+    /// `[profile, 1]` inputs used by optional candidate-quality filters.
+    ///
+    /// The implementation must preserve spec §7.4's compatibility ordering exactly:
+    /// PKNCA mode finds best adjusted R² before applying the decay-sign rule, while
+    /// SignFirst mode applies the sign rule first. A second reverse scan then chooses
+    /// maximum point count, adjusted R², and earliest raw start index among near-best
+    /// candidates.
+    #[allow(clippy::too_many_arguments)]
+    fn select_terminal_candidate(
+        &self,
+        time: &Self::FloatTensor,
+        conc: &Self::FloatTensor,
+        eligible: &Self::BoolTensor,
+        auc_last: &Self::FloatTensor,
+        clast: &Self::FloatTensor,
+        tlast: &Self::FloatTensor,
+        policy: &opnca_policy::TerminalSelectionPolicy,
+    ) -> Result<TerminalSelectionTensorSet<Self>, Self::Error>
     where
         Self: Sized;
 }

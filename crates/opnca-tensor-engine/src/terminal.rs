@@ -1,11 +1,11 @@
-//! Phase 4's terminal-slope/extrapolation surface (spec §7, §6.3, §11.4). Every
-//! candidate suffix at every raw time position is scored by one whole-batch
-//! [`opnca_backend_api::FusedNcaKernels::reverse_terminal_statistics`] call plus a
-//! handful of elementwise transforms and [`opnca_backend_api::TensorNcaBackend`]
-//! reductions — still no `for profile in ...` loop as the execution unit (spec
-//! §10.1); the only raw index loops below iterate `(profile, position)` pairs to do
-//! bounded elementwise bookkeeping, the same shape as
-//! `opnca-backend-ndarray`'s own indexed loops.
+//! Phase 4's terminal-slope/extrapolation surface (spec §7, §6.3, §11.4). The
+//! production path uses a staged whole-batch scan: find the best policy-eligible
+//! adjusted R², rescan to retain only the selected centered-moment state, then compute
+//! detailed diagnostics at `[profile, 1]`. The original eager tensor expression is
+//! retained as [`TensorEngine::compute_terminal_metrics_eager`] for validation and
+//! benchmarking; it materializes every candidate suffix through
+//! [`opnca_backend_api::FusedNcaKernels::reverse_terminal_statistics`]. Neither path
+//! dispatches a per-profile scientific computation (spec §10.1).
 //!
 //! # Scope decisions
 //!
@@ -19,13 +19,12 @@
 //!   unconditional `anchor()` behavior. `NumericalPolicy.time_origin_centering` is not
 //!   wired up to disable it, the same "documented, not wired" pattern as Phase 3's
 //!   `IntervalPolicy.out_of_support`.
-//! - Spec §7.4's lexicographic candidate selection (maximize point count, then
-//!   adjusted R², then earliest start) is expressed as a single composite score —
-//!   `n * 4.0 + normalize(adjusted_r2)`, with the `4.0` scale chosen so any difference
-//!   in point count strictly dominates the score — reduced through the existing
-//!   single-key [`opnca_backend_api::TensorNcaBackend::masked_argmax_time`] primitive.
-//!   That primitive's own earliest-index tie-break supplies spec §7.4's tertiary rule
-//!   for free, so no new backend primitive (a "masked argmax by two keys") is needed.
+//! - Spec §7.4's lexicographic candidate selection maximizes point count, then raw
+//!   adjusted R², then prefers the earliest start. The staged backend kernel performs
+//!   this during its selected-state rescan. The eager control uses an explicit
+//!   time-major reduction over its materialized frontier; it does not compress two
+//!   keys into a floating-point composite score, which could lose adjusted-R² ordering
+//!   for very poor fits.
 //! - `TerminalSelectionPolicy.min_adjusted_r2`, `.min_half_life_span`, and
 //!   `.max_auc_extrapolated_pct` are now applied here (previously a documented gap in
 //!   both engines, carried forward from Phase 2/3 per CLAUDE.md — closed in this
@@ -88,6 +87,173 @@ where
     /// [`crate::exposure`] exposes; a standalone `LogDown` basis isn't separately
     /// materialized (mirrors that module's own documented scope decision).
     pub fn compute_terminal_metrics(
+        &self,
+        batch: &BatchInput,
+        integration: &IntegrationPolicy,
+        terminal: &TerminalSelectionPolicy,
+    ) -> Result<TerminalMetricsBatch, B::Error> {
+        let usable = crate::usable_mask(batch);
+        let (n_profiles, t) = batch.concentration.dim();
+        let cmax_index = self
+            .backend
+            .masked_argmax_time(&batch.concentration, &usable)?;
+        let eligible_base = Zip::from(&usable)
+            .and(&batch.concentration)
+            .map_collect(|&u, &c| u && c > 0.0);
+        let eligible = if terminal.exclude_tmax {
+            let after_tmax =
+                Array2::from_shape_fn((n_profiles, t), |(i, j)| (j as i64) > cmax_index[[i, 0]]);
+            crate::elementwise_and(&eligible_base, &after_tmax)
+        } else {
+            eligible_base
+        };
+
+        let exposure = self.compute_exposure_metrics(batch, integration)?;
+        let (auc_last, aumc_last) = match integration.method {
+            IntegrationMethod::Linear => (exposure.auc_last_linear, exposure.aumc_last_linear),
+            _ => (exposure.auc_last_hybrid, exposure.aumc_last_hybrid),
+        };
+        let clast = exposure.clast;
+        let tlast = exposure.tlast;
+
+        let chosen = self.backend.select_terminal_candidate(
+            &batch.actual_time,
+            &batch.concentration,
+            &eligible,
+            &auc_last,
+            &clast,
+            &tlast,
+            terminal,
+        )?;
+        let selected = crate::index_is_valid(&chosen.start_index);
+        let slope = Zip::from(&chosen.m_ty)
+            .and(&chosen.m_tt)
+            .map_collect(|&xy, &xx| xy / xx);
+        let intercept = Zip::from(&chosen.mean_y)
+            .and(&slope)
+            .and(&chosen.mean_t)
+            .map_collect(|&my, &sl, &mt| my - sl * mt);
+        let sse = Zip::from(&chosen.m_yy)
+            .and(&chosen.m_ty)
+            .and(&chosen.m_tt)
+            .map_collect(|&yy, &xy, &xx| yy - xy * xy / xx);
+        let r2 = Zip::from(&chosen.m_yy)
+            .and(&sse)
+            .map_collect(|&yy, &s| 1.0 - s / yy);
+        let adjusted_r2 = Zip::from(&r2).and(&chosen.n).map_collect(|&r, &n| {
+            if n > 2.0 {
+                1.0 - (1.0 - r) * (n - 1.0) / (n - 2.0)
+            } else {
+                f64::NAN
+            }
+        });
+        let lambda_z = slope.map(|&s| -s);
+        let half_life = lambda_z.map(|&lambda| {
+            if lambda > 0.0 {
+                std::f64::consts::LN_2 / lambda
+            } else {
+                f64::NAN
+            }
+        });
+        let start_time = self
+            .backend
+            .gather_time(&batch.actual_time, &chosen.start_index)?;
+        let terminal_span = Zip::from(&tlast)
+            .and(&start_time)
+            .map_collect(|&end, &start| end - start);
+        let n_half_lives = Zip::from(&terminal_span)
+            .and(&half_life)
+            .map_collect(|&span, &hl| if hl > 0.0 { span / hl } else { f64::NAN });
+
+        let auc_inf_obs =
+            Zip::from(&auc_last)
+                .and(&clast)
+                .and(&lambda_z)
+                .map_collect(|&a, &c, &lambda| {
+                    if lambda > 0.0 {
+                        a + c / lambda
+                    } else {
+                        f64::NAN
+                    }
+                });
+        let aumc_inf_obs = Zip::from(&aumc_last)
+            .and(&tlast)
+            .and(&clast)
+            .and(&lambda_z)
+            .map_collect(|&m, &tl, &c, &lambda| {
+                if lambda > 0.0 {
+                    m + tl * c / lambda + c / (lambda * lambda)
+                } else {
+                    f64::NAN
+                }
+            });
+        let tlast_centered = Zip::from(&tlast)
+            .and(&chosen.anchor)
+            .map_collect(|&tl, &anchor| tl - anchor);
+        let clast_pred = Zip::from(&intercept)
+            .and(&slope)
+            .and(&tlast_centered)
+            .map_collect(|&b0, &b1, &x| (b0 + b1 * x).exp());
+        let auc_inf_pred = Zip::from(&auc_last)
+            .and(&clast_pred)
+            .and(&lambda_z)
+            .map_collect(|&a, &c, &lambda| {
+                if lambda > 0.0 {
+                    a + c / lambda
+                } else {
+                    f64::NAN
+                }
+            });
+        let aumc_inf_pred = Zip::from(&aumc_last)
+            .and(&tlast)
+            .and(&clast_pred)
+            .and(&lambda_z)
+            .map_collect(|&m, &tl, &c, &lambda| {
+                if lambda > 0.0 {
+                    m + tl * c / lambda + c / (lambda * lambda)
+                } else {
+                    f64::NAN
+                }
+            });
+        let pct_auc_extrapolated_obs =
+            Zip::from(&auc_inf_obs)
+                .and(&auc_last)
+                .map_collect(|&inf, &last| {
+                    if inf.is_finite() && inf > 0.0 {
+                        100.0 * (inf - last) / inf
+                    } else {
+                        f64::NAN
+                    }
+                });
+
+        Ok(TerminalMetricsBatch {
+            selected,
+            start_index: chosen.start_index,
+            n_points: chosen.n,
+            lambda_z,
+            intercept,
+            adjusted_r2,
+            half_life,
+            start_time,
+            terminal_span,
+            n_half_lives,
+            auc_last,
+            aumc_last,
+            clast,
+            tlast,
+            auc_inf_obs,
+            auc_inf_pred,
+            aumc_inf_obs,
+            aumc_inf_pred,
+            pct_auc_extrapolated_obs,
+        })
+    }
+
+    /// Eager control path that materializes and scores the complete terminal-candidate
+    /// frontier. This is scientifically equivalent to [`Self::compute_terminal_metrics`]
+    /// and intentionally remains available so benchmarks can isolate the staged
+    /// kernel's memory-traffic effect.
+    pub fn compute_terminal_metrics_eager(
         &self,
         batch: &BatchInput,
         integration: &IntegrationPolicy,
@@ -294,13 +460,30 @@ where
             }
         };
 
-        // Composite score for spec §7.4's lexicographic reduction (see module doc):
-        // `n` dominates by a margin (4.0) larger than adjusted R^2's clamped
-        // contribution range (1.0), so any point-count difference wins outright.
-        let composite = Zip::from(&stats.n)
-            .and(&adjusted_r2)
-            .map_collect(|&n, &r| n * 4.0 + (r.clamp(-1.0, 1.0) + 1.0) / 2.0);
-        let best_index = self.backend.masked_argmax_time(&composite, &h_mask)?;
+        // Exact eager-control reduction for spec §7.4's lexicographic order. The
+        // scientific execution remains time-major across the whole batch; this path
+        // is retained for validation/benchmarking and is not the production kernel.
+        let mut best_index = Array2::<i64>::from_elem((n_profiles, 1), -1);
+        let mut best_n = vec![f64::NEG_INFINITY; n_profiles];
+        let mut best_r2 = vec![f64::NEG_INFINITY; n_profiles];
+        for j in 0..t {
+            for i in 0..n_profiles {
+                if !h_mask[[i, j]] {
+                    continue;
+                }
+                let n = stats.n[[i, j]];
+                let r = adjusted_r2[[i, j]];
+                if best_index[[i, 0]] < 0
+                    || n > best_n[i]
+                    || (n == best_n[i]
+                        && (r > best_r2[i] || (r == best_r2[i] && (j as i64) < best_index[[i, 0]])))
+                {
+                    best_index[[i, 0]] = j as i64;
+                    best_n[i] = n;
+                    best_r2[i] = r;
+                }
+            }
+        }
 
         let selected = crate::index_is_valid(&best_index);
         let n_points = self.backend.gather_time(&stats.n, &best_index)?;

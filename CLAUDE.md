@@ -492,6 +492,38 @@ Interpretive/scope decisions made during Phase 7:
   estimand is cohort-level and forcing them into the current per-profile gather schema
   would be misleading. A future cohort-result presentation surface may expose them.
 
+**Post-Phase-7 execution follow-up, 2026-08-24 (issues #13-#15)** — not a new phase;
+Phase 8 remains next.
+
+- Added `FusedNcaKernels::select_terminal_candidate`, a memory-light staged OLS suffix
+  selector. The caller forms the batch eligibility/Tmax mask; the backend finds each
+  profile's centering anchor, scans for the policy-eligible best adjusted R², rescans
+  to apply PKNCA-vs-SignFirst sign ordering plus the near-best/lexicographic rule, and
+  returns only one `[profile,1]` centered-moment state. Detailed half-life/AUC∞/AUMC∞
+  diagnostics are now evaluated only for that selected state.
+- `TensorEngine::compute_terminal_metrics` is the staged production path.
+  `compute_terminal_metrics_eager` retains the full-frontier tensor expression as a
+  causal benchmark and validation control; the independently implemented reference
+  engine is unchanged. Both tensor paths are still time-major whole-batch operations,
+  never per-profile scientific dispatch.
+- The eager control's old bounded composite key was replaced with an exact
+  lexicographic frontier reduction. This avoids collapsing distinct adjusted R²
+  values below -1 while preserving point-count/adjusted-R²/earliest-start ordering.
+- The terminal differential proptest now covers staged/eager/rolling-reference
+  agreement across both compatibility modes, Tmax exclusion, and optional adjusted-
+  R²/half-life-span/AUC-extrapolation filters. A separate adversarial fixture makes
+  the best-R² suffix rise while an inferior suffix decays, verifying that PKNCA and
+  SignFirst stage the sign rule differently without changing their documented
+  semantics.
+- `benches/terminal.rs` now has four conditions (`reference:refit`,
+  `reference:rolling`, `tensor:eager`, `tensor:staged`) in orthogonal T and N sweeps.
+  Full Criterion measurements show staged 24-31% faster than eager and 19-37% faster
+  than rolling across T=12..96 at N=64; the advantage persists across N=8..2,048 at
+  T=24. At N=512/T=96, allocator instrumentation measured 12,447,744 incremental peak
+  bytes eager versus 246,272 staged (~50.5x lower). These are narrow
+  recomputation-vs-materialization results on one machine, not a general claim that a
+  tensor backend guarantees speed; `benches/README.md` holds the full tables.
+
 Interpretive/scope decisions made during Phase 4, worth knowing before touching this
 code:
 - The eligibility mask `B` (spec §7.1) is `usable & concentration > 0`, optionally
@@ -503,12 +535,10 @@ code:
   disable it — same "documented, not wired" pattern as Phase 3's
   `IntervalPolicy.out_of_support`.
 - The tensor engine expresses spec §7.4's lexicographic candidate selection (maximize
-  point count, then adjusted R², then earliest start) as a single composite score
-  (`n * 4.0 + normalize(adjusted_r2)`) reduced through the existing single-key
-  `masked_argmax_time` primitive, whose own earliest-index tie-break supplies the
-  tertiary rule for free — a documented technique for expressing multi-key
-  lexicographic selection without a new "masked argmax by two keys" backend
-  primitive.
+  point count, then adjusted R², then earliest start) directly: the staged production
+  kernel applies it while rescanning selected state, and the eager validation control
+  reduces its materialized frontier explicitly. The former composite-score encoding
+  was retired because clamping adjusted R² could collapse ordering for very poor fits.
 - `.min_half_life_span` is read as spec §6.3's "number of terminal half-lives"
   (`terminal span / half_life`), not a raw time span — the more common PKNCA-style
   reading, but a naming ambiguity worth remembering if a fixture disagrees.

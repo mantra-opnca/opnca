@@ -16,9 +16,9 @@ use ndarray::{Array1, Array2, Axis, Zip};
 use numerics::stable_phi1_phi2;
 use opnca_backend_api::{
     ExposureMetricsTensorSet, ExposureOutputs, ExposureTensorSet, FusedNcaKernels,
-    TensorNcaBackend, TerminalStatistics,
+    TensorNcaBackend, TerminalSelectionTensorSet, TerminalStatistics,
 };
-use opnca_policy::{IntegrationMethod, IntegrationPolicy};
+use opnca_policy::{CompatibilityMode, IntegrationMethod, IntegrationPolicy};
 
 /// The Phase 1 CPU backend. Stateless: all state lives in the tensors passed to each
 /// call.
@@ -562,6 +562,243 @@ impl FusedNcaKernels for NdarrayBackend {
             m_yy,
         })
     }
+
+    fn select_terminal_candidate(
+        &self,
+        time: &Self::FloatTensor,
+        conc: &Self::FloatTensor,
+        eligible: &Self::BoolTensor,
+        auc_last: &Self::FloatTensor,
+        clast: &Self::FloatTensor,
+        tlast: &Self::FloatTensor,
+        policy: &opnca_policy::TerminalSelectionPolicy,
+    ) -> Result<TerminalSelectionTensorSet<Self>, Self::Error> {
+        check_same_shape(time, eligible)?;
+        if conc.dim() != time.dim() {
+            return Err(NdarrayBackendError::ShapeMismatch {
+                expected: time.dim(),
+                got: conc.dim(),
+            });
+        }
+        let (n_profiles, t) = time.dim();
+        for values in [auc_last, clast, tlast] {
+            if values.dim() != (n_profiles, 1) {
+                return Err(NdarrayBackendError::NotBroadcastable(values.dim()));
+            }
+        }
+
+        // Stage 1: retain only one centering anchor per profile. The caller has
+        // already formed the policy-specific eligibility/Tmax mask.
+        let mut anchors = Array1::<f64>::from_elem(n_profiles, f64::NAN);
+        for j in 0..t {
+            for i in 0..n_profiles {
+                if eligible[[i, j]] {
+                    anchors[i] = time[[i, j]];
+                }
+            }
+        }
+
+        // Stage 2: scan every suffix but retain only the best adjusted R² admitted by
+        // the base candidate filters. PKNCA deliberately applies the sign rule after
+        // this stage; SignFirst applies it here (spec §7.4).
+        let mut running = vec![CenteredTerminalState::default(); n_profiles];
+        let mut best_adjusted_r2 = Array1::<f64>::from_elem(n_profiles, f64::NEG_INFINITY);
+        let mut has_best = Array1::<bool>::from_elem(n_profiles, false);
+        for j in (0..t).rev() {
+            for i in 0..n_profiles {
+                if !eligible[[i, j]] {
+                    continue;
+                }
+                running[i].push(time[[i, j]] - anchors[i], conc[[i, j]].ln());
+                let Some(score) = terminal_candidate_score(
+                    running[i],
+                    time[[i, j]],
+                    auc_last[[i, 0]],
+                    clast[[i, 0]],
+                    tlast[[i, 0]],
+                    policy,
+                ) else {
+                    continue;
+                };
+                let sign_admitted = !policy.require_positive_lambda || score.slope < 0.0;
+                let admitted = match policy.compatibility {
+                    CompatibilityMode::Pknca => true,
+                    CompatibilityMode::SignFirst => sign_admitted,
+                };
+                if admitted && (!has_best[i] || score.adjusted_r2 > best_adjusted_r2[i]) {
+                    best_adjusted_r2[i] = score.adjusted_r2;
+                    has_best[i] = true;
+                }
+            }
+        }
+
+        // Stage 3: recompute the centered states, now retaining only the winner under
+        // the exact near-best/sign rule and lexicographic n/R²/earliest-start order.
+        running.fill(CenteredTerminalState::default());
+        let mut selected_state = vec![CenteredTerminalState::default(); n_profiles];
+        let mut selected_adjusted_r2 = Array1::<f64>::from_elem(n_profiles, f64::NEG_INFINITY);
+        let mut selected_index = Array1::<i64>::from_elem(n_profiles, NO_INDEX);
+        for j in (0..t).rev() {
+            for i in 0..n_profiles {
+                if !eligible[[i, j]] {
+                    continue;
+                }
+                running[i].push(time[[i, j]] - anchors[i], conc[[i, j]].ln());
+                let Some(score) = terminal_candidate_score(
+                    running[i],
+                    time[[i, j]],
+                    auc_last[[i, 0]],
+                    clast[[i, 0]],
+                    tlast[[i, 0]],
+                    policy,
+                ) else {
+                    continue;
+                };
+                if !has_best[i]
+                    || (policy.require_positive_lambda && score.slope >= 0.0)
+                    || score.adjusted_r2 < best_adjusted_r2[i] - policy.adjusted_r2_tolerance
+                {
+                    continue;
+                }
+
+                let previous = selected_state[i];
+                let should_replace = selected_index[i] == NO_INDEX
+                    || running[i].n > previous.n
+                    || (running[i].n == previous.n
+                        && (score.adjusted_r2 > selected_adjusted_r2[i]
+                            || (score.adjusted_r2 == selected_adjusted_r2[i]
+                                && (j as i64) < selected_index[i])));
+                if should_replace {
+                    selected_state[i] = running[i];
+                    selected_adjusted_r2[i] = score.adjusted_r2;
+                    selected_index[i] = j as i64;
+                }
+            }
+        }
+
+        let selected_float = |field: fn(CenteredTerminalState) -> f64| {
+            Array2::from_shape_fn((n_profiles, 1), |(i, _)| {
+                if selected_index[i] == NO_INDEX {
+                    f64::NAN
+                } else {
+                    field(selected_state[i])
+                }
+            })
+        };
+        let anchor = Array2::from_shape_fn((n_profiles, 1), |(i, _)| {
+            if selected_index[i] == NO_INDEX {
+                f64::NAN
+            } else {
+                anchors[i]
+            }
+        });
+        let n = selected_float(|state| state.n);
+        let mean_t = selected_float(|state| state.mean_t);
+        let mean_y = selected_float(|state| state.mean_y);
+        let m_tt = selected_float(|state| state.m_tt);
+        let m_ty = selected_float(|state| state.m_ty);
+        let m_yy = selected_float(|state| state.m_yy);
+
+        Ok(TerminalSelectionTensorSet {
+            start_index: selected_index.insert_axis(Axis(1)),
+            anchor,
+            n,
+            mean_t,
+            mean_y,
+            m_tt,
+            m_ty,
+            m_yy,
+        })
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default)]
+struct CenteredTerminalState {
+    n: f64,
+    mean_t: f64,
+    mean_y: f64,
+    m_tt: f64,
+    m_ty: f64,
+    m_yy: f64,
+}
+
+impl CenteredTerminalState {
+    fn push(&mut self, x: f64, y: f64) {
+        let new_n = self.n + 1.0;
+        let delta_t = x - self.mean_t;
+        self.mean_t += delta_t / new_n;
+        let delta_y = y - self.mean_y;
+        self.mean_y += delta_y / new_n;
+        self.m_tt += delta_t * (x - self.mean_t);
+        self.m_ty += delta_t * (y - self.mean_y);
+        self.m_yy += delta_y * (y - self.mean_y);
+        self.n = new_n;
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+struct TerminalCandidateScore {
+    slope: f64,
+    adjusted_r2: f64,
+}
+
+#[allow(clippy::too_many_arguments)]
+fn terminal_candidate_score(
+    state: CenteredTerminalState,
+    start_time: f64,
+    auc_last: f64,
+    clast: f64,
+    tlast: f64,
+    policy: &opnca_policy::TerminalSelectionPolicy,
+) -> Option<TerminalCandidateScore> {
+    if state.n < policy.min_points as f64 || state.m_tt <= 0.0 || state.m_yy <= 0.0 {
+        return None;
+    }
+    let slope = state.m_ty / state.m_tt;
+    let sse = state.m_yy - state.m_ty * state.m_ty / state.m_tt;
+    let r2 = 1.0 - sse / state.m_yy;
+    let adjusted_r2 = if state.n > 2.0 {
+        1.0 - (1.0 - r2) * (state.n - 1.0) / (state.n - 2.0)
+    } else {
+        f64::NAN
+    };
+    if !adjusted_r2.is_finite()
+        || policy
+            .min_adjusted_r2
+            .is_some_and(|minimum| adjusted_r2 < minimum)
+    {
+        return None;
+    }
+
+    let lambda_z = -slope;
+    if let Some(minimum) = policy.min_half_life_span {
+        let half_life = if lambda_z > 0.0 {
+            std::f64::consts::LN_2 / lambda_z
+        } else {
+            f64::NAN
+        };
+        let n_half_lives = (tlast - start_time) / half_life;
+        if !(n_half_lives.is_finite() && n_half_lives >= minimum) {
+            return None;
+        }
+    }
+    if let Some(maximum) = policy.max_auc_extrapolated_pct {
+        let auc_inf = if lambda_z > 0.0 {
+            auc_last + clast / lambda_z
+        } else {
+            f64::NAN
+        };
+        let pct = if auc_inf.is_finite() && auc_inf > 0.0 {
+            100.0 * (auc_inf - auc_last) / auc_inf
+        } else {
+            f64::NAN
+        };
+        if !(pct.is_finite() && pct <= maximum) {
+            return None;
+        }
+    }
+
+    Some(TerminalCandidateScore { slope, adjusted_r2 })
 }
 
 fn check_same_shape(values: &Array2<f64>, mask: &Array2<bool>) -> Result<(), NdarrayBackendError> {
@@ -578,6 +815,21 @@ fn check_same_shape(values: &Array2<f64>, mask: &Array2<bool>) -> Result<(), Nda
 mod tests {
     use super::*;
     use ndarray::array;
+    use opnca_policy::{TerminalEstimator, TerminalSelectionPolicy};
+
+    fn terminal_policy(compatibility: CompatibilityMode) -> TerminalSelectionPolicy {
+        TerminalSelectionPolicy {
+            min_points: 3,
+            adjusted_r2_tolerance: 1e-4,
+            exclude_tmax: false,
+            require_positive_lambda: true,
+            min_adjusted_r2: None,
+            min_half_life_span: None,
+            max_auc_extrapolated_pct: None,
+            estimator: TerminalEstimator::Ols,
+            compatibility,
+        }
+    }
 
     #[test]
     fn diff_time_computes_forward_intervals() {
@@ -585,6 +837,49 @@ mod tests {
         let time = array![[0.0, 1.0, 3.0, 6.0], [0.0, 2.0, 4.0, 8.0]];
         let diffs = backend.diff_time(&time).unwrap();
         assert_eq!(diffs, array![[1.0, 2.0, 3.0], [2.0, 2.0, 4.0]]);
+    }
+
+    #[test]
+    fn staged_terminal_selection_preserves_compatibility_rule_ordering() {
+        // The trailing four points form a perfect rising line, while the complete
+        // suffix still decays. PKNCA's best-R²-first rule therefore finds no decaying
+        // near-best candidate; SignFirst first removes the rising suffix and selects
+        // a decaying candidate. This adversarial frontier catches accidental swapping
+        // of the two policy stages during the memory-light rescan.
+        let time = array![[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0]];
+        let log_conc: Array2<f64> = array![[10.0, 8.0, 6.0, 0.0, 1.0, 2.0, 3.0]];
+        let conc = log_conc.map(|value| value.exp());
+        let eligible = Array2::from_elem(time.dim(), true);
+        let auc_last = array![[100.0]];
+        let clast = array![[conc[[0, 6]]]];
+        let tlast = array![[6.0]];
+
+        let pknca = NdarrayBackend
+            .select_terminal_candidate(
+                &time,
+                &conc,
+                &eligible,
+                &auc_last,
+                &clast,
+                &tlast,
+                &terminal_policy(CompatibilityMode::Pknca),
+            )
+            .unwrap();
+        let sign_first = NdarrayBackend
+            .select_terminal_candidate(
+                &time,
+                &conc,
+                &eligible,
+                &auc_last,
+                &clast,
+                &tlast,
+                &terminal_policy(CompatibilityMode::SignFirst),
+            )
+            .unwrap();
+
+        assert_eq!(pknca.start_index[[0, 0]], NO_INDEX);
+        assert!(sign_first.start_index[[0, 0]] >= 0);
+        assert!(sign_first.m_ty[[0, 0]] / sign_first.m_tt[[0, 0]] < 0.0);
     }
 
     #[test]
