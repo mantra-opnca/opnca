@@ -1,0 +1,24 @@
+# Rust (once Cargo.toml exists)
+/target
+Cargo.lock
+**/*.rs.bk
+*.pdb
+
+# R (once bindings/r/opnca exists)
+.Rproj.user/
+*.Rproj
+.Rhistory
+.RData
+.Ruserdata
+bindings/r/opnca/src/*.o
+bindings/r/opnca/src/*.so
+bindings/r/opnca/src/*.dll
+
+# Generated validation output
+validation/reports/*.json
+validation/reports/*.html
+!validation/reports/README.md
+
+# OS / editor junk
+.DS_Store
+*.swp
