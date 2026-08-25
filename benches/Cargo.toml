@@ -4,6 +4,13 @@ version.workspace = true
 edition.workspace = true
 publish.workspace = true
 
+[features]
+default = []
+flex-research = ["dep:opnca-ml"]
+
+[dependencies]
+opnca-ml = { path = "../crates/opnca-ml", features = ["flex-nca-experiments"], optional = true }
+
 [dev-dependencies]
 opnca-types = { path = "../crates/opnca-types" }
 opnca-backend-ndarray = { path = "../crates/opnca-backend-ndarray" }
@@ -39,3 +46,9 @@ path = "missingness.rs"
 name = "likelihood"
 harness = false
 path = "likelihood.rs"
+
+[[bench]]
+name = "flex_backend"
+harness = false
+path = "flex_backend.rs"
+required-features = ["flex-research"]

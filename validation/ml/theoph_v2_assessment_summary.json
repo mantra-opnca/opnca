@@ -1,0 +1,44 @@
+{
+  "schema": "opnca-ml-theoph-assessment/v2",
+  "date": "2026-08-25",
+  "status": "rejected",
+  "protocol": {
+    "synthetic_profiles": 512,
+    "training_profiles": 320,
+    "epochs": 200,
+    "masking_folds": 5,
+    "coherent_draws": 50,
+    "held_out_points": 108,
+    "endpoint_conditioning": true,
+    "clean_truth_supervision": true,
+    "randomized_context_masks": true
+  },
+  "point_prediction": {
+    "profile_reconstruction_log_rmse": 2.6503365970528416,
+    "profile_reconstruction_log_mae": 2.4155897861568323,
+    "profile_reconstruction_90pct_coverage": 0.0,
+    "linear_interpolation_log_rmse": 0.2137895134797594,
+    "linear_interpolation_log_mae": 0.13475895648042283
+  },
+  "endpoint_mare": {
+    "cmax": 13.06084923217036,
+    "auc_last": 3.782123069201151,
+    "auc_inf_obs": 3.2297591940287065,
+    "half_life": 0.7642800796649459
+  },
+  "full_profile_auc_ratio": {
+    "minimum": 1.1876211200842723,
+    "maximum": 6.47465551422104,
+    "mean": 4.80886025735045
+  },
+  "interpretation": "The richer v2 training distribution and endpoint objective did not pass the external gate. Most reconstructed oral profiles begin with a large IV-like concentration and have severely under-dispersed intervals. Endpoint conditioning moved the failure from systematic underexposure to mostly severe overexposure; it did not produce route-consistent or calibrated reconstruction.",
+  "artifacts": {
+    "checkpoint_sha256": "ad566cee8f1f3779584a637349dbe855703425ac385b63352c8d6cdf1f991969",
+    "training_report": "validation/ml/theoph_v2_training_report.json",
+    "training_report_sha256": "8e21bd337fbbfab8ae8f3b318040785bd5c9c6054ca79fdfb6065713b2465b9b",
+    "generated_full_report_sha256": "fde2dc05ce00bac168ca8dc75763450ebb3968f1a2c8c4bbdbfa4ed05b7ed259",
+    "auc_table": "validation/ml/theoph_v2_auc_last_before_after.csv",
+    "plot": "validation/ml/theoph_v2_observed_vs_ml.png",
+    "plot_sha256": "c918cea30491231d9f9267189aa21c5494f33159005c7b026c66aa5b4d040637"
+  }
+}

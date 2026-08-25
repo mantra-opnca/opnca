@@ -1,0 +1,35 @@
+{
+  "corpus": {
+    "profiles": 512,
+    "samples_per_profile": 24,
+    "subjects_per_compound": 8,
+    "seed": 20260825,
+    "max_time": 48.0,
+    "lloq": 0.02,
+    "residual_log_sd": 0.15,
+    "mar_probability": 0.08,
+    "mnar_dropout_probability": 0.04
+  },
+  "model": {
+    "input_features": 12,
+    "hidden_size": 64,
+    "latent_size": 16,
+    "attention_heads": 4,
+    "minimum_observation_log_sd": -5.0,
+    "maximum_observation_log_sd": 2.0
+  },
+  "training": {
+    "epochs": 200,
+    "learning_rate": 0.001,
+    "kl_weight": 0.001,
+    "exposure_weight": 0.1,
+    "seed": 20260825
+  },
+  "result": {
+    "initial_loss": 2.8588521,
+    "final_loss": 0.24384883,
+    "epochs": 200,
+    "training_profiles": 320,
+    "training_manifest_sha256": "155c09f3b83dfcc2e2e98f7f1d911170d29cda54697f3fa8c6e740c54f35a574"
+  }
+}

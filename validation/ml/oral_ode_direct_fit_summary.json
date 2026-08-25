@@ -1,0 +1,73 @@
+{
+  "schema": "opnca-ml-oral-decoder-diagnostic/v1",
+  "date": "2026-08-25",
+  "status": "diagnostic_not_predictive_assessment",
+  "protocol": {
+    "synthetic_corpus_profiles": 320,
+    "clean_heldout_oral_profiles_directly_fitted": 40,
+    "direct_fit_epochs": 400,
+    "batched_restarts_per_profile": 4,
+    "early_phase_end_hours": 4.0,
+    "early_phase_weight": 2.0,
+    "unconstrained_mode": "Current 14-parameter decoder with learned lag, absorption fractions, bioavailability, and disposition.",
+    "oral_ablation_mode": "Lag fixed to zero and bioavailability fixed to one; clearance and volumes interpreted as apparent oral parameters.",
+    "important_limitation": "Direct fitting uses complete target profiles and bypasses the encoder. It measures decoder expressivity and optimization, not held-out predictive performance."
+  },
+  "synthetic_clean_holdout": {
+    "amortized_oral_log_rmse_from_1024_profile_training_gate": 2.4560468909179716,
+    "direct_unconstrained_log_rmse": 0.024013870171531462,
+    "direct_unconstrained_early_log_rmse": 0.03258082412584507,
+    "direct_lag_zero_f_one_log_rmse": 0.051924039955503355,
+    "direct_lag_zero_f_one_early_log_rmse": 0.10413026599737546,
+    "absorption_strata": {
+      "first_order": {
+        "profiles": 16,
+        "unconstrained_log_rmse": 0.02251197677819638,
+        "lag_zero_f_one_log_rmse": 0.019755039555378957
+      },
+      "lagged_first_order": {
+        "profiles": 8,
+        "unconstrained_log_rmse": 0.014106343290852327,
+        "lag_zero_f_one_log_rmse": 0.012250896493091988
+      },
+      "parallel_first_order": {
+        "profiles": 8,
+        "unconstrained_log_rmse": 0.010800076048707384,
+        "lag_zero_f_one_log_rmse": 0.006225102354008819
+      },
+      "transit": {
+        "profiles": 8,
+        "unconstrained_log_rmse": 0.03942234191996335,
+        "lag_zero_f_one_log_rmse": 0.11185334186617775
+      }
+    }
+  },
+  "synthetic_parameter_recovery_median_absolute_relative_error": {
+    "unconstrained": {
+      "clearance": 0.342902675719108,
+      "central_volume": 0.22905507924254015,
+      "primary_absorption_rate": 0.40490122439870063,
+      "lag_time_on_lagged_profiles": 0.9985135979604975
+    },
+    "lag_zero_f_one": {
+      "clearance_or_clearance_over_f": 0.15692874282899513,
+      "central_volume_or_volume_over_f": 0.24561607519781392,
+      "primary_absorption_rate": 0.4215560805440131,
+      "lag_time_on_lagged_profiles": 1.0
+    }
+  },
+  "theoph_complete_profile_direct_fit": {
+    "profiles": 12,
+    "observations": 132,
+    "positive_concentrations_at_declared_time_zero": 3,
+    "structurally_incompatible_subjects": ["1", "7", "10"],
+    "amortized_full_profile_log_rmse": 16.01661189295631,
+    "amortized_postdose_log_rmse": 16.270218821506656,
+    "direct_unconstrained_all_point_log_rmse": 3.9853127405530073,
+    "direct_unconstrained_postdose_log_rmse": 0.07725102702570318,
+    "direct_lag_zero_f_one_all_point_log_rmse": 3.985398577943862,
+    "direct_lag_zero_f_one_postdose_log_rmse": 0.08197758684936246,
+    "interpretation": "The three positive time-zero observations dominate both direct-fit all-point errors because the single-dose oral ODE is structurally zero at its declared dose time. Postdose curves fit closely in both modes."
+  },
+  "conclusion": "The current ODE decoder has enough curve expressivity for these held-out synthetic oral trajectories and for Theoph postdose profiles. The dominant deployed failure is the amortized encoder-to-parameter map. However, excellent curve fit coexists with poor recovery of known synthetic parameters, especially lag, so the current decoder remains non-identifiable and should not be retained unchanged merely because direct fitting succeeds."
+}

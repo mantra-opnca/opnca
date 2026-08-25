@@ -1,8 +1,9 @@
 # benches/
 
 Criterion harness (`opnca-benches` package, `harness = false` bench targets, spec
-§12.6). Five targets now exist: four of spec §11.1's named targets plus the Phase 8
-likelihood evaluator benchmark (`full_panel.rs` remains deferred):
+§12.6). Six targets now exist: four of spec §11.1's named targets, the Phase 8
+likelihood evaluator benchmark, and one feature-gated backend research target
+(`full_panel.rs` remains deferred):
 
 - `auc.rs` — **exists, three groups.** `simple_metrics`
   (Cmax/Tmax/linear-AUC-last, Phase 2's original eager panel) compares reference vs
@@ -36,6 +37,11 @@ likelihood evaluator benchmark (`full_panel.rs` remains deferred):
   holds N=64/T=24/K=4 and varies candidate tile width 1/2/4. Same-result checks run
   before every group; the two optimizers use different numerical algorithms, so their
   runtime ratio is not isolated evidence of tensor execution benefit.
+- `flex_backend.rs` — **exists (issue #19 research; requires `--features
+  flex-research`).** Compares one equivalent linear-AUC kernel in direct eager ndarray
+  and Burn/Flex `f64`, with Flex host ingress and result egress inside the timed call.
+  Numerical equivalence is asserted before every group. It is intentionally isolated
+  from the `f32` ML process and is not a `TensorNcaBackend` implementation.
 
 ## Result-equivalence discipline
 
@@ -62,7 +68,7 @@ constant-factor timing number, which spec §18 explicitly warns against treating
 evidence of an algorithmic or tensor-execution advantage. Revisit if a later phase's
 metric panel makes a `dose`-focused bench genuinely informative.
 
-## Latest measured results (`--quick`, 2026-08-24)
+## Latest measured results (`--quick`, through 2026-08-25)
 
 Single-run `cargo bench --bench <name> -- --quick` numbers on the development
 machine — evidence for each phase gate's "measurable," not a formal/reproducibility-
@@ -127,6 +133,29 @@ is deliberately against the competent manually fused Rust reference, not against
 the much larger eager/fused difference is the causal evidence for issue #13's reduced
 memory traffic, while the small fused/reference difference is reported only as the
 net execution result.
+
+**`flex_backend.rs`** (`--quick`, 2026-08-25; exact linear-AUC kernel, ndarray eager
+versus Flex `f64` including host↔tensor conversion):
+
+| N (T=24) | ndarray eager | Flex f64 with I/O |
+|---:|---:|---:|
+| 8 | 0.771 µs | 3.48 µs |
+| 32 | 2.97 µs | 8.72 µs |
+| 128 | 11.71 µs | 30.07 µs |
+| 512 | 46.87 µs | 117.13 µs |
+| 2,048 | 187.82 µs | 462.83 µs |
+
+| T (N=128) | ndarray eager | Flex f64 with I/O |
+|---:|---:|---:|
+| 12 | 5.87 µs | 15.47 µs |
+| 24 | 11.71 µs | 30.49 µs |
+| 48 | 23.38 µs | 59.22 µs |
+| 96 | 48.23 µs | 120.11 µs |
+
+Flex is about 2.4-4.5x slower throughout this sweep. The agreed per-kernel "any clear
+win" adoption gate is therefore not met: this result rejects a production backend or
+engine change on current evidence. It does not imply a universal result for other
+Flex operations, hardware, precision, or accelerator-resident pipelines.
 
 **`terminal.rs`, `terminal_by_time`** (N=64; full 100-sample Criterion run):
 

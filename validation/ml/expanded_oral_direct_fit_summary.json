@@ -1,0 +1,34 @@
+{
+  "schema": "opnca-ml-expanded-oral-direct-fit/v1",
+  "date": "2026-08-25",
+  "status": "diagnostic_not_predictive_assessment",
+  "protocol": {
+    "synthetic_corpus_profiles": 320,
+    "clean_heldout_oral_profiles_directly_fitted": 40,
+    "direct_fit_epochs": 400,
+    "batched_restarts_per_profile": 4,
+    "includes_new_nonlinear_and_multipeak_truth_families": true
+  },
+  "synthetic_clean_holdout": {
+    "direct_unconstrained_log_rmse": 0.021629992360335675,
+    "direct_unconstrained_early_log_rmse": 0.02358577906116739,
+    "direct_lag_zero_f_one_log_rmse": 0.018840050837828103,
+    "direct_lag_zero_f_one_early_log_rmse": 0.017272658963375192,
+    "double_peak_unconstrained_log_rmse": 0.027187825054968,
+    "michaelis_menten_absorption_unconstrained_log_rmse": 0.01652429619498415,
+    "michaelis_menten_elimination_unconstrained_log_rmse": 0.024162008933990148,
+    "three_compartment_unconstrained_log_rmse": 0.03721634214933858
+  },
+  "compatible_parameter_recovery_median_absolute_relative_error": {
+    "clearance_linear_elimination_only": 0.5881123429461115,
+    "central_volume": 0.4758177605885645,
+    "peripheral_clearance_two_compartment_only": 5.365171087947283,
+    "primary_absorption_rate_compatible_families_only": 0.40599101002720867,
+    "lag_time_lagged_profiles_only": 0.9985136910568947
+  },
+  "theoph_postdose_log_rmse": {
+    "direct_unconstrained": 0.07725102702570318,
+    "direct_lag_zero_f_one": 0.08197758684936246
+  },
+  "interpretation": "The current decoder can approximate the finite sampled curves from the expanded truth corpus when directly optimized, even where it lacks the generating nonlinear mechanism. Poor recovery of compatible known parameters shows this is approximation through non-identifiable substitution, not recovery of the true mechanism."
+}

@@ -1,0 +1,16 @@
+{
+  "source": "R nlme::Phenobarb event data",
+  "sha256": "6fc32d8ada76a0c2a9dc6679c5bc6db0c3483d2c6dd00dddb157f10923de8775",
+  "subjects": 59,
+  "concentration_records": 155,
+  "dose_records": 589,
+  "subjects_with_multiple_doses": 56,
+  "declared_routes": [],
+  "dosage_forms": [],
+  "suitable_for_pk_ode_v0": false,
+  "blockers": [
+    "multiple dose events per subject; PK-ODE v0 supports one dose at time zero",
+    "the dataset does not carry an explicit administration route",
+    "event rows and concentration rows must remain distinct"
+  ]
+}

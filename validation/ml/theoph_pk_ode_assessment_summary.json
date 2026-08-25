@@ -1,0 +1,66 @@
+{
+  "schema": "opnca-ml-external-assessment/v3-pk-ode",
+  "date": "2026-08-25",
+  "status": "rejected_gate_failed_exploratory_assessment",
+  "dataset": {
+    "source": "R datasets::Theoph",
+    "sha256": "9cb8329d19da78114ff7bebf7c31dd9f247492b5ecbc7c0de274081a30a660c8",
+    "profiles": 12,
+    "observations": 132,
+    "dose_conversion": "mg/kg multiplied by subject weight to total mg"
+  },
+  "protocol": {
+    "synthetic_profiles": 1024,
+    "training_epochs": 200,
+    "masking_folds": 5,
+    "held_out_internal_observations": 108,
+    "coherent_draws": 50,
+    "interval_probability": 0.9,
+    "seed": 20260825,
+    "note": "Run despite failed synthetic mechanism gate at the user's request; not an accepted checkpoint assessment."
+  },
+  "provenance": {
+    "model": "amortized-pk-informed-neural-ode",
+    "model_version": "pk-informed-neural-ode/v0",
+    "checkpoint_sha256": "edec9e9e4c88c848ff72893bedc83232065112e5d904a8b42d8d7cfdffc400be",
+    "config_sha256": "cb1d97f28bf055cdadc7a96b022f424e4bb80580b5b5940c660c8debcc0cad52",
+    "training_manifest_sha256": "bf39ddcb3a26f75f2463f06cd188328f2e963c0af49f647b589ca7e5e814d944",
+    "inference_precision": "f32",
+    "nca_precision": "f64"
+  },
+  "synthetic_gate": {
+    "complete_required_stratum_coverage": true,
+    "all_strata_passed": false,
+    "oral_log_rmse": 2.4560468909179716,
+    "worst_stratum": "absorption::LaggedFirstOrder",
+    "worst_stratum_log_rmse": 3.3725196753946043
+  },
+  "masked_point_results": {
+    "profile_reconstruction_log_rmse": 17.046254745909042,
+    "profile_reconstruction_log_mae": 11.13053543201997,
+    "profile_reconstruction_90pct_coverage": 0.018518518518518517,
+    "linear_interpolation_log_rmse": 0.2137895134797594,
+    "linear_interpolation_log_mae": 0.13475895648042283
+  },
+  "endpoint_mare": {
+    "profile_reconstruction": {
+      "cmax": 0.8139853500377872,
+      "auc_last": 1.2606805778029906,
+      "auc_inf_obs": 2.0698881006103003,
+      "half_life": 0.8318948145245013
+    },
+    "conventional_observed_only": {
+      "cmax": 0.013891383324888573,
+      "auc_last": 0.009785084545110158,
+      "auc_inf_obs": 0.007997595043296082,
+      "half_life": 0.016439292665258193
+    }
+  },
+  "full_profile_auc_last_ratio": {
+    "minimum": 1.6164755982394055,
+    "maximum": 2.926530494224342,
+    "mean": 2.2447248860530418,
+    "observed_values_inside_reconstructed_intervals": 0
+  },
+  "failure_interpretation": "The ODE enforces oral time-zero concentration correctly but infers a route-inappropriate 2-4 hour absorption delay, followed by excessive peak and terminal exposure. Expanded synthetic coverage exposed the same oral failure before the external run. Posterior intervals remain severely under-dispersed."
+}

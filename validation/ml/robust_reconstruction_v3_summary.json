@@ -1,0 +1,42 @@
+{
+  "schema_version": "opnca-ml-robust-reconstruction-assessment/v1",
+  "date": "2026-08-25",
+  "status": "failed_adoption_gate",
+  "scope": "complete-profile robust reconstruction within observed support",
+  "corpus": {
+    "profiles": 512,
+    "samples_per_profile": 24,
+    "epochs": 200,
+    "posterior_draws": 4,
+    "seed": 20260825,
+    "residual_log_sd": 0.15,
+    "corruption_probability": 0.12,
+    "corruption_families": [
+      "upward_spike",
+      "downward_drop",
+      "timing_error"
+    ],
+    "evaluated_quantifiable_points": 10475,
+    "contaminated_quantifiable_points": 1172
+  },
+  "model": {
+    "family": "robust-attentive-profile-reconstructor/v3",
+    "full_profile_context": true,
+    "temporal_self_attention": true,
+    "profile_log_scale": true,
+    "endpoint_conditioning": false,
+    "robust_contamination_likelihood": true
+  },
+  "metrics": {
+    "clean_point_log_rmse": 1.110780567794187,
+    "corrupted_observation_log_rmse": 1.2610634856634204,
+    "reconstructed_corrupted_point_log_rmse": 1.1994687095642709,
+    "median_auc_relative_error": 0.2708151982161952,
+    "contamination_sensitivity_at_0_5": 0.0008532423208191126,
+    "contamination_false_positive_rate_at_0_5": 0.00042996882726002364,
+    "corruption_recovery_improved": true,
+    "all_gates_passed": false
+  },
+  "interpretation": "The curve modestly improves deliberately corrupted observations but changes ordinary points and AUC too much. The contamination score is not discriminative at the declared threshold. This is an implemented research contract, not an adequate checkpoint.",
+  "checkpoint_vendored": false
+}

@@ -1,0 +1,47 @@
+{
+  "schema": "opnca-ml-pk-ode-training-summary/v1",
+  "date": "2026-08-25",
+  "corpus": {
+    "profiles": 1024,
+    "samples_per_profile": 24,
+    "subjects_per_compound": 8,
+    "training_profiles": 640,
+    "seed": 20260825
+  },
+  "model": {
+    "family": "pk-informed-neural-ode/v0",
+    "hidden_size": 64,
+    "latent_size": 16,
+    "substeps_per_interval": 8,
+    "posterior_draws": 4
+  },
+  "training": {
+    "epochs": 200,
+    "learning_rate": 0.001,
+    "initial_loss": 7.247313,
+    "final_loss": 1.8516771,
+    "training_manifest_sha256": "bf39ddcb3a26f75f2463f06cd188328f2e963c0af49f647b589ca7e5e814d944"
+  },
+  "gate": {
+    "maximum_stratum_log_rmse": 1.0,
+    "missing_required_strata": [],
+    "all_mechanism_gates_passed": false,
+    "strata": {
+      "absorption_first_order": 2.3360852103493324,
+      "absorption_lagged_first_order": 3.3725196753946043,
+      "absorption_parallel_first_order": 2.4344180482484137,
+      "absorption_transit": 1.1709359576753389,
+      "route_extravascular": 2.4560468909179716,
+      "route_iv_bolus": 0.4360724216603726,
+      "route_iv_infusion": 0.8496268629392811,
+      "disposition_one_compartment": 1.8055287234013868,
+      "disposition_two_compartment": 1.6752781924148268,
+      "disposition_tri_exponential": 0.9368566061785988,
+      "partition_validation": 1.9681591447089686,
+      "partition_compound_holdout": 0.9509909798467291,
+      "partition_parameter_ood": 2.2363951290833355,
+      "partition_schedule_ood": 1.2787593480332762,
+      "partition_structural_ood": 0.8305785997770186
+    }
+  }
+}

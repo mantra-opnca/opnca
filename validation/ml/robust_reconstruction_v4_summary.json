@@ -1,0 +1,68 @@
+{
+  "schema_version": "opnca-ml-robust-reconstruction-assessment/v2",
+  "date": "2026-08-25",
+  "status": "rejected_identity_like_reconstruction",
+  "scope": "complete-profile robust reconstruction within observed support",
+  "synthetic": {
+    "profiles": 512,
+    "samples_per_profile": 24,
+    "epochs": 200,
+    "posterior_draws": 4,
+    "seed": 20260825,
+    "contamination_review_threshold": 0.45,
+    "evaluated_quantifiable_points": 10811,
+    "contaminated_quantifiable_points": 1172,
+    "clean_point_log_rmse": 0.19827727283097019,
+    "corrupted_observation_log_rmse": 1.2610634856634204,
+    "reconstructed_corrupted_point_log_rmse": 0.7348848082317266,
+    "corruption_rmse_reduction_fraction": 0.41724995086578187,
+    "median_auc_relative_error": 0.05525223224452064,
+    "contamination_sensitivity": 0.507679180887372,
+    "contamination_false_positive_rate": 0.028114949683577136,
+    "contamination_roc_auc": 0.7949305686122256,
+    "all_gates_passed": true
+  },
+  "theoph": {
+    "profiles": 12,
+    "observations": 132,
+    "masked_internal_points": 108,
+    "masked_log_rmse": 0.3210646116898721,
+    "masked_log_mae": 0.2534813641547519,
+    "masked_nominal_90pct_coverage": 0.037037037037037035,
+    "linear_interpolation_log_rmse": 0.2137895134797594,
+    "linear_interpolation_log_mae": 0.13475895648042283,
+    "masked_auc_last_mare": 0.04794358770971329,
+    "masked_cmax_mare": 0.03461101767135741,
+    "full_profile_auc_last_mean_absolute_relative_change": 0.019583341938157944,
+    "in_domain_auc_last_ratio_range": [0.993535114918709, 1.0002573194980378],
+    "out_of_domain_subjects": ["1", "7", "10"],
+    "in_domain_points_above_review_threshold": 1,
+    "review_point": {
+      "subject": "2",
+      "actual_time_h": 0.27,
+      "observed_concentration_mg_per_l": 1.72,
+      "clean_median_mg_per_l": 3.413866639137268,
+      "contamination_probability": 0.8769757151603699
+    }
+  },
+  "artifacts": {
+    "checkpoint_sha256": "a13271310ce47bd32e8b6057ae7ddaf67b0d3bba0345b6e6e21ef38c7b8df8b9",
+    "training_manifest_sha256": "89cac11f8fe9299888e0becf6e8d5435c1c75f66e4f9b4d77837fa1084ba523d",
+    "model_config_sha256": "0552626fe90ee52d16b3232311a7e7d678fdf5d9c507c57fd0977e2eea643f87",
+    "theoph_sha256": "9cb8329d19da78114ff7bebf7c31dd9f247492b5ecbc7c0de274081a30a660c8",
+    "checkpoint_vendored": false,
+    "verbose_reports_vendored": false
+  },
+  "usability": {
+    "recommended": "none",
+    "not_recommended": [
+      "research review-assisted cleaning",
+      "automatic observation replacement",
+      "missing-value prediction",
+      "extrapolation",
+      "use of posterior intervals as calibrated confidence intervals",
+      "use when recommended_for_use is false"
+    ],
+    "posthoc_failure": "The old synthetic gate passed but did not require ordinary-noise attenuation or dense-grid smoothness. The Theoph overlay showed that the reliability blend retained essentially all ordinary observations and therefore did not produce the requested latent clean curve."
+  }
+}

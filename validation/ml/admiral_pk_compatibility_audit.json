@@ -1,0 +1,20 @@
+{
+  "source": "pharmaversesdtm PC/EX used by the admiral ADPC/ADNCA example",
+  "sha256": "39e2190c6db29ce8f6de220cd56276187464ffbac561719e9deb27d265306e2f",
+  "subjects": 254,
+  "concentration_records": 4572,
+  "dose_records": 365,
+  "subjects_with_multiple_doses": 144,
+  "declared_routes": [
+    "TRANSDERMAL"
+  ],
+  "dosage_forms": [
+    "PATCH"
+  ],
+  "suitable_for_pk_ode_v0": false,
+  "blockers": [
+    "the public PK example uses repeated transdermal patch exposure",
+    "PK-ODE v0 has no transdermal input operator or patch on/off event sequence",
+    "ADPC occasion derivation must preserve dose, BLQ, analyte, and relative-time semantics"
+  ]
+}

@@ -719,6 +719,184 @@ Interpretive/scope decisions made during Phase 9:
   presentation boundary to enforce the requested memory bound. Seed/index/model and
   dispersion provenance make the pooled result reproducible and auditable.
 
+**Issues #18/#19 research slice implemented — optional ML reconstruction and Flex
+backend assessment, 2026-08-25.**
+
+- Added `opnca-ml` as an optional, no-default-feature crate outside the production
+  engine dependency graph. Its `ProfileReconstructor` boundary declares dose history,
+  covariates, explicit input/per-profile/regular query grids, coherent draw count and
+  tile width, and a counter-addressed seed. Completed draw tiles preserve a reversible
+  `[draw,profile,time]` lane layout and repeat/remap dose metadata and joins before
+  invoking the existing batch engine.
+- The `burn-flex` feature provides a latent attentive neural process in Burn 0.21/Flex:
+  masked cross-attention over quantifiable/BLQ context, a profile-level latent shared
+  across all query times, separate clean-profile and observation-noise heads, stable
+  censored-normal likelihood, KL regularization, and an exact differentiable linear-AUC
+  training term. Training is full-batch with holdout profiles zero-weighted, and emits
+  SafeTensors plus a checksum-bearing JSON manifest/report. ML execution is `f32`, but
+  every NCA draw is explicitly converted to `f64` and evaluated by
+  `TensorEngine<NdarrayBackend>`.
+- `model_assisted_nca` supports every metric accepted by the current gather layer,
+  retains the coherent draw axis through exact NCA calculation, then pools empirical
+  intervals/dispersion. Output is always `Estimand::ModelAssisted` with
+  `ModelAssistedEstimate`; conventional rows remain separately available. Model,
+  checkpoint/config/training/grid hashes, seed, precision boundary, draw/tile controls,
+  and reconstruction diagnostics are recorded.
+- Deterministic synthetic data cover one-/two-compartment oral, IV-bolus, and
+  IV-infusion profiles with compound, parameter, schedule, and lag-structure holdouts
+  plus orthogonal BLQ/MAR/MNAR states. External evaluation loads a checksum-recorded
+  local extraction of R's public `datasets::Theoph` data (not vendored), uses fixed
+  internal-point masking folds, and compares point and downstream-endpoint error with
+  linear interpolation and conventional observed-only NCA. The existing
+  occasion-lognormal multiple-imputation path is attempted and reports itself
+  unavailable rather than changing Theoph's observed zero predose concentrations to
+  satisfy its strictly-positive likelihood. Posterior-variance sampling-time ranking
+  is exposed only as a transparent heuristic, not an optimal-design claim.
+- The pinned 512-profile/200-epoch, five-fold/50-draw Theoph assessment is a negative
+  result. Reconstruction log RMSE/MAE were 1.170/1.012 versus interpolation's
+  0.214/0.135; nominal 90% draw intervals covered 0.9% of held-out concentrations.
+  Reconstruction endpoint MARE was 47.0% for Cmax, 66.1% for AUC-last, 68.4% for
+  AUC-infinity-observed, and 25.6% for half-life, versus 0.8-1.6% for conventional
+  observed-only NCA on the same folds. Even when conditioned on each complete measured
+  profile, reconstructed AUC-last was only 19.7-48.6% of observed AUC-last (mean
+  36.9%), with zero observed values inside the reconstructed 90% intervals. This
+  systematic exposure collapse rejects production adoption of the
+  current synthetic-only prototype; it is not a universal claim against neural
+  processes. Compact artifacts live under `validation/ml/`.
+- The replacement `pk_ode_model` now implements `ProfileReconstructor`: a masked raw-
+  observation plus endpoint encoder produces a variational subject representation,
+  a constrained head produces positive/bounded/simplex PK parameters, and a
+  whole-batch differentiable RK4 solver produces coherent bolus, constant-rate-
+  infusion, or extravascular profiles. Synthetic training combines quantifiable/BLQ
+  likelihood, clean-curve and AUC/Cmax/AUMC/Clast targets, KL regularization, and a
+  weak raw-parameter population prior. Reports gate held-out log-RMSE by route,
+  absorption, disposition, and partition before any new Theoph run. Positive
+  transforms are centered on representative PK scales so the zero-centered prior is
+  not an accidental sub-liter volume prior. The expanded 1,024-profile/200-epoch run
+  covered every required stratum but failed its aggregate gate: oral log-RMSE was
+  2.456 and lagged-first-order absorption was worst at 3.373. A user-requested
+  exploratory Theoph run was also rejected (held-out log-RMSE 17.046; mean complete-
+  profile AUC-last 2.245 times observed). V0 deliberately supports one dose at time
+  zero and rejects explicit multidose/variable-rate events.
+- A subsequent decoder diagnostic bypasses the encoder by optimizing a whole-batch
+  profile/restart parameter table. On 40 clean held-out synthetic oral profiles, the
+  original-corpus decoder diagnostic reached log-RMSE 0.024 versus the amortized oral
+  gate's 2.456; a `lag=0`, `F=1` apparent-parameter ablation reached 0.052. Theoph postdose log-RMSE
+  was 0.077 and 0.082 respectively, versus 16.270 for the amortized complete-profile
+  curve. Direct fits are in-sample diagnostics, not predictions. Parameter recovery
+  remained poor (known synthetic lag median relative error 99.9%), confirming that
+  curve expressivity coexists with absorption/disposition non-identifiability. Theoph
+  subjects 1, 7, and 10 have positive concentration at declared time zero, which the
+  single-dose oral initial condition cannot reproduce; those points are retained and
+  explicitly reported. The dominant deployed failure is the amortized encoder, but
+  the decoder should still be simplified rather than accepted unchanged.
+- The synthetic truth corpus now also treats Michaelis-Menten absorption,
+  Michaelis-Menten elimination, independently delayed double peaks, and mechanistic
+  three-compartment disposition as distinct factors. The 1,024-profile/200-epoch run
+  became non-finite at learning rate 0.001 even with norm clipping; 0.0005 completed
+  but still failed its aggregate gate (oral 2.325, parallel absorption 5.684,
+  three-compartment 2.477, and selected joint gates as high as 8.008 log-RMSE). Direct
+  optimization fit these expanded held-out curves at 0.0216 log-RMSE, but compatible
+  parameter recovery remained poor (58.8% clearance, 47.6% central volume, 536.5%
+  intercompartmental clearance, and 99.9% lag median relative error). This remains
+  evidence of curve approximation, not learned nonlinear mechanisms or a usable
+  predictor. R-generated Theoph and mechanism-gate figures are embedded in
+  `crates/opnca-ml/README.md`.
+- Public data are now audited without discarding event semantics. `nlme::Phenobarb`
+  has 59 infants, 589 dose-event rows, 155 concentrations, multiple doses in 56
+  infants, and no declared route; Admiral's public simulated xanomeline PC/EX example
+  has repeated transdermal patch exposure. Both are retained as future event-aware
+  model gates, not misreported as single-dose oral PK-ODE v0 assessments. Extraction
+  scripts and checksum-bearing compatibility reports live under `scripts/` and
+  `validation/ml/`.
+- The feature target was subsequently narrowed from masked prediction and PK-parameter
+  inference to robust, complete-profile reconstruction strictly inside observed
+  support. V3 adds temporal self-attention, robust within-profile concentration
+  centering, a learned ordinary/broad-contamination mixture, explicit per-point raw /
+  clean / residual / reliability output, and synthetic spike/drop/timing-error labels.
+  `reconstruct_clean_curves` requires the input grid; shared query validation rejects
+  extrapolation. Observed-derived endpoint summaries are optional features, not hard
+  robust targets. The 512-profile/200-epoch development gate remains negative:
+  corrupted-point log-RMSE improved 1.261→1.199, but ordinary-point log-RMSE was 1.111,
+  median AUC error 27.1%, and contamination sensitivity at 0.5 was 0.09%. This is the
+  correct research contract and acceptance test, not an adopted checkpoint; see
+  `validation/ml/robust_reconstruction_v3_summary.json`.
+- V4 added an interpretable reliability blend between each raw query value and a
+  leave-one-out local expectation, plus zero-aware interpolation, positive-boundary
+  log extrapolation, quantifiable predose-zero training, stricter sensitivity/FPR/ROC
+  gates, and checkpoint-only threshold assessment. The final 512-profile/200-epoch
+  gate passed at threshold 0.45: corrupted-point log-RMSE 1.261→0.735 (41.7%
+  reduction), ordinary-point log-RMSE 0.198, median AUC error 5.5%, sensitivity 50.8%,
+  FPR 2.8%, ROC AUC 0.795. On complete-profile Theoph, nine in-domain profiles retain
+  99.35–100.03% of observed AUC-last and one point is flagged; subjects 1/7/10 are
+  `recommended_for_use=false` because positive oral time-zero concentration is outside
+  trained semantics. The Theoph plot then exposed that this was an identity-like
+  observation-retention rule, not a smooth latent reconstruction; masked log-RMSE was
+  also worse than interpolation (0.321 vs 0.214). V4 is rejected, including for
+  research review use. See `validation/ml/robust_reconstruction_v4_summary.json`.
+- V5 removes V4's raw-output bypass and separates a diagnostic-only raw/local residual
+  head from a dense-query continuous neural field anchored by a Gaussian
+  log-concentration profile summary. `reconstruct_clean_curves` now supports any
+  validated within-support query grid, with optional input indices on exact source
+  times. The synthetic gate adds ordinary-noise improvement and normalized-curvature
+  requirements and is calculated on validation plus compound-holdout partitions.
+  The deterministic 512-profile/300-epoch candidate fails: ordinary log-RMSE worsens
+  0.150→0.164, corrupted log-RMSE improves only 1.277→1.097 (14.1%), curvature RMSE is
+  0.232, and FPR is 27.8%. Dense Theoph masked log-RMSE is 0.473 versus interpolation's
+  0.214, coverage is 7.4%, and 83/132 observations are flagged. The curve shows
+  nonphysiological plateaus. No ML candidate is recommended or production-integrated;
+  see `validation/ml/smooth_reconstruction_v5_failed_summary.json`.
+- The next candidate is a genuinely empirical, one-state neural ODE. A complete-profile
+  encoder conditions one shared non-autonomous derivative field over relative
+  log-concentration; IV bolus, IV infusion, extravascular route, dose, and infusion
+  timing enter as context rather than selecting structural PK equations. It has no CL,
+  V, F, lag, absorption, depot, peripheral, or intercompartmental parameters. One
+  robust multiplicative profile-scale adaptation uses all positive observations but
+  cannot alter curve shape. The deterministic 512-profile/200-epoch run reduces
+  corrupted-point log-RMSE 1.277→0.503 (60.7%), with 4.3% FPR, ROC AUC 0.804, 9.3%
+  median AUC error, and curvature RMSE 0.066. The dense Theoph curves are smooth rather
+  than point-connecting; 5/132 observations are flagged and mean AUC-last change is
+  5.7%. It still oversmooths ordinary synthetic points (0.150→0.615 log-RMSE),
+  suppresses sharp Theoph peaks, masked Theoph error remains worse than interpolation
+  (0.429 vs 0.214), and 90% coverage is only 19.4%. It is rejected, not an automatic
+  cleaner or production-adopted model. See
+  `validation/ml/empirical_neural_ode_v1_summary.json` and the adjacent PNG.
+- A peak-aware successor was developed without using Theoph values for training, loss
+  weighting, checkpoint selection, or acceptance, but prior Theoph plots influenced
+  its architecture; Theoph is now development evidence, not untouched external
+  validation. It adds mixed early-dense synthetic
+  schedules, clean-truth peak-region/Cmax/Tmax losses, a masked GRU plus attention
+  encoder, and locked held-out tables over route, absorption, elimination,
+  disposition, partition, and joint strata. The 512-profile/250-epoch log-state run
+  fails its locked corpus gate: aggregate held-out log-RMSE is 2.780, Cmax error
+  34.6%, normalized Tmax error 2.0%, normalized peak-width error 17.5%, and direction
+  disagreement 9.6%; 49/51 strata fail. IV-infusion Cmax error is 57.8%. A subsequent
+  user-requested Theoph development diagnostic (not model selection or untouched
+  validation) is worse than interpolation (masked log-RMSE 0.525 vs 0.214), has only
+  5.6% nominal-90% coverage, and has unstable draw-mean exposure. See
+  `validation/ml/peak_aware_neural_ode_failed_summary.json`. The next informative
+  experiment is robust, low-dimensional per-profile latent adaptation under a frozen
+  learned ODE prior, gated solely on synthetic holdouts—not more population-level
+  epochs or Theoph tuning.
+- Issue #19's feature-gated `flex_backend.rs` benchmark isolates one equivalent
+  linear-AUC kernel in a fresh `f64` Flex process, includes host ingress/egress, and
+  asserts numerical equivalence before timing. The 2026-08-25 quick run found Flex
+  about 2.4-4.5x slower than direct eager ndarray across N=8..2,048 at T=24 and
+  T=12..96 at N=128. The agreed "any clear win" gate was not met, so this is a
+  documented negative result: no `TensorNcaBackend` implementation, engine rewrite,
+  or change to the production `f64` ndarray default was made.
+
+Interpretive/scope decisions for this research slice:
+- Burn's per-device default dtype is immutable after first tensor creation. The ML
+  model therefore requires a fresh `f32` process and the exact-kernel experiment a
+  separate fresh `f64` process; both paths validate that boundary rather than silently
+  downcasting. The optional Rayon feature is not enabled in primary measurements.
+- No CLI or R surface, trained checkpoint, or external dataset is committed. The Rust
+  API, deterministic miniature SafeTensors round-trip, extraction script, artifact
+  examples, and compact JSON assessment/training reports are the deliberate research
+  surface. The external result does not justify a production-facing interface.
+
+
 Interpretive/scope decisions made during Phase 4, worth knowing before touching this
 code:
 - The eligibility mask `B` (spec §7.1) is `usable & concentration > 0`, optionally
@@ -810,9 +988,9 @@ opnca/
   CLAUDE.md          # mirror of AGENTS.md for Claude Code; keep in sync
   README.md
   docs/opnca_tensor_native_specification.md   # authoritative spec
-  crates/            # 10 of 11 planned crates exist (Phase 1-9); see crates/README.md
+  crates/            # 10 of 11 spec-planned crates + optional opnca-ml; see crates/README.md
   bindings/r/        # extendr R package (Phase 6-7); see bindings/r/README.md
-  benches/           # Criterion harness, 5 targets (Phase 2+); see benches/README.md
+  benches/           # Criterion harness, 6 targets (5 default + Flex research)
   validation/
     analytical/      # Layer 1 — exact closed-form fixtures (Phase 6 added 3 real ones)
     pknca-fixtures/  # Layer 3 — generated PKNCA comparison data; source not vendored

@@ -1,0 +1,70 @@
+{
+  "status": "rejected_excessive_smoothing",
+  "date": "2026-08-25",
+  "scope": "complete-profile smooth reconstruction within observed support",
+  "model": {
+    "name": "empirical-one-state-neural-ode",
+    "version": "empirical-one-state-neural-ode/v1",
+    "state": "unconstrained relative log-concentration",
+    "state_dimension": 1,
+    "structural_pk_parameters": [],
+    "dynamics": "shared learned non-autonomous derivative field",
+    "route_conditioning": [
+      "intravenous_bolus",
+      "intravenous_infusion",
+      "extravascular"
+    ],
+    "route_processing": "route indicators, dose, infusion duration, and infusion-active status condition the shared derivative field; they do not select hard-coded PK compartment equations",
+    "route_boundary_rule": "declared single-dose extravascular and infusion profiles start at zero concentration; positive time-zero observations produce an out-of-domain warning",
+    "within_profile_adaptation": "one robust multiplicative scale estimated from all positive observations; it cannot change trajectory shape"
+  },
+  "training": {
+    "synthetic_profiles": 512,
+    "epochs": 200,
+    "best_epoch": 198,
+    "learning_rate": 0.0005,
+    "checkpoint_sha256": "22a5d6d23b41767e1d7c806aef05fd92802fbec77cb2a5a6abaef77e0da56169",
+    "report_sha256": "708acd572df6ce0fd3ab4959f3d40b11d3b26dcb67a3cc7287172457e9f8b1db",
+    "training_manifest_sha256": "d0b7d7bffa05606dc9ff2dc744c7599192e08c9320bd6281a1d40a43dd016efc"
+  },
+  "synthetic_holdout": {
+    "profiles": 96,
+    "ordinary_observation_log_rmse": 0.1499053674749603,
+    "ordinary_reconstructed_log_rmse": 0.6148748331269757,
+    "raw_corrupted_point_log_rmse": 1.2772051181460535,
+    "reconstructed_corrupted_point_log_rmse": 0.5025468504629386,
+    "corruption_rmse_reduction_fraction": 0.6065261222939522,
+    "median_auc_relative_error": 0.09339604199011442,
+    "contamination_sensitivity_at_0_45": 0.4396551724137931,
+    "contamination_false_positive_rate_at_0_45": 0.04308510638297872,
+    "contamination_roc_auc": 0.8035560344827586,
+    "normalized_curvature_rmse": 0.06592259317193788,
+    "legacy_all_gates_passed": false
+  },
+  "theoph": {
+    "dataset_sha256": "9cb8329d19da78114ff7bebf7c31dd9f247492b5ecbc7c0de274081a30a660c8",
+    "profiles": 12,
+    "observations": 132,
+    "dense_curve_points": 972,
+    "flagged_observations_at_0_45": 5,
+    "auc_last_mean_absolute_relative_change": 0.05683008035154885,
+    "auc_last_reconstructed_over_observed_range": [
+      0.8517207915796978,
+      0.9817213037102488
+    ],
+    "masked_model_log_rmse": 0.42879155780611206,
+    "masked_linear_interpolation_log_rmse": 0.2137895134797594,
+    "nominal_90_percent_interval_coverage": 0.19444444444444445,
+    "out_of_domain_subjects": ["1", "7", "10"],
+    "report_sha256": "3a032707942b75e6de6baea09a7d9fb9a833c0891a77eb68cd54a26a8ae0c28b",
+    "figure": "theoph_empirical_ode_v1_observed_vs_clean.png",
+    "figure_sha256": "5112a53b24d1f51983b52496f38e91c0d478d22821bd81563ccaff6b16408be0"
+  },
+  "interpretation": [
+    "The dense Theoph curves are ODE trajectories rather than literal point connections, but they suppress pharmacologically plausible sharp peaks and are no better than an ordinary smooth spline for the stated purpose.",
+    "Gross synthetic corruptions improve substantially without the V4 identity bypass.",
+    "Ordinary synthetic points are farther from latent clean truth than their low-noise observations, so the legacy aggregate gate remains failed.",
+    "Masked prediction and extrapolation are not the feature target, but the retained masked comparison remains worse than interpolation.",
+    "The candidate is rejected; posterior intervals are not calibrated and it is not suitable for automatic cleaning, CLI or R integration, or production use."
+  ]
+}

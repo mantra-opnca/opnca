@@ -1,0 +1,54 @@
+{
+  "schema": "opnca-ml-expanded-mechanism-training/v1",
+  "date": "2026-08-25",
+  "status": "rejected_aggregate_gate",
+  "corpus": {
+    "profiles": 1024,
+    "training_profiles": 640,
+    "samples_per_profile": 24,
+    "new_absorption_families": [
+      "michaelis_menten",
+      "double_peak"
+    ],
+    "new_elimination_families": [
+      "michaelis_menten"
+    ],
+    "new_disposition_families": [
+      "mechanistic_three_compartment"
+    ],
+    "nonlinear_absorption_and_elimination_are_assigned_separately": true
+  },
+  "training": {
+    "epochs": 200,
+    "learning_rate": 0.0005,
+    "gradient_clip_norm": 5.0,
+    "initial_loss": 5.073263,
+    "final_loss": 1.2587068,
+    "note": "The 0.001 learning-rate run became non-finite at epoch 69, both before and after norm clipping. The lower-rate run completed and is the reported result."
+  },
+  "marginal_log_rmse": {
+    "oral": 2.3251603444535056,
+    "iv_bolus": 0.42049218662897164,
+    "iv_infusion": 1.3669387914741018,
+    "absorption_double_peak": 0.4604471236834228,
+    "absorption_first_order": 0.7464777407954506,
+    "absorption_lagged_first_order": 2.5050878809456125,
+    "absorption_michaelis_menten": 0.44267073613594354,
+    "absorption_parallel_first_order": 5.68375575754062,
+    "absorption_transit": 0.356741194870467,
+    "elimination_linear": 1.9612249110989168,
+    "elimination_michaelis_menten": 0.46159150409211547,
+    "disposition_one_compartment": 1.5855383523693132,
+    "disposition_two_compartment": 1.067888944092454,
+    "disposition_three_compartment": 2.4766574047868755,
+    "disposition_tri_exponential": 0.38400181031851083
+  },
+  "selected_joint_log_rmse": {
+    "oral_double_peak_three_compartment_michaelis_menten_elimination": 0.6429531214030982,
+    "oral_michaelis_menten_absorption_three_compartment_michaelis_menten_elimination": 0.5246665782971996,
+    "oral_parallel_three_compartment_linear_elimination": 8.007506079650328,
+    "oral_lagged_two_compartment_linear_elimination": 3.3718006209558724,
+    "iv_infusion_one_compartment_linear_elimination": 3.71080477537877
+  },
+  "interpretation": "The new marginal mechanism gates are not sufficient evidence that the amortized model has learned the corresponding nonlinear mechanism. Joint gates expose strong combination-specific failures, and the decoder does not yet parameterize Michaelis-Menten elimination explicitly."
+}

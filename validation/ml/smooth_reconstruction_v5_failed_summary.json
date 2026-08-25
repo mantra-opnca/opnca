@@ -1,0 +1,48 @@
+{
+  "assessment_date": "2026-08-25",
+  "status": "failed_not_recommended_for_use",
+  "objective": "smooth robust reconstruction strictly within observed profile support",
+  "architecture": "continuous time-conditioned attentive neural field around a Gaussian log-concentration kernel summary; raw observations condition the encoder and diagnostic head but do not bypass the clean decoder",
+  "training": {
+    "profiles": 512,
+    "epochs": 300,
+    "posterior_draws": 4,
+    "max_clean_log_correction": 0.5,
+    "seed": 20260825,
+    "checkpoint_sha256": "5b9b325ed7c626bf41ee6c7228f2747abb4529c10d1c9efc62341be64a904c09",
+    "training_report_sha256": "a098deb9bce1cf803d640b586400440c8c2d8fe8cddb173fb23c2050345bb5e7"
+  },
+  "held_out_synthetic_validation_and_compound_holdout": {
+    "profiles": 96,
+    "ordinary_observation_log_rmse": 0.1499053674749603,
+    "ordinary_reconstructed_log_rmse": 0.16419538246351345,
+    "ordinary_rmse_reduction_fraction": -0.0953269067629623,
+    "corrupted_observation_log_rmse": 1.2772051181460535,
+    "reconstructed_corrupted_point_log_rmse": 1.0966577522632142,
+    "corruption_rmse_reduction_fraction": 0.14136129218219518,
+    "median_auc_relative_error": 0.09550366008116495,
+    "normalized_curvature_rmse": 0.23175385702764867,
+    "contamination_sensitivity": 0.75,
+    "contamination_false_positive_rate": 0.2781914893617021,
+    "contamination_roc_auc": 0.7953113536316948,
+    "all_gates_passed": false
+  },
+  "theoph": {
+    "dataset_sha256": "9cb8329d19da78114ff7bebf7c31dd9f247492b5ecbc7c0de274081a30a660c8",
+    "report_sha256": "e64e61c136591a1c8bbbe3370e0dd58b2c8bf01e9c05cba06270c7ac647ca765",
+    "masked_points": 108,
+    "model_log_rmse": 0.4732028091369234,
+    "linear_interpolation_log_rmse": 0.2137895134797594,
+    "nominal_90pct_interval_coverage": 0.07407407407407407,
+    "full_profile_auc_last_mean_absolute_relative_change": 0.08267658092019367,
+    "observed_points": 132,
+    "points_flagged_at_0_45": 83,
+    "positive_time_zero_ood_subjects": ["1", "7", "10"]
+  },
+  "failure_interpretation": [
+    "V4 passed its old gate by retaining ordinary observations, so it did not produce the requested latent smooth curve.",
+    "V5 removes that identity shortcut and queries a dense continuous grid, but increases held-out ordinary-point error, exceeds the curvature gate, and produces plateau-like Theoph trajectories.",
+    "The contamination score is not usable on Theoph because it flags 83 of 132 observed points at the calibrated threshold.",
+    "Neither V4 nor V5 is suitable for automatic replacement, review-assisted cleaning, imputation, or production integration."
+  ]
+}

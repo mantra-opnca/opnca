@@ -1,0 +1,95 @@
+{
+  "status": "failed_synthetic_corpus_gate_development_theoph_diagnostic_only",
+  "date": "2026-08-25",
+  "scope": "peak-aware complete-profile reconstruction within observed support",
+  "anti_overfitting_protocol": {
+    "training_target": "synthetic clean truth only",
+    "model_selection": "best training loss epoch",
+    "acceptance": "locked synthetic held-out route and mechanism strata",
+    "theoph_use": "prior Theoph plots influenced architectural diagnosis, so Theoph is development evidence rather than untouched external validation; its values were not used for training, loss weighting, checkpoint selection, or this failed candidate's acceptance",
+    "theoph_rerun_performed": true,
+    "theoph_rerun_timing": "performed only after the synthetic gate failed, at user request, as a labeled development diagnostic; it did not alter model selection or acceptance"
+  },
+  "corpus": {
+    "profiles": 512,
+    "training_profiles": 320,
+    "heldout_profiles": 192,
+    "samples_per_profile": 24,
+    "early_dense_schedules": true,
+    "routes": ["intravenous_bolus", "intravenous_infusion", "extravascular"],
+    "absorption_families": ["first_order", "lagged_first_order", "parallel_first_order", "transit", "michaelis_menten", "double_peak"],
+    "disposition_families": ["one_compartment", "two_compartment", "three_compartment", "tri_exponential"],
+    "elimination_families": ["linear", "michaelis_menten"]
+  },
+  "model": {
+    "state_dimension": 1,
+    "state": "relative_log_concentration",
+    "encoder": "masked GRU followed by learned attention pooling",
+    "dynamics": "shared route-conditioned non-autonomous neural derivative",
+    "structural_pk_parameters": [],
+    "epochs": 250,
+    "best_epoch": 249,
+    "checkpoint_sha256": "89ebc384074e267a2fadb790c4af8bc62b20fd23b087f1364d91fc6db67e2f6a",
+    "training_report_sha256": "bb79de7c1377e3e3fdc4ef6cd403accb2074de655e51c4ad5b2a7b0e455f713c"
+  },
+  "thresholds": {
+    "maximum_stratum_log_rmse": 1.0,
+    "maximum_median_cmax_relative_error": 0.25,
+    "maximum_median_tmax_fraction_error": 0.15,
+    "maximum_median_peak_width_fraction_error": 0.20,
+    "maximum_segment_direction_disagreement": 0.15
+  },
+  "aggregate_heldout": {
+    "profiles": 192,
+    "log_rmse": 2.7800912425385875,
+    "median_cmax_relative_error": 0.345629229577747,
+    "median_tmax_fraction_error": 0.020465542169235428,
+    "median_peak_width_fraction_error": 0.1747782494785668,
+    "segment_direction_disagreement": 0.09586631486367635,
+    "passed": false
+  },
+  "route_strata": [
+    {"route": "extravascular", "profiles": 64, "log_rmse": 2.9210660400022506, "median_cmax_relative_error": 0.25282199379201276, "median_tmax_fraction_error": 0.025625436015266255, "median_peak_width_fraction_error": 0.1585617919521705, "segment_direction_disagreement": 0.09048067860508954, "passed": false},
+    {"route": "intravenous_bolus", "profiles": 64, "log_rmse": 0.8409275392254798, "median_cmax_relative_error": 0.33209125956381813, "median_tmax_fraction_error": 0.0, "median_peak_width_fraction_error": 0.07321033071466172, "segment_direction_disagreement": 0.06896551724137931, "passed": false},
+    {"route": "intravenous_infusion", "profiles": 64, "log_rmse": 3.7345596814399626, "median_cmax_relative_error": 0.5777608291704146, "median_tmax_fraction_error": 0.031868637349788634, "median_peak_width_fraction_error": 0.22253611071566176, "segment_direction_disagreement": 0.12222222222222222, "passed": false}
+  ],
+  "absorption_strata": [
+    {"family": "double_peak", "profiles": 16, "log_rmse": 2.088756023920672, "median_cmax_relative_error": 0.17134168910876768, "median_tmax_fraction_error": 0.0566201008490087, "median_peak_width_fraction_error": 0.12802145844137064, "segment_direction_disagreement": 0.08943089430894309, "passed": false},
+    {"family": "first_order", "profiles": 8, "log_rmse": 1.2049906919900637, "median_cmax_relative_error": 0.24660892866800177, "median_tmax_fraction_error": 0.017036523466949123, "median_peak_width_fraction_error": 0.05665115419234466, "segment_direction_disagreement": 0.06521739130434782, "passed": false},
+    {"family": "lagged_first_order", "profiles": 16, "log_rmse": 3.9600154650042763, "median_cmax_relative_error": 0.5146456969673922, "median_tmax_fraction_error": 0.05341445654493744, "median_peak_width_fraction_error": 0.21656932492956082, "segment_direction_disagreement": 0.11382113821138211, "passed": false},
+    {"family": "michaelis_menten", "profiles": 8, "log_rmse": 3.5565980767054657, "median_cmax_relative_error": 0.32223196584183655, "median_tmax_fraction_error": 0.02544371622003328, "median_peak_width_fraction_error": 0.3354258599329558, "segment_direction_disagreement": 0.09259259259259259, "passed": false},
+    {"family": "parallel_first_order", "profiles": 8, "log_rmse": 2.3620277794430034, "median_cmax_relative_error": 0.4061520077675743, "median_tmax_fraction_error": 0.01394090831378747, "median_peak_width_fraction_error": 0.08784483626640585, "segment_direction_disagreement": 0.036036036036036036, "passed": false},
+    {"family": "transit", "profiles": 8, "log_rmse": 2.9139660913420897, "median_cmax_relative_error": 0.04309309052767335, "median_tmax_fraction_error": 0.035104403008106945, "median_peak_width_fraction_error": 0.43405195851705947, "segment_direction_disagreement": 0.11392405063291139, "passed": false}
+  ],
+  "gate_summary": {
+    "reported_strata": 51,
+    "passed_strata": 2,
+    "failed_strata": 49,
+    "all_required_strata_present": true,
+    "all_corpus_shape_gates_passed": false
+  },
+  "theoph_development_diagnostic": {
+    "profiles": 12,
+    "observations": 132,
+    "masked_heldout_points": 108,
+    "masked_log_rmse": 0.524575116047932,
+    "masked_log_mae": 0.2696881560176247,
+    "nominal_90_percent_interval_coverage": 0.05555555555555555,
+    "linear_interpolation_log_rmse": 0.2137895134797594,
+    "linear_interpolation_log_mae": 0.13475895648042283,
+    "median_full_profile_auc_last_ratio": 16.92516235143752,
+    "minimum_full_profile_auc_last_ratio": 1.0484817774003972,
+    "maximum_full_profile_auc_last_ratio": 34.167091901524095,
+    "interpretation": "The complete-profile median trajectories can look plausible, but masked prediction is substantially worse than interpolation, interval coverage collapses, and draw-mean exposure is grossly unstable. The visual fit must not be read as model acceptance.",
+    "figure": "validation/ml/theoph_peak_aware_neural_ode_failed.png",
+    "figure_sha256": "8fdeaaedc661a5e465e1f1d9fa0500dbef380f70fe6cf65e13dbd626cb387b9b",
+    "verbose_report_sha256": "73dec6dbc5f0be21c1bcc1234ddda455f01d7d09b4cd43b3b7e4278ba96d7d1f",
+    "verbose_report_vendored": false
+  },
+  "interpretation": [
+    "Peak timing and segment direction are usually recovered, but peak magnitude, peak width, and concentration-scale accuracy are not.",
+    "IV infusion is the weakest route stratum.",
+    "The candidate did not pass the synthetic gate. A subsequent user-requested Theoph plot is development evidence only: earlier Theoph plots influenced architecture, and this run occurred after rejection.",
+    "The next experiment should adapt a low-dimensional latent trajectory to each complete profile under a learned ODE prior rather than adding more population-level epochs."
+  ]
+}

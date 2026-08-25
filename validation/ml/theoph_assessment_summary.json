@@ -1,0 +1,81 @@
+{
+  "schema_version": "opnca-ml-assessment/v1",
+  "assessment_date": "2026-08-25",
+  "status": "fails_external_adoption_gate",
+  "dataset": {
+    "source": "R datasets::Theoph",
+    "csv_sha256": "9cb8329d19da78114ff7bebf7c31dd9f247492b5ecbc7c0de274081a30a660c8",
+    "profiles": 12,
+    "observations": 132,
+    "dose_handling": "Dose mg/kg multiplied by Wt kg to obtain total mg",
+    "nominal_schedule_hours": [0.0, 0.25, 0.5, 1.0, 2.0, 3.5, 5.0, 7.0, 9.0, 12.0, 24.0]
+  },
+  "reconstruction": {
+    "model": "latent-attentive-np/v1",
+    "burn_version": "0.21.0",
+    "backend": "burn-flex-cpu",
+    "inference_precision": "f32",
+    "nca_precision": "f64",
+    "checkpoint_sha256": "b65e8d883d97852f0422531350c9474b612bbe875000821e5fd5fbcd2db7c3c8",
+    "training_manifest_sha256": "155c09f3b83dfcc2e2e98f7f1d911170d29cda54697f3fa8c6e740c54f35a574",
+    "draws": 50,
+    "draw_tile_size": 8,
+    "seed": 20260825
+  },
+  "protocol": {
+    "folds": 5,
+    "held_out_internal_points": 108,
+    "interval_probability": 0.9,
+    "first_and_last_points_retained_as_context": true,
+    "endpoint_comparisons_per_reported_metric": 60
+  },
+  "concentration_prediction": {
+    "profile_reconstruction": {
+      "log_rmse": 1.16952102851759,
+      "log_mae": 1.0115022381057306,
+      "empirical_interval_coverage": 0.009259259259259259
+    },
+    "linear_interpolation": {
+      "log_rmse": 0.2137895134797594,
+      "log_mae": 0.13475895648042283
+    }
+  },
+  "full_profile_auc_last_before_after": {
+    "unit": "mg*h/L",
+    "observed_definition": "ordinary observed-only AUC-last over all measured concentrations",
+    "reconstructed_definition": "mean exact AUC-last over 50 clean-profile reconstruction draws conditioned on the complete measured profile",
+    "subjects": 12,
+    "mean_reconstructed_over_observed": 0.36916424215424243,
+    "minimum_reconstructed_over_observed": 0.19717086300409378,
+    "maximum_reconstructed_over_observed": 0.48641568458645923,
+    "observed_values_inside_reconstructed_90_intervals": 0,
+    "table": "validation/ml/theoph_auc_last_before_after.csv"
+  },
+  "endpoint_mean_absolute_relative_error": {
+    "profile_reconstruction": {
+      "cmax": 0.46984504525832654,
+      "auc_last": 0.6613537392951898,
+      "auc_inf_obs": 0.6837153348607117,
+      "half_life": 0.25560119524624886
+    },
+    "conventional_observed_only": {
+      "cmax": 0.013891383324888573,
+      "auc_last": 0.009785084545110158,
+      "auc_inf_obs": 0.007997595043296082,
+      "half_life": 0.016439292665258193
+    }
+  },
+  "multiple_imputation_baseline": {
+    "status": "unavailable",
+    "reason": "The existing occasion-lognormal MI model requires strictly positive quantifiable observations; Theoph contains observed zero predose concentrations. These were not silently altered or imputed."
+  },
+  "interpretation": "The synthetic-only prototype does not generalize acceptably to Theoph. It is substantially worse than interpolation and conventional observed-only NCA, and its nominal 90% intervals are severely under-covering. The result rejects production adoption; it does not establish that neural-process reconstruction cannot work after model, training-distribution, and calibration improvements.",
+  "profile_overlay": {
+    "path": "validation/ml/theoph_observed_vs_ml.png",
+    "generator": "scripts/plot_theoph_reconstruction.R",
+    "png_sha256": "04b278f36c94503f74cd92ad6b4673649e284ec9005e607522458bf4c1464143",
+    "generator_sha256": "42188a50c38d75ae7c3ff1cec433b6ec6d8ae9df823f5c7a41764d3f00c4705c"
+  },
+  "generated_full_report_sha256": "341f8a638b915202bf115e8041eb22e6e4afb75c958d4e582a13cdcf2564f60b",
+  "training_report_sha256": "231a0f192b937c887db2b38146403fb36ba95ad835365027cf4e0815e47ca3a2"
+}
