@@ -18,7 +18,7 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use ndarray::Array2;
-use opnca_likelihood::{CensoredTerminalConfig, LikelihoodCriterion};
+use opnca_likelihood::{CensoredTerminalConfig, LikelihoodCriterion, MultipleImputationConfig};
 use opnca_policy::{
     BlqPolicy, BlqSubstitution, CompatibilityMode, IntegrationMethod, IntegrationPolicy,
     MissingnessPolicy, RoutePolicy, TerminalEstimator, TerminalSelectionPolicy,
@@ -367,7 +367,8 @@ pub fn batch_from_columns(cols: &RawColumns) -> Result<BatchInput, IoError> {
 
 /// Versioned analysis configuration (spec §13.5), extended with a required top-level
 /// `schema_version` (the spec's own example predates the "versioned configuration"
-/// deliverable). Phase 7 activates `[blq]`/`[missingness]` in both gather paths.
+/// deliverable). Phase 7 activates conventional `[blq]`/`[missingness]`; Phase 8 adds
+/// `[censored]`, and Phase 9 adds `[imputation]` plus the multiple-imputation policy.
 pub const CONFIG_SCHEMA_VERSION: u32 = 1;
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -386,6 +387,10 @@ pub struct AnalysisConfig {
     /// preserves the conventional observed-only behavior.
     #[serde(default)]
     pub censored: Option<CensoredSection>,
+    /// Occasion-lognormal multiple imputation. Activated only when
+    /// `[missingness].policy = "multiple-imputation"`.
+    #[serde(default)]
+    pub imputation: Option<ImputationSection>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -483,6 +488,26 @@ pub struct CensoredSection {
     pub max_iterations: usize,
 }
 
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct ImputationSection {
+    #[serde(default = "default_imputation_model")]
+    pub model: String,
+    #[serde(default = "default_true")]
+    pub include_observed_only: bool,
+    #[serde(default)]
+    pub impute_blq: bool,
+    #[serde(default = "default_imputation_replicates")]
+    pub replicates: usize,
+    #[serde(default = "default_imputation_seed")]
+    pub seed: u64,
+    #[serde(default = "default_imputation_tile_size")]
+    pub replicate_tile_size: usize,
+    #[serde(default = "default_sensitivity_shifts")]
+    pub sensitivity_shifts: Vec<f64>,
+    #[serde(default = "default_optimizer_iterations")]
+    pub max_iterations: usize,
+}
+
 fn default_censored_model() -> String {
     "censored-lognormal".into()
 }
@@ -500,6 +525,21 @@ fn default_likelihood_criterion() -> String {
 }
 fn default_optimizer_iterations() -> usize {
     100
+}
+fn default_imputation_model() -> String {
+    "occasion-lognormal".into()
+}
+fn default_imputation_replicates() -> usize {
+    50
+}
+fn default_imputation_seed() -> u64 {
+    20_260_824
+}
+fn default_imputation_tile_size() -> usize {
+    8
+}
+fn default_sensitivity_shifts() -> Vec<f64> {
+    vec![0.0]
 }
 
 pub fn load_config(path: &Path) -> Result<AnalysisConfig, IoError> {
@@ -619,13 +659,52 @@ impl MissingnessSection {
         match self.policy.as_str() {
             "exclude-and-bridge" | "bridge" => Ok(MissingnessPolicy::ExcludeAndBridge),
             "exclude-no-bridge" | "no-bridge" => Ok(MissingnessPolicy::ExcludeNoBridge),
+            // The higher-level imputation policy controls completed datasets. This
+            // value applies only to the separately retained observed-only comparator.
+            "multiple-imputation" => Ok(MissingnessPolicy::ExcludeAndBridge),
             other => Err(IoError::InvalidValue {
                 column: "missingness.policy".into(),
                 row: 0,
                 value: other.into(),
-                reason: "expected exclude-and-bridge or exclude-no-bridge".into(),
+                reason: "expected exclude-and-bridge, exclude-no-bridge, or multiple-imputation"
+                    .into(),
             }),
         }
+    }
+}
+
+impl ImputationSection {
+    pub fn to_policy(&self) -> Result<crate::gather::ImputationOutputPolicy, IoError> {
+        if self.model != "occasion-lognormal" {
+            return Err(IoError::InvalidValue {
+                column: "imputation.model".into(),
+                row: 0,
+                value: self.model.clone(),
+                reason: "expected occasion-lognormal".into(),
+            });
+        }
+        let defaults = MultipleImputationConfig::default();
+        let config = MultipleImputationConfig {
+            replicates: self.replicates,
+            seed: self.seed,
+            replicate_tile_size: self.replicate_tile_size,
+            sensitivity_shifts: self.sensitivity_shifts.clone(),
+            optimizer: opnca_likelihood::BoundedOptimizerConfig {
+                max_iterations: self.max_iterations,
+                ..defaults.optimizer
+            },
+        };
+        config.validate().map_err(|error| IoError::InvalidValue {
+            column: "imputation".into(),
+            row: 0,
+            value: self.model.clone(),
+            reason: error.to_string(),
+        })?;
+        Ok(crate::gather::ImputationOutputPolicy {
+            config,
+            include_observed_only: self.include_observed_only,
+            impute_blq: self.impute_blq,
+        })
     }
 }
 
@@ -812,5 +891,27 @@ min_points = 3
         assert_eq!(policy.config.shortlist_size, 5);
         assert_eq!(policy.config.optimizer.max_iterations, 77);
         assert_eq!(policy.config.criterion, LikelihoodCriterion::Aicc);
+    }
+
+    #[test]
+    fn imputation_config_preserves_axes_seed_and_memory_bound() {
+        let section = ImputationSection {
+            model: "occasion-lognormal".into(),
+            include_observed_only: true,
+            impute_blq: true,
+            replicates: 20,
+            seed: 12345,
+            replicate_tile_size: 3,
+            sensitivity_shifts: vec![-0.5, 0.0, 0.5],
+            max_iterations: 88,
+        };
+        let policy = section.to_policy().unwrap();
+        assert!(policy.include_observed_only);
+        assert!(policy.impute_blq);
+        assert_eq!(policy.config.replicates, 20);
+        assert_eq!(policy.config.seed, 12345);
+        assert_eq!(policy.config.replicate_tile_size, 3);
+        assert_eq!(policy.config.sensitivity_shifts, vec![-0.5, 0.0, 0.5]);
+        assert_eq!(policy.config.optimizer.max_iterations, 88);
     }
 }

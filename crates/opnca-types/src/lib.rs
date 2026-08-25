@@ -8,8 +8,9 @@ use ndarray::{Array2, ArrayD};
 use serde::{Deserialize, Serialize};
 
 /// A dense `f64` tensor. Phase 1 primitives operate on the 2-D `[profile, time]` case
-/// (spec §3.1's minimal representation); the richer `S×N×P×J×T×R` layout (spec §3.1)
-/// is deferred until a phase actually needs the extra axes.
+/// (spec §3.1's minimal representation). Phase 9 retains sensitivity/replicate axes
+/// logically and flattens each bounded tile to this 2-D engine boundary; a general
+/// public `S×N×P×J×T×R` storage type is still deferred.
 pub type TensorF64 = Array2<f64>;
 
 /// A dense boolean mask tensor, same shape convention as [`TensorF64`].
@@ -193,6 +194,7 @@ pub enum QualityFlag {
     InsufficientQuantifiableInformation,
     ModelAssistedEstimate,
     MultipleImputationEstimate,
+    PartialImputationReplicates,
     RouteMetricNotIdentifiable,
     UrineCollectionIncomplete,
 }
@@ -234,6 +236,9 @@ pub struct MetricProvenance {
     /// Present only for likelihood- or imputation-assisted output variants.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<ModelProvenance>,
+    /// Present only for pooled multiple-imputation output variants.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub imputation: Option<ImputationProvenance>,
 }
 
 /// Fitted-model and optimization provenance repeated on each model-assisted metric
@@ -255,6 +260,34 @@ pub struct ModelProvenance {
     pub sigma: Option<f64>,
     pub log_likelihood: Option<f64>,
     pub criterion_value: Option<f64>,
+}
+
+/// Reproducibility, model-assumption, retained-axis, and uncertainty provenance for
+/// one pooled multiple-imputation result (spec §8.3, §8.8-§8.9).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ImputationProvenance {
+    pub model: String,
+    pub missingness_assumption: String,
+    pub censoring_assumption: String,
+    pub seed: u64,
+    pub replicates_requested: usize,
+    pub replicates_used: usize,
+    pub replicate_tile_size: usize,
+    pub sensitivity_shift_log: f64,
+    pub sensitivity_index: usize,
+    pub imputed_missing_cells: usize,
+    pub imputed_blq_cells: usize,
+    pub fitted_occasions: usize,
+    pub optimizer_converged: bool,
+    pub optimizer_boundary_limited: bool,
+    pub optimizer_separation: bool,
+    /// Sample variance of the retained replicate estimates. This is intentionally not
+    /// called a full inferential or Rubin variance when no complete-data `U_r` exists.
+    pub between_imputation_variance: Option<f64>,
+    pub between_imputation_sd: Option<f64>,
+    pub within_imputation_variance: Option<f64>,
+    pub total_variance: Option<f64>,
+    pub uncertainty_kind: String,
 }
 
 /// Variance design for a scheduled-occasion composite sparse AUC (spec §9.1).

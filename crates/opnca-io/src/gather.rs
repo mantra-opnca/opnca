@@ -11,7 +11,8 @@
 use ndarray::Array2;
 use opnca_backend_api::FusedNcaKernels;
 use opnca_likelihood::{
-    fit_censored_terminal_candidates, CensoredTerminalConfig, LikelihoodCriterion,
+    build_imputation_tile, fit_censored_terminal_candidates, fit_occasion_imputation_model,
+    CensoredTerminalConfig, LikelihoodCriterion, MultipleImputationConfig,
 };
 use opnca_policy::{
     BlqPolicy, IntegrationMethod, IntegrationPolicy, MissingnessPolicy, RoutePolicy,
@@ -20,8 +21,8 @@ use opnca_policy::{
 use opnca_reference_engine::ReferenceEngine;
 use opnca_tensor_engine::TensorEngine;
 use opnca_types::{
-    BatchInput, Estimand, MetricId, MetricProvenance, MetricResult, ModelProvenance,
-    ObservationProvenance, QualityFlag, ResultStatus,
+    BatchInput, Estimand, ImputationProvenance, MetricId, MetricProvenance, MetricResult,
+    ModelProvenance, ObservationProvenance, QualityFlag, ResultStatus,
 };
 
 use crate::error::GatherError;
@@ -42,6 +43,13 @@ const URINE_GATED: &[MetricId] = &[
 pub struct CensoredOutputPolicy {
     pub config: CensoredTerminalConfig,
     pub include_observed_only: bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct ImputationOutputPolicy {
+    pub config: MultipleImputationConfig,
+    pub include_observed_only: bool,
+    pub impute_blq: bool,
 }
 
 const CENSORED_TERMINAL_METRICS: &[MetricId] = &[
@@ -118,6 +126,7 @@ fn provenance(
         plan_hash: None,
         observations,
         model: None,
+        imputation: None,
     }
 }
 
@@ -573,11 +582,254 @@ where
                     plan_hash: None,
                     observations: Some(prepared.provenance[profile].clone()),
                     model: Some(model.clone()),
+                    imputation: None,
                 },
             });
         }
     }
 
+    Ok(out)
+}
+
+#[derive(Debug, Clone)]
+struct PoolingState {
+    count: usize,
+    mean: f64,
+    m2: f64,
+    unit: String,
+    status: ResultStatus,
+    flags: Vec<QualityFlag>,
+}
+
+impl PoolingState {
+    fn new() -> Self {
+        Self {
+            count: 0,
+            mean: 0.0,
+            m2: 0.0,
+            unit: String::new(),
+            status: ResultStatus::InsufficientData,
+            flags: Vec::new(),
+        }
+    }
+
+    fn update(&mut self, result: &MetricResult) {
+        if self.unit.is_empty() {
+            self.unit = result.unit.clone();
+            self.status = result.status;
+        }
+        for &flag in &result.flags {
+            if !self.flags.contains(&flag) {
+                self.flags.push(flag);
+            }
+        }
+        if let Some(value) = result.value.filter(|value| value.is_finite()) {
+            self.count += 1;
+            let delta = value - self.mean;
+            self.mean += delta / self.count as f64;
+            self.m2 += delta * (value - self.mean);
+        }
+    }
+}
+
+/// Run occasion-lognormal multiple imputation as tiled retained replicate and MNAR
+/// sensitivity axes, then pool each scalar metric online. The production NCA engine is
+/// invoked once per replicate tile on the entire expanded batch; it is never
+/// dispatched profile by profile. Since current NCA metrics have no valid
+/// complete-data variance `U_r`, only between-imputation dispersion is reported and
+/// `total_variance` remains explicitly absent.
+#[allow(clippy::too_many_arguments)]
+pub fn gather_tensor_imputed<B>(
+    engine: &TensorEngine<B>,
+    batch: &BatchInput,
+    metrics: &[MetricId],
+    integration: &IntegrationPolicy,
+    terminal: &TerminalSelectionPolicy,
+    route: &RoutePolicy,
+    blq: &BlqPolicy,
+    missingness: MissingnessPolicy,
+    imputation: &ImputationOutputPolicy,
+) -> Result<Vec<Vec<MetricResult>>, GatherError>
+where
+    B: FusedNcaKernels<
+        FloatTensor = Array2<f64>,
+        BoolTensor = Array2<bool>,
+        IndexTensor = Array2<i64>,
+    >,
+    B::Error: std::fmt::Display,
+{
+    let config = &imputation.config;
+    let include_observed_only = imputation.include_observed_only;
+    let impute_blq = imputation.impute_blq;
+    check_supported(metrics)?;
+    config
+        .validate()
+        .map_err(|error| GatherError::InvalidModelAssistedRequest(error.to_string()))?;
+    let prepared = engine
+        .apply_conventional_policies(batch, blq, missingness)
+        .map_err(GatherError::Backend)?;
+    let model_batch = if impute_blq { batch } else { &prepared.batch };
+    let model = fit_occasion_imputation_model(model_batch, config)
+        .map_err(|error| GatherError::InvalidModelAssistedRequest(error.to_string()))?;
+
+    let n_profiles = batch.concentration.dim().0;
+    let n_sensitivity = config.sensitivity_shifts.len();
+    let n_metrics = metrics.len();
+    let mut pools = vec![vec![vec![PoolingState::new(); n_metrics]; n_profiles]; n_sensitivity];
+
+    for replicate_start in (0..config.replicates).step_by(config.replicate_tile_size) {
+        let replicate_end = (replicate_start + config.replicate_tile_size).min(config.replicates);
+        let tile =
+            build_imputation_tile(model_batch, &model, config, replicate_start..replicate_end)
+                .map_err(|error| GatherError::Backend(error.to_string()))?;
+        let completed = gather_tensor(
+            engine,
+            &tile.batch,
+            metrics,
+            integration,
+            terminal,
+            route,
+            blq,
+            MissingnessPolicy::ExcludeNoBridge,
+        )?;
+        for (sensitivity, sensitivity_pools) in pools.iter_mut().enumerate() {
+            for local_replicate in 0..tile.replicate_count {
+                for (profile, profile_pools) in sensitivity_pools.iter_mut().enumerate() {
+                    let lane = tile.lane(profile, sensitivity, local_replicate);
+                    for (metric_index, result) in completed[lane].iter().enumerate() {
+                        profile_pools[metric_index].update(result);
+                    }
+                }
+            }
+        }
+    }
+
+    let mut out = if include_observed_only {
+        gather_tensor(
+            engine,
+            batch,
+            metrics,
+            integration,
+            terminal,
+            route,
+            blq,
+            missingness,
+        )?
+    } else {
+        vec![Vec::new(); n_profiles]
+    };
+
+    let fitted_occasions = model
+        .required_occasion
+        .iter()
+        .filter(|&&value| value)
+        .count();
+    let optimizer_boundary_limited = model
+        .required_occasion
+        .iter()
+        .enumerate()
+        .any(|(time, &required)| required && model.fit.diagnostics.boundary_limited[[0, time]]);
+    let optimizer_separation = model
+        .required_occasion
+        .iter()
+        .enumerate()
+        .any(|(time, &required)| required && model.fit.diagnostics.separation[[0, time]]);
+    let optimizer_converged = model
+        .required_occasion
+        .iter()
+        .enumerate()
+        .all(|(time, &required)| !required || model.fit.diagnostics.converged[[0, time]]);
+
+    for (sensitivity, sensitivity_pools) in pools.iter().enumerate() {
+        for (profile, profile_pools) in sensitivity_pools.iter().enumerate() {
+            let imputed_missing_cells = (0..batch.concentration.dim().1)
+                .filter(|&time| {
+                    model_batch.missing[[profile, time]]
+                        && !model_batch.structural[[profile, time]]
+                        && !model_batch.excluded[[profile, time]]
+                })
+                .count();
+            let imputed_blq_cells = (0..batch.concentration.dim().1)
+                .filter(|&time| {
+                    model_batch.blq[[profile, time]]
+                        && !model_batch.structural[[profile, time]]
+                        && !model_batch.missing[[profile, time]]
+                        && !model_batch.excluded[[profile, time]]
+                })
+                .count();
+            for (metric_index, &metric) in metrics.iter().enumerate() {
+                let pool = &profile_pools[metric_index];
+                let variance = (pool.count >= 2).then(|| pool.m2 / (pool.count - 1) as f64);
+                let mut flags = pool.flags.clone();
+                flags.retain(|flag| {
+                    !matches!(
+                        flag,
+                        QualityFlag::BlqSubstituted
+                            | QualityFlag::MissingSegmentBridged
+                            | QualityFlag::MissingSegmentNotBridged
+                    )
+                });
+                flags.push(QualityFlag::MultipleImputationEstimate);
+                if pool.count < config.replicates {
+                    flags.push(QualityFlag::PartialImputationReplicates);
+                }
+                if optimizer_boundary_limited {
+                    flags.push(QualityFlag::LikelihoodBoundaryLimited);
+                }
+                if optimizer_separation {
+                    flags.push(QualityFlag::LikelihoodSeparation);
+                }
+                let (value, status) = if pool.count >= 2 {
+                    (Some(pool.mean), ResultStatus::Ok)
+                } else if pool.count == 1 {
+                    (Some(pool.mean), ResultStatus::InsufficientData)
+                } else {
+                    (None, pool.status)
+                };
+                out[profile].push(MetricResult {
+                    metric,
+                    estimand: Estimand::MultipleImputation,
+                    value,
+                    unit: pool.unit.clone(),
+                    status,
+                    flags,
+                    provenance: MetricProvenance {
+                        engine: "tensor:multiple-imputation".into(),
+                        backend: "ndarray-cpu".into(),
+                        plan_hash: None,
+                        observations: Some(prepared.provenance[profile].clone()),
+                        model: None,
+                        imputation: Some(ImputationProvenance {
+                            model: "occasion-lognormal".into(),
+                            missingness_assumption: "MAR conditional on common nominal occasion at shift 0; declared log-scale delta adjustment for MNAR sensitivity scenarios".into(),
+                            censoring_assumption: if impute_blq {
+                                "independent upper-truncated normal draws on log concentration below the reported per-cell LLOQ".into()
+                            } else {
+                                "BLQ cells follow the configured conventional policy and are not multiply imputed".into()
+                            },
+                            seed: config.seed,
+                            replicates_requested: config.replicates,
+                            replicates_used: pool.count,
+                            replicate_tile_size: config.replicate_tile_size,
+                            sensitivity_shift_log: config.sensitivity_shifts[sensitivity],
+                            sensitivity_index: sensitivity,
+                            imputed_missing_cells,
+                            imputed_blq_cells,
+                            fitted_occasions,
+                            optimizer_converged,
+                            optimizer_boundary_limited,
+                            optimizer_separation,
+                            between_imputation_variance: variance,
+                            between_imputation_sd: variance.map(f64::sqrt),
+                            within_imputation_variance: None,
+                            total_variance: None,
+                            uncertainty_kind: "between-imputation dispersion only; no valid complete-data within-imputation variance is available, so this is not a full Rubin inferential variance".into(),
+                        }),
+                    },
+                });
+            }
+        }
+    }
     Ok(out)
 }
 
@@ -882,6 +1134,41 @@ mod tests {
         .unwrap()
     }
 
+    fn imputation_batch() -> BatchInput {
+        let mut ids = Vec::new();
+        let mut actual_time = Vec::new();
+        let mut nominal_time = Vec::new();
+        let mut concentration = Vec::new();
+        let mut missing = Vec::new();
+        for profile in 0..4 {
+            for time in 0..5 {
+                ids.push(format!("S{}", profile + 1));
+                actual_time.push(time as f64 + 0.01 * profile as f64);
+                nominal_time.push(time as f64);
+                let is_missing = profile == 0 && time == 2;
+                concentration.push(if is_missing {
+                    0.0
+                } else {
+                    (3.0 - 0.25 * time as f64 + 0.03 * profile as f64).exp()
+                });
+                missing.push(is_missing);
+            }
+        }
+        crate::input::batch_from_columns(&crate::input::RawColumns {
+            ids,
+            actual_time,
+            nominal_time: Some(nominal_time),
+            concentration,
+            dose: vec![100.0; 20],
+            route: vec!["extravascular".into(); 20],
+            lloq: None,
+            blq: None,
+            missing: Some(missing),
+            excluded: None,
+        })
+        .unwrap()
+    }
+
     #[test]
     fn tensor_and_reference_agree_on_cl_vz_half_life() {
         let batch = monoexponential_batch();
@@ -1001,6 +1288,79 @@ mod tests {
             assert!(model.converged);
             assert!(model.censored_cells > 0);
             assert_eq!(model.model, "terminal-lognormal-tobit");
+        }
+    }
+
+    #[test]
+    fn pooled_imputation_is_replicate_tile_invariant_and_explicitly_labeled() {
+        let batch = imputation_batch();
+        let engine = TensorEngine::new(NdarrayBackend);
+        let base = MultipleImputationConfig {
+            replicates: 8,
+            seed: 42,
+            replicate_tile_size: 1,
+            sensitivity_shifts: vec![-0.25, 0.0, 0.25],
+            ..MultipleImputationConfig::default()
+        };
+        let tiled = MultipleImputationConfig {
+            replicate_tile_size: 5,
+            ..base.clone()
+        };
+        let run = |config: &MultipleImputationConfig| {
+            gather_tensor_imputed(
+                &engine,
+                &batch,
+                &[MetricId::Cmax, MetricId::AucLast],
+                &integration(),
+                &terminal(),
+                &route(),
+                &blq(),
+                MissingnessPolicy::ExcludeAndBridge,
+                &ImputationOutputPolicy {
+                    config: config.clone(),
+                    include_observed_only: true,
+                    impute_blq: false,
+                },
+            )
+            .unwrap()
+        };
+        let one = run(&base);
+        let five = run(&tiled);
+        assert_eq!(one.len(), five.len());
+        for profile in 0..one.len() {
+            let first: Vec<_> = one[profile]
+                .iter()
+                .filter(|result| result.estimand == Estimand::MultipleImputation)
+                .collect();
+            let second: Vec<_> = five[profile]
+                .iter()
+                .filter(|result| result.estimand == Estimand::MultipleImputation)
+                .collect();
+            assert_eq!(first.len(), 6);
+            for (left, right) in first.iter().zip(second.iter()) {
+                assert_eq!(left.metric, right.metric);
+                assert_eq!(left.value, right.value);
+                assert_eq!(
+                    left.provenance
+                        .imputation
+                        .as_ref()
+                        .unwrap()
+                        .between_imputation_variance,
+                    right
+                        .provenance
+                        .imputation
+                        .as_ref()
+                        .unwrap()
+                        .between_imputation_variance
+                );
+                assert!(left
+                    .flags
+                    .contains(&QualityFlag::MultipleImputationEstimate));
+                let provenance = left.provenance.imputation.as_ref().unwrap();
+                assert_eq!(provenance.replicates_used, 8);
+                assert!(provenance.within_imputation_variance.is_none());
+                assert!(provenance.total_variance.is_none());
+            }
         }
     }
 }

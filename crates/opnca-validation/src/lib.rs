@@ -4,4 +4,5 @@
 //! engines from the outside.
 
 pub mod censoring;
+pub mod imputation;
 pub mod strategies;

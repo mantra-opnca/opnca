@@ -8,6 +8,9 @@ use crate::cli::ValidateArgs;
 use opnca_validation::censoring::{
     run_censoring_simulation, CensoringSimulationConfig, CensoringSimulationReport,
 };
+use opnca_validation::imputation::{
+    run_imputation_assessment, ImputationAssessmentConfig, ImputationAssessmentReport,
+};
 
 fn default_integration() -> IntegrationPolicy {
     IntegrationPolicy {
@@ -72,6 +75,20 @@ pub fn run(args: ValidateArgs) -> Result<(), String> {
         }
     }
 
+    if args.imputation_simulation || args.imputation_report.is_some() {
+        let assessment = run_imputation_assessment(ImputationAssessmentConfig {
+            profiles: args.imputation_simulation_profiles,
+            imputation_replicates: args.imputation_simulation_replicates,
+            seed: args.imputation_simulation_seed,
+        })?;
+        print_imputation_report(&assessment);
+        if let Some(path) = &args.imputation_report {
+            let json = serde_json::to_string_pretty(&assessment).map_err(|e| e.to_string())?;
+            std::fs::write(path, json).map_err(|e| e.to_string())?;
+            println!("wrote imputation assessment report to {}", path.display());
+        }
+    }
+
     if report.all_agree() {
         Ok(())
     } else {
@@ -81,6 +98,31 @@ pub fn run(args: ValidateArgs) -> Result<(), String> {
             report.cases.len()
         ))
     }
+}
+
+fn print_imputation_report(report: &ImputationAssessmentReport) {
+    println!(
+        "multiple-imputation robustness assessment (profiles={}, R={}, tile={})",
+        report.profiles, report.imputation_replicates, report.replicate_tile_size
+    );
+    println!(
+        "  {:>18} {:>8} {:>7} {:>11} {:>11} {:>11}",
+        "mechanism", "missing", "shift", "MI bias", "MI RMSE", "B coverage"
+    );
+    for mechanism in &report.mechanisms {
+        for scenario in &mechanism.sensitivity {
+            println!(
+                "  {:>18} {:>7.1}% {:>7.2} {:>11.4} {:>11.4} {:>10.1}%",
+                mechanism.mechanism,
+                100.0 * mechanism.missing_rate,
+                scenario.shift_log,
+                scenario.bias,
+                scenario.rmse,
+                100.0 * scenario.between_dispersion_conditional_coverage,
+            );
+        }
+    }
+    println!("  uncertainty: {}", report.uncertainty_note);
 }
 
 fn print_censoring_report(report: &CensoringSimulationReport) {

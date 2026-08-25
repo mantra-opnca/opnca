@@ -1,0 +1,36 @@
+schema_version = 1
+
+[engine]
+name = "tensor"
+threads = 1
+
+[integration]
+method = "linear"
+bridge_missing = false
+actual_time_required = true
+
+[terminal]
+min_points = 3
+adjusted_r2_tolerance = 0.0001
+exclude_tmax = false
+require_positive_lambda = true
+estimator = "ols"
+compatibility = "pknca"
+
+[blq]
+predose = "zero"
+postdose = "exclude"
+terminal = "exclude"
+
+[missingness]
+policy = "multiple-imputation"
+
+[imputation]
+model = "occasion-lognormal"
+include_observed_only = true
+impute_blq = false
+replicates = 16
+seed = 20260824
+replicate_tile_size = 4
+sensitivity_shifts = [-0.5, 0.0, 0.5]
+max_iterations = 100

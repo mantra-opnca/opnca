@@ -10,7 +10,7 @@ use serde::Serialize;
 use crate::error::IoError;
 use crate::metric_id;
 
-pub const RESULTS_SCHEMA_VERSION: &str = "opnca-results/v3";
+pub const RESULTS_SCHEMA_VERSION: &str = "opnca-results/v4";
 
 #[derive(Debug, Serialize)]
 pub struct ResultsEnvelope<'a> {
@@ -53,6 +53,7 @@ fn flag_str(flag: QualityFlag) -> &'static str {
         QualityFlag::InsufficientQuantifiableInformation => "insufficient_quantifiable_information",
         QualityFlag::ModelAssistedEstimate => "model_assisted_estimate",
         QualityFlag::MultipleImputationEstimate => "multiple_imputation_estimate",
+        QualityFlag::PartialImputationReplicates => "partial_imputation_replicates",
         QualityFlag::RouteMetricNotIdentifiable => "route_metric_not_identifiable",
         QualityFlag::UrineCollectionIncomplete => "urine_collection_incomplete",
     }
@@ -133,6 +134,26 @@ pub fn write_csv(path: &Path, envelope: &ResultsEnvelope) -> Result<(), IoError>
             "fitted_sigma",
             "log_likelihood",
             "criterion_value",
+            "imputation_model",
+            "missingness_assumption",
+            "imputation_censoring_assumption",
+            "imputation_seed",
+            "replicates_requested",
+            "replicates_used",
+            "replicate_tile_size",
+            "sensitivity_shift_log",
+            "sensitivity_index",
+            "imputed_missing_cells",
+            "imputed_blq_cells",
+            "fitted_occasions",
+            "imputation_optimizer_converged",
+            "imputation_optimizer_boundary_limited",
+            "imputation_optimizer_separation",
+            "between_imputation_variance",
+            "between_imputation_sd",
+            "within_imputation_variance",
+            "total_variance",
+            "uncertainty_kind",
         ])
         .map_err(|source| IoError::Csv {
             path: path.display().to_string(),
@@ -167,6 +188,22 @@ pub fn write_csv(path: &Path, envelope: &ResultsEnvelope) -> Result<(), IoError>
             let fitted_sigma = optional(model.and_then(|x| x.sigma));
             let log_likelihood = optional(model.and_then(|x| x.log_likelihood));
             let criterion_value = optional(model.and_then(|x| x.criterion_value));
+            let imputation = r.provenance.imputation.as_ref();
+            let imputation_seed = imputation.map(|x| x.seed.to_string()).unwrap_or_default();
+            let replicates_requested = count(imputation.map(|x| x.replicates_requested));
+            let replicates_used = count(imputation.map(|x| x.replicates_used));
+            let replicate_tile_size = count(imputation.map(|x| x.replicate_tile_size));
+            let sensitivity_shift_log = optional(imputation.map(|x| x.sensitivity_shift_log));
+            let sensitivity_index = count(imputation.map(|x| x.sensitivity_index));
+            let imputed_missing_cells = count(imputation.map(|x| x.imputed_missing_cells));
+            let imputed_blq_cells = count(imputation.map(|x| x.imputed_blq_cells));
+            let fitted_occasions = count(imputation.map(|x| x.fitted_occasions));
+            let between_imputation_variance =
+                optional(imputation.and_then(|x| x.between_imputation_variance));
+            let between_imputation_sd = optional(imputation.and_then(|x| x.between_imputation_sd));
+            let within_imputation_variance =
+                optional(imputation.and_then(|x| x.within_imputation_variance));
+            let total_variance = optional(imputation.and_then(|x| x.total_variance));
             writer
                 .write_record([
                     profile.profile_id.as_str(),
@@ -215,6 +252,56 @@ pub fn write_csv(path: &Path, envelope: &ResultsEnvelope) -> Result<(), IoError>
                     fitted_sigma.as_str(),
                     log_likelihood.as_str(),
                     criterion_value.as_str(),
+                    imputation.map(|x| x.model.as_str()).unwrap_or(""),
+                    imputation
+                        .map(|x| x.missingness_assumption.as_str())
+                        .unwrap_or(""),
+                    imputation
+                        .map(|x| x.censoring_assumption.as_str())
+                        .unwrap_or(""),
+                    imputation_seed.as_str(),
+                    replicates_requested.as_str(),
+                    replicates_used.as_str(),
+                    replicate_tile_size.as_str(),
+                    sensitivity_shift_log.as_str(),
+                    sensitivity_index.as_str(),
+                    imputed_missing_cells.as_str(),
+                    imputed_blq_cells.as_str(),
+                    fitted_occasions.as_str(),
+                    imputation
+                        .map(|x| {
+                            if x.optimizer_converged {
+                                "true"
+                            } else {
+                                "false"
+                            }
+                        })
+                        .unwrap_or(""),
+                    imputation
+                        .map(|x| {
+                            if x.optimizer_boundary_limited {
+                                "true"
+                            } else {
+                                "false"
+                            }
+                        })
+                        .unwrap_or(""),
+                    imputation
+                        .map(|x| {
+                            if x.optimizer_separation {
+                                "true"
+                            } else {
+                                "false"
+                            }
+                        })
+                        .unwrap_or(""),
+                    between_imputation_variance.as_str(),
+                    between_imputation_sd.as_str(),
+                    within_imputation_variance.as_str(),
+                    total_variance.as_str(),
+                    imputation
+                        .map(|x| x.uncertainty_kind.as_str())
+                        .unwrap_or(""),
                 ])
                 .map_err(|source| IoError::Csv {
                     path: path.display().to_string(),
@@ -259,6 +346,7 @@ mod tests {
                 plan_hash: None,
                 observations: None,
                 model: None,
+                imputation: None,
             },
         }]]
     }
@@ -278,7 +366,7 @@ mod tests {
         let json_path = dir.join(format!("opnca-io-out-{}.json", std::process::id()));
         write_json(&json_path, &envelope).unwrap();
         let content = std::fs::read_to_string(&json_path).unwrap();
-        assert!(content.contains("opnca-results/v3"));
+        assert!(content.contains("opnca-results/v4"));
         std::fs::remove_file(&json_path).ok();
     }
 }

@@ -1,0 +1,129 @@
+{
+  "phase": 9,
+  "seed": 20260824,
+  "profiles": 256,
+  "time_points": 9,
+  "imputation_replicates": 32,
+  "replicate_tile_size": 8,
+  "sensitivity_shifts_log": [
+    -0.5,
+    0.0,
+    0.5
+  ],
+  "metric": "individual linear AUC_last",
+  "integration": "actual-time linear trapezoids",
+  "uncertainty_note": "Coverage uses between-imputation dispersion only because no complete-data within-imputation variance is available; it is a sensitivity diagnostic, not full Rubin or calibrated inferential coverage.",
+  "mechanisms": [
+    {
+      "mechanism": "gaussian_mar",
+      "data_model": "occasion-lognormal marginal model with Gaussian profile and residual effects",
+      "missingness_model": "25% outcome-independent interior-occasion missingness",
+      "missing_rate": 0.2026909722222222,
+      "observed_only_estimate_rate": 1.0,
+      "observed_only_bias": 14.450705998561839,
+      "observed_only_rmse": 30.167545584949657,
+      "imputation_model_converged": true,
+      "boundary_limited_occasion_rate": 0.0,
+      "sensitivity": [
+        {
+          "shift_log": -0.5,
+          "estimate_rate": 1.0,
+          "bias": -25.45847273842807,
+          "rmse": 38.48217907065691,
+          "between_dispersion_conditional_coverage": 0.33203125,
+          "mean_between_imputation_sd": 6.616595265171089
+        },
+        {
+          "shift_log": 0.0,
+          "estimate_rate": 1.0,
+          "bias": -0.5158708154649598,
+          "rmse": 16.699487893613348,
+          "between_dispersion_conditional_coverage": 0.9375,
+          "mean_between_imputation_sd": 10.908921353301327
+        },
+        {
+          "shift_log": 0.5,
+          "estimate_rate": 1.0,
+          "bias": 40.60752752153024,
+          "rmse": 56.90230640136349,
+          "between_dispersion_conditional_coverage": 0.48046875,
+          "mean_between_imputation_sd": 17.985770675582742
+        }
+      ]
+    },
+    {
+      "mechanism": "heavy_tail_mar",
+      "data_model": "10% four-scale Gaussian contamination on the log-concentration residual",
+      "missingness_model": "25% outcome-independent interior-occasion missingness",
+      "missing_rate": 0.1974826388888889,
+      "observed_only_estimate_rate": 1.0,
+      "observed_only_bias": 13.341841492991458,
+      "observed_only_rmse": 40.74813581501183,
+      "imputation_model_converged": true,
+      "boundary_limited_occasion_rate": 0.0,
+      "sensitivity": [
+        {
+          "shift_log": -0.5,
+          "estimate_rate": 1.0,
+          "bias": -23.913775859522,
+          "rmse": 37.03264529875744,
+          "between_dispersion_conditional_coverage": 0.52734375,
+          "mean_between_imputation_sd": 10.332574421187122
+        },
+        {
+          "shift_log": 0.0,
+          "estimate_rate": 1.0,
+          "bias": 0.37132821412390415,
+          "rmse": 19.095739324604345,
+          "between_dispersion_conditional_coverage": 0.953125,
+          "mean_between_imputation_sd": 17.035535229303303
+        },
+        {
+          "shift_log": 0.5,
+          "estimate_rate": 1.0,
+          "bias": 40.410695861510256,
+          "rmse": 58.12382769911264,
+          "between_dispersion_conditional_coverage": 0.80859375,
+          "mean_between_imputation_sd": 28.08684929031372
+        }
+      ]
+    },
+    {
+      "mechanism": "gaussian_mnar_low",
+      "data_model": "occasion-lognormal marginal model with Gaussian profile and residual effects",
+      "missingness_model": "outcome-dependent missingness preferentially hiding low log concentrations",
+      "missing_rate": 0.3029513888888889,
+      "observed_only_estimate_rate": 1.0,
+      "observed_only_bias": 29.72737293481862,
+      "observed_only_rmse": 53.22240644433577,
+      "imputation_model_converged": true,
+      "boundary_limited_occasion_rate": 0.0,
+      "sensitivity": [
+        {
+          "shift_log": -0.5,
+          "estimate_rate": 1.0,
+          "bias": -25.833001801085047,
+          "rmse": 36.22828149997231,
+          "between_dispersion_conditional_coverage": 0.421875,
+          "mean_between_imputation_sd": 10.094239072688316
+        },
+        {
+          "shift_log": 0.0,
+          "estimate_rate": 1.0,
+          "bias": 13.154334806731889,
+          "rmse": 28.563313399115618,
+          "between_dispersion_conditional_coverage": 0.8828125,
+          "mean_between_imputation_sd": 16.642586670673563
+        },
+        {
+          "shift_log": 0.5,
+          "estimate_rate": 1.0,
+          "bias": 77.43358595998548,
+          "rmse": 98.06490275715363,
+          "between_dispersion_conditional_coverage": 0.33203125,
+          "mean_between_imputation_sd": 27.438986643409923
+        }
+      ]
+    }
+  ]
+}

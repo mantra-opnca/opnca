@@ -1,7 +1,8 @@
 //! Argument definitions (spec §13.2-13.4). Flag names match the spec's own CLI
 //! examples where the underlying policy is wired to an engine. Phase 7 adds
 //! conventional deterministic BLQ and bridge/no-bridge controls. Phase 8 adds an
-//! explicit censored-lognormal terminal mode; multiple imputation remains Phase 9.
+//! explicit censored-lognormal terminal mode. Phase 9 adds occasion-lognormal
+//! multiple imputation with retained replicate and MNAR sensitivity axes.
 
 use std::path::PathBuf;
 
@@ -71,7 +72,12 @@ pub struct CalculateArgs {
     pub blq_postdose: BlqChoice,
     #[arg(long, value_enum, default_value = "exclude")]
     pub blq_terminal: BlqChoice,
-    #[arg(long, value_enum, default_value = "exclude-and-bridge")]
+    #[arg(
+        long = "missing-policy",
+        visible_alias = "missingness",
+        value_enum,
+        default_value = "exclude-and-bridge"
+    )]
     pub missingness: MissingnessChoice,
 
     #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
@@ -86,6 +92,17 @@ pub struct CalculateArgs {
     pub censored_criterion: LikelihoodCriterionChoice,
     #[arg(long, default_value_t = 100)]
     pub censored_max_iterations: usize,
+
+    #[arg(long, default_value_t = 50)]
+    pub imputation_replicates: usize,
+    #[arg(long, default_value_t = 20_260_824)]
+    pub imputation_seed: u64,
+    #[arg(long, default_value_t = 8)]
+    pub imputation_tile_size: usize,
+    #[arg(long, value_delimiter = ',', default_value = "0")]
+    pub imputation_sensitivity_shifts: Vec<f64>,
+    #[arg(long, default_value_t = 100)]
+    pub imputation_max_iterations: usize,
 
     #[arg(long, value_enum, default_value = "tensor")]
     pub engine: EngineChoice,
@@ -158,6 +175,7 @@ pub enum BlqChoice {
 pub enum MissingnessChoice {
     ExcludeAndBridge,
     ExcludeNoBridge,
+    MultipleImputation,
 }
 
 #[derive(Clone, Copy, ValueEnum, Debug, PartialEq, Eq)]
@@ -190,6 +208,17 @@ pub struct ValidateArgs {
     pub simulation_seed: u64,
     #[arg(long)]
     pub censoring_report: Option<PathBuf>,
+    /// Run Phase 9's deterministic missing-data robustness assessment.
+    #[arg(long, default_value_t = false)]
+    pub imputation_simulation: bool,
+    #[arg(long, default_value_t = 256)]
+    pub imputation_simulation_profiles: usize,
+    #[arg(long, default_value_t = 32)]
+    pub imputation_simulation_replicates: usize,
+    #[arg(long, default_value_t = 20_260_824)]
+    pub imputation_simulation_seed: u64,
+    #[arg(long)]
+    pub imputation_report: Option<PathBuf>,
 }
 
 #[derive(Parser)]

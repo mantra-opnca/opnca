@@ -115,12 +115,11 @@ the code still "works":
 
 ## Current stage
 
-**Phase 8 (censored terminal estimation and maximum likelihood) was completed
-2026-08-24** (issue #9, spec §15). Stable likelihood primitives, bounded batched
-optimization, OLS-prescreened/tiled terminal fitting, explicitly labeled
-presentation/CLI/R output, and the fixed-seed assay-censoring assessment are all
-implemented. Phase 9 (multiple imputation and sensitivity scenarios, issue #10) is
-next.
+**Phase 9 (multiple imputation and sensitivity scenarios) was completed 2026-08-24**
+(issue #10, spec §15). Counter-addressed occasion-lognormal draws, retained replicate
+and MNAR-shift axes, tiled whole-batch execution, transparent pooling, CLI/config/R
+wiring, and the fixed-seed misspecification assessment are implemented. Phase 10
+(optional fused runtime and publication, issue #11) is next.
 
 **Phase 0** (issue #1): independent-reviewer sign-off against the existing spec text
 (no spec edits needed) confirmed every performance/correctness claim is either a
@@ -652,6 +651,74 @@ at that point Phase 8 remained next.
   fmt/clippy-clean; the model-assisted CLI JSON/CSV and diagnostics paths, TOML config,
   installed R batch call, and fixed-seed simulation report were exercised end to end.
 
+**Phase 9 completed — multiple imputation and sensitivity scenarios, 2026-08-24
+(issue #10).**
+
+- `opnca-likelihood::imputation` fits the existing bounded common-nominal-occasion
+  censored-normal model once across the cohort, then creates logical
+  `[profile, sensitivity, replicate, time]` completed-data tensors. Observed values
+  are bit-for-bit preserved; genuinely missing cells receive lognormal draws plus the
+  declared log-scale delta; opted-in BLQ cells receive exact univariate upper-
+  truncated lognormal draws below their per-cell LLOQ. Missing and BLQ states remain
+  distinct, and actual sample times remain the integration times.
+- Randomness is counter-addressed by seed/profile/time/absolute-replicate rather than
+  consumed from a mutable generator. Sensitivity scenarios deliberately reuse common
+  random numbers. Unit tests request the same absolute replicates through different
+  tile boundaries/order and obtain exact equality; the full pooled metric test is
+  exactly invariant to replicate tile width. Neither production engine currently
+  spawns worker threads, so thread-setting invariance is immediate today; indexed
+  draws preserve it if scheduling is added later.
+- `opnca-io::gather_tensor_imputed` flattens one bounded replicate tile to a single
+  expanded `[lane,time]` batch and invokes the ordinary production tensor graph once
+  per tile — never once per profile or replicate. Online Welford pooling emits one
+  `Estimand::MultipleImputation` row per profile/metric/sensitivity scenario with the
+  load-bearing `MultipleImputationEstimate` flag. Conventional observed-only rows are
+  retained by default and never overwritten.
+- `ImputationProvenance` records model and missingness/censoring assumptions, seed,
+  requested/usable replicates, replicate tile width, sensitivity index/shift, modified
+  missing/BLQ counts, occasion-fit status, and between-imputation variance/SD. Current
+  scalar NCA metrics provide no defensible complete-data `U_r`; therefore
+  within-imputation and total variance are explicitly `None`, and output states that
+  dispersion is not a full Rubin inferential variance. The JSON/CSV schema advanced to
+  `opnca-results/v4`; R exposes the same columns.
+- CLI accepts `--missing-policy multiple-imputation`, replicate/seed/tile/shift/fit
+  controls, common-nominal-time input, and occasion-fit diagnostics. TOML adds an
+  `[imputation]` section. R adds `imputation_model("occasion_lognormal")`; the full
+  dataset still crosses the R/Rust boundary once, and the Rust side calls the same
+  `gather_tensor_imputed` function as CLI. Multiple imputation remains tensor-
+  production-only; reference likelihood fits remain validation controls.
+- Peak completed-data memory is `O(N T D R_tile)` for `D` sensitivity scenarios,
+  rather than `O(N T D R)`; arithmetic remains `O(N T D R)` plus metric work.
+  Phase 8 censored candidates retain their independent `O(N K T I)` candidate tiling,
+  while complete-data OLS terminal selection uses the still-smaller staged selector;
+  no candidate-by-replicate-by-time frontier is materialized.
+- `opnca-validation::imputation` and `validation/imputation/phase9_assessment.json`
+  pin a 256-profile/32-imputation assessment for Gaussian MAR, 10% four-scale
+  heavy-tail-contaminated MAR, and preferentially-low-concentration MNAR, each at
+  delta `-0.5/0/0.5`. At delta 0, AUC-last bias was -0.52 under Gaussian MAR and
+  +0.37 under heavy-tail MAR, but +13.15 under MNAR; delta -0.5 changed the MNAR bias
+  to -25.83. This is a sensitivity demonstration, not identification or a uniform
+  robustness claim. Reported coverage uses between-imputation dispersion only and is
+  explicitly not called calibrated Rubin coverage.
+- 114 workspace test cases pass; workspace and separate R Rust crates are
+  fmt/clippy-clean; CLI JSON/diagnostics/config and fixed-seed report regeneration are
+  exercised end to end. `validation/imputation/occasion_missing.csv` and
+  `phase9.toml` are the executable CLI/R fixture.
+
+Interpretive/scope decisions made during Phase 9:
+- The first implemented imputation model is common-nominal-occasion lognormal. Every
+  occasion that contains a target cell must have at least two quantifiable cohort
+  observations and a converged finite non-separated bounded fit. Rich temporal
+  covariance, covariate adjustment, and mask-pattern bucketing from spec §8.6 remain
+  later research rather than silently assumed capability.
+- Delta shifts apply only to genuinely missing cells, not assay-censored BLQ cells.
+  BLQ imputation is an explicit opt-in and uses the assay event `C < L`; otherwise BLQ
+  follows the declared conventional policy.
+- Replicate-level estimates are not serialized in the ordinary result envelope; the
+  replicate axis is retained through scientific execution and pooled online at the
+  presentation boundary to enforce the requested memory bound. Seed/index/model and
+  dispersion provenance make the pooled result reproducible and auditable.
+
 Interpretive/scope decisions made during Phase 4, worth knowing before touching this
 code:
 - The eligibility mask `B` (spec §7.1) is `usable & concentration > 0`, optionally
@@ -679,7 +746,7 @@ code:
   post-Phase-5 (2026-08-24) by adding a second `exposure_metrics` bench group
   alongside the original `simple_metrics` one, see `benches/README.md`.
 
-Known gaps left open on purpose, carried into Phase 8/9:
+Known gaps left open on purpose:
 - ~~`MetricResult`/`QualityFlag`/`ResultStatus` output records are still not
   assembled~~ — **closed by Phase 6**'s `opnca-io::gather` module.
 - Cross-analyte parent/metabolite ratios and period-to-period exposure ratios (spec
@@ -743,7 +810,7 @@ opnca/
   CLAUDE.md          # mirror of AGENTS.md for Claude Code; keep in sync
   README.md
   docs/opnca_tensor_native_specification.md   # authoritative spec
-  crates/            # 10 of 11 planned crates exist (Phase 1-8); see crates/README.md
+  crates/            # 10 of 11 planned crates exist (Phase 1-9); see crates/README.md
   bindings/r/        # extendr R package (Phase 6-7); see bindings/r/README.md
   benches/           # Criterion harness, 5 targets (Phase 2+); see benches/README.md
   validation/

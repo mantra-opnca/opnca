@@ -1,12 +1,14 @@
 //! Tensor-native censored likelihood machinery (spec §7.7, §8.4-§8.7).
 //!
-//! Supplied-parameter evaluation, bounded fitting, and OLS-prescreened tiled terminal
-//! fitting are implemented. Local evaluation scans time as the bounded sequential axis
+//! Supplied-parameter evaluation, bounded fitting, OLS-prescreened tiled terminal
+//! fitting, and counter-addressed tiled multiple imputation are implemented. Local
+//! evaluation scans time as the bounded sequential axis
 //! and updates all retained lanes at each step; occasion evaluation reduces the
 //! profile axis for every retained occasion. Optimizer/backtracking and candidate-tile
 //! iterations are allowed global control-flow axes. No production path dispatches a
 //! separate optimizer or NCA computation per profile.
 
+mod imputation;
 pub mod numerics;
 mod optimizer;
 mod terminal;
@@ -15,6 +17,10 @@ use ndarray::Array2;
 use opnca_types::BatchInput;
 use thiserror::Error;
 
+pub use imputation::{
+    build_imputation_tile, fit_occasion_imputation_model, ImputationModelBatch, ImputationTile,
+    MultipleImputationConfig,
+};
 pub use numerics::{lognormal_left_censored_mean, normal_inverse_mills_ratio, normal_log_cdf};
 pub use optimizer::{
     fit_local_censored, fit_occasion_censored, BoundedOptimizerConfig, ConvergenceDiagnosticsBatch,
@@ -49,6 +55,10 @@ pub enum LikelihoodError {
     MisalignedNominalOccasion { time: usize },
     #[error("invalid bounded-optimizer configuration: {0}")]
     InvalidOptimizerConfig(&'static str),
+    #[error("invalid multiple-imputation configuration: {0}")]
+    InvalidImputationConfig(&'static str),
+    #[error("occasion {time} cannot support the requested imputation model: {reason}")]
+    ImputationModelUnavailable { time: usize, reason: &'static str },
 }
 
 /// Parameters for the local model `log(C_it) = intercept_i + slope_i A_it + error`.
