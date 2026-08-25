@@ -51,4 +51,6 @@ pub enum GatherError {
     UnsupportedMetric(opnca_types::MetricId),
     #[error("tensor backend error: {0}")]
     Backend(String),
+    #[error("invalid model-assisted request: {0}")]
+    InvalidModelAssistedRequest(String),
 }

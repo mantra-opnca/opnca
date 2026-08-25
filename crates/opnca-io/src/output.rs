@@ -4,13 +4,13 @@
 
 use std::path::Path;
 
-use opnca_types::{MetricResult, QualityFlag, ResultStatus};
+use opnca_types::{Estimand, MetricResult, QualityFlag, ResultStatus};
 use serde::Serialize;
 
 use crate::error::IoError;
 use crate::metric_id;
 
-pub const RESULTS_SCHEMA_VERSION: &str = "opnca-results/v2";
+pub const RESULTS_SCHEMA_VERSION: &str = "opnca-results/v3";
 
 #[derive(Debug, Serialize)]
 pub struct ResultsEnvelope<'a> {
@@ -48,10 +48,21 @@ fn flag_str(flag: QualityFlag) -> &'static str {
         QualityFlag::TerminalLowAdjustedR2 => "terminal_low_adjusted_r2",
         QualityFlag::TerminalHighExtrapolation => "terminal_high_extrapolation",
         QualityFlag::TerminalNonConverged => "terminal_non_converged",
+        QualityFlag::LikelihoodSeparation => "likelihood_separation",
+        QualityFlag::LikelihoodBoundaryLimited => "likelihood_boundary_limited",
+        QualityFlag::InsufficientQuantifiableInformation => "insufficient_quantifiable_information",
         QualityFlag::ModelAssistedEstimate => "model_assisted_estimate",
         QualityFlag::MultipleImputationEstimate => "multiple_imputation_estimate",
         QualityFlag::RouteMetricNotIdentifiable => "route_metric_not_identifiable",
         QualityFlag::UrineCollectionIncomplete => "urine_collection_incomplete",
+    }
+}
+
+fn estimand_str(estimand: Estimand) -> &'static str {
+    match estimand {
+        Estimand::ObservedOnly => "observed_only",
+        Estimand::ModelAssisted => "model_assisted",
+        Estimand::MultipleImputation => "multiple_imputation",
     }
 }
 
@@ -92,6 +103,7 @@ pub fn write_csv(path: &Path, envelope: &ResultsEnvelope) -> Result<(), IoError>
         .write_record([
             "profile_id",
             "metric",
+            "estimand",
             "value",
             "unit",
             "status",
@@ -106,6 +118,21 @@ pub fn write_csv(path: &Path, envelope: &ResultsEnvelope) -> Result<(), IoError>
             "blq_excluded_cells",
             "bridged_gaps",
             "unbridged_gaps",
+            "model",
+            "censoring_assumption",
+            "selection_criterion",
+            "selected_start_index",
+            "model_observed_cells",
+            "model_censored_cells",
+            "optimizer_converged",
+            "optimizer_iterations",
+            "projected_gradient_norm",
+            "boundary_limited",
+            "separation",
+            "insufficient_quantifiable_information",
+            "fitted_sigma",
+            "log_likelihood",
+            "criterion_value",
         ])
         .map_err(|source| IoError::Csv {
             path: path.display().to_string(),
@@ -130,10 +157,21 @@ pub fn write_csv(path: &Path, envelope: &ResultsEnvelope) -> Result<(), IoError>
             let blq_excluded_cells = count(observations.map(|x| x.blq_excluded_cells));
             let bridged_gaps = count(observations.map(|x| x.bridged_gaps));
             let unbridged_gaps = count(observations.map(|x| x.unbridged_gaps));
+            let model = r.provenance.model.as_ref();
+            let optional = |value: Option<f64>| value.map(|x| x.to_string()).unwrap_or_default();
+            let selected_start_index = count(model.and_then(|x| x.selected_start_index));
+            let model_observed_cells = count(model.map(|x| x.observed_cells));
+            let model_censored_cells = count(model.map(|x| x.censored_cells));
+            let optimizer_iterations = count(model.map(|x| x.iterations));
+            let projected_gradient_norm = optional(model.and_then(|x| x.projected_gradient_norm));
+            let fitted_sigma = optional(model.and_then(|x| x.sigma));
+            let log_likelihood = optional(model.and_then(|x| x.log_likelihood));
+            let criterion_value = optional(model.and_then(|x| x.criterion_value));
             writer
                 .write_record([
                     profile.profile_id.as_str(),
                     metric_id::token(r.metric),
+                    estimand_str(r.estimand),
                     value.as_str(),
                     r.unit.as_str(),
                     status_str(r.status),
@@ -148,6 +186,35 @@ pub fn write_csv(path: &Path, envelope: &ResultsEnvelope) -> Result<(), IoError>
                     blq_excluded_cells.as_str(),
                     bridged_gaps.as_str(),
                     unbridged_gaps.as_str(),
+                    model.map(|x| x.model.as_str()).unwrap_or(""),
+                    model.map(|x| x.censoring_assumption.as_str()).unwrap_or(""),
+                    model.map(|x| x.selection_criterion.as_str()).unwrap_or(""),
+                    selected_start_index.as_str(),
+                    model_observed_cells.as_str(),
+                    model_censored_cells.as_str(),
+                    model
+                        .map(|x| if x.converged { "true" } else { "false" })
+                        .unwrap_or(""),
+                    optimizer_iterations.as_str(),
+                    projected_gradient_norm.as_str(),
+                    model
+                        .map(|x| if x.boundary_limited { "true" } else { "false" })
+                        .unwrap_or(""),
+                    model
+                        .map(|x| if x.separation { "true" } else { "false" })
+                        .unwrap_or(""),
+                    model
+                        .map(|x| {
+                            if x.insufficient_quantifiable_information {
+                                "true"
+                            } else {
+                                "false"
+                            }
+                        })
+                        .unwrap_or(""),
+                    fitted_sigma.as_str(),
+                    log_likelihood.as_str(),
+                    criterion_value.as_str(),
                 ])
                 .map_err(|source| IoError::Csv {
                     path: path.display().to_string(),
@@ -181,6 +248,7 @@ mod tests {
     fn sample_results() -> Vec<Vec<MetricResult>> {
         vec![vec![MetricResult {
             metric: MetricId::Cmax,
+            estimand: Estimand::ObservedOnly,
             value: Some(12.5),
             unit: "ng/mL".into(),
             status: ResultStatus::Ok,
@@ -190,6 +258,7 @@ mod tests {
                 backend: "ndarray-cpu".into(),
                 plan_hash: None,
                 observations: None,
+                model: None,
             },
         }]]
     }
@@ -209,7 +278,7 @@ mod tests {
         let json_path = dir.join(format!("opnca-io-out-{}.json", std::process::id()));
         write_json(&json_path, &envelope).unwrap();
         let content = std::fs::read_to_string(&json_path).unwrap();
-        assert!(content.contains("opnca-results/v2"));
+        assert!(content.contains("opnca-results/v3"));
         std::fs::remove_file(&json_path).ok();
     }
 }

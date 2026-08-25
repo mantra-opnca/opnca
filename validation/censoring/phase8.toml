@@ -1,0 +1,37 @@
+schema_version = 1
+
+[engine]
+name = "tensor"
+threads = 1
+
+[integration]
+method = "linear-up-log-down"
+bridge_missing = true
+actual_time_required = true
+
+[terminal]
+min_points = 3
+adjusted_r2_tolerance = 0.0001
+exclude_tmax = true
+require_positive_lambda = true
+estimator = "ols"
+compatibility = "pknca"
+
+[blq]
+predose = "zero"
+postdose = "exclude"
+terminal = "exclude"
+
+[missingness]
+policy = "exclude-and-bridge"
+
+[censored]
+model = "censored-lognormal"
+include_observed_only = true
+shortlist_size = 4
+tile_size = 2
+min_observed = 3
+exclude_tmax = true
+require_negative_ols_slope = true
+criterion = "bic"
+max_iterations = 100

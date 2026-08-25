@@ -1,7 +1,7 @@
 //! Argument definitions (spec §13.2-13.4). Flag names match the spec's own CLI
 //! examples where the underlying policy is wired to an engine. Phase 7 adds
-//! conventional deterministic BLQ and bridge/no-bridge controls; censored likelihood
-//! and imputation controls remain absent until their estimators exist.
+//! conventional deterministic BLQ and bridge/no-bridge controls. Phase 8 adds an
+//! explicit censored-lognormal terminal mode; multiple imputation remains Phase 9.
 
 use std::path::PathBuf;
 
@@ -62,6 +62,9 @@ pub struct CalculateArgs {
     #[arg(long)]
     pub excluded_col: Option<String>,
 
+    #[arg(long, value_enum, default_value = "conventional")]
+    pub blq_policy: BlqAnalysisChoice,
+
     #[arg(long, value_enum, default_value = "zero")]
     pub blq_predose: BlqChoice,
     #[arg(long, value_enum, default_value = "exclude")]
@@ -70,6 +73,19 @@ pub struct CalculateArgs {
     pub blq_terminal: BlqChoice,
     #[arg(long, value_enum, default_value = "exclude-and-bridge")]
     pub missingness: MissingnessChoice,
+
+    #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
+    pub include_observed_only: bool,
+    #[arg(long, default_value_t = 4)]
+    pub censored_shortlist_size: usize,
+    #[arg(long, default_value_t = 2)]
+    pub censored_tile_size: usize,
+    #[arg(long, default_value_t = 3)]
+    pub censored_min_observed: usize,
+    #[arg(long, value_enum, default_value = "bic")]
+    pub censored_criterion: LikelihoodCriterionChoice,
+    #[arg(long, default_value_t = 100)]
+    pub censored_max_iterations: usize,
 
     #[arg(long, value_enum, default_value = "tensor")]
     pub engine: EngineChoice,
@@ -144,12 +160,36 @@ pub enum MissingnessChoice {
     ExcludeNoBridge,
 }
 
+#[derive(Clone, Copy, ValueEnum, Debug, PartialEq, Eq)]
+#[value(rename_all = "kebab-case")]
+pub enum BlqAnalysisChoice {
+    Conventional,
+    CensoredLognormal,
+}
+
+#[derive(Clone, Copy, ValueEnum, Debug)]
+#[value(rename_all = "kebab-case")]
+pub enum LikelihoodCriterionChoice {
+    Aic,
+    Aicc,
+    Bic,
+}
+
 #[derive(Parser)]
 pub struct ValidateArgs {
     #[arg(long)]
     pub fixtures: Option<PathBuf>,
     #[arg(long)]
     pub report: Option<PathBuf>,
+    /// Run Phase 8's deterministic assay-censoring simulation assessment.
+    #[arg(long, default_value_t = false)]
+    pub censoring_simulation: bool,
+    #[arg(long, default_value_t = 256)]
+    pub simulation_replicates: usize,
+    #[arg(long, default_value_t = 20_260_824)]
+    pub simulation_seed: u64,
+    #[arg(long)]
+    pub censoring_report: Option<PathBuf>,
 }
 
 #[derive(Parser)]

@@ -1,0 +1,11 @@
+USUBJID,ACTUAL_TIME,CONC,DOSE,ROUTE,LLOQ,BLQ
+S1,0,20.693,100,extravascular,1.7,false
+S1,1,13.996,100,extravascular,1.7,false
+S1,2,10.804,100,extravascular,1.7,false
+S1,3,7.614,100,extravascular,1.7,false
+S1,4,5.812,100,extravascular,1.7,false
+S1,5,3.936,100,extravascular,1.7,false
+S1,6,2.974,100,extravascular,1.7,false
+S1,7,2.096,100,extravascular,1.7,false
+S1,8,,100,extravascular,1.7,true
+S1,9,,100,extravascular,1.7,true

@@ -115,10 +115,12 @@ the code still "works":
 
 ## Current stage
 
-**Phase 8 (censored terminal estimation and maximum likelihood) began 2026-08-24 and
-is in progress** (issue #9, spec §15). The likelihood foundation, bounded batched
-optimization, and OLS-prescreened/tiled terminal-candidate fitting are implemented;
-presentation wiring and simulation assessment remain.
+**Phase 8 (censored terminal estimation and maximum likelihood) was completed
+2026-08-24** (issue #9, spec §15). Stable likelihood primitives, bounded batched
+optimization, OLS-prescreened/tiled terminal fitting, explicitly labeled
+presentation/CLI/R output, and the fixed-seed assay-censoring assessment are all
+implemented. Phase 9 (multiple imputation and sensitivity scenarios, issue #10) is
+next.
 
 **Phase 0** (issue #1): independent-reviewer sign-off against the existing spec text
 (no spec edits needed) confirmed every performance/correctness claim is either a
@@ -602,6 +604,54 @@ at that point Phase 8 remained next.
   gathered into `MetricResult`, CLI, or R output. Remaining Phase 8 work is explicitly
   labeled presentation/CLI/R wiring and simulation-based censoring assessment.
 
+**Phase 8 completed — presentation and assay-censoring assessment, 2026-08-24
+(issue #9).**
+
+- `MetricResult` now has an explicit `Estimand` (`ObservedOnly`, `ModelAssisted`, or
+  `MultipleImputation`) in addition to the load-bearing quality flags. Censored rows
+  always carry both `ModelAssistedEstimate` and `BlqCensoredLikelihood`; conventional
+  rows remain separate and are retained by default rather than overwritten. Output
+  schema `opnca-results/v3` adds fitted model identity, the left-censoring assumption,
+  selected suffix/criterion, observed and censored counts, sigma/log-likelihood,
+  convergence iterations/projected-gradient norm, boundary/separation, and
+  insufficient-quantifiable-information provenance to JSON, CSV, and R.
+- `opnca-io::gather_tensor_censored` runs the existing whole-batch tiled optimizer on
+  the original BLQ mask, then performs only the allowed presentation-boundary gather.
+  It emits model-assisted lambda-z, half-life, AUC-infinity/AUMC-infinity observed- and
+  predicted-Clast variants, percent extrapolated, terminal span, and number of terminal
+  half-lives. The exposure basis remains the separately labeled conventional
+  observed-only result. Censored mode is intentionally production-tensor-only;
+  reference coordinate search remains an independent validation control rather than
+  being mislabeled as the selected production engine.
+- Config accepts an explicit `[censored]` section. CLI adds `--blq-policy
+  censored-lognormal`, shortlist/tile/criterion/iteration controls,
+  `--include-observed-only`, and candidate-level censored diagnostics. R adds
+  `blq_model("censored_lognormal")`; one dataset still crosses the R/Rust boundary in
+  one batch call, and `diagnostics()` exposes the same optimizer/model provenance.
+  `validation/censoring/terminal_blq.csv` and `phase8.toml` are executable CLI/R
+  examples; CLI and R return the same fitted values and explicit dual estimands.
+- `opnca-validation::censoring` adds a deterministic whole-batch monoexponential
+  lognormal simulation. `opnca validate --censoring-simulation` reports OLS and
+  censored-MLE estimation rates, bias, RMSE, conditional nominal-95% Wald coverage,
+  selection/convergence, boundary, separation, insufficient-information, selected
+  point, and iteration summaries; `validation/censoring/phase8_assessment.json` pins a
+  256-replicate, seed-20260824 assessment across five LLOQs.
+- The pinned assessment is deliberately mixed, not a performance or superiority
+  claim. As censoring rose from 0% to 52.5%, the highest-censoring scenario reduced
+  absolute lambda-z bias from 0.0168 (OLS) to 0.0058 (censored MLE) and RMSE from
+  0.0619 to 0.0588, but censored selection fell to 94.1%. Post-selection asymptotic
+  Wald coverage was poor throughout (55.1% at zero censoring and 64.7% at the highest
+  LLOQ), so it must not be read as calibrated inferential coverage. The simulation is
+  correctly specified and excludes non-assay missingness, correlation, and model
+  misspecification; robustness scenarios remain Phase 9.
+- Complexity reporting remains unchanged and explicit: `O(NT)` reverse moments,
+  `O(NTK)` bounded top-K retention when K varies, and `O(NKTI)` tiled fitting per
+  LLOQ scenario. Simulation replicates are the profile batch axis; tiling bounds the
+  live working set without changing arithmetic order.
+- 110 workspace test cases pass; workspace and separate R Rust crates are
+  fmt/clippy-clean; the model-assisted CLI JSON/CSV and diagnostics paths, TOML config,
+  installed R batch call, and fixed-seed simulation report were exercised end to end.
+
 Interpretive/scope decisions made during Phase 4, worth knowing before touching this
 code:
 - The eligibility mask `B` (spec §7.1) is `usable & concentration > 0`, optionally
@@ -638,10 +688,11 @@ Known gaps left open on purpose, carried into Phase 8/9:
 - Multi-dose profile segmentation into per-interval steady-state occasions (Phase 5
   assumes one profile row is already one dosing interval) is not implemented — no
   phase currently scheduled.
-- Censored/model-assisted BLQ likelihood and censored terminal regression (spec §7.7)
-  now have fitted computational cores in Phase 8, but are not yet gathered into
-  `MetricResult` or exposed through CLI/R. Until that presentation work lands, Phase 7's
-  conventional deterministic policies remain the only user-facing BLQ handling.
+- ~~Censored/model-assisted BLQ likelihood and censored terminal regression lacked a
+  presentation surface~~ — **closed by Phase 8** with explicit dual-estimand
+  `MetricResult`, CLI/config/R wiring, full optimizer provenance, and the pinned
+  assay-censoring assessment. Phase 7's conventional policies remain independently
+  selectable and are never silently replaced.
 - Manual/hybrid terminal override masks and a restricted manual terminal window
   (spec §7.6) are **still not implemented** — Phase 6 did not add this (a prior-phase
   note incorrectly implied it would; see the Phase 6 write-up above); no phase

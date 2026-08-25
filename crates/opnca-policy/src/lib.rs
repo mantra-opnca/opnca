@@ -7,7 +7,9 @@
 //! `[integration]`/`[terminal]`/`[blq]`/`[missingness]` TOML example in spec §13.5, the
 //! BLQ policy list in spec §8.2, and the compatibility-mode note in spec §7.4) are
 //! implemented here. Phase 7 applies conventional deterministic BLQ and missingness
-//! policies; censored likelihood and multiple imputation remain Phase 8/9 work.
+//! policies. Phase 8's censored-likelihood controls live with `opnca-likelihood` and
+//! its presentation layer because they configure an optimizer rather than a
+//! deterministic substitution; multiple imputation remains Phase 9 work.
 
 use opnca_types::MetricId;
 use serde::{Deserialize, Serialize};

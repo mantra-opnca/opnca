@@ -1,0 +1,176 @@
+{
+  "schema_version": "opnca-censoring-simulation/v1",
+  "assumptions": [
+    "monoexponential terminal decline is correctly specified",
+    "log-concentration residuals are independent homoscedastic normal draws",
+    "BLQ is deterministic left-censoring at a fixed known assay LLOQ",
+    "there is no non-assay missingness, covariance, or model misspecification",
+    "OLS and censored fitting both use the configured bounded OLS shortlist"
+  ],
+  "coverage_definition": "nominal 95% Wald coverage conditional on a finite positive variance estimate; censored-MLE variance is the inverse finite-difference observed information for (intercept, slope, log sigma) on the selected suffix",
+  "complexity": "for each LLOQ scenario: O(NT) centered OLS scan, O(NTK) bounded top-K retention when K varies, and O(NKTI) tiled censored fitting; simulation replication is the profile batch axis",
+  "config": {
+    "replications": 256,
+    "seed": 20260824,
+    "n_time": 9,
+    "time_step": 2.0,
+    "intercept": 4.382026634673881,
+    "lambda_z": 0.25,
+    "residual_sigma": 0.2,
+    "lloq_levels": [
+      0.5,
+      1.5,
+      3.0,
+      6.0,
+      12.0
+    ],
+    "terminal": {
+      "shortlist_size": 4,
+      "tile_size": 2,
+      "min_observed": 3,
+      "max_iterations": 100
+    }
+  },
+  "scenarios": [
+    {
+      "lloq": 0.5,
+      "censored_fraction": 0.0,
+      "ols": {
+        "estimates": 256,
+        "estimation_rate": 1.0,
+        "bias": 0.007412377575896996,
+        "rmse": 0.04156916565694476,
+        "finite_wald_intervals": 256,
+        "nominal_95_wald_coverage": 0.68359375
+      },
+      "censored_mle": {
+        "estimates": 256,
+        "estimation_rate": 1.0,
+        "bias": 0.008020622598094584,
+        "rmse": 0.04728066281925625,
+        "finite_wald_intervals": 256,
+        "nominal_95_wald_coverage": 0.55078125
+      },
+      "selected_profiles": 256,
+      "selection_rate": 1.0,
+      "any_candidate_convergence_rate": 1.0,
+      "separation_rate": 0.0,
+      "boundary_limited_rate": 0.0,
+      "insufficient_information_rate": 0.0,
+      "mean_selected_points": 5.32421875,
+      "mean_selected_iterations": 3.421875
+    },
+    {
+      "lloq": 1.5,
+      "censored_fraction": 0.06597222222222222,
+      "ols": {
+        "estimates": 256,
+        "estimation_rate": 1.0,
+        "bias": -0.0031329521804917522,
+        "rmse": 0.04236486466881842,
+        "finite_wald_intervals": 256,
+        "nominal_95_wald_coverage": 0.63671875
+      },
+      "censored_mle": {
+        "estimates": 256,
+        "estimation_rate": 1.0,
+        "bias": 0.005669537588672385,
+        "rmse": 0.04301293110979856,
+        "finite_wald_intervals": 256,
+        "nominal_95_wald_coverage": 0.58984375
+      },
+      "selected_profiles": 256,
+      "selection_rate": 1.0,
+      "any_candidate_convergence_rate": 1.0,
+      "separation_rate": 0.0,
+      "boundary_limited_rate": 0.0,
+      "insufficient_information_rate": 0.0,
+      "mean_selected_points": 5.734375,
+      "mean_selected_iterations": 12.1015625
+    },
+    {
+      "lloq": 3.0,
+      "censored_fraction": 0.21180555555555555,
+      "ols": {
+        "estimates": 256,
+        "estimation_rate": 1.0,
+        "bias": -0.0027661609773396018,
+        "rmse": 0.0484663984572357,
+        "finite_wald_intervals": 256,
+        "nominal_95_wald_coverage": 0.609375
+      },
+      "censored_mle": {
+        "estimates": 256,
+        "estimation_rate": 1.0,
+        "bias": 0.00019367614852909857,
+        "rmse": 0.05694501687927681,
+        "finite_wald_intervals": 256,
+        "nominal_95_wald_coverage": 0.4609375
+      },
+      "selected_profiles": 256,
+      "selection_rate": 1.0,
+      "any_candidate_convergence_rate": 1.0,
+      "separation_rate": 0.0,
+      "boundary_limited_rate": 0.00390625,
+      "insufficient_information_rate": 0.0,
+      "mean_selected_points": 6.19140625,
+      "mean_selected_iterations": 15.6640625
+    },
+    {
+      "lloq": 6.0,
+      "censored_fraction": 0.3667534722222222,
+      "ols": {
+        "estimates": 256,
+        "estimation_rate": 1.0,
+        "bias": -0.005349060869669934,
+        "rmse": 0.052185117580502594,
+        "finite_wald_intervals": 256,
+        "nominal_95_wald_coverage": 0.66015625
+      },
+      "censored_mle": {
+        "estimates": 255,
+        "estimation_rate": 0.99609375,
+        "bias": -0.000263201394693464,
+        "rmse": 0.05305787225386213,
+        "finite_wald_intervals": 255,
+        "nominal_95_wald_coverage": 0.5176470588235295
+      },
+      "selected_profiles": 255,
+      "selection_rate": 0.99609375,
+      "any_candidate_convergence_rate": 0.99609375,
+      "separation_rate": 0.0,
+      "boundary_limited_rate": 0.0,
+      "insufficient_information_rate": 0.0,
+      "mean_selected_points": 7.0549019607843135,
+      "mean_selected_iterations": 15.168627450980392
+    },
+    {
+      "lloq": 12.0,
+      "censored_fraction": 0.5247395833333334,
+      "ols": {
+        "estimates": 245,
+        "estimation_rate": 0.95703125,
+        "bias": -0.01683024035604733,
+        "rmse": 0.061924598669827885,
+        "finite_wald_intervals": 245,
+        "nominal_95_wald_coverage": 0.7510204081632653
+      },
+      "censored_mle": {
+        "estimates": 241,
+        "estimation_rate": 0.94140625,
+        "bias": -0.0057961916729194546,
+        "rmse": 0.05878454993095214,
+        "finite_wald_intervals": 241,
+        "nominal_95_wald_coverage": 0.6473029045643154
+      },
+      "selected_profiles": 241,
+      "selection_rate": 0.94140625,
+      "any_candidate_convergence_rate": 0.94140625,
+      "separation_rate": 0.0,
+      "boundary_limited_rate": 0.0,
+      "insufficient_information_rate": 0.04296875,
+      "mean_selected_points": 7.829875518672199,
+      "mean_selected_iterations": 14.468879668049793
+    }
+  ]
+}

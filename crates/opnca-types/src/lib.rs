@@ -188,10 +188,23 @@ pub enum QualityFlag {
     TerminalLowAdjustedR2,
     TerminalHighExtrapolation,
     TerminalNonConverged,
+    LikelihoodSeparation,
+    LikelihoodBoundaryLimited,
+    InsufficientQuantifiableInformation,
     ModelAssistedEstimate,
     MultipleImputationEstimate,
     RouteMetricNotIdentifiable,
     UrineCollectionIncomplete,
+}
+
+/// Scientific estimand represented by a result row.  This field is deliberately
+/// redundant with the load-bearing model-assisted quality flags: consumers should
+/// not have to infer the estimand from a numeric value or from row ordering.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Estimand {
+    ObservedOnly,
+    ModelAssisted,
+    MultipleImputation,
 }
 
 /// Conventional missingness/BLQ transformations applied before metric evaluation.
@@ -218,6 +231,30 @@ pub struct MetricProvenance {
     /// Present when conventional observation-state policies were applied.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub observations: Option<ObservationProvenance>,
+    /// Present only for likelihood- or imputation-assisted output variants.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<ModelProvenance>,
+}
+
+/// Fitted-model and optimization provenance repeated on each model-assisted metric
+/// row so filtered CSV/JSON/R output remains self-describing (spec §8.3, §13.7).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ModelProvenance {
+    pub model: String,
+    pub censoring_assumption: String,
+    pub selection_criterion: String,
+    pub selected_start_index: Option<usize>,
+    pub observed_cells: usize,
+    pub censored_cells: usize,
+    pub converged: bool,
+    pub iterations: usize,
+    pub projected_gradient_norm: Option<f64>,
+    pub boundary_limited: bool,
+    pub separation: bool,
+    pub insufficient_quantifiable_information: bool,
+    pub sigma: Option<f64>,
+    pub log_likelihood: Option<f64>,
+    pub criterion_value: Option<f64>,
 }
 
 /// Variance design for a scheduled-occasion composite sparse AUC (spec §9.1).
@@ -234,6 +271,7 @@ pub enum SparseVarianceDesign {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MetricResult {
     pub metric: MetricId,
+    pub estimand: Estimand,
     pub value: Option<f64>,
     pub unit: String,
     pub status: ResultStatus,

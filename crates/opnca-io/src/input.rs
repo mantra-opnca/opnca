@@ -18,6 +18,7 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use ndarray::Array2;
+use opnca_likelihood::{CensoredTerminalConfig, LikelihoodCriterion};
 use opnca_policy::{
     BlqPolicy, BlqSubstitution, CompatibilityMode, IntegrationMethod, IntegrationPolicy,
     MissingnessPolicy, RoutePolicy, TerminalEstimator, TerminalSelectionPolicy,
@@ -381,6 +382,10 @@ pub struct AnalysisConfig {
     pub blq: Option<BlqSection>,
     #[serde(default)]
     pub missingness: Option<MissingnessSection>,
+    /// Experimental, explicitly labeled censored-lognormal terminal output. `None`
+    /// preserves the conventional observed-only behavior.
+    #[serde(default)]
+    pub censored: Option<CensoredSection>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -454,6 +459,47 @@ pub struct BlqSection {
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct MissingnessSection {
     pub policy: String,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct CensoredSection {
+    #[serde(default = "default_censored_model")]
+    pub model: String,
+    #[serde(default = "default_true")]
+    pub include_observed_only: bool,
+    #[serde(default = "default_shortlist_size")]
+    pub shortlist_size: usize,
+    #[serde(default = "default_tile_size")]
+    pub tile_size: usize,
+    #[serde(default = "default_min_observed")]
+    pub min_observed: usize,
+    #[serde(default = "default_true")]
+    pub exclude_tmax: bool,
+    #[serde(default = "default_true")]
+    pub require_negative_ols_slope: bool,
+    #[serde(default = "default_likelihood_criterion")]
+    pub criterion: String,
+    #[serde(default = "default_optimizer_iterations")]
+    pub max_iterations: usize,
+}
+
+fn default_censored_model() -> String {
+    "censored-lognormal".into()
+}
+fn default_shortlist_size() -> usize {
+    4
+}
+fn default_tile_size() -> usize {
+    2
+}
+fn default_min_observed() -> usize {
+    3
+}
+fn default_likelihood_criterion() -> String {
+    "bic".into()
+}
+fn default_optimizer_iterations() -> usize {
+    100
 }
 
 pub fn load_config(path: &Path) -> Result<AnalysisConfig, IoError> {
@@ -583,6 +629,49 @@ impl MissingnessSection {
     }
 }
 
+impl CensoredSection {
+    pub fn to_policy(&self) -> Result<crate::gather::CensoredOutputPolicy, IoError> {
+        if self.model != "censored-lognormal" {
+            return Err(IoError::InvalidValue {
+                column: "censored.model".into(),
+                row: 0,
+                value: self.model.clone(),
+                reason: "expected censored-lognormal".into(),
+            });
+        }
+        let criterion = match self.criterion.as_str() {
+            "aic" => LikelihoodCriterion::Aic,
+            "aicc" => LikelihoodCriterion::Aicc,
+            "bic" => LikelihoodCriterion::Bic,
+            other => {
+                return Err(IoError::InvalidValue {
+                    column: "censored.criterion".into(),
+                    row: 0,
+                    value: other.into(),
+                    reason: "expected aic, aicc, or bic".into(),
+                })
+            }
+        };
+        let defaults = CensoredTerminalConfig::default();
+        let config = CensoredTerminalConfig {
+            optimizer: opnca_likelihood::BoundedOptimizerConfig {
+                max_iterations: self.max_iterations,
+                ..defaults.optimizer
+            },
+            shortlist_size: self.shortlist_size,
+            tile_size: self.tile_size,
+            min_observed: self.min_observed,
+            exclude_tmax: self.exclude_tmax,
+            require_negative_ols_slope: self.require_negative_ols_slope,
+            criterion,
+        };
+        Ok(crate::gather::CensoredOutputPolicy {
+            config,
+            include_observed_only: self.include_observed_only,
+        })
+    }
+}
+
 /// A deterministic monoexponential-decline batch: `n_profiles` profiles, `n_time`
 /// evenly spaced time points, no missingness. Shared by `benches/common.rs` and
 /// `opnca-cli`'s `benchmark` command (moved here from `benches/common.rs` to avoid
@@ -703,5 +792,25 @@ min_points = 3
         let err = load_config(&path).unwrap_err();
         assert!(matches!(err, IoError::UnsupportedSchemaVersion { .. }));
         std::fs::remove_file(&path).ok();
+    }
+
+    #[test]
+    fn censored_config_requires_an_explicit_supported_model() {
+        let section = CensoredSection {
+            model: "censored-lognormal".into(),
+            include_observed_only: true,
+            shortlist_size: 5,
+            tile_size: 2,
+            min_observed: 3,
+            exclude_tmax: true,
+            require_negative_ols_slope: true,
+            criterion: "aicc".into(),
+            max_iterations: 77,
+        };
+        let policy = section.to_policy().unwrap();
+        assert!(policy.include_observed_only);
+        assert_eq!(policy.config.shortlist_size, 5);
+        assert_eq!(policy.config.optimizer.max_iterations, 77);
+        assert_eq!(policy.config.criterion, LikelihoodCriterion::Aicc);
     }
 }

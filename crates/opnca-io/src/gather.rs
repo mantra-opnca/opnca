@@ -10,6 +10,9 @@
 
 use ndarray::Array2;
 use opnca_backend_api::FusedNcaKernels;
+use opnca_likelihood::{
+    fit_censored_terminal_candidates, CensoredTerminalConfig, LikelihoodCriterion,
+};
 use opnca_policy::{
     BlqPolicy, IntegrationMethod, IntegrationPolicy, MissingnessPolicy, RoutePolicy,
     TerminalSelectionPolicy,
@@ -17,8 +20,8 @@ use opnca_policy::{
 use opnca_reference_engine::ReferenceEngine;
 use opnca_tensor_engine::TensorEngine;
 use opnca_types::{
-    BatchInput, MetricId, MetricProvenance, MetricResult, ObservationProvenance, QualityFlag,
-    ResultStatus,
+    BatchInput, Estimand, MetricId, MetricProvenance, MetricResult, ModelProvenance,
+    ObservationProvenance, QualityFlag, ResultStatus,
 };
 
 use crate::error::GatherError;
@@ -31,6 +34,31 @@ const URINE_GATED: &[MetricId] = &[
     MetricId::FractionExcreted,
     MetricId::RenalClearance,
 ];
+
+/// Explicit request for a second, censored-lognormal terminal estimand. Conventional
+/// observed-only rows are retained by default and model-assisted rows are appended,
+/// never silently substituted in place.
+#[derive(Debug, Clone, Copy)]
+pub struct CensoredOutputPolicy {
+    pub config: CensoredTerminalConfig,
+    pub include_observed_only: bool,
+}
+
+const CENSORED_TERMINAL_METRICS: &[MetricId] = &[
+    MetricId::LambdaZ,
+    MetricId::HalfLife,
+    MetricId::AucInfObs,
+    MetricId::AucInfPred,
+    MetricId::PctAucExtrapolated,
+    MetricId::AumcInfObs,
+    MetricId::AumcInfPred,
+    MetricId::TerminalSpan,
+    MetricId::NumberTerminalHalfLives,
+];
+
+fn censored_terminal_metric(metric: MetricId) -> bool {
+    CENSORED_TERMINAL_METRICS.contains(&metric)
+}
 
 fn check_supported(metrics: &[MetricId]) -> Result<(), GatherError> {
     for &m in metrics {
@@ -89,6 +117,7 @@ fn provenance(
         // doesn't exist yet — left `None` rather than fabricated.
         plan_hash: None,
         observations,
+        model: None,
     }
 }
 
@@ -293,6 +322,7 @@ where
             }
             row.push(MetricResult {
                 metric,
+                estimand: Estimand::ObservedOnly,
                 value,
                 unit: unit_for(metric, batch),
                 status,
@@ -307,6 +337,247 @@ where
         let _ = URINE_GATED; // referenced for documentation purposes above
         out.push(row);
     }
+    Ok(out)
+}
+
+fn criterion_token(criterion: LikelihoodCriterion) -> &'static str {
+    match criterion {
+        LikelihoodCriterion::Aic => "aic",
+        LikelihoodCriterion::Aicc => "aicc",
+        LikelihoodCriterion::Bic => "bic",
+    }
+}
+
+fn finite_option(value: f64) -> Option<f64> {
+    value.is_finite().then_some(value)
+}
+
+/// Append explicitly labeled censored-lognormal terminal estimates to the ordinary
+/// tensor-engine result surface. The likelihood fit consumes the original orthogonal
+/// BLQ mask; the observed-only exposure basis is computed through the conventional
+/// policy path and is never overwritten.
+#[allow(clippy::too_many_arguments)]
+pub fn gather_tensor_censored<B>(
+    engine: &TensorEngine<B>,
+    batch: &BatchInput,
+    metrics: &[MetricId],
+    integration: &IntegrationPolicy,
+    terminal: &TerminalSelectionPolicy,
+    route: &RoutePolicy,
+    blq: &BlqPolicy,
+    missingness: MissingnessPolicy,
+    censored: &CensoredOutputPolicy,
+) -> Result<Vec<Vec<MetricResult>>, GatherError>
+where
+    B: FusedNcaKernels<
+        FloatTensor = Array2<f64>,
+        BoolTensor = Array2<bool>,
+        IndexTensor = Array2<i64>,
+    >,
+    B::Error: std::fmt::Display,
+{
+    check_supported(metrics)?;
+    if !metrics.iter().copied().any(censored_terminal_metric) {
+        return Err(GatherError::InvalidModelAssistedRequest(
+            "censored-lognormal mode requires at least one terminal metric (lambda_z, half_life, aucinf_*, aumcinf_*, pct_auc_extrapolated, terminal_span, or n_terminal_half_lives)"
+                .into(),
+        ));
+    }
+    if batch.lloq.is_none() {
+        return Err(GatherError::InvalidModelAssistedRequest(
+            "censored-lognormal mode requires an LLOQ column".into(),
+        ));
+    }
+
+    let mut out = gather_tensor(
+        engine,
+        batch,
+        metrics,
+        integration,
+        terminal,
+        route,
+        blq,
+        missingness,
+    )?;
+    if !censored.include_observed_only {
+        for row in &mut out {
+            row.retain(|result| !censored_terminal_metric(result.metric));
+        }
+    }
+
+    let fit = fit_censored_terminal_candidates(batch, &censored.config)
+        .map_err(|error| GatherError::Backend(error.to_string()))?;
+    let prepared = engine
+        .apply_conventional_policies(batch, blq, missingness)
+        .map_err(GatherError::Backend)?;
+    let mut effective_integration = *integration;
+    effective_integration.bridge_missing = missingness == MissingnessPolicy::ExcludeAndBridge;
+    let exposure = engine
+        .compute_exposure_metrics(&prepared.batch, &effective_integration)
+        .map_err(|error| GatherError::Backend(error.to_string()))?;
+    let (auc_last, aumc_last) = match effective_integration.method {
+        IntegrationMethod::Linear => (&exposure.auc_last_linear, &exposure.aumc_last_linear),
+        _ => (&exposure.auc_last_hybrid, &exposure.aumc_last_hybrid),
+    };
+
+    for profile in 0..batch.concentration.dim().0 {
+        let selected = fit.selected_slot[[profile, 0]];
+        let first_candidate = (0..censored.config.shortlist_size)
+            .find(|&slot| fit.prescreen.start_index[[profile, slot]] >= 0);
+        let diagnostic_slot = (selected >= 0)
+            .then_some(selected as usize)
+            .or(first_candidate);
+
+        let mut flags = vec![
+            QualityFlag::ModelAssistedEstimate,
+            QualityFlag::BlqCensoredLikelihood,
+        ];
+        let any_candidate = first_candidate.is_some();
+        let any_separation = (0..censored.config.shortlist_size)
+            .any(|slot| fit.diagnostics.separation[[profile, slot]]);
+        let any_boundary = (0..censored.config.shortlist_size)
+            .any(|slot| fit.diagnostics.boundary_limited[[profile, slot]]);
+        let any_insufficient = (0..censored.config.shortlist_size).any(|slot| {
+            fit.prescreen.start_index[[profile, slot]] >= 0
+                && fit.diagnostics.insufficient_quantifiable_information[[profile, slot]]
+        });
+        let any_converged = (0..censored.config.shortlist_size)
+            .any(|slot| fit.diagnostics.converged[[profile, slot]]);
+        if any_separation {
+            flags.push(QualityFlag::LikelihoodSeparation);
+        }
+        if any_boundary {
+            flags.push(QualityFlag::LikelihoodBoundaryLimited);
+        }
+        if any_insufficient || !any_candidate {
+            flags.push(QualityFlag::InsufficientQuantifiableInformation);
+        }
+        if !any_candidate {
+            flags.push(QualityFlag::TerminalInsufficientPoints);
+        } else if !any_converged || selected < 0 {
+            flags.push(QualityFlag::TerminalNonConverged);
+        }
+
+        let status = if selected >= 0 {
+            ResultStatus::Ok
+        } else if !any_candidate || any_insufficient {
+            ResultStatus::NotIdentifiable
+        } else {
+            ResultStatus::Failed
+        };
+
+        let model = if let Some(slot) = diagnostic_slot {
+            ModelProvenance {
+                model: "terminal-lognormal-tobit".into(),
+                censoring_assumption:
+                    "independent left-censored normal residuals on log concentration at the reported per-cell LLOQ"
+                        .into(),
+                selection_criterion: criterion_token(censored.config.criterion).into(),
+                selected_start_index: (selected >= 0)
+                    .then_some(fit.prescreen.start_index[[profile, slot]] as usize),
+                observed_cells: fit.observed_count[[profile, slot]],
+                censored_cells: fit.blq_count[[profile, slot]],
+                converged: fit.diagnostics.converged[[profile, slot]],
+                iterations: fit.diagnostics.iterations[[profile, slot]],
+                projected_gradient_norm: finite_option(
+                    fit.diagnostics.projected_gradient_norm[[profile, slot]],
+                ),
+                boundary_limited: fit.diagnostics.boundary_limited[[profile, slot]],
+                separation: fit.diagnostics.separation[[profile, slot]],
+                insufficient_quantifiable_information: fit
+                    .diagnostics
+                    .insufficient_quantifiable_information[[profile, slot]],
+                sigma: finite_option(fit.sigma[[profile, slot]]),
+                log_likelihood: finite_option(fit.log_likelihood[[profile, slot]]),
+                criterion_value: finite_option(fit.criterion_value[[profile, slot]]),
+            }
+        } else {
+            ModelProvenance {
+                model: "terminal-lognormal-tobit".into(),
+                censoring_assumption:
+                    "independent left-censored normal residuals on log concentration at the reported per-cell LLOQ"
+                        .into(),
+                selection_criterion: criterion_token(censored.config.criterion).into(),
+                selected_start_index: None,
+                observed_cells: 0,
+                censored_cells: 0,
+                converged: false,
+                iterations: 0,
+                projected_gradient_norm: None,
+                boundary_limited: any_boundary,
+                separation: any_separation,
+                insufficient_quantifiable_information: true,
+                sigma: None,
+                log_likelihood: None,
+                criterion_value: None,
+            }
+        };
+
+        let selected_values = if selected >= 0 {
+            let slot = selected as usize;
+            let slope = fit.slope[[profile, slot]];
+            let lambda = -slope;
+            let half_life = std::f64::consts::LN_2 / lambda;
+            let start_index = fit.selected_start_index[[profile, 0]] as usize;
+            let start_time = batch.actual_time[[profile, start_index]];
+            let tlast = exposure.tlast[[profile, 0]];
+            let terminal_span = tlast - start_time;
+            let n_half_lives = terminal_span / half_life;
+            let observed_clast = exposure.clast[[profile, 0]];
+            let predicted_clast = (fit.intercept[[profile, slot]] + slope * tlast).exp();
+            let auc_obs = auc_last[[profile, 0]] + observed_clast / lambda;
+            let auc_pred = auc_last[[profile, 0]] + predicted_clast / lambda;
+            let aumc_obs = aumc_last[[profile, 0]]
+                + tlast * observed_clast / lambda
+                + observed_clast / (lambda * lambda);
+            let aumc_pred = aumc_last[[profile, 0]]
+                + tlast * predicted_clast / lambda
+                + predicted_clast / (lambda * lambda);
+            let pct = 100.0 * (auc_obs - auc_last[[profile, 0]]) / auc_obs;
+            Some([
+                lambda,
+                half_life,
+                auc_obs,
+                auc_pred,
+                pct,
+                aumc_obs,
+                aumc_pred,
+                terminal_span,
+                n_half_lives,
+            ])
+        } else {
+            None
+        };
+
+        for &metric in metrics
+            .iter()
+            .filter(|&&metric| censored_terminal_metric(metric))
+        {
+            let metric_index = CENSORED_TERMINAL_METRICS
+                .iter()
+                .position(|&candidate| candidate == metric)
+                .expect("metric was filtered through the censored terminal list");
+            let value = selected_values
+                .as_ref()
+                .and_then(|values| finite_option(values[metric_index]));
+            out[profile].push(MetricResult {
+                metric,
+                estimand: Estimand::ModelAssisted,
+                value,
+                unit: unit_for(metric, &prepared.batch),
+                status,
+                flags: flags.clone(),
+                provenance: MetricProvenance {
+                    engine: "tensor:censored-lognormal".into(),
+                    backend: "ndarray-cpu".into(),
+                    plan_hash: None,
+                    observations: Some(prepared.provenance[profile].clone()),
+                    model: Some(model.clone()),
+                },
+            });
+        }
+    }
+
     Ok(out)
 }
 
@@ -464,6 +735,7 @@ pub fn gather_reference(
             }
             row.push(MetricResult {
                 metric,
+                estimand: Estimand::ObservedOnly,
                 value,
                 unit: unit_for(metric, batch),
                 status,
@@ -583,6 +855,33 @@ mod tests {
         .unwrap()
     }
 
+    fn censored_terminal_batch() -> BatchInput {
+        let noise = [
+            0.03, -0.04, 0.02, -0.01, 0.04, -0.03, 0.01, -0.02, 0.03, 0.0,
+        ];
+        crate::input::batch_from_columns(&crate::input::RawColumns {
+            ids: vec!["S1".into(); 10],
+            actual_time: (0..10).map(|time| time as f64).collect(),
+            nominal_time: None,
+            concentration: (0..10)
+                .map(|time| {
+                    if time < 8 {
+                        (3.0 - 0.32 * time as f64 + noise[time]).exp()
+                    } else {
+                        0.0
+                    }
+                })
+                .collect(),
+            dose: vec![100.0; 10],
+            route: vec!["extravascular".into(); 10],
+            lloq: Some(vec![1.7; 10]),
+            blq: Some((0..10).map(|time| time >= 8).collect()),
+            missing: None,
+            excluded: None,
+        })
+        .unwrap()
+    }
+
     #[test]
     fn tensor_and_reference_agree_on_cl_vz_half_life() {
         let batch = monoexponential_batch();
@@ -658,5 +957,50 @@ mod tests {
         )
         .unwrap_err();
         assert!(matches!(err, GatherError::UnsupportedMetric(MetricId::C0)));
+    }
+
+    #[test]
+    fn censored_terminal_rows_are_distinct_and_fully_labeled() {
+        let batch = censored_terminal_batch();
+        let tensor_engine = TensorEngine::new(NdarrayBackend);
+        let policy = CensoredOutputPolicy {
+            config: CensoredTerminalConfig {
+                shortlist_size: 3,
+                tile_size: 2,
+                min_observed: 3,
+                exclude_tmax: true,
+                ..CensoredTerminalConfig::default()
+            },
+            include_observed_only: true,
+        };
+        let out = gather_tensor_censored(
+            &tensor_engine,
+            &batch,
+            &[MetricId::LambdaZ, MetricId::HalfLife],
+            &integration(),
+            &terminal(),
+            &route(),
+            &blq(),
+            MissingnessPolicy::ExcludeAndBridge,
+            &policy,
+        )
+        .unwrap();
+
+        assert_eq!(out[0].len(), 4);
+        let assisted: Vec<_> = out[0]
+            .iter()
+            .filter(|result| result.estimand == Estimand::ModelAssisted)
+            .collect();
+        assert_eq!(assisted.len(), 2);
+        for result in assisted {
+            assert_eq!(result.status, ResultStatus::Ok);
+            assert!(result.value.is_some());
+            assert!(result.flags.contains(&QualityFlag::ModelAssistedEstimate));
+            assert!(result.flags.contains(&QualityFlag::BlqCensoredLikelihood));
+            let model = result.provenance.model.as_ref().unwrap();
+            assert!(model.converged);
+            assert!(model.censored_cells > 0);
+            assert_eq!(model.model, "terminal-lognormal-tobit");
+        }
     }
 }

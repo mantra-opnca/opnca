@@ -3,4 +3,5 @@
 //! crate computes an NCA metric itself — it only builds inputs and hands them to both
 //! engines from the outside.
 
+pub mod censoring;
 pub mod strategies;

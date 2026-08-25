@@ -5,6 +5,9 @@ use opnca_policy::{
 };
 
 use crate::cli::ValidateArgs;
+use opnca_validation::censoring::{
+    run_censoring_simulation, CensoringSimulationConfig, CensoringSimulationReport,
+};
 
 fn default_integration() -> IntegrationPolicy {
     IntegrationPolicy {
@@ -54,6 +57,21 @@ pub fn run(args: ValidateArgs) -> Result<(), String> {
         println!("wrote report to {}", path.display());
     }
 
+    if args.censoring_simulation || args.censoring_report.is_some() {
+        let simulation = run_censoring_simulation(&CensoringSimulationConfig {
+            replications: args.simulation_replicates,
+            seed: args.simulation_seed,
+            ..CensoringSimulationConfig::default()
+        })
+        .map_err(|error| error.to_string())?;
+        print_censoring_report(&simulation);
+        if let Some(path) = &args.censoring_report {
+            let json = serde_json::to_string_pretty(&simulation).map_err(|e| e.to_string())?;
+            std::fs::write(path, json).map_err(|e| e.to_string())?;
+            println!("wrote censoring simulation report to {}", path.display());
+        }
+    }
+
     if report.all_agree() {
         Ok(())
     } else {
@@ -63,6 +81,31 @@ pub fn run(args: ValidateArgs) -> Result<(), String> {
             report.cases.len()
         ))
     }
+}
+
+fn print_censoring_report(report: &CensoringSimulationReport) {
+    println!(
+        "assay-censoring simulation (true lambda_z={:.6})",
+        report.config.lambda_z
+    );
+    println!(
+        "  {:>8} {:>9} {:>10} {:>10} {:>10} {:>10} {:>10}",
+        "LLOQ", "censored", "OLS bias", "OLS RMSE", "MLE bias", "MLE RMSE", "selected"
+    );
+    for scenario in &report.scenarios {
+        println!(
+            "  {:>8.3} {:>8.1}% {:>10.5} {:>10.5} {:>10.5} {:>10.5} {:>9.1}%",
+            scenario.lloq,
+            100.0 * scenario.censored_fraction,
+            scenario.ols.bias.unwrap_or(f64::NAN),
+            scenario.ols.rmse.unwrap_or(f64::NAN),
+            scenario.censored_mle.bias.unwrap_or(f64::NAN),
+            scenario.censored_mle.rmse.unwrap_or(f64::NAN),
+            100.0 * scenario.selection_rate,
+        );
+    }
+    println!("  coverage: {}", report.coverage_definition);
+    println!("  complexity: {}", report.complexity);
 }
 
 fn print_report(report: &AgreementReport) {
