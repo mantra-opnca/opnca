@@ -7,6 +7,8 @@
 
 use std::f64::consts::SQRT_2;
 
+const LOG_SQRT_2_PI: f64 = 0.918_938_533_204_672_7;
+
 const ERF_T: [f64; 5] = [
     9.604_973_739_870_516,
     90.026_019_720_384_27,
@@ -122,6 +124,31 @@ pub fn normal_log_cdf(z: f64) -> f64 {
     }
 }
 
+/// Stable inverse Mills ratio `phi(z) / Phi(z)` used by the score of a
+/// left-censored normal likelihood.
+///
+/// Computing the ratio from an ordinary CDF underflows in the negative tail.  The
+/// log-space form remains accurate throughout the range relevant to `f64` model
+/// parameters; the short asymptotic branch also avoids an `inf - inf` cancellation
+/// when `z * z` is near the floating-point limit.
+pub fn normal_inverse_mills_ratio(z: f64) -> f64 {
+    if z.is_nan() {
+        return f64::NAN;
+    }
+    if z == f64::NEG_INFINITY {
+        return f64::INFINITY;
+    }
+    if z == f64::INFINITY {
+        return 0.0;
+    }
+    if z < -1.0e150 {
+        // phi(z) / Phi(z) = -z - 1/z + 2/z^3 + O(z^-5).
+        let inverse = 1.0 / z;
+        return -z - inverse + 2.0 * inverse * inverse * inverse;
+    }
+    (-0.5 * z * z - LOG_SQRT_2_PI - normal_log_cdf(z)).exp()
+}
+
 /// Exact conditional mean `E[C | C < limit]` for `log(C) ~ N(mean, sigma^2)`
 /// (spec §8.7), with the normal-CDF ratio evaluated in log space.
 pub fn lognormal_left_censored_mean(mean: f64, sigma: f64, limit: f64) -> Option<f64> {
@@ -157,6 +184,20 @@ mod tests {
                 "z={z}: {actual} vs {expected}"
             );
         }
+    }
+
+    #[test]
+    fn inverse_mills_ratio_is_stable_in_the_negative_tail() {
+        let cases = [
+            (-40.0, 40.024_968_847_207_27),
+            (-10.0, 10.098_093_233_962_588),
+        ];
+        for (z, expected) in cases {
+            let actual = normal_inverse_mills_ratio(z);
+            assert!((actual - expected).abs() < 2e-11 * expected);
+        }
+        assert!((normal_inverse_mills_ratio(0.0) - 0.797_884_560_802_865_4).abs() < 1e-14);
+        assert!(normal_inverse_mills_ratio(-1.0e200).is_finite());
     }
 
     #[test]

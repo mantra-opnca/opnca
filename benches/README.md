@@ -29,10 +29,13 @@ likelihood evaluator benchmark (`full_panel.rs` remains deferred):
   `deterministic_blq_policy` measures the independent conventional-policy transforms
   at three BLQ densities. These are constant-factor measurements, not an algorithmic
   speed claim.
-- `likelihood.rs` — **exists (Phase 8, supplied-parameter evaluation only).** Separate
-  local-profile and cohort-occasion groups compare the batch-native evaluator with an
-  independently accumulated reference evaluator at N=8..2,048 and T=24. Each pair is
-  checked for value/count/diagnostic agreement before Criterion starts timing.
+- `likelihood.rs` — **exists (Phase 8).** Separate local-profile and cohort-occasion
+  groups compare supplied-parameter evaluators at N=8..2,048 and T=24. A bounded-local
+  group compares production projected batched BFGS with the independently implemented
+  derivative-free coordinate-search control at N=8/32/128. A tiled-terminal group
+  holds N=64/T=24/K=4 and varies candidate tile width 1/2/4. Same-result checks run
+  before every group; the two optimizers use different numerical algorithms, so their
+  runtime ratio is not isolated evidence of tensor execution benefit.
 
 ## Result-equivalence discipline
 
@@ -205,20 +208,46 @@ constant factors here are not an algorithmic claim—both do linear work in `N*T
 
 | N | local reference | local tensor | occasion reference | occasion tensor |
 |---:|---:|---:|---:|---:|
-| 8 | 3.268 µs | 3.524 µs | 4.146 µs | 4.358 µs |
-| 32 | 13.30 µs | 13.89 µs | 16.42 µs | 16.69 µs |
-| 128 | 53.95 µs | 55.24 µs | 65.33 µs | 66.66 µs |
-| 512 | 222.6 µs | 229.8 µs | 274.6 µs | 282.1 µs |
-| 2,048 | 910.6 µs | 1,004.8 µs | 1,193.2 µs | 1,236.0 µs |
+| 8 | 3.551 µs | 3.629 µs | 4.575 µs | 4.593 µs |
+| 32 | 14.47 µs | 14.44 µs | 17.47 µs | 17.72 µs |
+| 128 | 57.98 µs | 57.64 µs | 70.79 µs | 71.45 µs |
+| 512 | 233.2 µs | 239.3 µs | 291.5 µs | 297.3 µs |
+| 2,048 | 954.7 µs | 1,020.8 µs | 1,263.9 µs | 1,311.4 µs |
 
-The batch-native evaluator is about 2-10% slower than the profile-wise reference for
-the local model and about 2-5% slower for the occasion model on this workload. Both
-paths do `O(NT)` work and currently share the same stable scalar normal-log-CDF
-primitive, so no algorithmic speed advantage is expected or claimed at this stage.
+The batch-native and profile-wise supplied-parameter evaluators are near parity at
+small/moderate N and the batch evaluator is about 4-7% slower at N=2,048 on this
+workload. Both paths do `O(NT)` work and currently share the same stable scalar
+normal-log-CDF primitive, so no algorithmic speed advantage is expected or claimed.
 Local and occasion timings are not cross-compared: those models do not return the same
-result. Future optimization benchmarks must separately measure candidate prescreening,
-candidate-axis tiling, and optimizer iterations rather than treating this evaluator
-timing as censored-terminal optimization performance.
+result.
+
+**`likelihood.rs`**, bounded local optimization (T=24; `--quick`; fitted objective
+equivalence checked before timing):
+
+| N | reference coordinate search | batched projected BFGS |
+|---:|---:|---:|
+| 8 | 0.960 ms | 0.491 ms |
+| 32 | 3.854 ms | 4.149 ms |
+| 128 | 15.12 ms | 19.41 ms |
+
+These are deliberately different optimization algorithms. The table demonstrates
+that the batch path is measurable and bounded; its ratio is not a clean tensor-vs-
+profile execution comparison and is not reported as an algorithmic advantage. The
+batch implementation was faster at N=8 and slower at N=32/128 in this one quick run.
+
+**`likelihood.rs`**, censored terminal fitting by candidate tile width (N=64, T=24,
+OLS shortlist K=4; `--quick`; all fits and selected starts verified equivalent):
+
+| tile width | time |
+|---:|---:|
+| 1 | 295.3 ms |
+| 2 | 297.4 ms |
+| 4 | 290.5 ms |
+
+The similar timings are expected: tiling bounds the live candidate axis but does not
+remove the `O(N K T I)` likelihood work. No memory or speed advantage is inferred
+from this quick timing alone; a dedicated peak-allocation measurement would be needed
+to quantify the memory tradeoff.
 
 This refresh followed Phase 7's new semantic-barrier argument to the fused exposure
 kernel. Simple/exposure/partial/terminal tensor timings now include barrier and

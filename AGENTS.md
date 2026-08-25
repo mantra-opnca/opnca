@@ -116,9 +116,9 @@ the code still "works":
 ## Current stage
 
 **Phase 8 (censored terminal estimation and maximum likelihood) began 2026-08-24 and
-is in progress** (issue #9, spec §15). The supplied-parameter likelihood foundation is
-implemented; optimization, tiled terminal-candidate fitting, presentation wiring, and
-simulation assessment remain.
+is in progress** (issue #9, spec §15). The likelihood foundation, bounded batched
+optimization, and OLS-prescreened/tiled terminal-candidate fitting are implemented;
+presentation wiring and simulation assessment remain.
 
 **Phase 0** (issue #1): independent-reviewer sign-off against the existing spec text
 (no spec edits needed) confirmed every performance/correctness claim is either a
@@ -552,12 +552,55 @@ at that point Phase 8 remained next.
   different statistical models and do not return the same result; their timings are
   explicitly not compared as a speedup. `benches/README.md` now states the same-result
   rule and identifies all deliberately non-equivalent benchmark conditions.
-- This is not yet a model-assisted NCA output surface: no fitted value is gathered
-  into `MetricResult`, so nothing can yet bypass the required
-  `ModelAssistedEstimate`/`BlqCensoredLikelihood` labeling. Remaining Phase 8 work is
-  bounded batched optimization with convergence/separation diagnostics, OLS candidate
-  prescreening plus candidate-axis tiling, censored terminal selection/scoring,
-  labeled presentation/CLI/R wiring, and simulation-based censoring assessment.
+- This was not yet a model-assisted NCA output surface: no fitted value was gathered
+  into `MetricResult`, so nothing could bypass the required
+  `ModelAssistedEstimate`/`BlqCensoredLikelihood` labeling.
+
+**Phase 8 in progress — bounded optimization and tiled terminal fitting slice,
+2026-08-24 (issue #9).**
+
+- `opnca-likelihood` now has configurable, bounded projected batched BFGS fitting for
+  both local-profile `(intercept, slope, sigma)` and aligned occasion `(mean, sigma)`
+  models. Optimization steps and backtracking are global iteration axes; objective and
+  analytic-score evaluation scans every retained lane as a batch, and per-lane masks
+  freeze converged fits without dispatching profile-specific optimizers.
+- Diagnostics distinguish convergence, iteration count, projected-gradient norm,
+  finite state, structural insufficiency, any boundary-limited parameter, and
+  censoring separation. Separation is deliberately narrower than "at a bound": it
+  requires a censored fit with an outward location/regression score stopped by a
+  bound. Residual-scale collapse is reported as boundary-limited but is not mislabeled
+  separation. A failed line search remains nonconverged rather than masquerading as a
+  small-step termination.
+- `prescreen_terminal_candidates` performs a reverse time scan of centered OLS
+  moments and retains only a configurable top-K adjusted-R² shortlist per profile.
+  `fit_censored_terminal_candidates` fits that shortlist in configurable candidate
+  tiles, so the full `[profile, all candidates, time]` tensor is never materialized.
+  Final eligibility requires convergence, finiteness, structural identifiability, no
+  separation, and a decaying censored-model slope; selection minimizes an explicitly
+  configured AIC/AICc/BIC score. Adjusted R² is prescreen provenance only and is not
+  presented as the censored model's final comparison criterion.
+- Complexity remains honest: OLS moments use one `O(NT)` reverse scan; bounded top-K
+  retention is `O(NTK)` if K is treated as variable; and exact shortlist fitting is
+  `O(N K T I)` for I optimizer iterations. Candidate tiling bounds live memory but
+  does not change that arithmetic order or recreate the ordinary OLS suffix scan's
+  linear all-candidate result.
+- `opnca-reference-engine::likelihood` independently implements bounded derivative-
+  free coordinate-search controls for local and occasion models. Differential tests
+  compare fitted objectives for both model families and re-fit each production-
+  selected terminal suffix through the reference path. Unit coverage additionally
+  checks the analytic score against central differences, exact uncensored occasion
+  MLEs, insufficient-information behavior, separation, and tile-width invariance.
+- `benches/likelihood.rs` now separates supplied-parameter evaluation, bounded local
+  optimization, and terminal candidate tile-width groups, with same-result guards
+  before timing. The optimizer algorithms differ, so their runtime ratio is not
+  claimed as isolated tensor-execution evidence. At N=64/T=24/K=4, a `--quick` run
+  measured similar runtimes for tile widths 1/2/4 (~290-297 ms), consistent with
+  tiling changing working-set shape rather than `O(N K T I)` work.
+- 107 `cargo test` cases pass across the workspace; workspace and separate R Rust
+  crates are fmt/clippy-clean; `cargo bench --bench likelihood -- --test` passes.
+- This still is not a model-assisted presentation surface: fitted estimates are not
+  gathered into `MetricResult`, CLI, or R output. Remaining Phase 8 work is explicitly
+  labeled presentation/CLI/R wiring and simulation-based censoring assessment.
 
 Interpretive/scope decisions made during Phase 4, worth knowing before touching this
 code:
@@ -595,9 +638,10 @@ Known gaps left open on purpose, carried into Phase 8/9:
 - Multi-dose profile segmentation into per-interval steady-state occasions (Phase 5
   assumes one profile row is already one dosing interval) is not implemented — no
   phase currently scheduled.
-- Censored/model-assisted BLQ handling is intentionally absent; Phase 7 implements
-  only conventional deterministic policies. Censored likelihood is Phase 8.
-- Censored terminal regression (spec §7.7) is not implemented — Phase 8.
+- Censored/model-assisted BLQ likelihood and censored terminal regression (spec §7.7)
+  now have fitted computational cores in Phase 8, but are not yet gathered into
+  `MetricResult` or exposed through CLI/R. Until that presentation work lands, Phase 7's
+  conventional deterministic policies remain the only user-facing BLQ handling.
 - Manual/hybrid terminal override masks and a restricted manual terminal window
   (spec §7.6) are **still not implemented** — Phase 6 did not add this (a prior-phase
   note incorrectly implied it would; see the Phase 6 write-up above); no phase

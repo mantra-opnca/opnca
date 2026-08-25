@@ -1,9 +1,12 @@
 use ndarray::Array2;
 use opnca_likelihood::{
-    local_log_likelihood, occasion_log_likelihood, LocalModelParameters, OccasionModelParameters,
+    fit_censored_terminal_candidates, fit_local_censored, fit_occasion_censored,
+    local_log_likelihood, occasion_log_likelihood, BoundedOptimizerConfig, CensoredTerminalConfig,
+    LikelihoodCriterion, LocalModelParameters, OccasionModelParameters,
 };
 use opnca_reference_engine::likelihood::{
-    local_log_likelihood_reference, occasion_log_likelihood_reference,
+    fit_local_censored_reference, fit_occasion_censored_reference, local_log_likelihood_reference,
+    occasion_log_likelihood_reference,
 };
 use opnca_types::{AxisLayout, BatchInput, BatchMetadata, ProfileId, Route, UnitSpecification};
 use proptest::prelude::*;
@@ -158,4 +161,77 @@ fn analytical_observed_and_blq_terms_match_closed_form() {
     let output = local_log_likelihood(&batch, &parameters).unwrap();
     let expected = 3.0 * (-0.5_f64.ln() - 0.918_938_533_204_672_7) - std::f64::consts::LN_2;
     assert_close(output.log_likelihood[[0, 0]], expected);
+}
+
+#[test]
+fn batched_optimizers_match_independent_derivative_free_controls() {
+    let (batch, _, _) = censored_batch(12, 7, 5, 2.5, -0.31, 0.4);
+    let config = BoundedOptimizerConfig {
+        parameter_tolerance: 1e-7,
+        objective_tolerance: 1e-10,
+        ..BoundedOptimizerConfig::default()
+    };
+
+    let tensor_local = fit_local_censored(&batch, &config).unwrap();
+    let reference_local = fit_local_censored_reference(&batch, &config).unwrap();
+    for (profile, reference) in reference_local.iter().enumerate() {
+        assert!(tensor_local.diagnostics.converged[[profile, 0]]);
+        assert!(reference.converged);
+        let actual = tensor_local.likelihood.log_likelihood[[profile, 0]];
+        assert!(
+            (actual - reference.log_likelihood).abs() < 2e-5,
+            "profile {profile}: {actual} vs {}",
+            reference.log_likelihood
+        );
+    }
+
+    let tensor_occasion = fit_occasion_censored(&batch, &config).unwrap();
+    let reference_occasion = fit_occasion_censored_reference(&batch, &config).unwrap();
+    for (time, reference) in reference_occasion.iter().enumerate() {
+        assert!(tensor_occasion.diagnostics.converged[[0, time]]);
+        assert!(reference.converged);
+        let actual = tensor_occasion.likelihood.log_likelihood[[0, time]];
+        assert!(
+            (actual - reference.log_likelihood).abs() < 2e-5,
+            "occasion {time}: {actual} vs {}",
+            reference.log_likelihood
+        );
+    }
+}
+
+#[test]
+fn tiled_terminal_selected_fits_match_reference_on_the_same_suffixes() {
+    let (batch, _, _) = censored_batch(6, 10, 7, 3.0, -0.28, 0.35);
+    let config = CensoredTerminalConfig {
+        shortlist_size: 4,
+        tile_size: 2,
+        exclude_tmax: true,
+        criterion: LikelihoodCriterion::Bic,
+        optimizer: BoundedOptimizerConfig {
+            parameter_tolerance: 1e-7,
+            ..BoundedOptimizerConfig::default()
+        },
+        ..CensoredTerminalConfig::default()
+    };
+    let fitted = fit_censored_terminal_candidates(&batch, &config).unwrap();
+    assert!(fitted.selected_start_index.iter().all(|&start| start >= 0));
+
+    let mut selected_batch = batch.clone();
+    for profile in 0..selected_batch.concentration.nrows() {
+        let start = fitted.selected_start_index[[profile, 0]] as usize;
+        for time in 0..start {
+            selected_batch.excluded[[profile, time]] = true;
+        }
+    }
+    let reference = fit_local_censored_reference(&selected_batch, &config.optimizer).unwrap();
+    for (profile, expected) in reference.iter().enumerate() {
+        let slot = fitted.selected_slot[[profile, 0]] as usize;
+        let actual = fitted.log_likelihood[[profile, slot]];
+        assert!(expected.converged);
+        assert!(
+            (actual - expected.log_likelihood).abs() < 2e-5,
+            "profile {profile}: {actual} vs {}",
+            expected.log_likelihood
+        );
+    }
 }

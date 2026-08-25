@@ -1,18 +1,29 @@
 //! Tensor-native censored likelihood machinery (spec §7.7, §8.4-§8.7).
 //!
-//! This first Phase 8 slice evaluates supplied local-profile and cohort-occasion
-//! parameters. It does not yet optimize them. Local evaluation scans time as the
-//! bounded sequential axis and updates all profiles at each step; occasion evaluation
-//! reduces the profile axis for one retained occasion at a time. Neither path
-//! dispatches a separate optimizer or NCA computation per profile.
+//! Supplied-parameter evaluation, bounded fitting, and OLS-prescreened tiled terminal
+//! fitting are implemented. Local evaluation scans time as the bounded sequential axis
+//! and updates all retained lanes at each step; occasion evaluation reduces the
+//! profile axis for every retained occasion. Optimizer/backtracking and candidate-tile
+//! iterations are allowed global control-flow axes. No production path dispatches a
+//! separate optimizer or NCA computation per profile.
 
 pub mod numerics;
+mod optimizer;
+mod terminal;
 
 use ndarray::Array2;
 use opnca_types::BatchInput;
 use thiserror::Error;
 
-pub use numerics::{lognormal_left_censored_mean, normal_log_cdf};
+pub use numerics::{lognormal_left_censored_mean, normal_inverse_mills_ratio, normal_log_cdf};
+pub use optimizer::{
+    fit_local_censored, fit_occasion_censored, BoundedOptimizerConfig, ConvergenceDiagnosticsBatch,
+    LocalCensoredFitBatch, OccasionCensoredFitBatch, ParameterBounds,
+};
+pub use terminal::{
+    fit_censored_terminal_candidates, prescreen_terminal_candidates, CensoredTerminalConfig,
+    CensoredTerminalFitBatch, LikelihoodCriterion, TerminalPrescreenBatch,
+};
 
 const LOG_SQRT_2_PI: f64 = 0.918_938_533_204_672_7;
 
@@ -36,6 +47,8 @@ pub enum LikelihoodError {
     MissingNominalTime,
     #[error("column {time} does not represent one common nominal occasion")]
     MisalignedNominalOccasion { time: usize },
+    #[error("invalid bounded-optimizer configuration: {0}")]
+    InvalidOptimizerConfig(&'static str),
 }
 
 /// Parameters for the local model `log(C_it) = intercept_i + slope_i A_it + error`.
@@ -82,7 +95,7 @@ fn require_shape<T>(
     Ok(())
 }
 
-fn validate_batch_shapes(batch: &BatchInput) -> Result<(usize, usize), LikelihoodError> {
+pub(crate) fn validate_batch_shapes(batch: &BatchInput) -> Result<(usize, usize), LikelihoodError> {
     let shape = batch.concentration.dim();
     require_shape("actual_time", &batch.actual_time, shape)?;
     require_shape("structural", &batch.structural, shape)?;
@@ -96,7 +109,7 @@ fn validate_batch_shapes(batch: &BatchInput) -> Result<(usize, usize), Likelihoo
     Ok(shape)
 }
 
-fn active_observed(batch: &BatchInput, profile: usize, time: usize) -> bool {
+pub(crate) fn active_observed(batch: &BatchInput, profile: usize, time: usize) -> bool {
     batch.observed[[profile, time]]
         && !batch.structural[[profile, time]]
         && !batch.blq[[profile, time]]
@@ -104,7 +117,7 @@ fn active_observed(batch: &BatchInput, profile: usize, time: usize) -> bool {
         && !batch.excluded[[profile, time]]
 }
 
-fn active_blq(batch: &BatchInput, profile: usize, time: usize) -> bool {
+pub(crate) fn active_blq(batch: &BatchInput, profile: usize, time: usize) -> bool {
     batch.blq[[profile, time]]
         && !batch.structural[[profile, time]]
         && !batch.missing[[profile, time]]
