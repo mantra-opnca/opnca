@@ -330,7 +330,12 @@ phases stay sequential per spec §15, and Phase 6 is still next.
   pre-existing bug noticed while running the full test suite for this work: a
   proptest-discovered `aumc_last_hybrid` tensor-vs-reference tolerance mismatch in
   `exposure_vs_reference.rs`, confirmed (via `git stash`) to reproduce on unmodified
-  `main` — not a regression from this change, not fixed here, out of scope.
+  `main` — not a regression from this change, out of scope at the time. (Resolved:
+  root-caused to catastrophic cancellation in `opnca-reference-engine::exposure`'s naive
+  direct `(1-(1+q)e^-q)/q^2` log-moment formula near `q=0`, fixed by adopting the spec
+  §5.4/§5.5 truncated Taylor series for `|q| < 1e-3` on the reference engine and
+  strengthening `opnca-backend-ndarray::numerics`'s paired helper; verified by regression
+  test `issue_17_small_q_bridged_gap_regression`).
 - Doc stages deliberately **not** implemented here. Audited against currently open
   issues (2026-08-24) so this doesn't need re-deriving next time: Stage 2 (missing-
   value identity/barrier states, bridge vs. no-bridge) is substantively #8 (Phase 7).

@@ -50,8 +50,11 @@ fn segment_exposure_and_moment(
     };
     if use_log {
         let q = c0.ln() - c1.ln();
-        let (phi1, phi2) = if q.abs() < 1e-9 {
-            (1.0, 0.5)
+        let (phi1, phi2) = if q.abs() < 1e-3 {
+            (
+                1.0 - q / 2.0 + q * q / 6.0 - q * q * q / 24.0 + q * q * q * q / 120.0,
+                0.5 - q / 3.0 + q * q / 8.0 - q * q * q / 30.0 + q * q * q * q / 144.0,
+            )
         } else {
             (
                 (1.0 - (-q).exp()) / q,

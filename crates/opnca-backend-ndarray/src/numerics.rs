@@ -14,7 +14,7 @@
 //! §5.5's explicit truncated series ($O(q^4)$ and $O(q^3)$ respectively) below a small
 //! `|q|` threshold, since `phi2`'s `expm1`-based form still subtracts two same-order
 //! terms and can lose a digit or two in that regime.
-const SERIES_THRESHOLD: f64 = 1e-4;
+const SERIES_THRESHOLD: f64 = 1e-3;
 
 /// `phi1(q) = (1 - e^-q) / q`, the log-trapezoidal segment's stable log-mean factor
 /// (spec §5.4). Defined for all real `q != 0`; the log-integration branch this feeds
@@ -22,7 +22,7 @@ const SERIES_THRESHOLD: f64 = 1e-4;
 /// makes no such assumption.
 pub fn stable_phi1(q: f64) -> f64 {
     if q.abs() < SERIES_THRESHOLD {
-        1.0 - q / 2.0 + q * q / 6.0 - q * q * q / 24.0
+        1.0 - q / 2.0 + q * q / 6.0 - q * q * q / 24.0 + q * q * q * q / 120.0
     } else {
         -(-q).exp_m1() / q
     }
@@ -32,7 +32,7 @@ pub fn stable_phi1(q: f64) -> f64 {
 /// first-moment factor (spec §5.5).
 pub fn stable_phi2(q: f64) -> f64 {
     if q.abs() < SERIES_THRESHOLD {
-        0.5 - q / 3.0 + q * q / 8.0
+        0.5 - q / 3.0 + q * q / 8.0 - q * q * q / 30.0 + q * q * q * q / 144.0
     } else {
         (-(-q).exp_m1() - q * (-q).exp()) / (q * q)
     }
@@ -44,18 +44,15 @@ pub fn stable_phi2(q: f64) -> f64 {
 /// series branches as [`stable_phi1`] and [`stable_phi2`].
 #[inline]
 pub fn stable_phi1_phi2(q: f64) -> (f64, f64) {
-    // The paired kernel can use the series across a slightly wider neighborhood
-    // than the standalone helpers: its first omitted terms remain below practical
-    // `f64` NCA tolerances at 1e-3. Away from that neighborhood the direct formulas
-    // share one `exp` call and no longer face consequential cancellation.
     if q.abs() < 1e-3 {
         (
-            1.0 - q / 2.0 + q * q / 6.0 - q * q * q / 24.0,
-            0.5 - q / 3.0 + q * q / 8.0,
+            1.0 - q / 2.0 + q * q / 6.0 - q * q * q / 24.0 + q * q * q * q / 120.0,
+            0.5 - q / 3.0 + q * q / 8.0 - q * q * q / 30.0 + q * q * q * q / 144.0,
         )
     } else {
-        let exp = (-q).exp();
-        ((1.0 - exp) / q, (1.0 - (1.0 + q) * exp) / (q * q))
+        let exp_m1 = (-q).exp_m1();
+        let exp = exp_m1 + 1.0;
+        (-exp_m1 / q, (-exp_m1 - q * exp) / (q * q))
     }
 }
 
@@ -84,7 +81,7 @@ mod tests {
     #[test]
     fn phi1_series_and_direct_formula_agree_at_threshold() {
         let q = SERIES_THRESHOLD;
-        let series = 1.0 - q / 2.0 + q * q / 6.0 - q * q * q / 24.0;
+        let series = 1.0 - q / 2.0 + q * q / 6.0 - q * q * q / 24.0 + q * q * q * q / 120.0;
         let direct = -(-q).exp_m1() / q;
         assert!((series - direct).abs() < 1e-12);
     }
@@ -92,7 +89,7 @@ mod tests {
     #[test]
     fn phi2_series_and_direct_formula_agree_at_threshold() {
         let q = SERIES_THRESHOLD;
-        let series = 0.5 - q / 3.0 + q * q / 8.0;
+        let series = 0.5 - q / 3.0 + q * q / 8.0 - q * q * q / 30.0 + q * q * q * q / 144.0;
         let direct = (-(-q).exp_m1() - q * (-q).exp()) / (q * q);
         assert!((series - direct).abs() < 1e-9);
     }

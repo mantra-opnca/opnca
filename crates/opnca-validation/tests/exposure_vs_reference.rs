@@ -161,3 +161,96 @@ proptest! {
         }
     }
 }
+
+/// Regression test for issue #17: wide dynamic-range bridged gap with a tiny concentration
+/// difference (small q ~ 1.2e-4), where catastrophic cancellation in the naive direct
+/// log-moment formula previously caused tensor/reference AUMC disagreement.
+#[test]
+fn issue_17_small_q_bridged_gap_regression() {
+    use opnca_types::{AxisLayout, BatchInput, BatchMetadata, ProfileId, Route, UnitSpecification};
+
+    let n = 7;
+    let actual_time = ndarray::arr2(&[
+        [0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06],
+        [0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06],
+        [
+            0.0,
+            0.01,
+            4.1932304026979885,
+            6.433405177481132,
+            6.443405177481131,
+            6.453405177481131,
+            6.463405177481131,
+        ],
+        [0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06],
+    ]);
+    let concentration = ndarray::arr2(&[
+        [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        [
+            0.0,
+            98.94059782705706,
+            0.0,
+            98.92824648560241,
+            0.0,
+            0.0,
+            0.0,
+        ],
+        [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    ]);
+    let mut missing = Array2::from_elem((4, n), false);
+    missing[[2, 2]] = true;
+
+    let batch = BatchInput {
+        concentration,
+        actual_time,
+        nominal_time: None,
+        structural: Array2::from_elem((4, n), false),
+        observed: Array2::from_elem((4, n), true),
+        blq: Array2::from_elem((4, n), false),
+        missing,
+        excluded: Array2::from_elem((4, n), false),
+        lloq: None,
+        layout: AxisLayout::DenseRectangular,
+        metadata: BatchMetadata {
+            profile_ids: vec![
+                ProfileId("P0".into()),
+                ProfileId("P1".into()),
+                ProfileId("P2".into()),
+                ProfileId("P3".into()),
+            ],
+            dose: Array2::from_elem((4, 1), 100.0),
+            route: vec![
+                Route::Extravascular,
+                Route::Extravascular,
+                Route::Extravascular,
+                Route::Extravascular,
+            ],
+            infusion_duration: None,
+            interval_bounds: None,
+            urine: None,
+            first_dose_profile_index: None,
+            units: UnitSpecification {
+                concentration: "ng/mL".into(),
+                time: "h".into(),
+                dose: "mg".into(),
+            },
+        },
+    };
+
+    let reference = ReferenceEngine::new(ReferenceTerminalMode::RefitEachSuffix);
+    let ref_results = reference.compute_exposure_metrics(&batch);
+
+    let tensor = TensorEngine::new(NdarrayBackend);
+    let tensor_results = tensor
+        .compute_exposure_metrics(&batch, &linear_policy())
+        .unwrap();
+
+    let t_aumc = tensor_results.aumc_last_hybrid[[2, 0]];
+    let r_aumc = ref_results[2].aumc_last_hybrid.unwrap();
+
+    assert!(
+        (t_aumc - r_aumc).abs() < 1e-8,
+        "AUMC-hybrid mismatch: tensor={t_aumc}, reference={r_aumc}"
+    );
+}
