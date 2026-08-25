@@ -54,3 +54,14 @@ pub enum GatherError {
     #[error("invalid model-assisted request: {0}")]
     InvalidModelAssistedRequest(String),
 }
+
+impl From<opnca_metric_graph::GraphError> for GatherError {
+    fn from(err: opnca_metric_graph::GraphError) -> Self {
+        match err {
+            opnca_metric_graph::GraphError::UnsupportedMetric(m) => {
+                GatherError::UnsupportedMetric(m)
+            }
+            other => GatherError::Backend(other.to_string()),
+        }
+    }
+}

@@ -944,9 +944,9 @@ Known gaps left open on purpose:
   currently scheduled, revisit alongside Phase 6/7 CLI/config work if a concrete need
   comes up.
 - `opnca-metric-graph`'s dependency-graph optimizer (avoid redundant computation
-  across shared bases when only some metrics are requested) does not exist —
-  Phase 6's gather step calls every applicable engine method unconditionally instead;
-  a documented efficiency gap, not currently scheduled.
+  across shared bases when only some metrics are requested) is implemented (issue #20).
+  It provides DAG planning, pruned execution, deterministic plan hashing, and the
+  unified `NcaEngine` trait.
 - The PKNCA Layer 3 matrix has one pinned conventional BLQ/missingness comparator;
   the remaining complete-dose, partial-interval, steady-state, and sparse scenarios
   are not yet populated.
