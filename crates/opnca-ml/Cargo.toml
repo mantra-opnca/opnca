@@ -65,3 +65,8 @@ required-features = ["burn-flex"]
 name = "assess_synthetic"
 required-features = ["burn-flex"]
 
+[[example]]
+name = "evaluate_public_dataset"
+required-features = ["burn-flex"]
+
+

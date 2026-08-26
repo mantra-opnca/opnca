@@ -1,0 +1,267 @@
+use serde::{Deserialize, Serialize};
+use std::path::Path;
+
+use opnca_io::input::{batch_from_columns, read_csv, CsvColumns};
+use opnca_ml::clean_curve::{reconstruct_clean_curves, CleanCurveConfig};
+use opnca_ml::empirical_ode_model::{
+    EmpiricalOdeConfig, EmpiricalOdeReconstructor, LatentAdaptationConfig,
+};
+use opnca_ml::reconstruction::{QueryGridPolicy, ReconstructionRequest};
+use opnca_ml::{model_assisted_nca, EndpointConditioningBatch, ModelAssistedNcaConfig};
+use opnca_policy::{
+    BlqPolicy, BlqSubstitution, CompatibilityMode, IntegrationMethod, IntegrationPolicy,
+    MissingnessPolicy, RoutePolicy, TerminalEstimator, TerminalSelectionPolicy,
+};
+use opnca_types::MetricId;
+
+#[derive(Debug, Serialize, Deserialize)]
+struct ProfileExposure {
+    subject: String,
+    metric: MetricId,
+    observed_value: Option<f64>,
+    reconstructed_mean: Option<f64>,
+    reconstructed_interval_lower: Option<f64>,
+    reconstructed_interval_upper: Option<f64>,
+    ratio: Option<f64>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+struct PublicDatasetReport {
+    dataset_name: String,
+    profiles_count: usize,
+    times_count: usize,
+    cohort_cmax_ratio: Option<f64>,
+    cohort_auc_last_ratio: Option<f64>,
+    cohort_auc_inf_ratio: Option<f64>,
+    cohort_log_rmse: f64,
+    exposures: Vec<ProfileExposure>,
+}
+
+fn nca_config() -> ModelAssistedNcaConfig {
+    ModelAssistedNcaConfig {
+        metrics: vec![
+            MetricId::Cmax,
+            MetricId::Tmax,
+            MetricId::AucLast,
+            MetricId::LambdaZ,
+            MetricId::HalfLife,
+            MetricId::AucInfObs,
+            MetricId::ClOverF,
+            MetricId::VzOverF,
+            MetricId::Cl,
+            MetricId::Vz,
+        ],
+        integration: IntegrationPolicy {
+            method: IntegrationMethod::LinearUpLogDown,
+            bridge_missing: true,
+            actual_time_required: true,
+        },
+        terminal: TerminalSelectionPolicy {
+            min_points: 3,
+            adjusted_r2_tolerance: 1e-4,
+            exclude_tmax: true,
+            require_positive_lambda: true,
+            min_adjusted_r2: None,
+            min_half_life_span: None,
+            max_auc_extrapolated_pct: None,
+            estimator: TerminalEstimator::Ols,
+            compatibility: CompatibilityMode::Pknca,
+        },
+        route: RoutePolicy {
+            require_identifiable_systemic_volume: true,
+        },
+        blq: BlqPolicy {
+            predose: BlqSubstitution::Zero,
+            postdose: BlqSubstitution::Exclude,
+            terminal: BlqSubstitution::Exclude,
+        },
+        observed_missingness: MissingnessPolicy::ExcludeAndBridge,
+        include_observed_only: true,
+        interval_probability: 0.9,
+        retain_draw_values: false,
+    }
+}
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let args = std::env::args().collect::<Vec<_>>();
+    if args.len() < 2 {
+        eprintln!(
+            "usage: evaluate_public_dataset INPUT.csv [CHECKPOINT.safetensors] [REPORT.json]"
+        );
+        std::process::exit(1);
+    }
+    let input_path = Path::new(&args[1]);
+    let dataset_name = input_path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("dataset")
+        .to_string();
+
+    let cols = CsvColumns::default();
+    let raw = read_csv(input_path, &cols)?;
+    let batch = batch_from_columns(&raw)?;
+    let (profiles, times) = batch.concentration.dim();
+
+    println!("# Evaluating Public Dataset: {}\n", input_path.display());
+    println!(
+        "Loaded {} profiles across {} maximum sampling time points.",
+        profiles, times
+    );
+
+    let config = EmpiricalOdeConfig {
+        state_dimension: 5,
+        hidden_size: 64,
+        latent_size: 16,
+        derivative_hidden_size: 64,
+        substeps_per_interval: 4,
+        endpoint_conditioning: true,
+        adaptation: LatentAdaptationConfig {
+            steps: 40,
+            learning_rate: 0.08,
+            prior_regularization_weight: 0.001,
+            early_stopping_tolerance: 1e-6,
+            huber_delta: 0.5,
+            enabled: true,
+        },
+        ..EmpiricalOdeConfig::default()
+    };
+
+    let reconstructor = if let Some(ckpt) = args.get(2) {
+        println!("Loading checkpoint from {}...", ckpt);
+        EmpiricalOdeReconstructor::from_checkpoint(
+            Path::new(ckpt),
+            config,
+            "evaluation-run".into(),
+        )?
+    } else {
+        println!("Using multi-state ODE prior with test-time latent adaptation...");
+        EmpiricalOdeReconstructor::new_untrained(config, 42)?
+    };
+
+    let endpoints = EndpointConditioningBatch::from_observed_nca(&batch)?;
+    let request =
+        ReconstructionRequest::from_batch(&batch, &QueryGridPolicy::InputGrid, 20, 10, 42)
+            .with_endpoint_conditioning(&endpoints);
+
+    let nca = nca_config();
+    let nca_result = model_assisted_nca(&reconstructor, &request, &nca)?;
+
+    let curve_output = reconstruct_clean_curves(
+        &reconstructor,
+        &request,
+        &CleanCurveConfig {
+            draws: 20,
+            draw_tile_size: 10,
+            seed: 42,
+            interval_probability: 0.90,
+        },
+    )?;
+
+    // Compute log RMSE across all quantifiable observed points
+    let mut log_sq_err_sum = 0.0;
+    let mut point_count = 0;
+    for curve in &curve_output.curves {
+        for pt in &curve.points {
+            if let Some(obs) = pt.observed_concentration {
+                if obs > 1e-6 && pt.clean_median > 1e-6 {
+                    let diff = obs.ln() - pt.clean_median.ln();
+                    log_sq_err_sum += diff * diff;
+                    point_count += 1;
+                }
+            }
+        }
+    }
+    let log_rmse = if point_count > 0 {
+        (log_sq_err_sum / point_count as f64).sqrt()
+    } else {
+        0.0
+    };
+
+    // Calculate exposure metrics & recovery ratios
+    let mut exposures = Vec::new();
+    let mut cmax_ratios = Vec::new();
+    let mut auc_last_ratios = Vec::new();
+    let mut auc_inf_ratios = Vec::new();
+
+    const METRICS: [MetricId; 3] = [MetricId::Cmax, MetricId::AucLast, MetricId::AucInfObs];
+
+    for p in 0..profiles {
+        let subject = batch.metadata.profile_ids[p].0.clone();
+        for &m in &METRICS {
+            let observed = nca_result.observed_only[p]
+                .iter()
+                .find(|r| r.metric == m)
+                .and_then(|r| r.value);
+            let recon = nca_result.model_assisted[p]
+                .iter()
+                .find(|r| r.result.metric == m);
+            let mean = recon.and_then(|r| r.result.value);
+            let ratio = match (observed, mean) {
+                (Some(o), Some(r)) if o.abs() > 1e-8 => {
+                    let rat = r / o;
+                    if m == MetricId::Cmax {
+                        cmax_ratios.push(rat);
+                    } else if m == MetricId::AucLast {
+                        auc_last_ratios.push(rat);
+                    } else if m == MetricId::AucInfObs {
+                        auc_inf_ratios.push(rat);
+                    }
+                    Some(rat)
+                }
+                _ => None,
+            };
+            exposures.push(ProfileExposure {
+                subject: subject.clone(),
+                metric: m,
+                observed_value: observed,
+                reconstructed_mean: mean,
+                reconstructed_interval_lower: recon.and_then(|r| r.interval_lower),
+                reconstructed_interval_upper: recon.and_then(|r| r.interval_upper),
+                ratio,
+            });
+        }
+    }
+
+    let mean_of = |vec: &[f64]| {
+        if vec.is_empty() {
+            None
+        } else {
+            Some(vec.iter().sum::<f64>() / vec.len() as f64)
+        }
+    };
+    let mean_cmax_ratio = mean_of(&cmax_ratios);
+    let mean_auc_last_ratio = mean_of(&auc_last_ratios);
+    let mean_auc_inf_ratio = mean_of(&auc_inf_ratios);
+
+    println!("\n## Validation Summary for {}\n", dataset_name);
+    println!("- Evaluated Profiles: {}", profiles);
+    println!("- Total Sampling Points: {}", point_count);
+    println!("- Clean Reconstruction Log-RMSE: {:.4}", log_rmse);
+    if let Some(r) = mean_cmax_ratio {
+        println!("- Cohort Mean Cmax Ratio: {:.4}", r);
+    }
+    if let Some(r) = mean_auc_last_ratio {
+        println!("- Cohort Mean AUC_last Ratio: {:.4}", r);
+    }
+    if let Some(r) = mean_auc_inf_ratio {
+        println!("- Cohort Mean AUC_inf Ratio: {:.4}", r);
+    }
+
+    let report = PublicDatasetReport {
+        dataset_name,
+        profiles_count: profiles,
+        times_count: times,
+        cohort_cmax_ratio: mean_cmax_ratio,
+        cohort_auc_last_ratio: mean_auc_last_ratio,
+        cohort_auc_inf_ratio: mean_auc_inf_ratio,
+        cohort_log_rmse: log_rmse,
+        exposures,
+    };
+
+    if let Some(out_path) = args.get(3) {
+        std::fs::write(out_path, serde_json::to_vec_pretty(&report)?)?;
+        println!("\nWrote report to {}", out_path);
+    }
+
+    Ok(())
+}
