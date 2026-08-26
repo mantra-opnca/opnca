@@ -202,4 +202,21 @@ cefamandole_tbl <- build_exposure_table(cefamandole_rep$exposures)
 write.csv(cefamandole_tbl, "validation/ml/public_datasets/cefamandole/cefamandole_ml_exposure.csv", row.names = FALSE)
 cat("Wrote Cefamandole table: validation/ml/public_datasets/cefamandole/cefamandole_ml_exposure.csv\n")
 
+# Process Mavoglurant
+mavoglurant_rep <- fromJSON("/Users/jprybylski/.gemini/antigravity-cli/brain/d599e347-5f62-4a9d-84c9-3a72b86f06ad/scratch/mavoglurant_retrained_eval.json", simplifyDataFrame = TRUE)
+mavoglurant_curve <- mavoglurant_rep$full_profile_curve
+mavo_16_subjs <- unique(mavoglurant_curve$subject)[1:min(16, length(unique(mavoglurant_curve$subject)))]
+mavo_curve_16 <- mavoglurant_curve[mavoglurant_curve$subject %in% mavo_16_subjs, ]
+plot_curves(
+  mavo_curve_16,
+  "validation/ml/public_datasets/mavoglurant/mavoglurant_observed_vs_clean.png",
+  "Observed versus Multi-State Neural ODE Clean Profiles (Mavoglurant IV Infusion)",
+  "Representative 16 single-dose IV infusion profiles (t in [0.2, 48] h); shading is empirical 90% interval",
+  y_label = "Concentration (ng/mL)",
+  ncol = 4
+)
+mavoglurant_tbl <- build_exposure_table(mavoglurant_rep$exposures)
+write.csv(mavoglurant_tbl, "validation/ml/public_datasets/mavoglurant/mavoglurant_ml_exposure.csv", row.names = FALSE)
+cat("Wrote Mavoglurant table: validation/ml/public_datasets/mavoglurant/mavoglurant_ml_exposure.csv\n")
+
 cat("\nAll dataset plots and tables successfully generated.\n")

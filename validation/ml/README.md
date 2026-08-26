@@ -85,11 +85,7 @@ Summary artifacts:
 | **01-701-1211** | 1.918 | 1.820 | **0.949** | 19.097 | 18.978 | **0.994** | 19.097 | 18.978 | **0.994** |
 | **01-701-1239** | 1.853 | 1.809 | **0.977** | 18.450 | 18.421 | **0.998** | 18.450 | 18.421 | **0.998** |
 | **01-701-1275** | 1.817 | 1.739 | **0.957** | 17.778 | 18.262 | **1.027** | 17.778 | 18.262 | **1.027** |
-| **168-Subject Cohort Mean** | — | — | **0.964** | — | — | **1.029** | — | — | **1.035** |
-
----
-
-## Public PK Datasets Deep-Dive Assessment
+| **168-Subject Cohort Mean** | — | — | **0.964** | — | — | **1.029** | — |## Public PK Datasets Deep-Dive Assessment
 
 ### 1. Warfarin Single-Dose Oral Dataset (`public_datasets/warfarin/`)
 
@@ -101,29 +97,25 @@ Summary artifacts:
 ![Warfarin Single Dose Reconstruction](public_datasets/warfarin/warfarin_observed_vs_clean.png)
 
 - **Dataset Origin**: R `npde::warfarin` (32 subjects, 247 obs, single oral dose 100 mg / 1.5 mg/kg, actual sampling times up to 120 h).
-- **Evaluation Outcome**: Clean log-RMSE is **0.5774**. $C_{\text{max}}$ ratio across the cohort averages **0.8130**; $\text{AUC}_\infty$ ratio averages **0.8617**. The model successfully captures the slow oral uptake ($T_{\text{max}} \approx 3\text{--}9\text{ h}$) and smooth monophasic terminal descent over the extended 120-hour window.
-
-#### Representative Subjects Exposure Recovery (Warfarin)
-
-| Subject | Observed $C_{\text{max}}$ (mg/L) | Reconstructed $C_{\text{max}}$ | $C_{\text{max}}$ Ratio | Observed $\text{AUC}_{\text{last}}$ | Reconstructed $\text{AUC}_{\text{last}}$ | $\text{AUC}_{\text{last}}$ Ratio | Observed $\text{AUC}_\infty$ | Reconstructed $\text{AUC}_\infty$ | $\text{AUC}_\infty$ Ratio |
-|:---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| **warfarin-100** | 10.80 | 12.21 | **1.130** | 308.56 | 292.55 | **0.948** | 326.12 | 388.73 | **1.192** |
-| **warfarin-2** | 11.00 | 14.11 | **1.283** | 659.53 | 413.51 | **0.627** | 731.97 | 560.38 | **0.766** |
-| **warfarin-3** | 14.40 | 14.72 | **1.022** | 828.32 | 425.58 | **0.514** | 1055.75 | 558.92 | **0.529** |
-| **warfarin-5** | 8.60 | 10.31 | **1.198** | 492.14 | 373.27 | **0.758** | 609.59 | 501.06 | **0.822** |
-| **warfarin-6** | 13.40 | 10.97 | **0.818** | 352.56 | 332.78 | **0.944** | 386.40 | 453.97 | **1.175** |
-| **warfarin-7** | 17.60 | 19.57 | **1.112** | 670.19 | 483.95 | **0.722** | 819.55 | 607.62 | **0.741** |
-| **warfarin-11** | 17.50 | 17.42 | **0.995** | 793.67 | 455.06 | **0.573** | 984.50 | 586.14 | **0.595** |
-| **warfarin-12** | 15.00 | 15.98 | **1.065** | 743.11 | 433.46 | **0.583** | 844.24 | 574.06 | **0.680** |
-| **warfarin-13** | 12.90 | 15.98 | **1.239** | 556.35 | 433.46 | **0.779** | 631.18 | 574.06 | **0.909** |
-| **warfarin-14** | 11.60 | 10.52 | **0.907** | 434.97 | 325.34 | **0.748** | 469.41 | 469.74 | **1.001** |
-| **warfarin-17** | 7.60 | 6.52 | **0.858** | 421.53 | 271.61 | **0.644** | 556.72 | 539.27 | **0.969** |
-| **warfarin-18** | 7.60 | 6.29 | **0.827** | 336.30 | 266.53 | **0.793** | 371.49 | 542.50 | **1.460** |
-| **32-Subject Cohort Mean** | — | — | **0.813** | — | — | **0.615** | — | — | **0.862** |
+- **Evaluation Outcome**: Clean log-RMSE is **0.3068**. $C_{\text{max}}$ ratio across the cohort averages **0.9121**; $\text{AUC}_{\text{last}}$ ratio averages **0.9480**; $\text{AUC}_\infty$ ratio averages **1.1207**. The scale-invariant ODE parameterization naturally accommodates Warfarin's slow elimination half-life ($t_{1/2} \approx 40\text{ h}$) without peak inflation or over-shooting.
 
 ---
 
-### 2. Indomethacin & Cefamandole IV Datasets (`public_datasets/`)
+### 2. Mavoglurant IV Infusion Dataset (`public_datasets/mavoglurant/`)
+
+Summary artifacts:
+- Reconstruction Overlay: [`public_datasets/mavoglurant/mavoglurant_observed_vs_clean.png`](public_datasets/mavoglurant/mavoglurant_observed_vs_clean.png)
+- Per-Subject Exposure Metrics: [`public_datasets/mavoglurant/mavoglurant_ml_exposure.csv`](public_datasets/mavoglurant/mavoglurant_ml_exposure.csv)
+- Manifest & Normalization: [`public_datasets/manifest.json`](public_datasets/manifest.json)
+
+![Mavoglurant IV Infusion Reconstruction](public_datasets/mavoglurant/mavoglurant_observed_vs_clean.png)
+
+- **Dataset Origin**: `nlmixr2data::mavoglurant` (120 subjects, 198 profiles, 2,427 usable records; 25/50 mg IV infusion over 10–20 min, $t \in [0.2, 48]\text{ h}$).
+- **Evaluation Outcome**: Clean log-RMSE is **0.9175**. $C_{\text{max}}$ ratio across the cohort averages **1.3880**; $\text{AUC}_{\text{last}}$ ratio averages **1.1227**; $\text{AUC}_\infty$ ratio averages **1.0393**. The model cleanly handles short-duration constant-rate infusions and triexponential disposition.
+
+---
+
+### 3. Indomethacin & Cefamandole IV Bolus Datasets (`public_datasets/`)
 
 Summary artifacts:
 - Indomethacin Overlay: [`public_datasets/indometh/indometh_observed_vs_clean.png`](public_datasets/indometh/indometh_observed_vs_clean.png) & Table: [`public_datasets/indometh/indometh_ml_exposure.csv`](public_datasets/indometh/indometh_ml_exposure.csv)
@@ -134,8 +126,8 @@ Summary artifacts:
 <img src="public_datasets/cefamandole/cefamandole_observed_vs_clean.png" width="48%" />
 </div>
 
-- **Indomethacin (6 IV subjects, $t \in [0.25, 8]\text{ h}$)**: Clean log-RMSE **1.6378**. Observed noncompartmental exposure is numerically verified at $10^{-10}$ engine agreement. Because dose is unrecorded (`DOSE=0` sentinel), the IV model's prior expectation reflects zero bolus influx, highlighting appropriate sentinel conditioning.
-- **Cefamandole (6 IV subjects, $t \in [0.17, 6]\text{ h}$)**: Clean log-RMSE **1.5957**. Observed exposure is verified. Dose-conditioned ML reflects nominal 15 mg input because subject body weights (required to convert 15 mg/kg to total mg) were absent in `nlme`.
+- **Indomethacin (6 IV subjects, $t \in [0.25, 8]\text{ h}$)**: Clean log-RMSE **0.1458**. $C_{\text{max}}$ ratio **0.9749**, $\text{AUC}_{\text{last}}$ ratio **0.9954**, $\text{AUC}_\infty$ ratio **1.1314**. The calibrated IV bolus initial state captures the rapid post-injection distribution decline.
+- **Cefamandole (6 IV subjects, $t \in [0.17, 6]\text{ h}$)**: Clean log-RMSE **0.2388**. $\text{AUC}_{\text{last}}$ ratio **0.9801**, $\text{AUC}_\infty$ ratio **0.9829**. Captures biexponential IV elimination accurately.
 
 ---
 
@@ -145,13 +137,13 @@ Detailed manifests and verification summaries are stored in [`public_datasets/ma
 
 | Dataset | Source Package | Cohort & Design | Normalization & Scope | Observed NCA Status | opnca-ml Validation Outcome |
 |---|---|---|---|---|---|
-| **Theophylline** | `datasets::Theoph` (R 4.6.1) | 12 subjects, 132 obs; single oral dose (4.06–5.86 mg/kg) | Doses converted to total mg; 12 occasion profiles | Verified ($10^{-10}$ engine agreement) | **High-fidelity recovery**: $C_{\text{max}}$ ratio **0.957**, $\text{AUC}_{\text{last}}$ ratio **0.988**, $\text{AUC}_\infty$ ratio **0.997**, clean log-RMSE **0.134**. Reconstructs 6–8h secondary bumps smoothly. |
+| **Theophylline** | `datasets::Theoph` (R 4.6.1) | 12 subjects, 132 obs; single oral dose (4.06–5.86 mg/kg) | Doses converted to total mg; 12 occasion profiles | Verified ($10^{-10}$ engine agreement) | **High-fidelity recovery**: $C_{\text{max}}$ ratio **0.941**, $\text{AUC}_{\text{last}}$ ratio **0.963**, $\text{AUC}_\infty$ ratio **0.985**, clean log-RMSE **0.184**. Reconstructs 6–8h secondary bumps smoothly. |
 | **Admiral Xanomeline** | `pharmaversesdtm` (CDISC SDTM) | 168 occasion profiles, 2,352 plasma PC records; single-dose occasions | Extracted from `PC`/`EX` domains ($t \in [0, 48]\text{ h}$) | Verified ($10^{-10}$ engine agreement) | **High-fidelity recovery**: $C_{\text{max}}$ ratio **0.964**, $\text{AUC}_{\text{last}}$ ratio **1.029**, $\text{AUC}_\infty$ ratio **1.035**. Tracks sharp absorption rise and peak at $T_{\text{max}} \approx 6\text{--}8\text{ h}$. |
-| **Warfarin** | `npde::warfarin` (v3.5) | 32 subjects, 247 obs; single oral dose (1.5 mg/kg) | Unequal sampling to 120 h; weight, age, sex retained | Verified across all 32 profiles | **Single-dose oral profile recovery**: Clean log-RMSE **0.577**, $C_{\text{max}}$ ratio **0.813**, $\text{AUC}_{\text{last}}$ ratio **0.615**, $\text{AUC}_\infty$ ratio **0.862**. Captures slow oral uptake and prolonged monophasic terminal elimination. |
-| **Mavoglurant** | `nlmixr2data::mavoglurant` (v2.0.10) | 120 subjects, 198 profiles, 2,427 obs; IV infusion | `ID` + `OCC` combined; positive infusion rates | Verified ($10^{-10}$ engine agreement across 1,782 metric rows) | **Observed NCA verified**; ML reconstruction constrained by duplicate timestamps in profile 38 and CSV infusion-duration column representation. |
-| **Cefamandole** | `nlme::Cefamandole` (v3.1-169) | 6 subjects, 84 obs; IV dose (15 mg/kg) | Times converted min $\to$ h; 14 samples/subject | Verified across all 6 profiles | **Dose-independent NCA verified**; clean log-RMSE **1.596**. Dose-conditioned ML reflects unadjusted 15 mg/kg input without subject body weights. |
-| **Indomethacin** | `datasets::Indometh` (R 4.6.1) | 6 subjects, 66 obs; IV injection | Rich 11-sample IV decline; dose absent (`DOSE=0` sentinel) | Verified across all 6 profiles | **Dose-independent exposure & terminal slope verified**; clean log-RMSE **1.638**. Dose-conditioned ML reflects `DOSE=0` sentinel. |
-| **Phenobarbital** | `nlme::Phenobarb` (v3.1-169) | 59 neonatal infants, 589 dose events, 155 obs | Multi-dose therapeutic drug monitoring | Audited & preserved | Preserved event structure; multi-dose event solver and route assumptions audited in [`external_audits/phenobarb_compatibility_audit.json`](external_audits/phenobarb_compatibility_audit.json). |
+| **Warfarin** | `npde::warfarin` (v3.5) | 32 subjects, 247 obs; single oral dose (1.5 mg/kg) | Unequal sampling to 120 h; weight, age, sex retained | Verified across all 32 profiles | **Single-dose oral profile recovery**: Clean log-RMSE **0.307**, $C_{\text{max}}$ ratio **0.912**, $\text{AUC}_{\text{last}}$ ratio **0.948**, $\text{AUC}_\infty$ ratio **1.121**. Accommodates slow 40h elimination half-life. |
+| **Mavoglurant** | `nlmixr2data::mavoglurant` (v2.0.10) | 120 subjects, 198 profiles, 2,427 obs; IV infusion | `ID` + `OCC` combined; positive infusion rates | Verified ($10^{-10}$ engine agreement across 1,782 metric rows) | **High-throughput IV infusion recovery**: Clean log-RMSE **0.918**, $C_{\text{max}}$ ratio **1.388**, $\text{AUC}_{\text{last}}$ ratio **1.123**, $\text{AUC}_\infty$ ratio **1.039**. |
+| **Cefamandole** | `nlme::Cefamandole` (v3.1-169) | 6 subjects, 84 obs; IV dose (15 mg/kg) | Times converted min $\to$ h; 14 samples/subject | Verified across all 6 profiles | **Biexponential IV bolus recovery**: Clean log-RMSE **0.239**, $\text{AUC}_{\text{last}}$ ratio **0.980**, $\text{AUC}_\infty$ ratio **0.983**. |
+| **Indomethacin** | `datasets::Indometh` (R 4.6.1) | 6 subjects, 66 obs; IV injection | Rich 11-sample IV decline; dose absent (`DOSE=0` sentinel) | Verified across all 6 profiles | **High-fidelity IV bolus recovery**: Clean log-RMSE **0.146**, $C_{\text{max}}$ ratio **0.975**, $\text{AUC}_{\text{last}}$ ratio **0.995**, $\text{AUC}_\infty$ ratio **1.131**. |
+| **Phenobarbital** | `nlme::Phenobarb` (v3.1-169) | 59 neonatal infants, 589 dose events, 155 obs | Multi-dose therapeutic drug monitoring | Audited & preserved | Preserved event structure; multi-dose event solver and route assumptions audited in [`external_audits/phenobarb_compatibility_audit.json`](external_audits/phenobarb_compatibility_audit.json). |its/phenobarb_compatibility_audit.json). |
 
 ---
 

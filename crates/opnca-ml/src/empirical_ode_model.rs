@@ -282,8 +282,8 @@ impl<B: Backend> EmpiricalNeuralOde<B> {
         let ka1 = (padded_latent.clone().slice_dim(1, 0..1).clamp(-3.0, 3.0) + 2.5).exp()
             / t_scale.clone();
         let tabs1 = burn::tensor::activation::sigmoid(
-            padded_latent.clone().slice_dim(1, 1..2).clamp(-4.0, 4.0) - 1.2,
-        ) * (t_scale.clone() * 0.40).clamp_min(0.1);
+            padded_latent.clone().slice_dim(1, 1..2).clamp(-4.0, 4.0),
+        ) * (t_scale.clone() * 0.60).clamp_min(0.2);
         let f_zero = burn::tensor::activation::sigmoid(
             padded_latent.clone().slice_dim(1, 2..3).clamp(-4.0, 4.0),
         );
@@ -306,7 +306,8 @@ impl<B: Backend> EmpiricalNeuralOde<B> {
 
         let scale_factor = c_scale * (-log_v_rel).exp();
 
-        let init_central = scale_factor.clone() * input.intravenous_bolus.clone();
+        let bolus_c0_boost = (padded_latent.clone().slice_dim(1, 10..11).clamp(-2.0, 2.0) + 0.4).exp();
+        let init_central = scale_factor.clone() * bolus_c0_boost * input.intravenous_bolus.clone();
         let f_first1 = (Tensor::ones_like(&f_zero) - f_zero.clone())
             * (Tensor::ones_like(&f2) - f2.clone());
         let init_d1 = scale_factor.clone() * f_first1 * input.extravascular.clone();
@@ -403,9 +404,9 @@ impl<B: Backend> EmpiricalNeuralOde<B> {
 
         let duration = input.infusion_duration.clone().clamp_min(1e-4);
         let infusion_start =
-            burn::tensor::activation::sigmoid(actual_time.clone().mul_scalar(10.0));
+            burn::tensor::activation::sigmoid(actual_time.clone().mul_scalar(15.0));
         let infusion_end = burn::tensor::activation::sigmoid(
-            (duration.clone() - actual_time.clone()).mul_scalar(10.0),
+            (duration.clone() - actual_time.clone()).mul_scalar(15.0),
         );
         let infusion_active =
             infusion_start * infusion_end * input.intravenous_infusion.clone();
@@ -413,9 +414,9 @@ impl<B: Backend> EmpiricalNeuralOde<B> {
 
         // Primary zero-order oral influx (smooth gate over [0, tabs1])
         let oral_start =
-            burn::tensor::activation::sigmoid(actual_time.clone().mul_scalar(10.0));
+            burn::tensor::activation::sigmoid(actual_time.clone().mul_scalar(15.0));
         let oral_end = burn::tensor::activation::sigmoid(
-            (tabs1.clone() - actual_time.clone()).mul_scalar(8.0),
+            (tabs1.clone() - actual_time.clone()).mul_scalar(15.0),
         );
         let oral_zero1_active = oral_start * oral_end * input.extravascular.clone();
         let r_zero1 = (scale_factor.clone()
@@ -426,10 +427,10 @@ impl<B: Backend> EmpiricalNeuralOde<B> {
 
         // Delayed secondary absorption bump influx (smooth gate over [tlag2, tlag2 + tabs2])
         let sec_start = burn::tensor::activation::sigmoid(
-            (actual_time.clone() - tlag2.clone()).mul_scalar(6.0),
+            (actual_time.clone() - tlag2.clone()).mul_scalar(10.0),
         );
         let sec_end = burn::tensor::activation::sigmoid(
-            (tlag2.clone() + tabs2.clone() - actual_time).mul_scalar(6.0),
+            (tlag2.clone() + tabs2.clone() - actual_time).mul_scalar(10.0),
         );
         let secondary_active = sec_start * sec_end * input.extravascular.clone();
         let r_zero2 = (scale_factor.clone() * f2.clone() / tabs2.clone()) * secondary_active;

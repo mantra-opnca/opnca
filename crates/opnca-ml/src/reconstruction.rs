@@ -285,10 +285,12 @@ pub fn resolve_query_grid(
     let mut grids = match policy {
         QueryGridPolicy::InputGrid => (0..profiles)
             .map(|profile| {
-                (0..batch.concentration.dim().1)
+                let mut times = (0..batch.concentration.dim().1)
                     .filter(|&time| !batch.structural[[profile, time]])
                     .map(|time| batch.actual_time[[profile, time]])
-                    .collect::<Vec<_>>()
+                    .collect::<Vec<_>>();
+                times.dedup_by(|a, b| (*a - *b).abs() < 1e-6);
+                times
             })
             .collect(),
         QueryGridPolicy::ExplicitPerProfile { times } => {

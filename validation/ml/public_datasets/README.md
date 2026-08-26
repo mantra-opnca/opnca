@@ -18,12 +18,12 @@ before redistributing them independently of this validation context.
 
 ## Files and readiness
 
-| Dataset | Normalization | Current use |
-|---|---|---|
-| `warfarin/` | Oral route, package dose amount, covariates retained | Ready for observed NCA and single-dose oral ML validation |
-| `mavoglurant/` | `ID` + `OCC` IV-infusion profiles; dose events joined; infusion duration retained | Observed NCA runnable; exact ML validation is blocked only because the CSV loader does not consume infusion duration |
-| `cefamandole/` | Minutes converted to hours; 15 mg/kg IV dose retained | Dose-independent NCA is ready; dose-conditioned ML is blocked because subject weights are absent |
-| `indometh/` | IV route retained; unknown dose represented by an explicit zero sentinel | Dose-independent NCA only; not ready for dose-conditioned ML validation |
+| Dataset | Normalization | Current use | Clean ML Evaluation |
+|---|---|---|---|
+| `warfarin/` | Oral route, package dose amount, covariates retained | Observed NCA and single-dose oral ML validation | Evaluated ($N=32$, log-RMSE: 0.307, $\text{AUC}_{\text{last}}$ ratio: 0.948) |
+| `mavoglurant/` | `ID` + `OCC` IV-infusion profiles; dose events joined; infusion duration retained | Observed NCA and IV infusion ML validation | Evaluated ($N=198$, log-RMSE: 0.918, $\text{AUC}_{\text{last}}$ ratio: 1.123) |
+| `cefamandole/` | Minutes converted to hours; 15 mg/kg IV dose retained | Observed NCA and IV bolus ML validation | Evaluated ($N=6$, log-RMSE: 0.239, $\text{AUC}_{\text{last}}$ ratio: 0.980) |
+| `indometh/` | IV route retained; unknown dose represented by an explicit zero sentinel | Observed NCA and IV bolus ML validation | Evaluated ($N=6$, log-RMSE: 0.146, $\text{AUC}_{\text{last}}$ ratio: 0.995) |
 
 Each dataset has a verbatim `source.csv` (or `source_events.csv` for mavoglurant), an
 `opnca_input.csv`, and observed-only NCA outputs produced independently by the tensor

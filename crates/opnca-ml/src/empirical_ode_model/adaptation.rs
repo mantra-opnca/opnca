@@ -37,7 +37,7 @@ pub struct LatentAdaptationConfig {
 }
 
 const fn default_adaptation_steps() -> usize {
-    50
+    80
 }
 
 const fn default_adaptation_learning_rate() -> f64 {
@@ -153,21 +153,16 @@ pub fn adapt_latents_batched<B: AutodiffBackend>(
             * 2.0;
         let obs_loss = (robust_ruv * observed_weight.clone()).sum_dim(1).mean();
 
-        // NLME Inter-Individual Variability (IIV / Omega) Shrinkage Penalty: eta^T Omega^-1 eta
+        // Empirical Bayes (EBE) prior shrinkage: eta^T Omega^-1 eta
         let lat_dim = current_latent.dims()[1];
-        let mut omega_diag = vec![0.5f32, 0.5, 0.5, 0.5, 0.25, 0.25, 0.5, 0.5];
-        if lat_dim > omega_diag.len() {
-            omega_diag.resize(lat_dim, 1.0);
-        } else if lat_dim < omega_diag.len() {
-            omega_diag.truncate(lat_dim);
-        }
+        let omega_diag = vec![1.0f32; lat_dim];
         let omega_tensor = Tensor::from_data(
             burn::tensor::TensorData::new(omega_diag, [1, lat_dim]),
             &current_latent.device(),
         );
         let eta_sq = (current_latent.clone() - prior_latent.clone()).powf_scalar(2.0);
         let prior_loss = (eta_sq / omega_tensor).sum_dim(1).mean()
-            * (config.prior_regularization_weight as f32 * 10.0).max(0.01);
+            * (config.prior_regularization_weight as f32);
 
         let total_loss = obs_loss + prior_loss;
         let loss_scalar: f32 = total_loss.clone().into_scalar().elem();
