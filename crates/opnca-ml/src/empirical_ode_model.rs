@@ -265,11 +265,11 @@ impl<B: Backend> EmpiricalNeuralOde<B> {
         input: &EmpiricalOdeInput<B>,
     ) -> EmpiricalOdeOutput<B> {
         let [batch, output_times] = input.actual_time.dims();
-        let padded_latent = if self.latent_size < 8 {
+        let padded_latent = if self.latent_size < 12 {
             Tensor::cat(
                 vec![
                     latent.clone(),
-                    Tensor::zeros([batch, 8 - self.latent_size], &latent.device()),
+                    Tensor::zeros([batch, 12 - self.latent_size], &latent.device()),
                 ],
                 1,
             )
@@ -277,20 +277,32 @@ impl<B: Backend> EmpiricalNeuralOde<B> {
             latent.clone()
         };
         let ka1 = (padded_latent.clone().slice_dim(1, 0..1).clamp(-3.0, 3.0) + 1.2).exp();
-        let ka2 = (padded_latent.clone().slice_dim(1, 1..2).clamp(-3.0, 3.0) + 0.0).exp();
-        let tlag = (padded_latent.clone().slice_dim(1, 2..3).clamp(-3.0, 3.0) + 1.25).exp();
-        let logit_f2 = padded_latent.clone().slice_dim(1, 3..4).clamp(-4.0, 4.0) - 1.1;
-        let f2 = burn::tensor::activation::sigmoid(logit_f2);
-        let kel = (padded_latent.clone().slice_dim(1, 4..5).clamp(-3.0, 3.0) - 2.5).exp();
-        let vc = (padded_latent.clone().slice_dim(1, 5..6).clamp(-3.0, 3.0) + 3.5).exp();
-        let k12 = (padded_latent.clone().slice_dim(1, 6..7).clamp(-4.0, 2.0) - 2.5).exp();
-        let k21 = (padded_latent.clone().slice_dim(1, 7..8).clamp(-4.0, 2.0) - 2.0).exp();
+        let tabs1 = (padded_latent.clone().slice_dim(1, 1..2).clamp(-3.0, 3.0) + 0.5)
+            .exp()
+            .clamp(0.05, 12.0);
+        let f_zero = burn::tensor::activation::sigmoid(
+            padded_latent.clone().slice_dim(1, 2..3).clamp(-4.0, 4.0),
+        );
+        let tlag2 = (padded_latent.clone().slice_dim(1, 3..4).clamp(-3.0, 3.0) + 1.8)
+            .exp()
+            .clamp(0.5, 16.0);
+        let tabs2 = (padded_latent.clone().slice_dim(1, 4..5).clamp(-3.0, 3.0) + 1.0)
+            .exp()
+            .clamp(0.2, 10.0);
+        let f2 = burn::tensor::activation::sigmoid(
+            padded_latent.clone().slice_dim(1, 5..6).clamp(-4.0, 4.0) - 1.2,
+        ) * 0.45;
+        let kel = (padded_latent.clone().slice_dim(1, 6..7).clamp(-3.0, 3.0) - 2.5).exp();
+        let vc = (padded_latent.clone().slice_dim(1, 7..8).clamp(-3.0, 3.0) + 3.5).exp();
+        let k12 = (padded_latent.clone().slice_dim(1, 8..9).clamp(-4.0, 2.0) - 2.5).exp();
+        let k21 = (padded_latent.clone().slice_dim(1, 9..10).clamp(-4.0, 2.0) - 2.0).exp();
 
         let dose = input.log_dose.clone().exp();
         let init_central = (dose.clone() / vc.clone()) * input.intravenous_bolus.clone();
-        let init_d1 = (dose.clone() * (Tensor::ones_like(&f2) - f2.clone()) / vc.clone())
-            * input.extravascular.clone();
-        let init_trans = (dose * f2 / vc.clone()) * input.extravascular.clone();
+        let f_first1 = (Tensor::ones_like(&f_zero) - f_zero.clone())
+            * (Tensor::ones_like(&f2) - f2.clone());
+        let init_d1 = (dose * f_first1 / vc.clone()) * input.extravascular.clone();
+        let init_trans = Tensor::zeros_like(&init_central);
         let init_d2 = Tensor::zeros_like(&init_central);
         let init_periph = Tensor::zeros_like(&init_central);
         let mut state = Tensor::cat(
@@ -311,8 +323,11 @@ impl<B: Backend> EmpiricalNeuralOde<B> {
                     step.clone(),
                     &latent,
                     &ka1,
-                    &ka2,
-                    &tlag,
+                    &tabs1,
+                    &f_zero,
+                    &tlag2,
+                    &tabs2,
+                    &f2,
                     &kel,
                     &vc,
                     &k12,
@@ -363,8 +378,11 @@ impl<B: Backend> EmpiricalNeuralOde<B> {
         step: Tensor<B, 2>,
         latent: &Tensor<B, 2>,
         ka1: &Tensor<B, 2>,
-        ka2: &Tensor<B, 2>,
-        tlag: &Tensor<B, 2>,
+        tabs1: &Tensor<B, 2>,
+        f_zero: &Tensor<B, 2>,
+        tlag2: &Tensor<B, 2>,
+        tabs2: &Tensor<B, 2>,
+        f2: &Tensor<B, 2>,
         kel: &Tensor<B, 2>,
         vc: &Tensor<B, 2>,
         k12: &Tensor<B, 2>,
@@ -373,41 +391,46 @@ impl<B: Backend> EmpiricalNeuralOde<B> {
     ) -> Tensor<B, 2> {
         let z_c = state.clone().slice_dim(1, 0..1);
         let z_d1 = state.clone().slice_dim(1, 1..2);
-        let z_trans = state.clone().slice_dim(1, 2..3);
-        let z_d2 = state.clone().slice_dim(1, 3..4);
         let z_p = state.clone().slice_dim(1, 4..5);
 
         let infusion_active = actual_time.clone().greater_equal_elem(0.0).float()
-            * actual_time.lower(input.infusion_duration.clone()).float()
+            * actual_time
+                .clone()
+                .lower(input.infusion_duration.clone())
+                .float()
             * input.intravenous_infusion.clone();
         let dose = input.log_dose.clone().exp();
         let duration = input.infusion_duration.clone().clamp_min(1e-4);
-        let r_inf = (dose / (duration * vc.clone())) * infusion_active.clone();
+        let r_inf = (dose.clone() / (duration * vc.clone())) * infusion_active.clone();
 
-        // Exact exponential decay for primary depot absorption
+        // Primary zero-order oral influx (constant rate over [0, tabs1])
+        let oral_zero1_active = actual_time.clone().greater_equal_elem(0.0).float()
+            * actual_time.clone().lower(tabs1.clone()).float()
+            * input.extravascular.clone();
+        let r_zero1 = (dose.clone()
+            * f_zero.clone()
+            * (Tensor::ones_like(f2) - f2.clone())
+            / (tabs1.clone() * vc.clone()))
+            * oral_zero1_active;
+
+        // Delayed secondary absorption bump influx (over [tlag2, tlag2 + tabs2])
+        let secondary_active = actual_time.clone().greater_equal(tlag2.clone()).float()
+            * actual_time.lower(tlag2.clone() + tabs2.clone()).float()
+            * input.extravascular.clone();
+        let r_zero2 = (dose * f2.clone() / (tabs2.clone() * vc.clone())) * secondary_active;
+
+        // Exact exponential decay for primary depot first-order absorption
         let d_zd1 = z_d1.clone()
             * (Tensor::ones_like(&z_d1) - (-ka1.clone() * step.clone()).exp())
             * input.extravascular.clone();
         let next_zd1 = z_d1 * (-ka1.clone() * step.clone()).exp();
 
-        // Exact exponential transit decay into secondary depot
-        let k_transit = (Tensor::ones_like(tlag) / tlag.clone().clamp_min(0.05)).clamp_max(20.0);
-        let d_trans = z_trans.clone()
-            * (Tensor::ones_like(&z_trans) - (-k_transit.clone() * step.clone()).exp())
-            * input.extravascular.clone();
-        let next_ztrans = z_trans * (-k_transit * step.clone()).exp();
-
-        let z_d2_in = z_d2 + d_trans;
-        let d_zd2 = z_d2_in.clone()
-            * (Tensor::ones_like(&z_d2_in) - (-ka2.clone() * step.clone()).exp())
-            * input.extravascular.clone();
-        let next_zd2 = z_d2_in * (-ka2.clone() * step.clone()).exp();
-
-        // Exact exponential decay for central elimination and peripheral distribution
+        // Exact exponential decay for central elimination
         let elim_decay = (-kel.clone() * step.clone()).exp();
 
         // Intercompartmental distribution exchange
-        let dist_transfer = (k12.clone() * z_c.clone() - k21.clone() * z_p.clone()) * step.clone();
+        let dist_transfer =
+            (k12.clone() * z_c.clone() - k21.clone() * z_p.clone()) * step.clone();
 
         // Neural residual flux for higher-order / unmodeled kinetics
         let res_in = Tensor::cat(
@@ -425,14 +448,24 @@ impl<B: Backend> EmpiricalNeuralOde<B> {
         let res_flux = burn::tensor::activation::tanh(self.derivative_output.forward(res_hidden))
             * (self.maximum_absolute_derivative * 0.05);
 
-        let next_zc = ((z_c + d_zd1 + d_zd2 + r_inf * step.clone() - dist_transfer.clone())
+        let next_zc = ((z_c.clone() + d_zd1 + (r_zero1 + r_zero2 + r_inf) * step.clone()
+            - dist_transfer.clone())
             * elim_decay
             + res_flux.clone().slice_dim(1, 0..1) * step.clone())
         .clamp_min(0.0);
 
         let next_zp = (z_p + dist_transfer + res_flux.slice_dim(1, 4..5) * step).clamp_min(0.0);
 
-        Tensor::cat(vec![next_zc, next_zd1, next_ztrans, next_zd2, next_zp], 1)
+        Tensor::cat(
+            vec![
+                next_zc,
+                next_zd1,
+                Tensor::zeros_like(&z_c),
+                Tensor::zeros_like(&z_c),
+                next_zp,
+            ],
+            1,
+        )
     }
 }
 
