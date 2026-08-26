@@ -37,6 +37,11 @@ likelihood evaluator benchmark, and one feature-gated backend research target
   holds N=64/T=24/K=4 and varies candidate tile width 1/2/4. Same-result checks run
   before every group; the two optimizers use different numerical algorithms, so their
   runtime ratio is not isolated evidence of tensor execution benefit.
+- `simulation_resident.rs` — **exists (issue #16 research).** Evaluates end-to-end
+  5D tensor workflows `[simulation, design, subject, period, time]` comparing the
+  tensor-resident simulation -> exposure -> TOST bioequivalence -> power pipeline
+  against the unrolled profile-wise baseline across profile counts 960..19,200. Also
+  measures analytical gradient vs. finite-difference sampling-design optimization.
 - `flex_backend.rs` — **exists (issue #19 research; requires `--features
   flex-research`).** Compares one equivalent linear-AUC kernel in direct eager ndarray
   and Burn/Flex `f64`, with Flex host ingress and result egress inside the timed call.
@@ -277,6 +282,27 @@ The similar timings are expected: tiling bounds the live candidate axis but does
 remove the `O(N K T I)` likelihood work. No memory or speed advantage is inferred
 from this quick timing alone; a dedicated peak-allocation measurement would be needed
 to quantify the memory tradeoff.
+
+**`simulation_resident.rs`** (`--quick`, 2026-08-25; issue #16 research):
+
+`simulation_scale_residency` (batched 5D simulation -> linear exposure -> TOST BE -> power aggregation):
+
+| Total Profiles | Tensor Resident | Profile Unrolled | Speedup |
+|---:|---:|---:|---:|
+| 960 | 141.65 µs | 683.04 µs | ~4.8x |
+| 4,800 | 1.018 ms | 3.716 ms | ~3.65x |
+| 19,200 | 4.560 ms | 15.314 ms | ~3.36x |
+
+`differentiable_design_optimization` (continuous sampling schedule optimization):
+
+| Method | Mean Time per Run (30 iters) | Time per Iteration | Speedup |
+|---|---:|---:|---:|
+| Analytical Gradient Adam | 5.66 µs | ~0.19 µs | ~7.0x |
+| Finite Difference Adam | 39.49 µs | ~1.32 µs | 1.0x (baseline) |
+
+The tensor-resident simulation pipeline avoids allocating $O(N_{\text{sim}} \cdot N_{\text{des}} \cdot N_{\text{subj}} \cdot N_{\text{per}})$
+individual profile objects and evaluates whole-tensor exposure reductions directly. In continuous design optimization,
+closed-form analytical gradients yield an exact $O(1)$ evaluation per iteration rather than $2K$ function evaluations for central differences.
 
 This refresh followed Phase 7's new semantic-barrier argument to the fused exposure
 kernel. Simple/exposure/partial/terminal tensor timings now include barrier and

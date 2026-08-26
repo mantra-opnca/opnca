@@ -19,6 +19,7 @@ opnca-reference-engine = { path = "../crates/opnca-reference-engine" }
 opnca-policy = { path = "../crates/opnca-policy" }
 opnca-io = { path = "../crates/opnca-io" }
 opnca-likelihood = { path = "../crates/opnca-likelihood" }
+opnca-ml = { path = "../crates/opnca-ml" }
 ndarray.workspace = true
 criterion.workspace = true
 
@@ -46,6 +47,11 @@ path = "missingness.rs"
 name = "likelihood"
 harness = false
 path = "likelihood.rs"
+
+[[bench]]
+name = "simulation_resident"
+harness = false
+path = "simulation_resident.rs"
 
 [[bench]]
 name = "flex_backend"

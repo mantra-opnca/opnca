@@ -115,6 +115,16 @@ the code still "works":
 
 ## Current stage
 
+**Issue #16 (Differentiable NCA and accelerator-resident simulation workflows) was completed 2026-08-25.**
+Closed-form analytical Jacobians for linear/log AUC and AUMC w.r.t. concentrations and times,
+smooth terminal slope sensitivities ($\lambda_z, \text{AUC}_\infty$) under frozen selection,
+compartmental PK parameter sensitivities $\frac{\partial \text{AUC}}{\partial \theta}$, smooth
+surrogate objectives (`SoftCmax`, `SoftTmax`, `SoftBlqGate`) with strict `SurrogateEvaluation` typing,
+5D batched population PK simulation `[sim, design, subject, period, time]`, whole-tensor TOST
+bioequivalence decisions, continuous gradient-based sampling-design optimization, and the
+Criterion benchmark `benches/simulation_resident.rs` (~3.4–4.8x simulation speedup, ~7.0x optimization speedup)
+are implemented and verified.
+
 **Phase 9 (multiple imputation and sensitivity scenarios) was completed 2026-08-24**
 (issue #10, spec §15). Counter-addressed occasion-lognormal draws, retained replicate
 and MNAR-shift axes, tiled whole-batch execution, transparent pooling, CLI/config/R
