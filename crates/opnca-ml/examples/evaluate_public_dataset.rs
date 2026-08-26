@@ -15,26 +15,40 @@ use opnca_policy::{
 use opnca_types::MetricId;
 
 #[derive(Debug, Serialize, Deserialize)]
-struct ProfileExposure {
-    subject: String,
-    metric: MetricId,
-    observed_value: Option<f64>,
-    reconstructed_mean: Option<f64>,
-    reconstructed_interval_lower: Option<f64>,
-    reconstructed_interval_upper: Option<f64>,
-    ratio: Option<f64>,
+pub struct ProfileExposure {
+    pub subject: String,
+    pub metric: MetricId,
+    pub observed_value: Option<f64>,
+    pub reconstructed_mean: Option<f64>,
+    pub reconstructed_interval_lower: Option<f64>,
+    pub reconstructed_interval_upper: Option<f64>,
+    pub ratio: Option<f64>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
-struct PublicDatasetReport {
-    dataset_name: String,
-    profiles_count: usize,
-    times_count: usize,
-    cohort_cmax_ratio: Option<f64>,
-    cohort_auc_last_ratio: Option<f64>,
-    cohort_auc_inf_ratio: Option<f64>,
-    cohort_log_rmse: f64,
-    exposures: Vec<ProfileExposure>,
+pub struct FullProfileCurvePoint {
+    pub subject: String,
+    pub actual_time: f64,
+    pub observed_concentration: Option<f64>,
+    pub reconstructed_mean: f64,
+    pub reconstructed_interval_lower: f64,
+    pub reconstructed_interval_upper: f64,
+    pub contamination_probability: Option<f64>,
+    pub reliability_weight: Option<f64>,
+    pub log_residual: Option<f64>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct PublicDatasetReport {
+    pub dataset_name: String,
+    pub profiles_count: usize,
+    pub times_count: usize,
+    pub cohort_cmax_ratio: Option<f64>,
+    pub cohort_auc_last_ratio: Option<f64>,
+    pub cohort_auc_inf_ratio: Option<f64>,
+    pub cohort_log_rmse: f64,
+    pub exposures: Vec<ProfileExposure>,
+    pub full_profile_curve: Vec<FullProfileCurvePoint>,
 }
 
 fn nca_config() -> ModelAssistedNcaConfig {
@@ -146,7 +160,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let nca = nca_config();
     let nca_result = model_assisted_nca(&reconstructor, &request, &nca)?;
 
-    let curve_output = reconstruct_clean_curves(
+    // Compute input-grid clean curves for exact log RMSE
+    let input_curve_output = reconstruct_clean_curves(
         &reconstructor,
         &request,
         &CleanCurveConfig {
@@ -157,10 +172,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         },
     )?;
 
-    // Compute log RMSE across all quantifiable observed points
     let mut log_sq_err_sum = 0.0;
     let mut point_count = 0;
-    for curve in &curve_output.curves {
+    for curve in &input_curve_output.curves {
         for pt in &curve.points {
             if let Some(obs) = pt.observed_concentration {
                 if obs > 1e-6 && pt.clean_median > 1e-6 {
@@ -176,6 +190,75 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     } else {
         0.0
     };
+
+    // Build dense interpolation grid for high-resolution plotting
+    let subset_profiles = profiles.min(32);
+    let mut dense_times = Vec::with_capacity(profiles);
+    for p in 0..profiles {
+        let mut pts = Vec::new();
+        let mut min_t = f64::INFINITY;
+        let mut max_t = f64::NEG_INFINITY;
+        for t in 0..times {
+            if !batch.structural[[p, t]] {
+                let actual = batch.actual_time[[p, t]];
+                pts.push(actual);
+                min_t = min_t.min(actual);
+                max_t = max_t.max(actual);
+            }
+        }
+        if min_t.is_finite() && max_t.is_finite() && max_t > min_t {
+            for i in 0..80 {
+                pts.push(min_t + (i as f64) * (max_t - min_t) / 79.0);
+            }
+        }
+        pts.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        pts.dedup_by(|a, b| (*a - *b).abs() < 1e-6);
+        dense_times.push(pts);
+    }
+    let dense_grid = QueryGridPolicy::ExplicitPerProfile { times: dense_times };
+    let dense_request = ReconstructionRequest {
+        batch: &batch,
+        dose_events: request.dose_events,
+        covariates: request.covariates,
+        endpoint_conditioning: request.endpoint_conditioning,
+        query_grid: &dense_grid,
+        draws: request.draws,
+        draw_tile_size: request.draw_tile_size,
+        seed: request.seed,
+    };
+    let dense_curve_output = reconstruct_clean_curves(
+        &reconstructor,
+        &dense_request,
+        &CleanCurveConfig {
+            draws: 20,
+            draw_tile_size: 10,
+            seed: 42,
+            interval_probability: 0.90,
+        },
+    )?;
+
+    let full_profile_curve = dense_curve_output
+        .curves
+        .into_iter()
+        .take(subset_profiles)
+        .flat_map(|curve| {
+            let subject = curve.profile_id.0;
+            curve
+                .points
+                .into_iter()
+                .map(move |point| FullProfileCurvePoint {
+                    subject: subject.clone(),
+                    actual_time: point.actual_time,
+                    observed_concentration: point.observed_concentration,
+                    reconstructed_mean: point.clean_median,
+                    reconstructed_interval_lower: point.clean_lower,
+                    reconstructed_interval_upper: point.clean_upper,
+                    contamination_probability: point.contamination_probability,
+                    reliability_weight: point.reliability_weight,
+                    log_residual: point.log_residual,
+                })
+        })
+        .collect::<Vec<_>>();
 
     // Calculate exposure metrics & recovery ratios
     let mut exposures = Vec::new();
@@ -256,6 +339,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         cohort_auc_inf_ratio: mean_auc_inf_ratio,
         cohort_log_rmse: log_rmse,
         exposures,
+        full_profile_curve,
     };
 
     if let Some(out_path) = args.get(3) {

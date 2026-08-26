@@ -1,0 +1,7 @@
+"subject","cmax_obs","cmax_reconstructed","cmax_ratio","auclast_obs","auclast_reconstructed","auclast_ratio","aucinf_obs","aucinf_reconstructed","aucinf_ratio"
+"cefamandole-1",127,12.899,0.102,50.889,55.53,1.091,51.347,116.966,2.278
+"cefamandole-2",120,13.517,0.113,51.568,44.622,0.865,51.851,62.894,1.213
+"cefamandole-3",154,23.901,0.155,85.147,122.059,1.434,86.909,514.143,5.916
+"cefamandole-4",181,20.41,0.113,72.845,80.264,1.102,73.326,140.995,1.923
+"cefamandole-5",253,25.8,0.102,127.36,133.175,1.046,129.231,605.18,4.683
+"cefamandole-6",140,25.747,0.184,102.075,130.903,1.282,103.502,535.127,5.17
