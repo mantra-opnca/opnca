@@ -266,11 +266,11 @@ impl<B: Backend> EmpiricalNeuralOde<B> {
         input: &EmpiricalOdeInput<B>,
     ) -> EmpiricalOdeOutput<B> {
         let [batch, output_times] = input.actual_time.dims();
-        let padded_latent = if self.latent_size < 8 {
+        let padded_latent = if self.latent_size < 9 {
             Tensor::cat(
                 vec![
                     latent.clone(),
-                    Tensor::zeros([batch, 8 - self.latent_size], &latent.device()),
+                    Tensor::zeros([batch, 9 - self.latent_size], &latent.device()),
                 ],
                 1,
             )
@@ -295,9 +295,15 @@ impl<B: Backend> EmpiricalNeuralOde<B> {
         let tlag_zero = burn::tensor::activation::sigmoid(
             padded_latent.clone().slice_dim(1, 6..7).clamp(-4.0, 4.0) - 1.0,
         ) * (t_scale.clone() * 0.35);
-        let tabs_zero = burn::tensor::activation::sigmoid(
+        let learned_tabs = burn::tensor::activation::sigmoid(
             padded_latent.clone().slice_dim(1, 7..8).clamp(-4.0, 4.0),
         ) * (t_scale.clone() * 0.85).clamp_min(0.2);
+        let explicit_dur = input.infusion_duration.clone() * input.extravascular.clone();
+        let has_explicit_dur = explicit_dur.clone().greater_elem(0.0).float();
+        let tabs_zero = has_explicit_dur.clone() * explicit_dur
+            + (Tensor::ones_like(&has_explicit_dur) - has_explicit_dur) * learned_tabs;
+        let ka_base = (padded_latent.clone().slice_dim(1, 8..9).clamp(-4.0, 4.0) + 1.5).exp()
+            / t_scale.clone();
 
         let state_dim = self.state_dimension;
         let scale_factor = c_scale * (-log_v_rel).exp();
@@ -336,6 +342,7 @@ impl<B: Backend> EmpiricalNeuralOde<B> {
                     &kel,
                     &k12,
                     &k21,
+                    &ka_base,
                     &f_zero,
                     &tlag_zero,
                     &tabs_zero,
@@ -390,6 +397,7 @@ impl<B: Backend> EmpiricalNeuralOde<B> {
         kel: &Tensor<B, 2>,
         k12: &Tensor<B, 2>,
         k21: &Tensor<B, 2>,
+        ka_base: &Tensor<B, 2>,
         f_zero: &Tensor<B, 2>,
         tlag_zero: &Tensor<B, 2>,
         tabs_zero: &Tensor<B, 2>,
@@ -435,9 +443,10 @@ impl<B: Backend> EmpiricalNeuralOde<B> {
         let h2 = burn::tensor::activation::gelu(self.derivative_hidden2.forward(h1));
         let nn_out = self.derivative_output.forward(h2);
 
-        // Neural depot absorption rate
-        let ka = (burn::tensor::activation::softplus(nn_out.clone().slice_dim(1, 0..1) + 1.0, 1.0))
-            / t_scale.clone();
+        // Neural depot absorption rate modulated by base latent ka
+        let ka_mod =
+            burn::tensor::activation::softplus(nn_out.clone().slice_dim(1, 0..1) + 1.0, 1.0);
+        let ka = ka_base.clone() * ka_mod;
         let d_zd = z_d.clone()
             * (Tensor::ones_like(&z_d) - (-ka * step.clone()).exp())
             * input.extravascular.clone();

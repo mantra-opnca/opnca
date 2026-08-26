@@ -213,6 +213,7 @@ pub fn extract_admiral_single_dose_batch(
     let mut concentrations = Vec::new();
     let mut doses = Vec::new();
     let mut routes = Vec::new();
+    let mut durations = Vec::new();
 
     for row in pc_reader.records() {
         let row = row.map_err(|error| MlError::Dataset(error.to_string()))?;
@@ -253,6 +254,15 @@ pub fn extract_admiral_single_dose_batch(
                 concentrations.push(conc_val);
                 doses.push(*dose_val);
                 routes.push(route_str.clone());
+                // In CDISC Pilot 01, single-dose transdermal patch is applied for an 8.0h window
+                let duration_val = if route_str.eq_ignore_ascii_case("transdermal")
+                    || route_str.eq_ignore_ascii_case("extravascular")
+                {
+                    8.0
+                } else {
+                    0.0
+                };
+                durations.push(duration_val);
             }
         }
     }
@@ -270,7 +280,7 @@ pub fn extract_admiral_single_dose_batch(
         concentration: concentrations,
         dose: doses,
         route: routes,
-        infusion_duration: None,
+        infusion_duration: Some(durations),
         lloq: None,
         blq: None,
         missing: None,
