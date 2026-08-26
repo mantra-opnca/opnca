@@ -1,0 +1,115 @@
+{
+  "schema_version": "opnca-ml-public-datasets/v1",
+  "generated_at_utc": "2026-08-26T02:53:25Z",
+  "generator": "scripts/extract_opnca_ml_public_datasets.R",
+  "nca_csv_unit_note": "opnca's generic CSV boundary currently assigns default metadata units rather than reading source units; nca_results.csv values are on the source numeric scales, but its unit column is not source-aware",
+  "datasets": [
+    {
+      "id": "npde::warfarin",
+      "package": {
+        "package": "npde",
+        "version": "3.5",
+        "license": "GPL (>= 2)"
+      },
+      "design": "single oral warfarin sodium dose, documented as 1.5 mg/kg",
+      "source_rows": 247,
+      "documented_rows": 251,
+      "subjects": 32,
+      "profiles": 32,
+      "observations_per_profile": {
+        "min": 6,
+        "median": 6,
+        "max": 13
+      },
+      "time_range_h": [0.5, 120],
+      "concentration_unit": "mg/L",
+      "dose_unit": "mg",
+      "source_sha256": "3864dcf33012b5006acbd2688e67d3a9c48361f8762f1c677b9c0be61d6e172a",
+      "opnca_input_sha256": "3d1132d2bb4322425f57ff74753fd3fab9b60853f19eb688e7ca1a81a6d1b596",
+      "observed_nca_runnable": true,
+      "opnca_ml_ready": true,
+      "qualifications": ["sampling is unequal across subjects and extends to 120 h", "weight, age, and binary sex code are retained", "npde 3.5 contains 247 rows although its help page documents 251", "the package removed the time-zero dose-event rows and repeats dose amount on observations"]
+    },
+    {
+      "id": "nlmixr2data::mavoglurant",
+      "package": {
+        "package": "nlmixr2data",
+        "version": "2.0.10",
+        "license": "GPL (>= 3)"
+      },
+      "design": "single IV-infusion occasions from the 120-subject IV disposition study, including crossover occasions",
+      "source_rows": 2678,
+      "subjects": 120,
+      "profiles": 198,
+      "dose_records": 198,
+      "concentration_records": 2427,
+      "observations_per_profile": {
+        "min": 11,
+        "median": 12,
+        "max": 15
+      },
+      "time_range_h": [0.2, 48.167],
+      "concentration_unit": "ng/mL (documented by the nlmixr2 PBPK vignette)",
+      "dose_unit": "mg",
+      "source_sha256": "1712dd91569855fec4b1d707bb4e4696a1e303a643ee119b10cc88679273422c",
+      "opnca_input_sha256": "1f5500e2e502573ad8e021bb7cfe086e9b5657f351a897dff16ae2c9e53a3b85",
+      "observed_nca_runnable": true,
+      "opnca_ml_ready": false,
+      "qualifications": ["ID and OCC are combined into 198 distinct profiles before analysis", "each profile has exactly one matched dose row and all dose rows have positive RATE", "route is supported by positive infusion rates and the public nlmixr2 PBPK vignette's Venous_Blood dose compartment", "the public vignette labels observed concentrations as ng/mL", "the object is the 120-subject IV disposition dataset, not the separate pooled oral IR/MR food-effect data", "food condition is not applicable to IV dosing; IV formulation is not encoded and is treated as constant for this validation", "the extensive PBPK physiology is supplied by weight-derived equations and fixed model assumptions rather than additional per-record formulation fields", "opnca's CSV boundary does not yet carry infusion duration into BatchMetadata"],
+      "blockers": "exact infusion-duration metadata is retained in CSV but not consumed by the current loader"
+    },
+    {
+      "id": "nlme::Cefamandole",
+      "package": {
+        "package": "nlme",
+        "version": "3.1-169",
+        "license": "GPL (>= 2)"
+      },
+      "design": "single IV dose, 15 mg/kg",
+      "source_rows": 84,
+      "subjects": 6,
+      "profiles": 6,
+      "observations_per_profile": {
+        "min": 14,
+        "median": 14,
+        "max": 14
+      },
+      "source_time_range_min": [10, 360],
+      "normalized_time_range_h": [0.166666666666667, 6],
+      "concentration_unit": "mcg/mL (numerically equal to mg/L)",
+      "dose_unit": "mg/kg",
+      "source_sha256": "229dfee9bd866ccfcbc3abca3f92b1fe6d9ff99f93f580cf6e86f640f9f25b40",
+      "opnca_input_sha256": "9ef677803e51f8ea147bf8fb1bd3eb794496fb63898d87b41bef5eef0de48b4d",
+      "observed_nca_runnable": true,
+      "opnca_ml_ready": false,
+      "qualifications": ["rich 14-sample IV profiles but only six subjects", "source times are converted from minutes to hours", "body weights are not present, so dose remains normalized as 15 mg/kg"],
+      "blockers": "opnca-ml's current dose conditioning expects a total amount; subject weights are unavailable for converting 15 mg/kg to mg"
+    },
+    {
+      "id": "datasets::Indometh",
+      "package": {
+        "package": "datasets",
+        "version": "4.6.1",
+        "license": "Part of R 4.6.1"
+      },
+      "design": "single IV injection; dose amount absent",
+      "source_rows": 66,
+      "subjects": 6,
+      "profiles": 6,
+      "observations_per_profile": {
+        "min": 11,
+        "median": 11,
+        "max": 11
+      },
+      "time_range_h": [0.25, 8],
+      "concentration_unit": "mcg/mL (numerically equal to mg/L)",
+      "dose_unit": "unknown",
+      "source_sha256": "8a8cf69ab625f77fa50924952ed0aecb54431ee9b4a7b6b38fdbcd9f06b0dc77",
+      "opnca_input_sha256": "742ba477018204fab69f5047c1eb92480517bff083edb7b7bd08bc984c0c58ad",
+      "observed_nca_runnable": true,
+      "opnca_ml_ready": false,
+      "qualifications": ["dose-independent exposure and terminal metrics are runnable", "DOSE=0 is an explicit loader sentinel and must not be used for dose-normalized, CL, or V metrics", "the R object and its current documentation do not provide dose metadata"],
+      "blockers": "opnca-ml reconstruction requires a scientifically supported dose history"
+    }
+  ]
+}

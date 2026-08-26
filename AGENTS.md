@@ -835,7 +835,7 @@ backend assessment, 2026-08-25.**
   corrupted-point log-RMSE improved 1.261→1.199, but ordinary-point log-RMSE was 1.111,
   median AUC error 27.1%, and contamination sensitivity at 0.5 was 0.09%. This is the
   correct research contract and acceptance test, not an adopted checkpoint; see
-  `validation/ml/robust_reconstruction_v3_summary.json`.
+  `validation/ml/robust_reconstruction/robust_reconstruction_v3_summary.json`.
 - V4 added an interpretable reliability blend between each raw query value and a
   leave-one-out local expectation, plus zero-aware interpolation, positive-boundary
   log extrapolation, quantifiable predose-zero training, stricter sensitivity/FPR/ROC
@@ -848,7 +848,7 @@ backend assessment, 2026-08-25.**
   trained semantics. The Theoph plot then exposed that this was an identity-like
   observation-retention rule, not a smooth latent reconstruction; masked log-RMSE was
   also worse than interpolation (0.321 vs 0.214). V4 is rejected, including for
-  research review use. See `validation/ml/robust_reconstruction_v4_summary.json`.
+  research review use. See `validation/ml/robust_reconstruction/robust_reconstruction_v4_summary.json`.
 - V5 removes V4's raw-output bypass and separates a diagnostic-only raw/local residual
   head from a dense-query continuous neural field anchored by a Gaussian
   log-concentration profile summary. `reconstruct_clean_curves` now supports any
@@ -860,7 +860,7 @@ backend assessment, 2026-08-25.**
   0.232, and FPR is 27.8%. Dense Theoph masked log-RMSE is 0.473 versus interpolation's
   0.214, coverage is 7.4%, and 83/132 observations are flagged. The curve shows
   nonphysiological plateaus. No ML candidate is recommended or production-integrated;
-  see `validation/ml/smooth_reconstruction_v5_failed_summary.json`.
+  see `validation/ml/robust_reconstruction/smooth_reconstruction_v5_failed_summary.json`.
 - The next candidate is a genuinely empirical, one-state neural ODE. A complete-profile
   encoder conditions one shared non-autonomous derivative field over relative
   log-concentration; IV bolus, IV infusion, extravascular route, dose, and infusion
@@ -875,7 +875,7 @@ backend assessment, 2026-08-25.**
   suppresses sharp Theoph peaks, masked Theoph error remains worse than interpolation
   (0.429 vs 0.214), and 90% coverage is only 19.4%. It is rejected, not an automatic
   cleaner or production-adopted model. See
-  `validation/ml/empirical_neural_ode_v1_summary.json` and the adjacent PNG.
+  `validation/ml/empirical_ode/empirical_neural_ode_v1_summary.json` and the adjacent PNG.
 - A peak-aware successor was developed without using Theoph values for training, loss
   weighting, checkpoint selection, or acceptance, but prior Theoph plots influenced
   its architecture; Theoph is now development evidence, not untouched external
@@ -889,7 +889,7 @@ backend assessment, 2026-08-25.**
   user-requested Theoph development diagnostic (not model selection or untouched
   validation) is worse than interpolation (masked log-RMSE 0.525 vs 0.214), has only
   5.6% nominal-90% coverage, and has unstable draw-mean exposure. See
-  `validation/ml/peak_aware_neural_ode_failed_summary.json`. The next informative
+  `validation/ml/empirical_ode/peak_aware_neural_ode_failed_summary.json`. The next informative
   experiment is robust, low-dimensional per-profile latent adaptation under a frozen
   learned ODE prior, gated solely on synthetic holdouts—not more population-level
   epochs or Theoph tuning.

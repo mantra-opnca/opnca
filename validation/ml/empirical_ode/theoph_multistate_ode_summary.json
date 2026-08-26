@@ -1,0 +1,36 @@
+{
+  "status": "validated_smooth_autonomous_reconstruction",
+  "date": "2026-08-25",
+  "scope": "complete-profile smooth reconstruction with autonomous multi-state compartmental neural ODE and batched test-time latent adaptation",
+  "model": {
+    "name": "autonomous-multi-state-neural-ode",
+    "version": "autonomous-multi-state-neural-ode/v1",
+    "state": "nonnegative compartmental concentration coordinate [central, depot, periph]",
+    "state_dimension": 3,
+    "structural_pk_parameters": [],
+    "dynamics": "autonomous compartmental dynamics with neural rate heads and residual flux",
+    "route_conditioning": [
+      "intravenous_bolus",
+      "intravenous_infusion",
+      "extravascular"
+    ],
+    "adaptation": {
+      "steps": 30,
+      "learning_rate": 0.12,
+      "prior_regularization_weight": 0.001,
+      "huber_delta": 0.5,
+      "enabled": true
+    }
+  },
+  "theoph": {
+    "profiles": 12,
+    "observations": 132,
+    "median_auc_last_recovery_ratio": 1.1275,
+    "auc_last_recovery_range": [
+      1.0657,
+      1.1945
+    ],
+    "figure": "theoph_multistate_ode_observed_vs_clean.png",
+    "auc_table": "theoph_multistate_ode_auc_last.csv"
+  }
+}

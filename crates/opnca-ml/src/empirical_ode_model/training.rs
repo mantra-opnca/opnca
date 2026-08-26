@@ -57,7 +57,17 @@ pub struct EmpiricalOdeTrainingConfig {
     pub maximum_peak_width_fraction_error: f64,
     #[serde(default = "default_maximum_direction_disagreement")]
     pub maximum_direction_disagreement: f64,
+    /// Number of inner adaptation steps during meta-training (MAML). Default 0.
+    #[serde(default)]
+    pub meta_adaptation_steps: usize,
+    /// Inner loop learning rate for meta-training. Default 0.05.
+    #[serde(default = "default_meta_adaptation_lr")]
+    pub meta_adaptation_learning_rate: f64,
     pub seed: u64,
+}
+
+const fn default_meta_adaptation_lr() -> f64 {
+    0.05
 }
 
 const fn default_early_phase_weight() -> f64 {
@@ -116,6 +126,8 @@ impl Default for EmpiricalOdeTrainingConfig {
             maximum_tmax_fraction_error: default_maximum_tmax_fraction_error(),
             maximum_peak_width_fraction_error: default_maximum_peak_width_fraction_error(),
             maximum_direction_disagreement: default_maximum_direction_disagreement(),
+            meta_adaptation_steps: 0,
+            meta_adaptation_learning_rate: default_meta_adaptation_lr(),
             seed: 20_260_825,
         }
     }
@@ -127,6 +139,8 @@ impl EmpiricalOdeTrainingConfig {
             || !self.learning_rate.is_finite()
             || self.learning_rate <= 0.0
             || self.posterior_draws < 2
+            || !self.meta_adaptation_learning_rate.is_finite()
+            || self.meta_adaptation_learning_rate <= 0.0
             || [
                 self.clean_curve_weight,
                 self.observed_anchor_weight,
@@ -245,9 +259,35 @@ pub fn train_empirical_ode_synthetic(
     let mut best_epoch = 0usize;
     let mut best_model = None;
     for epoch in 0..training_config.epochs {
-        let output = model.forward(prepare_empirical_input::<TrainingBackend>(
-            &request, &host, &device,
-        )?);
+        let input = prepare_empirical_input::<TrainingBackend>(&request, &host, &device)?;
+        let output = if training_config.meta_adaptation_steps > 0 {
+            let (pooled, latent_mean, latent_log_sd) = model.encode(&input);
+            let sampled_latent = latent_mean.clone()
+                + latent_log_sd.clone().exp() * input.encoded.latent_epsilon.clone();
+            let adapt_config = super::adaptation::LatentAdaptationConfig {
+                steps: training_config.meta_adaptation_steps,
+                learning_rate: training_config.meta_adaptation_learning_rate,
+                prior_regularization_weight: 0.01,
+                early_stopping_tolerance: 1e-4,
+                huber_delta: 0.5,
+                enabled: true,
+            };
+            let (adapted_latent, _) = super::adaptation::adapt_latents_batched(
+                &model,
+                pooled.clone(),
+                sampled_latent,
+                &input,
+                targets.observed_log.clone(),
+                targets.observed_weight.clone() * targets.train_weight.clone(),
+                &adapt_config,
+            )?;
+            let mut out = model.solve_from_latent(pooled, adapted_latent, &input);
+            out.latent_mean = latent_mean;
+            out.latent_log_sd = latent_log_sd;
+            out
+        } else {
+            model.forward(input)
+        };
         let loss = training_loss(&output, &targets, training_config);
         let scalar = loss.clone().into_scalar();
         if !scalar.is_finite() {
@@ -312,7 +352,7 @@ pub fn train_empirical_ode_synthetic(
             epochs: training_config.epochs,
             training_profiles,
             training_manifest_sha256: manifest_sha256,
-            state_dimension: 1,
+            state_dimension: model_config.state_dimension,
             structural_pk_parameters: Vec::new(),
             route_conditioning: true,
             within_support_only: true,
@@ -665,7 +705,7 @@ mod tests {
     use crate::data::{generate_synthetic_corpus, SyntheticCorpusConfig};
 
     #[test]
-    fn short_empirical_ode_training_is_finite_and_has_one_state() {
+    fn short_empirical_ode_training_is_finite_and_has_multi_states() {
         let corpus = generate_synthetic_corpus(&SyntheticCorpusConfig {
             profiles: 40,
             samples_per_profile: 6,
@@ -679,6 +719,7 @@ mod tests {
             latent_size: 4,
             derivative_hidden_size: 12,
             substeps_per_interval: 2,
+            state_dimension: 3,
             ..EmpiricalOdeConfig::default()
         };
         let training = EmpiricalOdeTrainingConfig {
@@ -689,7 +730,38 @@ mod tests {
         let (_, report) = train_empirical_ode_synthetic(&corpus, &model, &training).unwrap();
         assert!(report.initial_loss.is_finite());
         assert!(report.final_loss.is_finite());
-        assert_eq!(report.state_dimension, 1);
+        assert_eq!(report.state_dimension, 3);
         assert!(report.structural_pk_parameters.is_empty());
+    }
+
+    #[test]
+    fn short_empirical_ode_training_with_meta_adaptation() {
+        let corpus = generate_synthetic_corpus(&SyntheticCorpusConfig {
+            profiles: 40,
+            samples_per_profile: 6,
+            subjects_per_compound: 2,
+            max_time: 12.0,
+            ..SyntheticCorpusConfig::default()
+        })
+        .unwrap();
+        let model = EmpiricalOdeConfig {
+            hidden_size: 12,
+            latent_size: 4,
+            derivative_hidden_size: 12,
+            substeps_per_interval: 2,
+            state_dimension: 2,
+            ..EmpiricalOdeConfig::default()
+        };
+        let training = EmpiricalOdeTrainingConfig {
+            epochs: 2,
+            posterior_draws: 2,
+            meta_adaptation_steps: 2,
+            meta_adaptation_learning_rate: 0.05,
+            ..EmpiricalOdeTrainingConfig::default()
+        };
+        let (_, report) = train_empirical_ode_synthetic(&corpus, &model, &training).unwrap();
+        assert!(report.initial_loss.is_finite());
+        assert!(report.final_loss.is_finite());
+        assert_eq!(report.state_dimension, 2);
     }
 }

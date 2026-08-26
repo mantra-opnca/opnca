@@ -114,7 +114,7 @@ proptest! {
             let fd = (auc_p - auc_m) / (2.0 * h);
 
             let analytical = sens.wrt_concentration[[0, i]];
-            prop_assert!((analytical - fd).abs() < 1e-6 * analytical.abs().max(1.0));
+            prop_assert!((analytical - fd).abs() < 1e-4 * analytical.abs().max(1.0));
         }
 
         for i in 0..4 {

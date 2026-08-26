@@ -54,5 +54,9 @@ name = "diagnose_oral_ode"
 required-features = ["training"]
 
 [[example]]
-name = "assess_synthetic"
+name = "evaluate_admiral"
+required-features = ["burn-flex"]
+
+[[example]]
+name = "benchmark_adaptation"
 required-features = ["burn-flex"]

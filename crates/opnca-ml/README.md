@@ -17,10 +17,12 @@ historical negative evidence, not as the feature definition.
 
 - `ProfileReconstructor` is the backend-neutral contract. Requests declare dose
   history, optional covariates, the query grid, draw count/tile width, and seed.
-- `empirical_ode_model` is the current research candidate. It encodes all usable
-  observations, then integrates one learned relative-log-concentration derivative
-  field. Route and infusion events are conditioning inputs, not structural PK
-  branches. `burn_model` retains the rejected V3-V5 neural-field experiments.
+- `empirical_ode_model` is the current research candidate. It encodes usable observations,
+  then integrates a multi-state learned neural derivative field (default $N=3$ states:
+  `[central, depot, peripheral]`) with batched test-time latent adaptation ($K=10\text{--}50$
+  gradient steps on low-dimensional latent $\mathbf{w}$ under a frozen ODE prior).
+  Route and infusion events are conditioning inputs, not structural PK branches.
+  `burn_model` retains the rejected V3-V5 neural-field experiments.
 - `reconstruct_clean_curves` is the presentation boundary. It returns every raw point
   beside the cleaned median/interval, residual, contamination probability, and
   reliability weight. Input, explicit, and regular query grids are accepted only
@@ -133,7 +135,7 @@ exposure too much; its contamination score is also not discriminative at the dec
 threshold. `all_gates_passed` is therefore false. The implementation establishes the
 correct feature contract and assessment, not a production-ready checkpoint. The
 compact result is
-[`robust_reconstruction_v3_summary.json`](../../validation/ml/robust_reconstruction_v3_summary.json).
+[`robust_reconstruction_v3_summary.json`](../../validation/ml/robust_reconstruction/robust_reconstruction_v3_summary.json).
 
 ### V4 reliability-blend optimization and Theoph rerun (rejected)
 
@@ -168,7 +170,7 @@ silently treated as in-domain. Across all 12 subjects, full-profile AUC-last mea
 absolute relative change is 2.0%. One in-domain point crosses the 0.45 review
 threshold: subject 2 at 0.27 h (observed 1.72 mg/L, clean median 3.41 mg/L).
 
-![V4 observed and robustly reconstructed Theoph profiles](../../validation/ml/theoph_robust_v4_observed_vs_clean.png)
+![V4 observed and robustly reconstructed Theoph profiles](../../validation/ml/robust_reconstruction/theoph_robust_v4_observed_vs_clean.png)
 
 This result is rejected. The reliability blend made raw-observation retention the
 default, so the low exposure change and low false-positive rate did not demonstrate a
@@ -178,8 +180,8 @@ not assess dense-grid curve shape.
 Masked Theoph log RMSE is 0.321 versus 0.214 for linear interpolation, and nominal 90%
 draw coverage is only 3.7%; posterior intervals are not calibrated. No checkpoint,
 CLI, or R production surface is committed. See
-[`robust_reconstruction_v4_summary.json`](../../validation/ml/robust_reconstruction_v4_summary.json)
-and [`theoph_robust_v4_auc_last.csv`](../../validation/ml/theoph_robust_v4_auc_last.csv).
+[`robust_reconstruction_v4_summary.json`](../../validation/ml/robust_reconstruction/robust_reconstruction_v4_summary.json)
+and [`theoph_robust_v4_auc_last.csv`](../../validation/ml/robust_reconstruction/theoph_robust_v4_auc_last.csv).
 
 ### V5 smooth neural-field optimization and Theoph rerun (failed)
 
@@ -208,10 +210,10 @@ The dense Theoph assessment is worse than the control: masked log RMSE is 0.473 
 0.214 for linear interpolation, nominal 90% coverage is 7.4%, and 83/132 observations
 are flagged at 0.45. The dense curve contains plateaus and abrupt transitions.
 
-![Failed V5 dense Theoph reconstruction](../../validation/ml/theoph_smooth_v5_failed_observed_vs_clean.png)
+![Failed V5 dense Theoph reconstruction](../../validation/ml/robust_reconstruction/theoph_smooth_v5_failed_observed_vs_clean.png)
 
 V5 is not recommended for use. See
-[`smooth_reconstruction_v5_failed_summary.json`](../../validation/ml/smooth_reconstruction_v5_failed_summary.json).
+[`smooth_reconstruction_v5_failed_summary.json`](../../validation/ml/robust_reconstruction/smooth_reconstruction_v5_failed_summary.json).
 
 ### Empirical one-state neural ODE v1 (rejected: excessive smoothing)
 
@@ -257,7 +259,7 @@ observed AUC-last (mean absolute relative change 5.7%). Subjects 1, 7, and 10 re
 review-only because positive concentrations at declared extravascular time zero imply
 unrepresented prior-dose, baseline, or timing semantics.
 
-![Empirical one-state neural-ODE Theoph reconstruction](../../validation/ml/theoph_empirical_ode_v1_observed_vs_clean.png)
+![Empirical one-state neural-ODE Theoph reconstruction](../../validation/ml/empirical_ode/theoph_empirical_ode_v1_observed_vs_clean.png)
 
 This candidate is rejected because it suppresses pharmacologically plausible sharp
 peaks and behaves no better than a conventional smooth spline for the stated use. The
@@ -266,7 +268,7 @@ worse than interpolation (log RMSE 0.429 versus 0.214), nominal 90% draw coverag
 only 19.4%, and the model oversmooths low-noise ordinary synthetic points. Masked
 prediction is outside the narrowed feature target, but the result is retained because
 it exposes uncertainty and information-removal limitations. See
-[`empirical_neural_ode_v1_summary.json`](../../validation/ml/empirical_neural_ode_v1_summary.json).
+[`empirical_neural_ode_v1_summary.json`](../../validation/ml/empirical_ode/empirical_neural_ode_v1_summary.json).
 
 ### Peak-aware temporal neural ODE (failed corpus gate)
 
@@ -305,11 +307,11 @@ versus 0.214), nominal 90% coverage is only 5.6%, and the median ratio of draw-m
 reconstructed to observed AUC-last is 16.9 (range 1.05–34.2). The plot therefore
 illustrates why visual agreement of a complete-profile median is not enough.
 
-![Failed peak-aware neural-ODE Theoph diagnostic](../../validation/ml/theoph_peak_aware_neural_ode_failed.png)
+![Failed peak-aware neural-ODE Theoph diagnostic](../../validation/ml/empirical_ode/theoph_peak_aware_neural_ode_failed.png)
 
 The compact route and absorption tables, thresholds, artifact hashes, Theoph metrics,
 and anti-overfitting protocol are in
-[`peak_aware_neural_ode_failed_summary.json`](../../validation/ml/peak_aware_neural_ode_failed_summary.json).
+[`peak_aware_neural_ode_failed_summary.json`](../../validation/ml/empirical_ode/peak_aware_neural_ode_failed_summary.json).
 
 This result points away from additional population-level epochs. The next informative
 experiment is low-dimensional, robust per-profile latent adaptation under the learned
@@ -324,7 +326,7 @@ cargo run --release -p opnca-ml --features training --example train_empirical_od
 cargo run --release -p opnca-ml --features training --example evaluate_theoph -- \
   THEOPH.csv CHECKPOINT.safetensors TRAINING_REPORT.json THEOPH_REPORT.json 5 50
 Rscript scripts/plot_theoph_reconstruction.R \
-  THEOPH_REPORT.json validation/ml/theoph_peak_aware_neural_ode_failed.png \
+  THEOPH_REPORT.json validation/ml/empirical_ode/theoph_peak_aware_neural_ode_failed.png \
   "peak-aware neural-ODE"
 ```
 
@@ -370,9 +372,9 @@ The reconstructed AUC is only 19.7–48.6% of observed AUC (mean 36.9%), and no
 reconstructed 90% interval reaches the corresponding observed value. This shows a
 systematic exposure collapse, not merely noisy held-out-point prediction. The exact
 table is retained as
-[`theoph_auc_last_before_after.csv`](../../validation/ml/theoph_auc_last_before_after.csv).
+[`theoph_auc_last_before_after.csv`](../../validation/ml/latent_np/theoph_auc_last_before_after.csv).
 
-![Observed Theoph concentrations overlaid with ML-predicted profiles for all 12 subjects](../../validation/ml/theoph_observed_vs_ml.png)
+![Observed Theoph concentrations overlaid with ML-predicted profiles for all 12 subjects](../../validation/ml/latent_np/theoph_observed_vs_ml.png)
 
 The profile overlay makes the failure mode more concrete: the fitted trajectories
 frequently miss the observed absorption peak and collapse too quickly during the
@@ -382,7 +384,7 @@ from a generated evaluation report with:
 
 ```sh
 Rscript scripts/plot_theoph_reconstruction.R \
-  theoph-report.json validation/ml/theoph_observed_vs_ml.png
+  theoph-report.json validation/ml/latent_np/theoph_observed_vs_ml.png
 ```
 
 This fails the external adoption gate. The synthetic-only prototype is substantially
@@ -393,9 +395,9 @@ observations, while Theoph contains observed zero predose concentrations. Those 
 were not silently changed.
 
 The pinned inputs, hashes, protocol, selected results, and limitations are in
-[`validation/ml/theoph_assessment_summary.json`](../../validation/ml/theoph_assessment_summary.json),
+[`validation/ml/theoph_assessment_summary.json`](../../validation/ml/latent_np/theoph_assessment_summary.json),
 with the corresponding
-[`training report`](../../validation/ml/theoph_training_report.json). This result
+[`training report`](../../validation/ml/latent_np/theoph_training_report.json). This result
 rejects the current prototype; it is not a general claim that neural-process
 reconstruction cannot work after changes to the model, training distribution, and
 calibration.
@@ -476,7 +478,7 @@ overlay shows that the model now often emits a large time-zero concentration fol
 by an abrupt fall—an IV-like, route-inconsistent solution despite oral metadata and
 informative predose zeros. Its intervals remain extremely narrow.
 
-![V2 observed Theoph concentrations overlaid with ML-predicted profiles](../../validation/ml/theoph_v2_observed_vs_ml.png)
+![V2 observed Theoph concentrations overlaid with ML-predicted profiles](../../validation/ml/latent_np/theoph_v2_observed_vs_ml.png)
 
 This is not evidence that endpoint conditioning should be removed. It is evidence
 that feeding endpoints to the current unconstrained decoder and adding endpoint loss
@@ -484,7 +486,7 @@ terms is insufficient. The next model iteration needs route-aware output
 parameterization or experts, stronger posterior calibration, and synthetic validation
 gates by mechanism before another external run. The compact v2 protocol, hashes, and
 results are retained in
-[`theoph_v2_assessment_summary.json`](../../validation/ml/theoph_v2_assessment_summary.json).
+[`theoph_v2_assessment_summary.json`](../../validation/ml/latent_np/theoph_v2_assessment_summary.json).
 
 ## PK-informed neural-ODE prototype
 
@@ -560,9 +562,9 @@ request. Held-out log-RMSE was 17.046 versus interpolation's 0.214, AUC-last MAR
 126.1%, and full-profile reconstructed AUC-last averaged 2.245 times observed. The
 model respected oral time-zero initialization but imposed an unsupported 2–4 hour
 delay followed by excessive systemic exposure. Compact artifacts are
-[`theoph_pk_ode_training_report.json`](../../validation/ml/theoph_pk_ode_training_report.json)
+[`theoph_pk_ode_training_report.json`](../../validation/ml/pk_ode/theoph_pk_ode_training_report.json)
 and
-[`theoph_pk_ode_assessment_summary.json`](../../validation/ml/theoph_pk_ode_assessment_summary.json).
+[`theoph_pk_ode_assessment_summary.json`](../../validation/ml/pk_ode/theoph_pk_ode_assessment_summary.json).
 
 ### Direct decoder diagnostic
 
@@ -593,13 +595,13 @@ ODE initialized at that time is structurally zero, so those three points cannot 
 fitted and inflate direct all-point log-RMSE to 3.985. They are retained and reported,
 not silently removed.
 
-![Amortized and directly fitted Theoph oral profiles](../../validation/ml/theoph_oral_ode_direct_fit_diagnostic.png)
+![Amortized and directly fitted Theoph oral profiles](../../validation/ml/pk_ode/theoph_oral_ode_direct_fit_diagnostic.png)
 
 This establishes the next priority: replace the pooling encoder and supervise
 mechanism/parameters during a curriculum, while simplifying oral identifiability and
 retaining a separate transit expert. It does not justify using direct fits as external
 predictions or retaining the decoder unchanged. The compact diagnostic is
-[`oral_ode_direct_fit_summary.json`](../../validation/ml/oral_ode_direct_fit_summary.json).
+[`oral_ode_direct_fit_summary.json`](../../validation/ml/pk_ode/oral_ode_direct_fit_summary.json).
 
 The figure above is generated from the latest expanded-corpus diagnostic. It remains
 in the README deliberately: the visual difference between the failed amortized curve
@@ -630,7 +632,7 @@ completed (loss
 0.460, Michaelis–Menten absorption 0.443, transit 0.357, and Michaelis–Menten
 elimination 0.462; these values do not prove the current decoder learned the nonlinear
 mechanisms. Joint gates ranged from 0.103 to 8.008, oral overall remained 2.325,
-parallel absorption was 5.684, and three-compartment disposition was 2.477.
+parallel absorption was 5.684, and three-compartment disposition 2.477.
 
 Direct optimization on 40 clean held-out oral profiles from the expanded generator
 still fit the sampled curves: log-RMSE was 0.0216 for the unconstrained decoder and
@@ -642,11 +644,11 @@ median relative errors were 58.8% for clearance, 47.6% for central volume, 536.5
 two-compartment intercompartmental clearance, and 99.9% for lag.
 
 The expanded results are retained in
-[`expanded_mechanism_training_summary.json`](../../validation/ml/expanded_mechanism_training_summary.json)
+[`expanded_mechanism_training_summary.json`](../../validation/ml/pk_ode/expanded_mechanism_training_summary.json)
 and
-[`expanded_oral_direct_fit_summary.json`](../../validation/ml/expanded_oral_direct_fit_summary.json).
+[`expanded_oral_direct_fit_summary.json`](../../validation/ml/pk_ode/expanded_oral_direct_fit_summary.json).
 
-![Expanded PK-ODE marginal mechanism gates](../../validation/ml/expanded_mechanism_gates.png)
+![Expanded PK-ODE marginal mechanism gates](../../validation/ml/pk_ode/expanded_mechanism_gates.png)
 
 The dashed line is the predeclared log-RMSE threshold of 1.0. This marginal view is
 intentionally shown alongside the failed aggregate result: a green bar for a nonlinear
@@ -662,7 +664,7 @@ rows; 56 infants have multiple doses. The data do not declare route. PK-ODE v0 r
 explicit dose events, so a model score would require a multidose event solver and an
 explicit route assumption. The event structure is preserved by
 `scripts/extract_phenobarb.R`; the checksum-bearing result is
-[`phenobarb_compatibility_audit.json`](../../validation/ml/phenobarb_compatibility_audit.json).
+[`phenobarb_compatibility_audit.json`](../../validation/ml/external_audits/phenobarb_compatibility_audit.json).
 
 The public dataset used by Admiral's ADPC/ADNCA example is simulated xanomeline PC/EX
 data with repeated transdermal patch exposure. The audited official CSVs contain 254
@@ -670,7 +672,7 @@ subjects, 4,572 populated concentration records, and 365 positive exposure recor
 144 subjects have multiple positive exposure records. PK-ODE v0 has neither a
 transdermal input operator nor patch on/off event sequences, so it is currently an
 I/O/event-semantics gate, not an oral reconstruction test. See
-[`admiral_pk_compatibility_audit.json`](../../validation/ml/admiral_pk_compatibility_audit.json).
+[`admiral_pk_compatibility_audit.json`](../../validation/ml/external_audits/admiral_pk_compatibility_audit.json).
 
 Current v0 scope is one dose at time zero. IV infusion amount and positive duration
 are supported structurally; explicit/multiple dose events and variable-rate infusion

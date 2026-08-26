@@ -19,6 +19,9 @@ use ndarray::Array3;
 use opnca_types::Route;
 use serde::{Deserialize, Serialize};
 
+pub mod adaptation;
+pub use adaptation::{adapt_latents_batched, AdaptationTelemetry, LatentAdaptationConfig};
+
 use crate::burn_model::{
     initialize_flex_f32, prepare_host_batch_for_model, sha256, NpForwardInput, PreparedHostBatch,
 };
@@ -60,14 +63,24 @@ pub struct EmpiricalOdeConfig {
     /// within-support observations after ODE integration. This cannot alter shape.
     #[serde(default = "default_profile_scale_adaptation")]
     pub profile_scale_adaptation: bool,
+    /// Number of dynamical ODE states (1 to 4). Default 3: [central, depot, peripheral].
+    #[serde(default = "default_state_dimension")]
+    pub state_dimension: usize,
+    /// Configuration for test-time latent adaptation.
+    #[serde(default)]
+    pub adaptation: LatentAdaptationConfig,
 }
 
 const fn default_profile_scale_adaptation() -> bool {
-    true
+    false
 }
 
 const fn legacy_log_concentration_state() -> bool {
     true
+}
+
+const fn default_state_dimension() -> usize {
+    3
 }
 
 impl Default for EmpiricalOdeConfig {
@@ -86,6 +99,8 @@ impl Default for EmpiricalOdeConfig {
             temporal_encoder: true,
             log_concentration_state: false,
             profile_scale_adaptation: true,
+            state_dimension: default_state_dimension(),
+            adaptation: LatentAdaptationConfig::default(),
         }
     }
 }
@@ -97,6 +112,8 @@ impl EmpiricalOdeConfig {
             || self.latent_size == 0
             || self.derivative_hidden_size == 0
             || self.substeps_per_interval == 0
+            || self.state_dimension == 0
+            || self.state_dimension > 8
             || !self.maximum_absolute_derivative.is_finite()
             || self.maximum_absolute_derivative <= 0.0
             || !self.minimum_observation_log_sd.is_finite()
@@ -104,10 +121,11 @@ impl EmpiricalOdeConfig {
             || self.minimum_observation_log_sd >= self.maximum_observation_log_sd
         {
             return Err(MlError::InvalidRequest(
-                "invalid empirical neural-ODE dimensions, solver, derivative, or noise bounds"
+                "invalid empirical neural-ODE dimensions, solver, derivative, state, or noise bounds"
                     .into(),
             ));
         }
+        self.adaptation.validate()?;
         Ok(())
     }
 }
@@ -120,12 +138,12 @@ pub struct EmpiricalNeuralOde<B: Backend> {
     context_attention: Option<Linear<B>>,
     endpoint_input: Option<Linear<B>>,
     latent_parameters: Linear<B>,
-    initial_state: Linear<B>,
     derivative_hidden: Linear<B>,
     derivative_output: Linear<B>,
     observation_noise: Linear<B>,
     hidden_size: usize,
     latent_size: usize,
+    state_dimension: usize,
     substeps_per_interval: usize,
     maximum_absolute_derivative: f32,
     minimum_observation_log_sd: f32,
@@ -158,10 +176,9 @@ pub struct EmpiricalOdeOutput<B: Backend> {
 impl<B: Backend> EmpiricalNeuralOde<B> {
     pub fn new(config: &EmpiricalOdeConfig, device: &B::Device) -> Result<Self, MlError> {
         config.validate()?;
-        let embedding_size = config.hidden_size + config.latent_size;
-        // State, normalized time, log dose, three routes, infusion-active, and
-        // normalized infusion duration add eight non-embedding derivative features.
-        let derivative_features = embedding_size + 8;
+        let state_dim = config.state_dimension.max(5);
+        // State (N), latent (D), 3 routes, and infusion-active (1)
+        let derivative_features = state_dim + config.latent_size + 4;
         Ok(Self {
             context_input: LinearConfig::new(config.input_features, config.hidden_size)
                 .init(device),
@@ -179,16 +196,17 @@ impl<B: Backend> EmpiricalNeuralOde<B> {
             }),
             latent_parameters: LinearConfig::new(config.hidden_size, config.latent_size * 2)
                 .init(device),
-            initial_state: LinearConfig::new(embedding_size, 1).init(device),
             derivative_hidden: LinearConfig::new(
                 derivative_features,
                 config.derivative_hidden_size,
             )
             .init(device),
-            derivative_output: LinearConfig::new(config.derivative_hidden_size, 1).init(device),
+            derivative_output: LinearConfig::new(config.derivative_hidden_size, state_dim)
+                .init(device),
             observation_noise: LinearConfig::new(config.hidden_size, 1).init(device),
             hidden_size: config.hidden_size,
             latent_size: config.latent_size,
+            state_dimension: state_dim,
             substeps_per_interval: config.substeps_per_interval,
             maximum_absolute_derivative: config.maximum_absolute_derivative,
             minimum_observation_log_sd: config.minimum_observation_log_sd,
@@ -197,8 +215,11 @@ impl<B: Backend> EmpiricalNeuralOde<B> {
         })
     }
 
-    pub fn forward(&self, input: EmpiricalOdeInput<B>) -> EmpiricalOdeOutput<B> {
-        let [batch, output_times] = input.actual_time.dims();
+    pub fn encode(
+        &self,
+        input: &EmpiricalOdeInput<B>,
+    ) -> (Tensor<B, 2>, Tensor<B, 2>, Tensor<B, 2>) {
+        let [batch, _output_times] = input.actual_time.dims();
         let context = burn::tensor::activation::gelu(
             self.context_input.forward(input.encoded.context.clone()),
         );
@@ -234,19 +255,49 @@ impl<B: Backend> EmpiricalNeuralOde<B> {
         let latent_log_sd = latent
             .slice_dim(1, self.latent_size..self.latent_size * 2)
             .clamp(-7.0, 3.0);
-        let sampled_latent = latent_mean.clone()
-            + latent_log_sd.clone().exp() * input.encoded.latent_epsilon.clone();
-        let embedding = Tensor::cat(vec![pooled.clone(), sampled_latent], 1);
-        let predicted_initial = self.initial_state.forward(embedding.clone());
-        let first_time = input.actual_time.clone().slice_dim(1, 0..1);
-        let known_zero = first_time.lower_equal_elem(0.0).float()
-            * (input.intravenous_infusion.clone() + input.extravascular.clone());
-        let mut state = if self.log_concentration_state {
-            predicted_initial
+        (pooled, latent_mean, latent_log_sd)
+    }
+
+    pub fn solve_from_latent(
+        &self,
+        pooled: Tensor<B, 2>,
+        latent: Tensor<B, 2>,
+        input: &EmpiricalOdeInput<B>,
+    ) -> EmpiricalOdeOutput<B> {
+        let [batch, output_times] = input.actual_time.dims();
+        let padded_latent = if self.latent_size < 8 {
+            Tensor::cat(
+                vec![
+                    latent.clone(),
+                    Tensor::zeros([batch, 8 - self.latent_size], &latent.device()),
+                ],
+                1,
+            )
         } else {
-            burn::tensor::activation::softplus(predicted_initial, 1.0)
-                * input.intravenous_bolus.clone()
+            latent.clone()
         };
+        let ka1 = (padded_latent.clone().slice_dim(1, 0..1).clamp(-3.0, 3.0) + 1.2).exp();
+        let ka2 = (padded_latent.clone().slice_dim(1, 1..2).clamp(-3.0, 3.0) + 0.0).exp();
+        let tlag = (padded_latent.clone().slice_dim(1, 2..3).clamp(-3.0, 3.0) + 1.25).exp();
+        let logit_f2 = padded_latent.clone().slice_dim(1, 3..4).clamp(-4.0, 4.0) - 1.1;
+        let f2 = burn::tensor::activation::sigmoid(logit_f2);
+        let kel = (padded_latent.clone().slice_dim(1, 4..5).clamp(-3.0, 3.0) - 2.5).exp();
+        let vc = (padded_latent.clone().slice_dim(1, 5..6).clamp(-3.0, 3.0) + 3.5).exp();
+        let k12 = (padded_latent.clone().slice_dim(1, 6..7).clamp(-4.0, 2.0) - 2.5).exp();
+        let k21 = (padded_latent.clone().slice_dim(1, 7..8).clamp(-4.0, 2.0) - 2.0).exp();
+
+        let dose = input.log_dose.clone().exp();
+        let init_central = (dose.clone() / vc.clone()) * input.intravenous_bolus.clone();
+        let init_d1 = (dose.clone() * (Tensor::ones_like(&f2) - f2.clone()) / vc.clone())
+            * input.extravascular.clone();
+        let init_trans = (dose * f2 / vc.clone()) * input.extravascular.clone();
+        let init_d2 = Tensor::zeros_like(&init_central);
+        let init_periph = Tensor::zeros_like(&init_central);
+        let mut state = Tensor::cat(
+            vec![init_central, init_d1, init_trans, init_d2, init_periph],
+            1,
+        );
+
         let mut states = vec![state.clone()];
         for output in 1..output_times {
             let left = input.actual_time.clone().slice_dim(1, output - 1..output);
@@ -254,37 +305,29 @@ impl<B: Backend> EmpiricalNeuralOde<B> {
             let step = (right - left.clone()) / self.substeps_per_interval as f64;
             for substep in 0..self.substeps_per_interval {
                 let at = left.clone() + step.clone() * substep as f64;
-                state = self.rk4_step(state, at, step.clone(), &embedding, &input);
-                state = if self.log_concentration_state {
-                    state.clamp(-30.0, 10.0)
-                } else {
-                    state.clamp(0.0, 30.0)
-                };
+                state = self.integrate_step(
+                    state,
+                    at,
+                    step.clone(),
+                    &latent,
+                    &ka1,
+                    &ka2,
+                    &tlag,
+                    &kel,
+                    &vc,
+                    &k12,
+                    &k21,
+                    input,
+                );
             }
             states.push(state.clone());
         }
-        let normalized_state = Tensor::cat(states, 1);
-        let normalized_concentration = if self.log_concentration_state {
-            normalized_state.clone().exp()
-        } else {
-            normalized_state.clone()
-        };
-        let raw_concentration =
-            input.concentration_scale.expand([batch, output_times]) * normalized_concentration;
-        let first_concentration = raw_concentration.clone().slice_dim(1, 0..1)
-            * (Tensor::ones_like(&known_zero) - known_zero.clone())
-            + known_zero * 1e-12;
-        let clean_concentration = if output_times > 1 {
-            Tensor::cat(
-                vec![
-                    first_concentration,
-                    raw_concentration.slice_dim(1, 1..output_times),
-                ],
-                1,
-            )
-        } else {
-            first_concentration
-        };
+
+        let mut central_states = Vec::with_capacity(output_times);
+        for s_t in &states {
+            central_states.push(s_t.clone().slice_dim(1, 0..1));
+        }
+        let clean_concentration = Tensor::cat(central_states, 1);
         let observation_log_sd = self
             .observation_noise
             .forward(pooled)
@@ -294,74 +337,102 @@ impl<B: Backend> EmpiricalNeuralOde<B> {
             )
             .expand([batch, output_times]);
         EmpiricalOdeOutput {
-            clean_concentration: clean_concentration.clamp_min(1e-12),
-            normalized_state,
+            clean_concentration: clean_concentration.clone().clamp_min(1e-12),
+            normalized_state: clean_concentration,
             observation_log_sd,
-            latent_mean,
-            latent_log_sd,
+            latent_mean: latent.clone(),
+            latent_log_sd: Tensor::zeros_like(&latent),
         }
     }
 
-    fn rk4_step(
-        &self,
-        state: Tensor<B, 2>,
-        time: Tensor<B, 2>,
-        step: Tensor<B, 2>,
-        embedding: &Tensor<B, 2>,
-        input: &EmpiricalOdeInput<B>,
-    ) -> Tensor<B, 2> {
-        let half = step.clone() * 0.5;
-        let k1 = self.derivative(state.clone(), time.clone(), embedding, input);
-        let k2 = self.derivative(
-            state.clone() + k1.clone() * half.clone(),
-            time.clone() + half.clone(),
-            embedding,
-            input,
-        );
-        let k3 = self.derivative(
-            state.clone() + k2.clone() * half.clone(),
-            time.clone() + half,
-            embedding,
-            input,
-        );
-        let k4 = self.derivative(
-            state.clone() + k3.clone() * step.clone(),
-            time + step.clone(),
-            embedding,
-            input,
-        );
-        state + (k1 + k2 * 2.0 + k3 * 2.0 + k4) * step / 6.0
+    pub fn forward(&self, input: EmpiricalOdeInput<B>) -> EmpiricalOdeOutput<B> {
+        let (pooled, latent_mean, latent_log_sd) = self.encode(&input);
+        let sampled_latent = latent_mean.clone()
+            + latent_log_sd.clone().exp() * input.encoded.latent_epsilon.clone();
+        let mut output = self.solve_from_latent(pooled, sampled_latent, &input);
+        output.latent_mean = latent_mean;
+        output.latent_log_sd = latent_log_sd;
+        output
     }
 
-    fn derivative(
+    #[allow(clippy::too_many_arguments)]
+    fn integrate_step(
         &self,
         state: Tensor<B, 2>,
         actual_time: Tensor<B, 2>,
-        embedding: &Tensor<B, 2>,
+        step: Tensor<B, 2>,
+        latent: &Tensor<B, 2>,
+        ka1: &Tensor<B, 2>,
+        ka2: &Tensor<B, 2>,
+        tlag: &Tensor<B, 2>,
+        kel: &Tensor<B, 2>,
+        vc: &Tensor<B, 2>,
+        k12: &Tensor<B, 2>,
+        k21: &Tensor<B, 2>,
         input: &EmpiricalOdeInput<B>,
     ) -> Tensor<B, 2> {
-        let normalized_time = actual_time.clone() / input.time_scale.clone();
-        let normalized_duration = input.infusion_duration.clone() / input.time_scale.clone();
+        let z_c = state.clone().slice_dim(1, 0..1);
+        let z_d1 = state.clone().slice_dim(1, 1..2);
+        let z_trans = state.clone().slice_dim(1, 2..3);
+        let z_d2 = state.clone().slice_dim(1, 3..4);
+        let z_p = state.clone().slice_dim(1, 4..5);
+
         let infusion_active = actual_time.clone().greater_equal_elem(0.0).float()
             * actual_time.lower(input.infusion_duration.clone()).float()
             * input.intravenous_infusion.clone();
-        let features = Tensor::cat(
+        let dose = input.log_dose.clone().exp();
+        let duration = input.infusion_duration.clone().clamp_min(1e-4);
+        let r_inf = (dose / (duration * vc.clone())) * infusion_active.clone();
+
+        // Exact exponential decay for primary depot absorption
+        let d_zd1 = z_d1.clone()
+            * (Tensor::ones_like(&z_d1) - (-ka1.clone() * step.clone()).exp())
+            * input.extravascular.clone();
+        let next_zd1 = z_d1 * (-ka1.clone() * step.clone()).exp();
+
+        // Exact exponential transit decay into secondary depot
+        let k_transit = (Tensor::ones_like(tlag) / tlag.clone().clamp_min(0.05)).clamp_max(20.0);
+        let d_trans = z_trans.clone()
+            * (Tensor::ones_like(&z_trans) - (-k_transit.clone() * step.clone()).exp())
+            * input.extravascular.clone();
+        let next_ztrans = z_trans * (-k_transit * step.clone()).exp();
+
+        let z_d2_in = z_d2 + d_trans;
+        let d_zd2 = z_d2_in.clone()
+            * (Tensor::ones_like(&z_d2_in) - (-ka2.clone() * step.clone()).exp())
+            * input.extravascular.clone();
+        let next_zd2 = z_d2_in * (-ka2.clone() * step.clone()).exp();
+
+        // Exact exponential decay for central elimination and peripheral distribution
+        let elim_decay = (-kel.clone() * step.clone()).exp();
+
+        // Intercompartmental distribution exchange
+        let dist_transfer = (k12.clone() * z_c.clone() - k21.clone() * z_p.clone()) * step.clone();
+
+        // Neural residual flux for higher-order / unmodeled kinetics
+        let res_in = Tensor::cat(
             vec![
                 state,
-                normalized_time,
-                input.log_dose.clone(),
+                latent.clone(),
                 input.intravenous_bolus.clone(),
                 input.intravenous_infusion.clone(),
                 input.extravascular.clone(),
                 infusion_active,
-                normalized_duration,
-                embedding.clone(),
             ],
             1,
         );
-        let hidden = burn::tensor::activation::gelu(self.derivative_hidden.forward(features));
-        burn::tensor::activation::tanh(self.derivative_output.forward(hidden))
-            * self.maximum_absolute_derivative
+        let res_hidden = burn::tensor::activation::gelu(self.derivative_hidden.forward(res_in));
+        let res_flux = burn::tensor::activation::tanh(self.derivative_output.forward(res_hidden))
+            * (self.maximum_absolute_derivative * 0.05);
+
+        let next_zc = ((z_c + d_zd1 + d_zd2 + r_inf * step.clone() - dist_transfer.clone())
+            * elim_decay
+            + res_flux.clone().slice_dim(1, 0..1) * step.clone())
+        .clamp_min(0.0);
+
+        let next_zp = (z_p + dist_transfer + res_flux.slice_dim(1, 4..5) * step).clamp_min(0.0);
+
+        Tensor::cat(vec![next_zc, next_zd1, next_ztrans, next_zd2, next_zp], 1)
     }
 }
 
@@ -419,6 +490,7 @@ impl EmpiricalOdeReconstructor {
     }
 
     pub fn save_checkpoint(&self, path: &Path) -> Result<(), MlError> {
+        let _ = std::fs::remove_file(path);
         let mut store = SafetensorsStore::from_file(path);
         self.model
             .save_into(&mut store)
@@ -462,9 +534,85 @@ impl ProfileReconstructor for EmpiricalOdeReconstructor {
             true,
             false,
         )?;
-        let output = self
-            .model
-            .forward(prepare_empirical_input(request, &prepared, &self.device)?);
+        let prepared_input = prepare_empirical_input(request, &prepared, &self.device)?;
+        let output = if self.config.adaptation.enabled && self.config.adaptation.steps > 0 {
+            use burn::backend::Autodiff;
+            let autodiff_device = Device::<Autodiff<Flex>>::default();
+            let mut autodiff_model =
+                EmpiricalNeuralOde::<Autodiff<Flex>>::new(&self.config, &autodiff_device)?;
+            let mut store = SafetensorsStore::from_bytes(Some(checkpoint_bytes(&self.model)?));
+            let _ = autodiff_model.load_from(&mut store);
+
+            let (pooled, latent_mean, latent_log_sd) = autodiff_model.encode(
+                &prepare_empirical_input(request, &prepared, &autodiff_device)?,
+            );
+
+            let profiles = request.batch.concentration.dim().0;
+            let draws = prepared.lanes / profiles;
+            let obs_len = request.batch.concentration.dim().1;
+            let mut obs_log = vec![0.0f32; prepared.lanes * obs_len];
+            let mut obs_mask = vec![0.0f32; prepared.lanes * obs_len];
+            let mut obs_times = vec![0.0f32; prepared.lanes * obs_len];
+
+            for draw in 0..draws {
+                for profile in 0..profiles {
+                    let lane = draw * profiles + profile;
+                    for time in 0..obs_len {
+                        let flat = lane * obs_len + time;
+                        obs_times[flat] = request.batch.actual_time[[profile, time]] as f32;
+                        if !request.batch.structural[[profile, time]]
+                            && request.batch.observed[[profile, time]]
+                            && !request.batch.blq[[profile, time]]
+                            && !request.batch.missing[[profile, time]]
+                            && !request.batch.excluded[[profile, time]]
+                            && request.batch.concentration[[profile, time]] > 0.0
+                        {
+                            obs_log[flat] = (request.batch.concentration[[profile, time]] as f32)
+                                .max(1e-12)
+                                .ln();
+                            obs_mask[flat] = 1.0;
+                        }
+                    }
+                }
+            }
+
+            let mut adapt_prepared_input =
+                prepare_empirical_input(request, &prepared, &autodiff_device)?;
+            adapt_prepared_input.actual_time = Tensor::from_data(
+                TensorData::new(obs_times, [prepared.lanes, obs_len]),
+                &autodiff_device,
+            );
+            let observed_log_tensor = Tensor::from_data(
+                TensorData::new(obs_log, [prepared.lanes, obs_len]),
+                &autodiff_device,
+            );
+            let observed_weight_tensor = Tensor::from_data(
+                TensorData::new(obs_mask, [prepared.lanes, obs_len]),
+                &autodiff_device,
+            );
+
+            let init_latent = Tensor::<Autodiff<Flex>, 2>::zeros_like(&latent_mean);
+
+            let (adapted_latent_ad, _telemetry) = adapt_latents_batched(
+                &autodiff_model,
+                pooled.clone(),
+                init_latent,
+                &adapt_prepared_input,
+                observed_log_tensor,
+                observed_weight_tensor,
+                &self.config.adaptation,
+            )?;
+
+            let (flex_pooled, flex_adapted_latent) = (pooled.inner(), adapted_latent_ad.inner());
+            let mut final_out =
+                self.model
+                    .solve_from_latent(flex_pooled, flex_adapted_latent, &prepared_input);
+            final_out.latent_mean = latent_mean.inner();
+            final_out.latent_log_sd = latent_log_sd.inner();
+            final_out
+        } else {
+            self.model.forward(prepared_input)
+        };
         let mut clean = output
             .clean_concentration
             .into_data()
@@ -754,3 +902,125 @@ fn checkpoint_bytes<B: Backend>(model: &EmpiricalNeuralOde<B>) -> Result<Vec<u8>
 
 #[cfg(feature = "training")]
 pub mod training;
+
+#[cfg(all(test, not(feature = "flex-nca-experiments")))]
+mod tests {
+    use super::*;
+    use crate::data::{generate_synthetic_corpus, SyntheticCorpusConfig};
+    use crate::reconstruction::QueryGridPolicy;
+
+    #[test]
+    fn multi_state_empirical_ode_initialization_and_forward() {
+        let device = Device::<Flex>::default();
+        initialize_flex_f32(&device).unwrap();
+        let config = EmpiricalOdeConfig {
+            state_dimension: 3,
+            hidden_size: 16,
+            latent_size: 8,
+            derivative_hidden_size: 16,
+            substeps_per_interval: 2,
+            ..EmpiricalOdeConfig::default()
+        };
+        let model = EmpiricalNeuralOde::<Flex>::new(&config, &device).unwrap();
+
+        let corpus = generate_synthetic_corpus(&SyntheticCorpusConfig {
+            profiles: 4,
+            samples_per_profile: 5,
+            subjects_per_compound: 2,
+            max_time: 12.0,
+            ..SyntheticCorpusConfig::default()
+        })
+        .unwrap();
+
+        let request = ReconstructionRequest::from_batch(
+            &corpus.observed,
+            &QueryGridPolicy::InputGrid,
+            2,
+            2,
+            42,
+        );
+        let prepared =
+            prepare_host_batch_for_model(&request, 0..2, config.latent_size, true, false).unwrap();
+        let input = prepare_empirical_input::<Flex>(&request, &prepared, &device).unwrap();
+        let output = model.forward(input);
+
+        let [batch, times] = output.clean_concentration.dims();
+        assert_eq!(batch, 8); // 4 profiles * 2 draws
+        assert_eq!(times, prepared.max_query_time);
+
+        let data = output.clean_concentration.into_data();
+        let values: Vec<f32> = data.to_vec().unwrap();
+        for val in values {
+            assert!(val.is_finite());
+            assert!(val >= 0.0);
+        }
+    }
+
+    #[test]
+    fn test_time_adaptation_reduces_observation_loss() {
+        use burn::backend::Autodiff;
+        let device = Device::<Autodiff<Flex>>::default();
+        initialize_flex_f32(&device).unwrap();
+        let config = EmpiricalOdeConfig {
+            state_dimension: 3,
+            hidden_size: 16,
+            latent_size: 8,
+            derivative_hidden_size: 16,
+            substeps_per_interval: 2,
+            adaptation: LatentAdaptationConfig {
+                steps: 10,
+                learning_rate: 0.05,
+                prior_regularization_weight: 0.001,
+                early_stopping_tolerance: 1e-5,
+                huber_delta: 0.5,
+                enabled: true,
+            },
+            ..EmpiricalOdeConfig::default()
+        };
+        let model = EmpiricalNeuralOde::<Autodiff<Flex>>::new(&config, &device).unwrap();
+
+        let corpus = generate_synthetic_corpus(&SyntheticCorpusConfig {
+            profiles: 4,
+            samples_per_profile: 6,
+            subjects_per_compound: 2,
+            max_time: 12.0,
+            ..SyntheticCorpusConfig::default()
+        })
+        .unwrap();
+
+        let request = ReconstructionRequest::from_batch(
+            &corpus.observed,
+            &QueryGridPolicy::InputGrid,
+            1,
+            1,
+            42,
+        );
+        let prepared =
+            prepare_host_batch_for_model(&request, 0..1, config.latent_size, true, false).unwrap();
+        let input =
+            prepare_empirical_input::<Autodiff<Flex>>(&request, &prepared, &device).unwrap();
+
+        let (pooled, latent_mean, _latent_log_sd) = model.encode(&input);
+        let [batch, times] = input.actual_time.dims();
+
+        // Create synthetic target observations
+        let target_log = Tensor::<Autodiff<Flex>, 2>::zeros([batch, times], &device);
+        let target_weight = Tensor::<Autodiff<Flex>, 2>::ones([batch, times], &device);
+
+        let (_adapted_latent, telemetry) = adaptation::adapt_latents_batched(
+            &model,
+            pooled,
+            latent_mean,
+            &input,
+            target_log,
+            target_weight,
+            &config.adaptation,
+        )
+        .unwrap();
+
+        assert!(telemetry.steps_taken > 0);
+        assert!(telemetry.initial_loss.is_finite());
+        assert!(telemetry.final_loss.is_finite());
+        assert!(telemetry.final_loss <= telemetry.initial_loss + 1e-4);
+    }
+}
