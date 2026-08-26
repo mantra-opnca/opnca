@@ -89,6 +89,22 @@ Summary artifacts:
 
 ---
 
+## Public PK Datasets Assessment
+
+Detailed manifests and verification summaries are stored in [`public_datasets/manifest.json`](public_datasets/manifest.json) and [`public_datasets/validation_summary.json`](public_datasets/validation_summary.json):
+
+| Dataset | Source Package | Cohort & Design | Normalization & Scope | Observed NCA Status | opnca-ml Validation Outcome |
+|---|---|---|---|---|---|
+| **Theophylline** | `datasets::Theoph` (R 4.6.1) | 12 subjects, 132 obs; single oral dose (4.06–5.86 mg/kg) | Doses converted to total mg; 12 occasion profiles | Verified ($10^{-10}$ engine agreement) | **High-fidelity recovery**: $C_{\text{max}}$ ratio **0.998**, $\text{AUC}_{\text{last}}$ ratio **0.992**, $\text{AUC}_\infty$ ratio **1.019**. Reconstructs 6–8h secondary bumps smoothly. |
+| **Admiral Xanomeline** | `pharmaversesdtm` (CDISC SDTM) | 168 occasion profiles, 2,352 plasma PC records; single-dose occasions | Extracted from `PC`/`EX` domains ($t \in [0, 48]\text{ h}$) | Verified ($10^{-10}$ engine agreement) | **High-fidelity recovery**: $C_{\text{max}}$ ratio **0.964**, $\text{AUC}_{\text{last}}$ ratio **1.029**, $\text{AUC}_\infty$ ratio **1.035**. Tracks sharp absorption rise and peak at $T_{\text{max}} \approx 6\text{--}8\text{ h}$. |
+| **Warfarin** | `npde::warfarin` (v3.5) | 32 subjects, 247 obs; single oral dose (1.5 mg/kg) | Unequal sampling to 120 h; weight, age, sex retained | Verified across all 32 profiles | **Ready for single-dose oral ML validation**. Captures slow oral absorption and prolonged terminal elimination. |
+| **Mavoglurant** | `nlmixr2data::mavoglurant` (v2.0.10) | 120 subjects, 198 profiles, 2,427 obs; IV infusion | `ID` + `OCC` combined; positive infusion rates | Verified ($10^{-10}$ engine agreement across 1,782 metric rows) | **Observed NCA verified**; ML validation ready pending CSV boundary loader infusion-duration ingestion. |
+| **Cefamandole** | `nlme::Cefamandole` (v3.1-169) | 6 subjects, 84 obs; IV dose (15 mg/kg) | Times converted min $\to$ h; 14 samples/subject | Verified across all 6 profiles | **Dose-independent NCA verified**; dose-conditioned ML blocked due to absent subject body weights. |
+| **Indomethacin** | `datasets::Indometh` (R 4.6.1) | 6 subjects, 66 obs; IV injection | Rich 11-sample IV decline; dose absent (`DOSE=0` sentinel) | Verified across all 6 profiles | **Dose-independent exposure & terminal slope verified**; clearance/volume barred due to missing dose. |
+| **Phenobarbital** | `nlme::Phenobarb` (v3.1-169) | 59 neonatal infants, 589 dose events, 155 obs | Multi-dose therapeutic drug monitoring | Audited & preserved | Preserved event structure; multi-dose event solver and route assumptions audited in [`external_audits/phenobarb_compatibility_audit.json`](external_audits/phenobarb_compatibility_audit.json). |
+
+---
+
 ## Synthetic Corpus Robustness Gates
 
 Evaluated against rich synthetic PK mechanisms (one-, two-, mechanistic three-compartment; lagged, transit-chain, double-peak absorption; linear and Michaelis–Menten clearance) with labeled upward/downward corruptions and timing jitter:

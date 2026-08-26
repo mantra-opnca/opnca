@@ -6,8 +6,8 @@ publish.workspace = true
 
 [features]
 default = []
-burn-flex = ["dep:burn", "burn/std", "burn/flex", "burn/store", "burn/simd"]
-training = ["burn-flex", "burn/autodiff", "burn/train"]
+burn-flex = ["dep:burn", "burn/std", "burn/flex", "burn/store", "burn/simd", "burn/autodiff"]
+training = ["burn-flex", "burn/train"]
 flex-rayon = ["burn-flex", "dep:burn-flex", "burn-flex/rayon"]
 flex-nca-experiments = ["burn-flex"]
 
@@ -60,3 +60,8 @@ required-features = ["burn-flex"]
 [[example]]
 name = "benchmark_adaptation"
 required-features = ["burn-flex"]
+
+[[example]]
+name = "assess_synthetic"
+required-features = ["burn-flex"]
+

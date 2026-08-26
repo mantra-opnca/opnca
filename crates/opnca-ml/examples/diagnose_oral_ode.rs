@@ -292,10 +292,14 @@ fn parameter_recovery(
                             | AbsorptionModel::LaggedFirstOrder
                             | AbsorptionModel::ParallelFirstOrder
                             | AbsorptionModel::DoublePeak
+                            | AbsorptionModel::ZeroOrder
+                            | AbsorptionModel::ZeroOrderFirstOrderMixed
                     ),
                     5 => matches!(
                         truth.absorption_model,
-                        AbsorptionModel::ParallelFirstOrder | AbsorptionModel::DoublePeak
+                        AbsorptionModel::ParallelFirstOrder
+                            | AbsorptionModel::DoublePeak
+                            | AbsorptionModel::ZeroOrderFirstOrderMixed
                     ),
                     6 => truth.absorption_model == AbsorptionModel::LaggedFirstOrder,
                     7 => truth.absorption_model == AbsorptionModel::Transit,

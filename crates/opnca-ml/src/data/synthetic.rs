@@ -25,6 +25,8 @@ pub enum AbsorptionModel {
     Transit,
     MichaelisMenten,
     DoublePeak,
+    ZeroOrder,
+    ZeroOrderFirstOrderMixed,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
@@ -135,6 +137,8 @@ pub struct SyntheticProfileTruth {
     pub fast_absorption_fraction: f64,
     pub absorption_vmax: f64,
     pub absorption_km: f64,
+    pub zero_order_duration: f64,
+    pub secondary_zero_order_duration: f64,
     pub elimination_vmax: f64,
     pub elimination_km: f64,
     pub transit_compartments: usize,
@@ -218,15 +222,16 @@ pub fn generate_synthetic_corpus(
         // structural holdout is therefore a new compound/mechanism combination, not
         // the only place where delayed absorption is ever seen.
         let mut absorption_model = if route == Route::Extravascular {
-            // Mix the structure index with the 20-compound partition block so the
-            // partition rule cannot systematically reserve a mechanism for holdout.
-            match (structure + compound_id / 20) % 6 {
+            // Mix structure with coprime 5 to cover all 8 mechanisms in training and holdout partitions
+            match (structure * 5 + compound_id / 20) % 8 {
                 0 => AbsorptionModel::FirstOrder,
                 1 => AbsorptionModel::LaggedFirstOrder,
                 2 => AbsorptionModel::ParallelFirstOrder,
                 3 => AbsorptionModel::Transit,
                 4 => AbsorptionModel::MichaelisMenten,
-                _ => AbsorptionModel::DoublePeak,
+                5 => AbsorptionModel::DoublePeak,
+                6 => AbsorptionModel::ZeroOrder,
+                _ => AbsorptionModel::ZeroOrderFirstOrderMixed,
             }
         } else {
             AbsorptionModel::NotApplicable
@@ -244,22 +249,47 @@ pub fn generate_synthetic_corpus(
             elimination_model = EliminationModel::Linear;
             if matches!(
                 absorption_model,
-                AbsorptionModel::MichaelisMenten | AbsorptionModel::DoublePeak
+                AbsorptionModel::MichaelisMenten
+                    | AbsorptionModel::DoublePeak
+                    | AbsorptionModel::ZeroOrderFirstOrderMixed
             ) {
                 absorption_model = if structure.is_multiple_of(2) {
                     AbsorptionModel::ParallelFirstOrder
                 } else {
-                    AbsorptionModel::Transit
+                    AbsorptionModel::ZeroOrder
                 };
             }
         }
-        let lag_time = if absorption_model == AbsorptionModel::LaggedFirstOrder {
-            0.25 + 1.75 * uniform(config.seed, compound_id, 3)
+        let lag_time = if matches!(
+            absorption_model,
+            AbsorptionModel::LaggedFirstOrder | AbsorptionModel::ZeroOrder
+        ) {
+            0.15 + 1.85 * uniform(config.seed, compound_id, 3)
         } else {
             0.0
         };
-        let secondary_lag_time = if absorption_model == AbsorptionModel::DoublePeak {
-            0.75 + 5.25 * uniform(config.seed, compound_id, 4)
+        let secondary_lag_time = if matches!(
+            absorption_model,
+            AbsorptionModel::DoublePeak | AbsorptionModel::ZeroOrderFirstOrderMixed
+        ) {
+            // Wide variable separation covering typical 6-8h post-dose gastrohepatic / secondary bump
+            1.0 + 8.0 * uniform(config.seed, compound_id, 4)
+        } else {
+            0.0
+        };
+        let zero_order_duration = if matches!(
+            absorption_model,
+            AbsorptionModel::ZeroOrder | AbsorptionModel::ZeroOrderFirstOrderMixed
+        ) {
+            0.25 + 5.75 * uniform(config.seed, compound_id, 34)
+        } else {
+            0.0
+        };
+        let secondary_zero_order_duration = if matches!(
+            absorption_model,
+            AbsorptionModel::DoublePeak | AbsorptionModel::ZeroOrderFirstOrderMixed
+        ) {
+            0.5 + 4.5 * uniform(config.seed, compound_id, 35)
         } else {
             0.0
         };
@@ -279,7 +309,16 @@ pub fn generate_synthetic_corpus(
         let deep_intercompartmental_clearance = 0.05 + 0.95 * uniform(config.seed, compound_id, 29);
         let absorption_rate = 0.25 + 2.5 * uniform(config.seed, compound_id, 24);
         let secondary_absorption_rate = 0.04 + 0.45 * uniform(config.seed, compound_id, 26);
-        let fast_absorption_fraction = 0.35 + 0.5 * uniform(config.seed, compound_id, 27);
+        let fast_absorption_fraction = if matches!(
+            absorption_model,
+            AbsorptionModel::ParallelFirstOrder
+                | AbsorptionModel::DoublePeak
+                | AbsorptionModel::ZeroOrderFirstOrderMixed
+        ) {
+            0.35 + 0.55 * uniform(config.seed, compound_id, 27)
+        } else {
+            1.0
+        };
         let transit_compartments = 2 + compound_id % 3;
         // Geometric dose support covers low-dose studies through the total oral dose
         // represented by Theoph after its mg/kg-to-mg conversion.
@@ -351,6 +390,8 @@ pub fn generate_synthetic_corpus(
                     fast_absorption_fraction,
                     absorption_vmax,
                     absorption_km,
+                    zero_order_duration,
+                    secondary_zero_order_duration,
                     elimination_vmax,
                     elimination_km,
                     transit_compartments,
@@ -410,6 +451,8 @@ pub fn generate_synthetic_corpus(
                             fast_absorption_fraction,
                             absorption_vmax,
                             absorption_km,
+                            zero_order_duration,
+                            secondary_zero_order_duration,
                             elimination_vmax,
                             elimination_km,
                             transit_compartments,
@@ -474,6 +517,8 @@ pub fn generate_synthetic_corpus(
             fast_absorption_fraction,
             absorption_vmax,
             absorption_km,
+            zero_order_duration,
+            secondary_zero_order_duration,
             elimination_vmax,
             elimination_km,
             transit_compartments,
@@ -559,6 +604,8 @@ struct ExtendedMechanism {
     fast_absorption_fraction: f64,
     absorption_vmax: f64,
     absorption_km: f64,
+    zero_order_duration: f64,
+    secondary_zero_order_duration: f64,
     elimination_vmax: f64,
     elimination_km: f64,
     transit_compartments: usize,
@@ -573,7 +620,9 @@ fn extended_concentration(time: f64, mechanism: &ExtendedMechanism) -> f64 {
         || mechanism.elimination_model == EliminationModel::MichaelisMenten
         || matches!(
             mechanism.absorption_model,
-            AbsorptionModel::MichaelisMenten | AbsorptionModel::DoublePeak
+            AbsorptionModel::MichaelisMenten
+                | AbsorptionModel::DoublePeak
+                | AbsorptionModel::ZeroOrderFirstOrderMixed
         );
     if !needs_mechanistic_integration {
         return concentration(
@@ -589,6 +638,7 @@ fn extended_concentration(time: f64, mechanism: &ExtendedMechanism) -> f64 {
             mechanism.absorption_rate,
             mechanism.secondary_absorption_rate,
             mechanism.fast_absorption_fraction,
+            mechanism.zero_order_duration,
             mechanism.transit_compartments,
             mechanism.disposition_model,
             mechanism.absorption_model,
@@ -616,8 +666,11 @@ fn mechanistic_concentration(time: f64, mechanism: &ExtendedMechanism) -> f64 {
         Route::Extravascular => match mechanism.absorption_model {
             AbsorptionModel::FirstOrder
             | AbsorptionModel::LaggedFirstOrder
-            | AbsorptionModel::MichaelisMenten => state[0] = mechanism.dose,
-            AbsorptionModel::ParallelFirstOrder | AbsorptionModel::DoublePeak => {
+            | AbsorptionModel::MichaelisMenten
+            | AbsorptionModel::ZeroOrder => state[0] = mechanism.dose,
+            AbsorptionModel::ParallelFirstOrder
+            | AbsorptionModel::DoublePeak
+            | AbsorptionModel::ZeroOrderFirstOrderMixed => {
                 state[0] = mechanism.dose * mechanism.fast_absorption_fraction;
                 state[1] = mechanism.dose * (1.0 - mechanism.fast_absorption_fraction);
             }
@@ -667,7 +720,10 @@ fn add_scaled(mut state: [f64; 9], derivative: [f64; 9], scale: f64) -> [f64; 9]
 fn mechanistic_derivative(state: [f64; 9], time: f64, mechanism: &ExtendedMechanism) -> [f64; 9] {
     let fast_active = time >= mechanism.lag_time;
     let slow_active = time
-        >= if mechanism.absorption_model == AbsorptionModel::DoublePeak {
+        >= if matches!(
+            mechanism.absorption_model,
+            AbsorptionModel::DoublePeak | AbsorptionModel::ZeroOrderFirstOrderMixed
+        ) {
             mechanism.secondary_lag_time
         } else {
             mechanism.lag_time
@@ -681,17 +737,48 @@ fn mechanistic_derivative(state: [f64; 9], time: f64, mechanism: &ExtendedMechan
             | AbsorptionModel::LaggedFirstOrder
             | AbsorptionModel::ParallelFirstOrder
             | AbsorptionModel::DoublePeak => mechanism.absorption_rate * state[0],
+            AbsorptionModel::ZeroOrder => {
+                let dur = mechanism.zero_order_duration.max(1e-4);
+                if time < mechanism.lag_time + dur && state[0] > 0.0 {
+                    (mechanism.dose / dur).min(state[0] * 100.0)
+                } else {
+                    0.0
+                }
+            }
+            AbsorptionModel::ZeroOrderFirstOrderMixed => {
+                let dur = mechanism.zero_order_duration.max(1e-4);
+                if time < mechanism.lag_time + dur && state[0] > 0.0 {
+                    (mechanism.dose * mechanism.fast_absorption_fraction / dur)
+                        .min(state[0] * 100.0)
+                } else {
+                    0.0
+                }
+            }
             AbsorptionModel::NotApplicable | AbsorptionModel::Transit => 0.0,
         }
     } else {
         0.0
     };
-    let slow_flux = if slow_active
-        && matches!(
-            mechanism.absorption_model,
-            AbsorptionModel::ParallelFirstOrder | AbsorptionModel::DoublePeak
-        ) {
-        mechanism.secondary_absorption_rate * state[1]
+    let slow_flux = if slow_active {
+        match mechanism.absorption_model {
+            AbsorptionModel::ParallelFirstOrder | AbsorptionModel::DoublePeak => {
+                mechanism.secondary_absorption_rate * state[1]
+            }
+            AbsorptionModel::ZeroOrderFirstOrderMixed => {
+                if mechanism.secondary_zero_order_duration > 0.0 {
+                    let dur = mechanism.secondary_zero_order_duration.max(1e-4);
+                    if time < mechanism.secondary_lag_time + dur && state[1] > 0.0 {
+                        (mechanism.dose * (1.0 - mechanism.fast_absorption_fraction) / dur)
+                            .min(state[1] * 100.0)
+                    } else {
+                        0.0
+                    }
+                } else {
+                    mechanism.secondary_absorption_rate * state[1]
+                }
+            }
+            _ => 0.0,
+        }
     } else {
         0.0
     };
@@ -767,6 +854,7 @@ fn concentration(
     absorption_rate: f64,
     secondary_absorption_rate: f64,
     fast_absorption_fraction: f64,
+    zero_order_duration: f64,
     transit_compartments: usize,
     disposition_model: DispositionModel,
     absorption_model: AbsorptionModel,
@@ -794,6 +882,7 @@ fn concentration(
                         absorption_rate,
                         secondary_absorption_rate,
                         fast_absorption_fraction,
+                        zero_order_duration,
                         transit_compartments,
                     )
             }
@@ -853,6 +942,7 @@ fn concentration(
                                 absorption_rate,
                                 secondary_absorption_rate,
                                 fast_absorption_fraction,
+                                zero_order_duration,
                                 transit_compartments,
                             )
                     })
@@ -861,6 +951,7 @@ fn concentration(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn oral_component(
     time: f64,
     disposition_rate: f64,
@@ -868,6 +959,7 @@ fn oral_component(
     absorption_rate: f64,
     secondary_rate: f64,
     fast_fraction: f64,
+    zero_order_duration: f64,
     transit_compartments: usize,
 ) -> f64 {
     match model {
@@ -889,8 +981,14 @@ fn oral_component(
             absorption_rate,
             transit_compartments,
         ),
-        AbsorptionModel::MichaelisMenten | AbsorptionModel::DoublePeak => {
-            unreachable!("nonlinear/double-peak absorption uses the mechanistic generator")
+        AbsorptionModel::ZeroOrder => {
+            let dur = zero_order_duration.max(1e-4);
+            infusion_component(time, 1.0 / dur, disposition_rate, dur)
+        }
+        AbsorptionModel::MichaelisMenten
+        | AbsorptionModel::DoublePeak
+        | AbsorptionModel::ZeroOrderFirstOrderMixed => {
+            unreachable!("nonlinear/mixed/double-peak absorption uses the mechanistic generator")
         }
     }
 }
@@ -976,6 +1074,8 @@ mod tests {
             fast_absorption_fraction: 0.5,
             absorption_vmax: 40.0,
             absorption_km: 30.0,
+            zero_order_duration: 2.0,
+            secondary_zero_order_duration: 2.0,
             elimination_vmax: 2.0,
             elimination_km: 1.0,
             transit_compartments: 3,
@@ -1021,7 +1121,7 @@ mod tests {
     #[test]
     fn training_partition_contains_rich_route_and_structure_combinations() {
         let corpus = generate_synthetic_corpus(&SyntheticCorpusConfig {
-            profiles: 80,
+            profiles: 128,
             subjects_per_compound: 1,
             samples_per_profile: 16,
             ..SyntheticCorpusConfig::default()
@@ -1039,6 +1139,8 @@ mod tests {
             AbsorptionModel::Transit,
             AbsorptionModel::MichaelisMenten,
             AbsorptionModel::DoublePeak,
+            AbsorptionModel::ZeroOrder,
+            AbsorptionModel::ZeroOrderFirstOrderMixed,
         ] {
             assert!(
                 training
@@ -1094,6 +1196,7 @@ mod tests {
             1.0,
             0.2,
             0.7,
+            0.0,
             2,
             DispositionModel::OneCompartment,
             AbsorptionModel::NotApplicable,
@@ -1111,6 +1214,7 @@ mod tests {
             1.0,
             0.2,
             0.7,
+            0.0,
             2,
             DispositionModel::OneCompartment,
             AbsorptionModel::NotApplicable,
@@ -1128,6 +1232,7 @@ mod tests {
             1.0,
             0.2,
             0.7,
+            0.0,
             2,
             DispositionModel::OneCompartment,
             AbsorptionModel::NotApplicable,
@@ -1135,6 +1240,47 @@ mod tests {
         assert!(at_one > 0.0);
         assert!(at_stop > at_one);
         assert!(after_stop < at_stop);
+    }
+
+    #[test]
+    fn zero_order_absorption_produces_constant_influx_and_sharp_peak() {
+        let mut zero_order = mechanism();
+        zero_order.absorption_model = AbsorptionModel::ZeroOrder;
+        zero_order.lag_time = 0.5;
+        zero_order.zero_order_duration = 2.0;
+
+        let before_lag = extended_concentration(0.2, &zero_order);
+        let during_rise_1 = extended_concentration(1.0, &zero_order);
+        let during_rise_2 = extended_concentration(2.0, &zero_order);
+        let at_peak = extended_concentration(2.5, &zero_order);
+        let after_peak = extended_concentration(4.0, &zero_order);
+
+        assert_eq!(before_lag, 0.0);
+        assert!(during_rise_1 > 0.0);
+        assert!(during_rise_2 > during_rise_1);
+        assert!(at_peak > during_rise_2);
+        assert!(after_peak < at_peak);
+    }
+
+    #[test]
+    fn mixed_zero_first_order_and_delayed_bump_have_expected_profiles() {
+        let mut mixed = mechanism();
+        mixed.absorption_model = AbsorptionModel::ZeroOrderFirstOrderMixed;
+        mixed.lag_time = 0.0;
+        mixed.zero_order_duration = 1.0;
+        mixed.secondary_lag_time = 6.0;
+        mixed.fast_absorption_fraction = 0.75;
+        mixed.secondary_absorption_rate = 0.8;
+        mixed.secondary_zero_order_duration = 0.0;
+
+        let early_peak = extended_concentration(1.0, &mixed);
+        let trough = extended_concentration(5.9, &mixed);
+        let delayed_bump = extended_concentration(7.5, &mixed);
+        let late_tail = extended_concentration(16.0, &mixed);
+
+        assert!(early_peak > trough);
+        assert!(delayed_bump > trough);
+        assert!(late_tail < delayed_bump);
     }
 
     #[test]
