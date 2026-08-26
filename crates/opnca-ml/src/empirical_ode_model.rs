@@ -276,32 +276,40 @@ impl<B: Backend> EmpiricalNeuralOde<B> {
         } else {
             latent.clone()
         };
-        let ka1 = (padded_latent.clone().slice_dim(1, 0..1).clamp(-3.0, 3.0) + 1.2).exp();
-        let tabs1 = (padded_latent.clone().slice_dim(1, 1..2).clamp(-3.0, 3.0) + 0.5)
-            .exp()
-            .clamp(0.05, 12.0);
+        let t_scale = input.time_scale.clone().clamp_min(1.0);
+        let c_scale = input.concentration_scale.clone().clamp_min(1e-6);
+
+        let ka1 = (padded_latent.clone().slice_dim(1, 0..1).clamp(-3.0, 3.0) + 2.5).exp()
+            / t_scale.clone();
+        let tabs1 = burn::tensor::activation::sigmoid(
+            padded_latent.clone().slice_dim(1, 1..2).clamp(-4.0, 4.0) - 1.2,
+        ) * (t_scale.clone() * 0.40).clamp_min(0.1);
         let f_zero = burn::tensor::activation::sigmoid(
             padded_latent.clone().slice_dim(1, 2..3).clamp(-4.0, 4.0),
         );
-        let tlag2 = (padded_latent.clone().slice_dim(1, 3..4).clamp(-3.0, 3.0) + 1.8)
-            .exp()
-            .clamp(0.5, 16.0);
-        let tabs2 = (padded_latent.clone().slice_dim(1, 4..5).clamp(-3.0, 3.0) + 1.0)
-            .exp()
-            .clamp(0.2, 10.0);
+        let tlag2 = burn::tensor::activation::sigmoid(
+            padded_latent.clone().slice_dim(1, 3..4).clamp(-4.0, 4.0) - 0.6,
+        ) * (t_scale.clone() * 0.70).clamp_min(0.5);
+        let tabs2 = burn::tensor::activation::sigmoid(
+            padded_latent.clone().slice_dim(1, 4..5).clamp(-4.0, 4.0) - 1.5,
+        ) * (t_scale.clone() * 0.30).clamp_min(0.2);
         let f2 = burn::tensor::activation::sigmoid(
-            padded_latent.clone().slice_dim(1, 5..6).clamp(-4.0, 4.0) - 1.2,
-        ) * 0.45;
-        let kel = (padded_latent.clone().slice_dim(1, 6..7).clamp(-3.0, 3.0) - 2.5).exp();
-        let vc = (padded_latent.clone().slice_dim(1, 7..8).clamp(-3.0, 3.0) + 3.5).exp();
-        let k12 = (padded_latent.clone().slice_dim(1, 8..9).clamp(-4.0, 2.0) - 2.5).exp();
-        let k21 = (padded_latent.clone().slice_dim(1, 9..10).clamp(-4.0, 2.0) - 2.0).exp();
+            padded_latent.clone().slice_dim(1, 5..6).clamp(-4.0, 4.0) - 2.0,
+        ) * 0.40;
+        let kel = (padded_latent.clone().slice_dim(1, 6..7).clamp(-3.0, 3.0) + 1.2).exp()
+            / t_scale.clone();
+        let log_v_rel = padded_latent.clone().slice_dim(1, 7..8).clamp(-3.0, 3.0);
+        let k12 = (padded_latent.clone().slice_dim(1, 8..9).clamp(-4.0, 2.0) + 0.8).exp()
+            / t_scale.clone();
+        let k21 = (padded_latent.clone().slice_dim(1, 9..10).clamp(-4.0, 2.0) + 0.5).exp()
+            / t_scale;
 
-        let dose = input.log_dose.clone().exp();
-        let init_central = (dose.clone() / vc.clone()) * input.intravenous_bolus.clone();
+        let scale_factor = c_scale * (-log_v_rel).exp();
+
+        let init_central = scale_factor.clone() * input.intravenous_bolus.clone();
         let f_first1 = (Tensor::ones_like(&f_zero) - f_zero.clone())
             * (Tensor::ones_like(&f2) - f2.clone());
-        let init_d1 = (dose * f_first1 / vc.clone()) * input.extravascular.clone();
+        let init_d1 = scale_factor.clone() * f_first1 * input.extravascular.clone();
         let init_trans = Tensor::zeros_like(&init_central);
         let init_d2 = Tensor::zeros_like(&init_central);
         let init_periph = Tensor::zeros_like(&init_central);
@@ -322,6 +330,7 @@ impl<B: Backend> EmpiricalNeuralOde<B> {
                     at,
                     step.clone(),
                     &latent,
+                    &scale_factor,
                     &ka1,
                     &tabs1,
                     &f_zero,
@@ -329,7 +338,6 @@ impl<B: Backend> EmpiricalNeuralOde<B> {
                     &tabs2,
                     &f2,
                     &kel,
-                    &vc,
                     &k12,
                     &k21,
                     input,
@@ -377,6 +385,7 @@ impl<B: Backend> EmpiricalNeuralOde<B> {
         actual_time: Tensor<B, 2>,
         step: Tensor<B, 2>,
         latent: &Tensor<B, 2>,
+        scale_factor: &Tensor<B, 2>,
         ka1: &Tensor<B, 2>,
         tabs1: &Tensor<B, 2>,
         f_zero: &Tensor<B, 2>,
@@ -384,7 +393,6 @@ impl<B: Backend> EmpiricalNeuralOde<B> {
         tabs2: &Tensor<B, 2>,
         f2: &Tensor<B, 2>,
         kel: &Tensor<B, 2>,
-        vc: &Tensor<B, 2>,
         k12: &Tensor<B, 2>,
         k21: &Tensor<B, 2>,
         input: &EmpiricalOdeInput<B>,
@@ -393,31 +401,38 @@ impl<B: Backend> EmpiricalNeuralOde<B> {
         let z_d1 = state.clone().slice_dim(1, 1..2);
         let z_p = state.clone().slice_dim(1, 4..5);
 
-        let infusion_active = actual_time.clone().greater_equal_elem(0.0).float()
-            * actual_time
-                .clone()
-                .lower(input.infusion_duration.clone())
-                .float()
-            * input.intravenous_infusion.clone();
-        let dose = input.log_dose.clone().exp();
         let duration = input.infusion_duration.clone().clamp_min(1e-4);
-        let r_inf = (dose.clone() / (duration * vc.clone())) * infusion_active.clone();
+        let infusion_start =
+            burn::tensor::activation::sigmoid(actual_time.clone().mul_scalar(10.0));
+        let infusion_end = burn::tensor::activation::sigmoid(
+            (duration.clone() - actual_time.clone()).mul_scalar(10.0),
+        );
+        let infusion_active =
+            infusion_start * infusion_end * input.intravenous_infusion.clone();
+        let r_inf = (scale_factor.clone() / duration) * infusion_active.clone();
 
-        // Primary zero-order oral influx (constant rate over [0, tabs1])
-        let oral_zero1_active = actual_time.clone().greater_equal_elem(0.0).float()
-            * actual_time.clone().lower(tabs1.clone()).float()
-            * input.extravascular.clone();
-        let r_zero1 = (dose.clone()
+        // Primary zero-order oral influx (smooth gate over [0, tabs1])
+        let oral_start =
+            burn::tensor::activation::sigmoid(actual_time.clone().mul_scalar(10.0));
+        let oral_end = burn::tensor::activation::sigmoid(
+            (tabs1.clone() - actual_time.clone()).mul_scalar(8.0),
+        );
+        let oral_zero1_active = oral_start * oral_end * input.extravascular.clone();
+        let r_zero1 = (scale_factor.clone()
             * f_zero.clone()
             * (Tensor::ones_like(f2) - f2.clone())
-            / (tabs1.clone() * vc.clone()))
+            / tabs1.clone())
             * oral_zero1_active;
 
-        // Delayed secondary absorption bump influx (over [tlag2, tlag2 + tabs2])
-        let secondary_active = actual_time.clone().greater_equal(tlag2.clone()).float()
-            * actual_time.lower(tlag2.clone() + tabs2.clone()).float()
-            * input.extravascular.clone();
-        let r_zero2 = (dose * f2.clone() / (tabs2.clone() * vc.clone())) * secondary_active;
+        // Delayed secondary absorption bump influx (smooth gate over [tlag2, tlag2 + tabs2])
+        let sec_start = burn::tensor::activation::sigmoid(
+            (actual_time.clone() - tlag2.clone()).mul_scalar(6.0),
+        );
+        let sec_end = burn::tensor::activation::sigmoid(
+            (tlag2.clone() + tabs2.clone() - actual_time).mul_scalar(6.0),
+        );
+        let secondary_active = sec_start * sec_end * input.extravascular.clone();
+        let r_zero2 = (scale_factor.clone() * f2.clone() / tabs2.clone()) * secondary_active;
 
         // Exact exponential decay for primary depot first-order absorption
         let d_zd1 = z_d1.clone()
@@ -624,7 +639,7 @@ impl ProfileReconstructor for EmpiricalOdeReconstructor {
                 &autodiff_device,
             );
 
-            let init_latent = Tensor::<Autodiff<Flex>, 2>::zeros_like(&latent_mean);
+            let init_latent = latent_mean.clone();
 
             let (adapted_latent_ad, _telemetry) = adapt_latents_batched(
                 &autodiff_model,
@@ -818,7 +833,7 @@ pub(crate) fn prepare_empirical_input<B: Backend>(
                 .collect::<Vec<_>>();
             positive.sort_by(f64::total_cmp);
             let scale_concentration = positive
-                .get(positive.len() / 2)
+                .last()
                 .copied()
                 .unwrap_or(1.0)
                 .max(1e-6);

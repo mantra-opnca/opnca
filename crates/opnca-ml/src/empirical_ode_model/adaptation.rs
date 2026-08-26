@@ -153,21 +153,6 @@ pub fn adapt_latents_batched<B: AutodiffBackend>(
             * 2.0;
         let obs_loss = (robust_ruv * observed_weight.clone()).sum_dim(1).mean();
 
-        // Soft peak tracking: Cmax on valid observed points
-        let mask_penalty = (Tensor::ones_like(&observed_weight) - observed_weight.clone()) * -1e4;
-        let masked_pred_log = predicted_log.clone() + mask_penalty.clone();
-        let masked_obs_log = observed_log.clone() + mask_penalty;
-
-        let pred_peak_weight =
-            burn::tensor::activation::softmax(masked_pred_log.mul_scalar(10.0), 1);
-        let obs_peak_weight =
-            burn::tensor::activation::softmax(masked_obs_log.mul_scalar(10.0), 1);
-
-        let pred_cmax_log = (pred_peak_weight * predicted_log).sum_dim(1);
-        let obs_cmax_log = (obs_peak_weight * observed_log.clone()).sum_dim(1);
-
-        let peak_loss = (pred_cmax_log - obs_cmax_log).powf_scalar(2.0).mean() * 4.0;
-
         // NLME Inter-Individual Variability (IIV / Omega) Shrinkage Penalty: eta^T Omega^-1 eta
         let lat_dim = current_latent.dims()[1];
         let mut omega_diag = vec![0.5f32, 0.5, 0.5, 0.5, 0.25, 0.25, 0.5, 0.5];
@@ -184,7 +169,7 @@ pub fn adapt_latents_batched<B: AutodiffBackend>(
         let prior_loss = (eta_sq / omega_tensor).sum_dim(1).mean()
             * (config.prior_regularization_weight as f32 * 10.0).max(0.01);
 
-        let total_loss = obs_loss + peak_loss + prior_loss;
+        let total_loss = obs_loss + prior_loss;
         let loss_scalar: f32 = total_loss.clone().into_scalar().elem();
 
         if !loss_scalar.is_finite() {
