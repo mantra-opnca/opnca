@@ -264,7 +264,7 @@ pub fn generate_synthetic_corpus(
             absorption_model,
             AbsorptionModel::LaggedFirstOrder | AbsorptionModel::ZeroOrder
         ) {
-            0.15 + 1.85 * uniform(config.seed, compound_id, 3)
+            (0.005 + 0.15 * uniform(config.seed, compound_id, 3)) * config.max_time
         } else {
             0.0
         };
@@ -272,8 +272,8 @@ pub fn generate_synthetic_corpus(
             absorption_model,
             AbsorptionModel::DoublePeak | AbsorptionModel::ZeroOrderFirstOrderMixed
         ) {
-            // Wide variable separation covering typical 6-8h post-dose gastrohepatic / secondary bump
-            1.0 + 8.0 * uniform(config.seed, compound_id, 4)
+            // Wide variable separation covering typical post-dose gastrohepatic / secondary bump
+            (0.05 + 0.45 * uniform(config.seed, compound_id, 4)) * config.max_time
         } else {
             0.0
         };
@@ -281,7 +281,7 @@ pub fn generate_synthetic_corpus(
             absorption_model,
             AbsorptionModel::ZeroOrder | AbsorptionModel::ZeroOrderFirstOrderMixed
         ) {
-            0.25 + 5.75 * uniform(config.seed, compound_id, 34)
+            (0.01 + 0.95 * uniform(config.seed, compound_id, 34)) * config.max_time
         } else {
             0.0
         };
@@ -289,7 +289,7 @@ pub fn generate_synthetic_corpus(
             absorption_model,
             AbsorptionModel::DoublePeak | AbsorptionModel::ZeroOrderFirstOrderMixed
         ) {
-            0.5 + 4.5 * uniform(config.seed, compound_id, 35)
+            (0.01 + 0.60 * uniform(config.seed, compound_id, 35)) * config.max_time
         } else {
             0.0
         };
@@ -298,17 +298,24 @@ pub fn generate_synthetic_corpus(
         } else {
             1.0
         };
+        let time_rate_scale = 48.0 / config.max_time;
         let eta_cl = 0.18 * normal(config.seed, profile, 10);
         let eta_v = 0.16 * normal(config.seed, profile, 12);
-        let clearance =
-            parameter_scale * (0.4 + 1.6 * uniform(config.seed, compound_id, 20)) * eta_cl.exp();
+        let clearance = parameter_scale
+            * (0.4 + 1.6 * uniform(config.seed, compound_id, 20))
+            * eta_cl.exp()
+            * time_rate_scale;
         let central_volume = (4.0 + 16.0 * uniform(config.seed, compound_id, 21)) * eta_v.exp();
         let peripheral_volume = 3.0 + 24.0 * uniform(config.seed, compound_id, 22);
-        let intercompartmental_clearance = 0.2 + 2.0 * uniform(config.seed, compound_id, 23);
+        let intercompartmental_clearance =
+            (0.2 + 2.0 * uniform(config.seed, compound_id, 23)) * time_rate_scale;
         let deep_volume = 8.0 + 42.0 * uniform(config.seed, compound_id, 28);
-        let deep_intercompartmental_clearance = 0.05 + 0.95 * uniform(config.seed, compound_id, 29);
-        let absorption_rate = 0.25 + 2.5 * uniform(config.seed, compound_id, 24);
-        let secondary_absorption_rate = 0.04 + 0.45 * uniform(config.seed, compound_id, 26);
+        let deep_intercompartmental_clearance =
+            (0.05 + 0.95 * uniform(config.seed, compound_id, 29)) * time_rate_scale;
+        let absorption_rate =
+            (0.25 + 5.0 * uniform(config.seed, compound_id, 24)) * time_rate_scale;
+        let secondary_absorption_rate =
+            (0.04 + 0.85 * uniform(config.seed, compound_id, 26)) * time_rate_scale;
         let fast_absorption_fraction = if matches!(
             absorption_model,
             AbsorptionModel::ParallelFirstOrder
@@ -323,14 +330,15 @@ pub fn generate_synthetic_corpus(
         // Geometric dose support covers low-dose studies through the total oral dose
         // represented by Theoph after its mg/kg-to-mg conversion.
         let dose = 20.0 * 2.0f64.powi((compound_id % 5) as i32);
-        let absorption_vmax = dose * (0.25 + 1.25 * uniform(config.seed, compound_id, 30));
+        let absorption_vmax =
+            dose * (0.25 + 1.25 * uniform(config.seed, compound_id, 30)) * time_rate_scale;
         let absorption_km = dose * (0.10 + 0.90 * uniform(config.seed, compound_id, 31));
         let elimination_km = 0.5 + 7.5 * uniform(config.seed, compound_id, 32);
         let elimination_vmax =
             clearance * elimination_km * (0.7 + 0.8 * uniform(config.seed, compound_id, 33));
         let duration = if route == Route::IntravenousInfusion {
             any_infusion = true;
-            0.5 + 3.5 * uniform(config.seed, compound_id, 25)
+            (0.01 + 0.50 * uniform(config.seed, compound_id, 25)) * config.max_time
         } else {
             0.0
         };
@@ -342,13 +350,14 @@ pub fn generate_synthetic_corpus(
         let schedule_power = if partition == CorpusPartition::ScheduleOod {
             0.55
         } else if config.early_dense_schedules {
-            // At max_time=48 h and T=24, powers 1.8 and 2.2 place the first
-            // postdose samples near 0.17 and 0.05 h rather than 0.69 h. Retaining
+            // At max_time=48 h and T=24, powers 1.8, 2.2, and 2.6 place the first
+            // postdose samples near 0.17, 0.05, and 0.01 h rather than 0.69 h. Retaining
             // 1.35 in the mix prevents specialization to only early-dense studies.
-            match compound_id % 3 {
+            match compound_id % 4 {
                 0 => 1.35,
                 1 => 1.8,
-                _ => 2.2,
+                2 => 2.2,
+                _ => 2.6,
             }
         } else {
             1.35

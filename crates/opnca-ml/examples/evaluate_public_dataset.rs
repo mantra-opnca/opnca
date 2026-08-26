@@ -111,8 +111,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .unwrap_or("dataset")
         .to_string();
 
-    let cols = CsvColumns::default();
-    let raw = read_csv(input_path, &cols)?;
+    let mut cols = CsvColumns::default();
+    cols.infusion_duration = Some("INFUSION_DURATION_H".into());
+    let raw =
+        read_csv(input_path, &cols).or_else(|_| read_csv(input_path, &CsvColumns::default()))?;
     let batch = batch_from_columns(&raw)?;
     let (profiles, times) = batch.concentration.dim();
 
@@ -122,31 +124,42 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         profiles, times
     );
 
-    let config = EmpiricalOdeConfig {
-        state_dimension: 5,
-        hidden_size: 64,
-        latent_size: 16,
-        derivative_hidden_size: 64,
-        substeps_per_interval: 4,
-        endpoint_conditioning: true,
-        adaptation: LatentAdaptationConfig {
-            steps: 40,
-            learning_rate: 0.08,
-            prior_regularization_weight: 0.001,
-            early_stopping_tolerance: 1e-6,
-            huber_delta: 0.5,
-            enabled: true,
-        },
-        ..EmpiricalOdeConfig::default()
+    let (config, manifest_sha256) = if let Some(rep_path) = args.get(4) {
+        let training: serde_json::Value = serde_json::from_slice(&std::fs::read(rep_path)?)?;
+        let manifest = training
+            .get("result")
+            .and_then(|r| r.get("training_manifest_sha256"))
+            .and_then(|s| s.as_str())
+            .unwrap_or("manifest-sha256")
+            .to_string();
+        let cfg = training
+            .get("model")
+            .cloned()
+            .map(|m| serde_json::from_value::<EmpiricalOdeConfig>(m))
+            .transpose()?
+            .unwrap_or_default();
+        (cfg, manifest)
+    } else {
+        (
+            EmpiricalOdeConfig {
+                adaptation: LatentAdaptationConfig {
+                    steps: 40,
+                    learning_rate: 0.08,
+                    prior_regularization_weight: 0.001,
+                    early_stopping_tolerance: 1e-6,
+                    huber_delta: 0.5,
+                    linear_loss_weight: 0.5,
+                    enabled: true,
+                },
+                ..EmpiricalOdeConfig::default()
+            },
+            "evaluation-run".to_string(),
+        )
     };
 
     let reconstructor = if let Some(ckpt) = args.get(2) {
         println!("Loading checkpoint from {}...", ckpt);
-        EmpiricalOdeReconstructor::from_checkpoint(
-            Path::new(ckpt),
-            config,
-            "evaluation-run".into(),
-        )?
+        EmpiricalOdeReconstructor::from_checkpoint(Path::new(ckpt), config, manifest_sha256)?
     } else {
         println!("Using multi-state ODE prior with test-time latent adaptation...");
         EmpiricalOdeReconstructor::new_untrained(config, 42)?

@@ -34,7 +34,7 @@ use crate::MlError;
 
 const BASE_QUERY_FEATURES: usize = 7;
 const RELIABILITY_QUERY_FEATURES: usize = 5;
-const BASE_CONTEXT_FEATURES: usize = 12;
+pub const BASE_CONTEXT_FEATURES: usize = 14;
 
 const fn default_max_clean_log_correction() -> f32 {
     1.0
@@ -889,11 +889,22 @@ pub(crate) fn prepare_host_batch_for_model(
                     endpoint_summary[feature_base + 4] =
                         endpoints.interval_available[[profile, endpoint]] as u8 as f32;
                 }
-                endpoint_summary[endpoint_base + ENDPOINT_COUNT * 5] =
-                    (endpoints.source == EndpointEvidenceSource::DerivedObservedNca) as u8 as f32;
                 endpoint_summary[endpoint_base + ENDPOINT_COUNT * 5 + 1] =
                     (endpoints.source == EndpointEvidenceSource::ExternalSummary) as u8 as f32;
             }
+            let scale_concentration = (0..context_time)
+                .filter_map(|time| {
+                    (!request.batch.structural[[profile, time]]
+                        && request.batch.observed[[profile, time]]
+                        && !request.batch.blq[[profile, time]]
+                        && !request.batch.missing[[profile, time]]
+                        && !request.batch.excluded[[profile, time]]
+                        && request.batch.concentration[[profile, time]] > 0.0)
+                        .then_some(request.batch.concentration[[profile, time]])
+                })
+                .fold(1.0f64, f64::max)
+                .max(1e-6);
+
             for time in 0..context_time {
                 let base = (lane * context_time + time) * context_features;
                 let padding = request.batch.structural[[profile, time]]
@@ -910,29 +921,39 @@ pub(crate) fn prepare_host_batch_for_model(
                     && request.batch.concentration[[profile, time]] >= 0.0;
                 let blq =
                     request.batch.blq[[profile, time]] && !request.batch.missing[[profile, time]];
-                let lloq = request
-                    .batch
-                    .lloq
-                    .as_ref()
-                    .map_or(0.0, |values| values[[profile, time]].max(1e-12).ln());
+                let conc = if quantifiable {
+                    request.batch.concentration[[profile, time]]
+                } else {
+                    0.0
+                };
+                let c_norm = conc / scale_concentration;
+                let c_log_norm = if quantifiable {
+                    (conc.max(1e-12) / scale_concentration)
+                        .ln()
+                        .clamp(-15.0, 0.0)
+                } else {
+                    0.0
+                };
+                let raw_lloq = request.batch.lloq.as_ref().map(|v| v[[profile, time]]);
+                let lloq_norm = raw_lloq.map_or(0.0, |v| v / scale_concentration);
+                let lloq_log_norm = raw_lloq.map_or(0.0, |v| {
+                    (v.max(1e-12) / scale_concentration).ln().clamp(-15.0, 0.0)
+                });
                 let features = [
                     actual_time / time_scale,
                     event.time_since_dose / time_scale,
-                    if quantifiable {
-                        request.batch.concentration[[profile, time]].max(1e-12).ln()
-                            - concentration_anchor
-                    } else {
-                        0.0
-                    },
+                    c_norm,
+                    c_log_norm,
                     quantifiable as u8 as f64,
                     blq as u8 as f64,
                     request.batch.missing[[profile, time]] as u8 as f64,
-                    lloq,
+                    lloq_norm,
+                    lloq_log_norm,
                     event.amount.max(1e-12).ln(),
                     (event.route == Route::IntravenousBolus) as u8 as f64,
                     (event.route == Route::IntravenousInfusion) as u8 as f64,
                     (event.route == Route::Extravascular) as u8 as f64,
-                    event.infusion_duration,
+                    event.infusion_duration / time_scale,
                 ];
                 for (feature, value) in features.into_iter().enumerate() {
                     context[base + feature] = value as f32;
@@ -957,7 +978,7 @@ pub(crate) fn prepare_host_batch_for_model(
                     (event.route == Route::IntravenousBolus) as u8 as f64,
                     (event.route == Route::IntravenousInfusion) as u8 as f64,
                     (event.route == Route::Extravascular) as u8 as f64,
-                    event.infusion_duration,
+                    event.infusion_duration / time_scale,
                 ];
                 for (feature, value) in features.into_iter().enumerate() {
                     query[base + feature] = value as f32;
@@ -1352,7 +1373,8 @@ mod tests {
             .with_endpoint_conditioning(&endpoints);
         let prepared = prepare_host_batch(&request, 0..1, 2).unwrap();
         assert_eq!(prepared.information_weight[0], 1.0);
-        assert_eq!(prepared.context[2], 1e-12f64.ln() as f32);
+        assert_eq!(prepared.context[2], 0.0);
+        assert_eq!(prepared.context[3], -15.0);
     }
 
     #[test]

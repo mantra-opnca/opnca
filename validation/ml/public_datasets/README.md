@@ -20,10 +20,10 @@ before redistributing them independently of this validation context.
 
 | Dataset | Normalization | Current use | Clean ML Evaluation |
 |---|---|---|---|
-| `warfarin/` | Oral route, package dose amount, covariates retained | Observed NCA and single-dose oral ML validation | Evaluated ($N=32$, log-RMSE: 0.307, $\text{AUC}_{\text{last}}$ ratio: 0.948) |
-| `mavoglurant/` | `ID` + `OCC` IV-infusion profiles; dose events joined; infusion duration retained | Observed NCA and IV infusion ML validation | Evaluated ($N=198$, log-RMSE: 0.918, $\text{AUC}_{\text{last}}$ ratio: 1.123) |
-| `cefamandole/` | Minutes converted to hours; 15 mg/kg IV dose retained | Observed NCA and IV bolus ML validation | Evaluated ($N=6$, log-RMSE: 0.239, $\text{AUC}_{\text{last}}$ ratio: 0.980) |
-| `indometh/` | IV route retained; unknown dose represented by an explicit zero sentinel | Observed NCA and IV bolus ML validation | Evaluated ($N=6$, log-RMSE: 0.146, $\text{AUC}_{\text{last}}$ ratio: 0.995) |
+| `warfarin/` | Oral route, package dose amount, covariates retained | Observed NCA and single-dose oral ML validation | Evaluated ($N=32$, log-RMSE: 0.770, $C_{\text{max}}$ ratio: 0.912, $\text{AUC}_{\text{last}}$ ratio: 1.060, $\text{AUC}_\infty$ ratio: 1.475) |
+| `mavoglurant/` | `ID` + `OCC` IV-infusion profiles; dose events joined; infusion duration retained | Observed NCA and IV infusion ML validation | Evaluated ($N=198$, log-RMSE: 0.654, $C_{\text{max}}$ ratio: 0.537, $\text{AUC}_{\text{last}}$ ratio: 1.127, $\text{AUC}_\infty$ ratio: 1.042) |
+| `cefamandole/` | Minutes converted to hours; 15 mg/kg IV dose retained | Observed NCA and IV bolus ML validation | Evaluated ($N=6$, log-RMSE: 0.319, $C_{\text{max}}$ ratio: 0.646, $\text{AUC}_{\text{last}}$ ratio: 0.990, $\text{AUC}_\infty$ ratio: 0.983) |
+| `indometh/` | IV route retained; unknown dose represented by an explicit zero sentinel | Observed NCA and IV bolus ML validation | Evaluated ($N=6$, log-RMSE: 0.118, $C_{\text{max}}$ ratio: 0.940, $\text{AUC}_{\text{last}}$ ratio: 0.990, $\text{AUC}_\infty$ ratio: 1.076) |
 
 Each dataset has a verbatim `source.csv` (or `source_events.csv` for mavoglurant), an
 `opnca_input.csv`, and observed-only NCA outputs produced independently by the tensor

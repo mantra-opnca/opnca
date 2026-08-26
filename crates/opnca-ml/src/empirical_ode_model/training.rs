@@ -44,6 +44,7 @@ pub struct EmpiricalOdeTrainingConfig {
     /// Direct normalized soft-Tmax supervision on synthetic clean truth.
     #[serde(default = "default_peak_time_weight")]
     pub peak_time_weight: f64,
+    #[serde(default = "default_state_curvature_weight")]
     pub state_curvature_weight: f64,
     pub kl_weight: f64,
     pub gradient_clip_norm: Option<f32>,
@@ -63,7 +64,18 @@ pub struct EmpiricalOdeTrainingConfig {
     /// Inner loop learning rate for meta-training. Default 0.05.
     #[serde(default = "default_meta_adaptation_lr")]
     pub meta_adaptation_learning_rate: f64,
+    /// Relative weight of linear scale-normalized error in joint loss [0.0, 1.0]. Default 0.5.
+    #[serde(default = "default_training_linear_loss_weight")]
+    pub linear_loss_weight: f64,
     pub seed: u64,
+}
+
+const fn default_state_curvature_weight() -> f64 {
+    0.1
+}
+
+const fn default_training_linear_loss_weight() -> f64 {
+    0.2
 }
 
 const fn default_meta_adaptation_lr() -> f64 {
@@ -118,7 +130,7 @@ impl Default for EmpiricalOdeTrainingConfig {
             peak_region_weight: default_peak_region_weight(),
             peak_value_weight: default_peak_value_weight(),
             peak_time_weight: default_peak_time_weight(),
-            state_curvature_weight: 0.0,
+            state_curvature_weight: default_state_curvature_weight(),
             kl_weight: 1e-3,
             gradient_clip_norm: Some(5.0),
             maximum_stratum_log_rmse: default_maximum_stratum_log_rmse(),
@@ -128,6 +140,7 @@ impl Default for EmpiricalOdeTrainingConfig {
             maximum_direction_disagreement: default_maximum_direction_disagreement(),
             meta_adaptation_steps: 0,
             meta_adaptation_learning_rate: default_meta_adaptation_lr(),
+            linear_loss_weight: default_training_linear_loss_weight(),
             seed: 20_260_825,
         }
     }
@@ -141,6 +154,9 @@ impl EmpiricalOdeTrainingConfig {
             || self.posterior_draws < 2
             || !self.meta_adaptation_learning_rate.is_finite()
             || self.meta_adaptation_learning_rate <= 0.0
+            || !self.linear_loss_weight.is_finite()
+            || self.linear_loss_weight < 0.0
+            || self.linear_loss_weight > 1.0
             || [
                 self.clean_curve_weight,
                 self.observed_anchor_weight,
@@ -270,6 +286,7 @@ pub fn train_empirical_ode_synthetic(
                 prior_regularization_weight: 0.01,
                 early_stopping_tolerance: 1e-4,
                 huber_delta: 0.5,
+                linear_loss_weight: 0.5,
                 enabled: true,
             };
             let (adapted_latent, _) = super::adaptation::adapt_latents_batched(
@@ -574,50 +591,56 @@ fn median_or_infinity(values: &mut [f64]) -> f64 {
 
 struct Targets<B: Backend> {
     truth_log: Tensor<B, 2>,
-    time_fraction: Tensor<B, 2>,
-    truth_relative_peak: Tensor<B, 2>,
+    truth_linear: Tensor<B, 2>,
     observed_log: Tensor<B, 2>,
+    observed_linear: Tensor<B, 2>,
     observed_weight: Tensor<B, 2>,
     train_weight: Tensor<B, 2>,
+    concentration_scale: Tensor<B, 2>,
 }
 
 impl<B: Backend> Targets<B> {
     fn new(corpus: &SyntheticCorpus, draws: usize, device: &B::Device) -> Self {
         let (profiles, times) = corpus.observed.concentration.dim();
         let mut truth_log = Vec::with_capacity(draws * profiles * times);
-        let mut time_fraction = Vec::with_capacity(draws * profiles * times);
-        let mut truth_relative_peak = Vec::with_capacity(draws * profiles * times);
+        let mut truth_linear = Vec::with_capacity(draws * profiles * times);
         let mut observed_log = Vec::with_capacity(draws * profiles * times);
+        let mut observed_linear = Vec::with_capacity(draws * profiles * times);
         let mut observed_weight = Vec::with_capacity(draws * profiles * times);
         let mut train_weight = Vec::with_capacity(draws * profiles * times);
+        let mut concentration_scale = Vec::with_capacity(draws * profiles);
         for _draw in 0..draws {
             for profile in 0..profiles {
                 let train =
                     (corpus.profiles[profile].partition == CorpusPartition::Train) as u8 as f32;
-                let last_time = corpus.observed.actual_time[[profile, times - 1]].max(1.0);
-                let truth_peak = corpus
-                    .truth
-                    .concentration
-                    .row(profile)
-                    .iter()
-                    .copied()
-                    .fold(1e-12_f64, f64::max);
+                let mut max_obs = 1e-6f64;
+                for time in 0..times {
+                    if corpus.observed.observed[[profile, time]]
+                        && !corpus.observed.blq[[profile, time]]
+                        && !corpus.observed.missing[[profile, time]]
+                    {
+                        max_obs = max_obs.max(corpus.observed.concentration[[profile, time]]);
+                    }
+                }
+                concentration_scale.push(max_obs as f32);
                 for time in 0..times {
                     let truth = corpus.truth.concentration[[profile, time]].max(1e-12);
                     truth_log.push(truth.ln() as f32);
-                    time_fraction
-                        .push((corpus.observed.actual_time[[profile, time]] / last_time) as f32);
-                    truth_relative_peak.push((truth / truth_peak) as f32);
+                    truth_linear.push(truth as f32);
                     let quantifiable = corpus.observed.observed[[profile, time]]
                         && !corpus.observed.blq[[profile, time]]
                         && !corpus.observed.missing[[profile, time]];
+                    let obs_val = if quantifiable {
+                        corpus.observed.concentration[[profile, time]].max(1e-12) as f32
+                    } else {
+                        0.0
+                    };
                     observed_log.push(if quantifiable {
-                        corpus.observed.concentration[[profile, time]]
-                            .max(1e-12)
-                            .ln() as f32
+                        (obs_val as f64).ln() as f32
                     } else {
                         0.0
                     });
+                    observed_linear.push(obs_val);
                     observed_weight.push(quantifiable as u8 as f32);
                     train_weight.push(train);
                 }
@@ -625,64 +648,73 @@ impl<B: Backend> Targets<B> {
         }
         let tensor =
             |values| Tensor::from_data(TensorData::new(values, [draws * profiles, times]), device);
+        let scale_tensor = Tensor::from_data(
+            TensorData::new(concentration_scale, [draws * profiles, 1]),
+            device,
+        );
         Self {
             truth_log: tensor(truth_log),
-            time_fraction: tensor(time_fraction),
-            truth_relative_peak: tensor(truth_relative_peak),
+            truth_linear: tensor(truth_linear),
             observed_log: tensor(observed_log),
+            observed_linear: tensor(observed_linear),
             observed_weight: tensor(observed_weight),
             train_weight: tensor(train_weight),
+            concentration_scale: scale_tensor,
         }
     }
 }
 
+// The loss function is not trained on summary exposure metrics (such as Cmax, Tmax, or AUC)
+// or ad-hoc peak-region weights. It uses continuous, normalized log and raw concentrations only,
+// ensuring the continuous trajectory is learned naturally and NCA metrics emerge without being
+// explicit optimization targets.
 fn training_loss<B: burn::tensor::backend::AutodiffBackend>(
     output: &super::EmpiricalOdeOutput<B>,
     target: &Targets<B>,
     config: &EmpiricalOdeTrainingConfig,
 ) -> Tensor<B, 1> {
-    let predicted_log = output.clean_concentration.clone().clamp_min(1e-12).log();
-    let point_importance = Tensor::ones_like(&target.time_fraction)
-        + (Tensor::ones_like(&target.time_fraction) - target.time_fraction.clone())
-            .powf_scalar(2.0)
-            * config.early_phase_weight
-        + target.truth_relative_peak.clone().powf_scalar(4.0) * config.peak_region_weight;
-    let clean_weight = target.train_weight.clone() * point_importance;
-    let clean = ((predicted_log.clone() - target.truth_log.clone()).powf_scalar(2.0)
+    let predicted_linear = output.clean_concentration.clone();
+    let predicted_log = predicted_linear.clone().clamp_min(1e-12).log();
+    let clean_weight = target.train_weight.clone();
+    let scale = target.concentration_scale.clone().clamp_min(1e-6);
+
+    let clean_log = ((predicted_log.clone() - target.truth_log.clone()).powf_scalar(2.0)
+        * clean_weight.clone())
+    .sum()
+        / clean_weight.clone().sum().clamp_min(1.0);
+
+    let clean_lin = (((predicted_linear.clone() - target.truth_linear.clone()) / scale.clone())
+        .powf_scalar(2.0)
         * clean_weight.clone())
     .sum()
         / clean_weight.sum().clamp_min(1.0);
+
+    let w_lin = config.linear_loss_weight as f32;
+    let clean = clean_log * (1.0 - w_lin) + clean_lin * w_lin;
+
     let observed_weight = target.observed_weight.clone() * target.train_weight.clone();
-    let observed_residual = predicted_log.clone() - target.observed_log.clone();
-    // Clipped quadratic anchoring keeps all observations in the objective without
-    // allowing deliberate gross corruptions to dominate the clean synthetic target.
-    let observed = (observed_residual.powf_scalar(2.0).clamp_max(1.0) * observed_weight.clone())
-        .sum()
-        / observed_weight.sum().clamp_min(1.0);
-    let [lanes, times] = output.normalized_state.dims();
-    let profile_weight = target.train_weight.clone().slice_dim(1, 0..1);
-    let peak_value = ((predicted_log.clone().max_dim(1) - target.truth_log.clone().max_dim(1))
+    let observed_log_res = (predicted_log.clone() - target.observed_log.clone())
         .powf_scalar(2.0)
-        * profile_weight.clone())
-    .sum()
-        / profile_weight.clone().sum().clamp_min(1.0);
-    let predicted_peak_weight =
-        burn::tensor::activation::softmax(predicted_log.clone().mul_scalar(8.0), 1);
-    let truth_peak_weight =
-        burn::tensor::activation::softmax(target.truth_log.clone().mul_scalar(8.0), 1);
-    let predicted_tmax = (predicted_peak_weight * target.time_fraction.clone()).sum_dim(1);
-    let truth_tmax = (truth_peak_weight * target.time_fraction.clone()).sum_dim(1);
-    let peak_time = ((predicted_tmax - truth_tmax).powf_scalar(2.0) * profile_weight.clone()).sum()
-        / profile_weight.sum().clamp_min(1.0);
-    let curvature = if times >= 3 {
-        let left = output.normalized_state.clone().slice_dim(1, 0..times - 2);
-        let middle = output.normalized_state.clone().slice_dim(1, 1..times - 1);
-        let right = output.normalized_state.clone().slice_dim(1, 2..times);
+        .clamp_max(1.0);
+    let observed_lin_res = ((predicted_linear - target.observed_linear.clone()) / scale)
+        .powf_scalar(2.0)
+        .clamp_max(1.0);
+    let observed_joint = observed_log_res * (1.0 - w_lin) + observed_lin_res * w_lin;
+    let observed =
+        (observed_joint * observed_weight.clone()).sum() / observed_weight.sum().clamp_min(1.0);
+
+    // Continuous trajectory log-curvature penalty: d^2(ln C) / dt^2
+    let [lanes, times] = output.clean_concentration.dims();
+    let curvature = if times >= 3 && config.state_curvature_weight > 0.0 {
+        let log_c = predicted_log;
+        let left = log_c.clone().slice_dim(1, 0..times - 2);
+        let middle = log_c.clone().slice_dim(1, 1..times - 1);
+        let right = log_c.slice_dim(1, 2..times);
         let weight = target.train_weight.clone().slice_dim(1, 1..times - 1);
         let second = middle * 2.0 - left - right;
         (second.powf_scalar(2.0) * weight.clone()).sum() / weight.sum().clamp_min(1.0)
     } else {
-        Tensor::zeros([1], &output.normalized_state.device())
+        Tensor::zeros([1], &output.clean_concentration.device())
     };
     let kl = (output.latent_mean.clone().powf_scalar(2.0)
         + output.latent_log_sd.clone().mul_scalar(2.0).exp()
@@ -693,8 +725,6 @@ fn training_loss<B: burn::tensor::backend::AutodiffBackend>(
     let _ = lanes;
     clean * config.clean_curve_weight
         + observed * config.observed_anchor_weight
-        + peak_value * config.peak_value_weight
-        + peak_time * config.peak_time_weight
         + curvature * config.state_curvature_weight
         + kl * config.kl_weight
 }

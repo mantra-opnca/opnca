@@ -73,6 +73,7 @@ pub fn load_theoph_csv(path: &Path) -> Result<(BatchInput, TheophDatasetManifest
         concentration: concentrations,
         dose: doses,
         route: routes,
+        infusion_duration: None,
         lloq: None,
         blq: None,
         missing: None,

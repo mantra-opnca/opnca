@@ -200,6 +200,7 @@ pub fn run(args: CalculateArgs) -> Result<(), String> {
         concentration: args.conc_col.clone(),
         dose: args.dose_col.clone(),
         route: args.route_col.clone(),
+        infusion_duration: None,
         lloq: args.lloq_col.clone(),
         blq: args.blq_col.clone(),
         missing: args.missing_col.clone(),

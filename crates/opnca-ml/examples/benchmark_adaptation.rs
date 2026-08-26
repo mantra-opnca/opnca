@@ -43,6 +43,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     prior_regularization_weight: 0.01,
                     early_stopping_tolerance: 1e-5,
                     huber_delta: 0.5,
+                    linear_loss_weight: 0.5,
                     enabled: steps > 0,
                 },
                 ..EmpiricalOdeConfig::default()

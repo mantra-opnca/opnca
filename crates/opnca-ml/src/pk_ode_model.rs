@@ -46,7 +46,7 @@ pub struct PkOdeModelConfig {
 impl Default for PkOdeModelConfig {
     fn default() -> Self {
         Self {
-            input_features: 12,
+            input_features: crate::burn_model::BASE_CONTEXT_FEATURES,
             hidden_size: 64,
             latent_size: 16,
             minimum_observation_log_sd: -5.0,
@@ -59,7 +59,7 @@ impl Default for PkOdeModelConfig {
 
 impl PkOdeModelConfig {
     pub fn validate(&self) -> Result<(), MlError> {
-        if self.input_features < 12
+        if self.input_features < crate::burn_model::BASE_CONTEXT_FEATURES
             || self.hidden_size == 0
             || self.latent_size == 0
             || !self.minimum_observation_log_sd.is_finite()

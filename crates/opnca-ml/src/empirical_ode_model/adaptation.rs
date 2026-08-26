@@ -31,6 +31,9 @@ pub struct LatentAdaptationConfig {
     /// Huber loss delta for robust log-residual penalty. Default 0.5.
     #[serde(default = "default_huber_delta")]
     pub huber_delta: f32,
+    /// Relative weight of linear scale-normalized error in joint loss [0.0, 1.0]. Default 0.5 (equal balance).
+    #[serde(default = "default_linear_loss_weight")]
+    pub linear_loss_weight: f32,
     /// Whether test-time adaptation is enabled. Default true.
     #[serde(default = "default_enabled")]
     pub enabled: bool,
@@ -56,6 +59,10 @@ const fn default_huber_delta() -> f32 {
     0.5
 }
 
+const fn default_linear_loss_weight() -> f32 {
+    0.2
+}
+
 const fn default_enabled() -> bool {
     true
 }
@@ -68,6 +75,7 @@ impl Default for LatentAdaptationConfig {
             prior_regularization_weight: default_prior_regularization_weight(),
             early_stopping_tolerance: default_early_stopping_tolerance(),
             huber_delta: default_huber_delta(),
+            linear_loss_weight: default_linear_loss_weight(),
             enabled: default_enabled(),
         }
     }
@@ -83,6 +91,9 @@ impl LatentAdaptationConfig {
             || self.early_stopping_tolerance < 0.0
             || !self.huber_delta.is_finite()
             || self.huber_delta <= 0.0
+            || !self.linear_loss_weight.is_finite()
+            || self.linear_loss_weight < 0.0
+            || self.linear_loss_weight > 1.0
         {
             return Err(MlError::InvalidRequest(
                 "invalid latent adaptation configuration parameters".into(),
@@ -141,17 +152,30 @@ pub fn adapt_latents_batched<B: AutodiffBackend>(
 
     for step in 0..config.steps {
         let output = model.solve_from_latent(pooled.clone(), current_latent.clone(), input);
-        let predicted_log = output.clean_concentration.clamp_min(1e-12).log();
-        let residual = predicted_log.clone() - observed_log.clone();
+        let predicted = output.clean_concentration.clamp_min(1e-12);
+        let predicted_log = predicted.clone().log();
+        let log_residual = predicted_log - observed_log.clone();
 
-        // NLME Residual Unexplained Variance (RUV) log-likelihood
-        // With robust pseudo-Huber likelihood (sigma_ruv = 0.15)
-        let sigma_ruv = 0.15f32;
-        let scaled_diff_sq = (residual / sigma_ruv).powf_scalar(2.0);
-        let robust_ruv = ((Tensor::ones_like(&scaled_diff_sq) + scaled_diff_sq.clone()).sqrt()
-            - Tensor::ones_like(&scaled_diff_sq))
+        // 1. Proportional / Log-Residual Robust Penalty
+        let sigma = 0.12f32;
+        let scaled_log_sq = (log_residual / sigma).powf_scalar(2.0);
+        let robust_log = ((Tensor::ones_like(&scaled_log_sq) + scaled_log_sq.clone()).sqrt()
+            - Tensor::ones_like(&scaled_log_sq))
             * 2.0;
-        let obs_loss = (robust_ruv * observed_weight.clone()).sum_dim(1).mean();
+
+        // 2. Scale-Normalized Linear Residual Robust Penalty
+        let scale = input.concentration_scale.clone().clamp_min(1e-6);
+        let observed_linear = observed_log.clone().exp();
+        let linear_residual = (predicted - observed_linear) / scale;
+        let scaled_lin_sq = (linear_residual / sigma).powf_scalar(2.0);
+        let robust_lin = ((Tensor::ones_like(&scaled_lin_sq) + scaled_lin_sq.clone()).sqrt()
+            - Tensor::ones_like(&scaled_lin_sq))
+            * 2.0;
+
+        // 3. Clean Joint Likelihood (configured log/linear balance)
+        let w_lin = config.linear_loss_weight;
+        let joint_pointwise = robust_log * (1.0 - w_lin) + robust_lin * w_lin;
+        let obs_loss = (joint_pointwise * observed_weight.clone()).sum_dim(1).sum();
 
         // Empirical Bayes (EBE) prior shrinkage: eta^T Omega^-1 eta
         let lat_dim = current_latent.dims()[1];
@@ -161,8 +185,8 @@ pub fn adapt_latents_batched<B: AutodiffBackend>(
             &current_latent.device(),
         );
         let eta_sq = (current_latent.clone() - prior_latent.clone()).powf_scalar(2.0);
-        let prior_loss = (eta_sq / omega_tensor).sum_dim(1).mean()
-            * (config.prior_regularization_weight as f32);
+        let prior_loss =
+            (eta_sq / omega_tensor).sum_dim(1).sum() * (config.prior_regularization_weight as f32);
 
         let total_loss = obs_loss + prior_loss;
         let loss_scalar: f32 = total_loss.clone().into_scalar().elem();

@@ -270,6 +270,7 @@ pub fn extract_admiral_single_dose_batch(
         concentration: concentrations,
         dose: doses,
         route: routes,
+        infusion_duration: None,
         lloq: None,
         blq: None,
         missing: None,

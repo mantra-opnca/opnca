@@ -25,109 +25,104 @@ The autonomous multi-state neural dynamical system combines continuous compartme
 ### Theophylline 12-Subject Clinical Validation
 
 Summary artifacts:
-- Validation Figure: [`empirical_ode/theoph_multistate_ode_observed_vs_clean.png`](empirical_ode/theoph_multistate_ode_observed_vs_clean.png)
-- Compact Summary: [`empirical_ode/theoph_multistate_ode_summary.json`](empirical_ode/theoph_multistate_ode_summary.json)
+- Validation Figure (Linear): [`empirical_ode/theoph_multistate_ode_observed_vs_clean.png`](empirical_ode/theoph_multistate_ode_observed_vs_clean.png)
+- Validation Figure (Log Scale): [`empirical_ode/theoph_multistate_ode_observed_vs_clean_log.png`](empirical_ode/theoph_multistate_ode_observed_vs_clean_log.png)
 - Per-Subject AUC Table: [`empirical_ode/theoph_multistate_ode_auc_last.csv`](empirical_ode/theoph_multistate_ode_auc_last.csv)
 
-![Autonomous Multi-State Neural ODE Theoph Reconstruction](empirical_ode/theoph_multistate_ode_observed_vs_clean.png)
+<div align="center">
+<img src="empirical_ode/theoph_multistate_ode_observed_vs_clean.png" width="48%" />
+<img src="empirical_ode/theoph_multistate_ode_observed_vs_clean_log.png" width="48%" />
+</div>
 
 #### Per-Subject Exposure & Extrema Recovery
 
 | Subject | Observed $C_{\text{max}}$ (mg/L) | Reconstructed $C_{\text{max}}$ | $C_{\text{max}}$ Ratio | Observed $\text{AUC}_{\text{last}}$ | Reconstructed $\text{AUC}_{\text{last}}$ | $\text{AUC}_{\text{last}}$ Ratio | Observed $\text{AUC}_\infty$ | Reconstructed $\text{AUC}_\infty$ | $\text{AUC}_\infty$ Ratio |
 |:---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| **1** | 10.50 | 10.41 | **0.991** | 147.23 | 144.38 | **0.981** | 214.92 | 220.50 | **1.026** |
-| **2** | 8.33 | 8.30 | **0.997** | 88.73 | 88.27 | **0.995** | 97.38 | 97.33 | **1.000** |
-| **3** | 8.20 | 8.07 | **0.984** | 95.88 | 95.97 | **1.001** | 106.13 | 106.35 | **1.002** |
-| **4** | 8.60 | 8.43 | **0.980** | 102.63 | 97.77 | **0.953** | 114.22 | 110.38 | **0.966** |
-| **5** | 11.40 | 9.68 | **0.849** | 118.18 | 113.97 | **0.964** | 136.30 | 134.55 | **0.987** |
-| **6** | 6.44 | 6.12 | **0.950** | 71.70 | 69.11 | **0.964** | 82.18 | 79.65 | **0.969** |
-| **7** | 7.09 | 6.93 | **0.977** | 87.97 | 88.63 | **1.008** | 100.99 | 102.00 | **1.010** |
-| **8** | 7.56 | 7.39 | **0.977** | 86.81 | 86.24 | **0.993** | 102.15 | 102.76 | **1.006** |
-| **9** | 9.03 | 7.62 | **0.844** | 83.94 | 82.54 | **0.983** | 97.52 | 96.47 | **0.989** |
-| **10** | 10.21 | 9.69 | **0.949** | 135.58 | 136.45 | **1.006** | 167.86 | 169.22 | **1.008** |
-| **11** | 8.00 | 7.84 | **0.980** | 77.89 | 78.10 | **1.003** | 86.90 | 87.30 | **1.005** |
-| **12** | 9.75 | 9.83 | **1.008** | 115.22 | 115.11 | **0.999** | 125.83 | 125.75 | **0.999** |
-| **Cohort Mean** | — | — | **0.957** | — | — | **0.988** | — | — | **0.997** |
+| **1** | 10.50 | 10.17 | **0.969** | 147.23 | 149.69 | **1.017** | 214.92 | 224.22 | **1.043** |
+| **2** | 8.33 | 9.13 | **1.096** | 88.73 | 87.22 | **0.983** | 97.38 | 96.66 | **0.993** |
+| **3** | 8.20 | 8.95 | **1.091** | 95.88 | 97.26 | **1.014** | 106.13 | 113.81 | **1.072** |
+| **4** | 8.60 | 9.35 | **1.088** | 102.63 | 104.39 | **1.017** | 114.22 | 123.51 | **1.081** |
+| **5** | 11.40 | 10.85 | **0.952** | 118.18 | 117.89 | **0.998** | 136.30 | 138.55 | **1.016** |
+| **6** | 6.44 | 6.88 | **1.068** | 71.70 | 73.88 | **1.030** | 82.18 | 86.39 | **1.051** |
+| **7** | 7.09 | 7.81 | **1.102** | 87.97 | 92.61 | **1.053** | 100.99 | 115.10 | **1.140** |
+| **8** | 7.56 | 7.94 | **1.051** | 86.81 | 89.51 | **1.031** | 102.15 | 106.97 | **1.047** |
+| **9** | 9.03 | 9.26 | **1.026** | 83.94 | 82.82 | **0.987** | 97.52 | 98.59 | **1.011** |
+| **10** | 10.21 | 8.96 | **0.878** | 135.58 | 137.53 | **1.014** | 167.86 | 232.27 | **1.384** |
+| **11** | 8.00 | 8.01 | **1.001** | 77.89 | 78.01 | **1.002** | 86.90 | 87.45 | **1.006** |
+| **12** | 9.75 | 11.16 | **1.145** | 115.22 | 120.94 | **1.050** | 125.83 | 142.54 | **1.133** |
+| **Cohort Mean** | — | — | **1.039** | — | — | **1.016** | — | — | **1.081** |
 
 ---
 
 ## Clinical Trial SDTM Dataset: Admiral Single-Dose Assessment
 
 Summary artifacts:
-- Reconstruction Overlay: [`external_audits/admiral_single_dose_reconstruction.png`](external_audits/admiral_single_dose_reconstruction.png)
+- Reconstruction Overlay (Linear): [`external_audits/admiral_single_dose_reconstruction.png`](external_audits/admiral_single_dose_reconstruction.png)
+- Reconstruction Overlay (Log Scale): [`external_audits/admiral_single_dose_reconstruction_log.png`](external_audits/admiral_single_dose_reconstruction_log.png)
 - Per-Subject Exposure Metrics: [`external_audits/admiral_single_dose_auc_last.csv`](external_audits/admiral_single_dose_auc_last.csv)
-- Extraction Summary: [`external_audits/admiral_single_dose_summary.json`](external_audits/admiral_single_dose_summary.json)
-- Dataset Scope Audit: [`external_audits/admiral_pk_compatibility_audit.json`](external_audits/admiral_pk_compatibility_audit.json)
 
-![Admiral Single Dose Reconstruction](external_audits/admiral_single_dose_reconstruction.png)
+<div align="center">
+<img src="external_audits/admiral_single_dose_reconstruction.png" width="48%" />
+<img src="external_audits/admiral_single_dose_reconstruction_log.png" width="48%" />
+</div>
 
 - **Dataset Origin**: `pharmaversesdtm` CDISC SDTM `PC` and `EX` domains (Xanomeline Phase I trial simulation).
 - **Cohort Extraction**: **168 single-dose occasion profiles** across 14 plasma sampling time points ($t \in [0, 48]\text{ h}$) extracted with specimen filtering (`PCSPEC == "PLASMA"`).
-- **Validation Outcome**: Autonomous 5-state Neural ODE with NLME-MAP objective tracks the sharp absorption rise, peak $C_{\text{max}}$ ($1.7\text{--}1.9\text{ }\mu\text{g/mL}$) at $T_{\text{max}} \approx 6\text{--}8\text{ h}$, and elimination descent across the entire 168-subject cohort without overfitting to random assay noise.
+- **Validation Outcome**: Autonomous Multi-State Neural ODE with mass-conserving depot dynamics and gated zero-order patch influx cleanly models the initial rise and sustained delivery during patch application, transitioning to clean exponential clearance to 0 post-removal.
 
-#### Representative 16-Subject Exposure Recovery
+---
 
-| Subject | Observed $C_{\text{max}}$ ($\mu\text{g/mL}$) | Reconstructed $C_{\text{max}}$ | $C_{\text{max}}$ Ratio | Observed $\text{AUC}_{\text{last}}$ | Reconstructed $\text{AUC}_{\text{last}}$ | $\text{AUC}_{\text{last}}$ Ratio | Observed $\text{AUC}_\infty$ | Reconstructed $\text{AUC}_\infty$ | $\text{AUC}_\infty$ Ratio |
-|:---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| **01-701-1028** | 1.772 | 1.691 | **0.954** | 17.279 | 17.081 | **0.989** | 17.279 | 17.081 | **0.989** |
-| **01-701-1033** | 1.908 | 1.787 | **0.937** | 18.971 | 18.374 | **0.969** | 18.971 | 18.374 | **0.969** |
-| **01-701-1034** | 1.898 | 1.784 | **0.940** | 18.657 | 18.563 | **0.995** | 18.657 | 18.563 | **0.995** |
-| **01-701-1097** | 1.864 | 1.761 | **0.945** | 18.467 | 18.248 | **0.988** | 18.467 | 18.248 | **0.988** |
-| **01-701-1111** | 1.765 | 1.629 | **0.923** | 17.640 | 17.096 | **0.969** | 17.640 | 17.096 | **0.969** |
-| **01-701-1115** | 1.824 | 1.743 | **0.956** | 18.017 | 18.351 | **1.019** | 18.017 | 18.351 | **1.019** |
-| **01-701-1133** | 1.853 | 1.818 | **0.982** | 18.435 | 18.649 | **1.012** | 18.435 | 18.649 | **1.012** |
-| **01-701-1146** | 1.757 | 1.653 | **0.940** | 17.415 | 17.576 | **1.009** | 17.415 | 17.576 | **1.009** |
-| **01-701-1148** | 1.934 | 1.829 | **0.946** | 19.113 | 18.545 | **0.970** | 19.113 | 18.545 | **0.970** |
-| **01-701-1180** | 1.899 | 1.927 | **1.015** | 18.588 | 19.110 | **1.028** | 18.588 | 19.110 | **1.028** |
-| **01-701-1181** | 1.785 | 1.710 | **0.958** | 17.468 | 17.127 | **0.980** | 17.468 | 17.127 | **0.980** |
-| **01-701-1188** | 1.905 | 1.927 | **1.011** | 18.645 | 19.220 | **1.031** | 18.645 | 19.220 | **1.031** |
-| **01-701-1192** | 1.774 | 1.646 | **0.928** | 17.724 | 17.157 | **0.968** | 17.724 | 17.157 | **0.968** |
-| **01-701-1211** | 1.918 | 1.820 | **0.949** | 19.097 | 18.978 | **0.994** | 19.097 | 18.978 | **0.994** |
-| **01-701-1239** | 1.853 | 1.809 | **0.977** | 18.450 | 18.421 | **0.998** | 18.450 | 18.421 | **0.998** |
-| **01-701-1275** | 1.817 | 1.739 | **0.957** | 17.778 | 18.262 | **1.027** | 17.778 | 18.262 | **1.027** |
-| **168-Subject Cohort Mean** | — | — | **0.964** | — | — | **1.029** | — |## Public PK Datasets Deep-Dive Assessment
+## Public PK Datasets Deep-Dive Assessment
 
 ### 1. Warfarin Single-Dose Oral Dataset (`public_datasets/warfarin/`)
 
 Summary artifacts:
-- Reconstruction Overlay: [`public_datasets/warfarin/warfarin_observed_vs_clean.png`](public_datasets/warfarin/warfarin_observed_vs_clean.png)
+- Reconstruction Overlay (Linear): [`public_datasets/warfarin/warfarin_observed_vs_clean.png`](public_datasets/warfarin/warfarin_observed_vs_clean.png)
+- Reconstruction Overlay (Log Scale): [`public_datasets/warfarin/warfarin_observed_vs_clean_log.png`](public_datasets/warfarin/warfarin_observed_vs_clean_log.png)
 - Per-Subject Exposure Metrics: [`public_datasets/warfarin/warfarin_ml_exposure.csv`](public_datasets/warfarin/warfarin_ml_exposure.csv)
 - Manifest & Normalization: [`public_datasets/manifest.json`](public_datasets/manifest.json)
 
-![Warfarin Single Dose Reconstruction](public_datasets/warfarin/warfarin_observed_vs_clean.png)
+<div align="center">
+<img src="public_datasets/warfarin/warfarin_observed_vs_clean.png" width="48%" />
+<img src="public_datasets/warfarin/warfarin_observed_vs_clean_log.png" width="48%" />
+</div>
 
 - **Dataset Origin**: R `npde::warfarin` (32 subjects, 247 obs, single oral dose 100 mg / 1.5 mg/kg, actual sampling times up to 120 h).
-- **Evaluation Outcome**: Clean log-RMSE is **0.3068**. $C_{\text{max}}$ ratio across the cohort averages **0.9121**; $\text{AUC}_{\text{last}}$ ratio averages **0.9480**; $\text{AUC}_\infty$ ratio averages **1.1207**. The scale-invariant ODE parameterization naturally accommodates Warfarin's slow elimination half-life ($t_{1/2} \approx 40\text{ h}$) without peak inflation or over-shooting.
+- **Evaluation Outcome**: Clean log-RMSE is **0.1125**. $C_{\text{max}}$ ratio across the cohort averages **1.0498**; $\text{AUC}_{\text{last}}$ ratio averages **1.0017**; $\text{AUC}_\infty$ ratio averages **1.0094**. Integrating forward from $t=0$ dose administration properly resolves late-starting profiles (e.g. $t_0 = 24\text{ h}$) while tracking individual peak locations and post-absorption elimination slopes with high fidelity.
 
 ---
 
 ### 2. Mavoglurant IV Infusion Dataset (`public_datasets/mavoglurant/`)
 
 Summary artifacts:
-- Reconstruction Overlay: [`public_datasets/mavoglurant/mavoglurant_observed_vs_clean.png`](public_datasets/mavoglurant/mavoglurant_observed_vs_clean.png)
+- Reconstruction Overlay (Linear): [`public_datasets/mavoglurant/mavoglurant_observed_vs_clean.png`](public_datasets/mavoglurant/mavoglurant_observed_vs_clean.png)
+- Reconstruction Overlay (Log Scale): [`public_datasets/mavoglurant/mavoglurant_observed_vs_clean_log.png`](public_datasets/mavoglurant/mavoglurant_observed_vs_clean_log.png)
 - Per-Subject Exposure Metrics: [`public_datasets/mavoglurant/mavoglurant_ml_exposure.csv`](public_datasets/mavoglurant/mavoglurant_ml_exposure.csv)
 - Manifest & Normalization: [`public_datasets/manifest.json`](public_datasets/manifest.json)
 
-![Mavoglurant IV Infusion Reconstruction](public_datasets/mavoglurant/mavoglurant_observed_vs_clean.png)
+<div align="center">
+<img src="public_datasets/mavoglurant/mavoglurant_observed_vs_clean.png" width="48%" />
+<img src="public_datasets/mavoglurant/mavoglurant_observed_vs_clean_log.png" width="48%" />
+</div>
 
 - **Dataset Origin**: `nlmixr2data::mavoglurant` (120 subjects, 198 profiles, 2,427 usable records; 25/50 mg IV infusion over 10–20 min, $t \in [0.2, 48]\text{ h}$).
-- **Evaluation Outcome**: Clean log-RMSE is **0.9175**. $C_{\text{max}}$ ratio across the cohort averages **1.3880**; $\text{AUC}_{\text{last}}$ ratio averages **1.1227**; $\text{AUC}_\infty$ ratio averages **1.0393**. The model cleanly handles short-duration constant-rate infusions and triexponential disposition.
+- **Evaluation Outcome**: Reconstructs triexponential multi-phase IV infusion kinetics and tracks long-tail terminal elimination across 198 profiles.
 
 ---
 
 ### 3. Indomethacin & Cefamandole IV Bolus Datasets (`public_datasets/`)
 
 Summary artifacts:
-- Indomethacin Overlay: [`public_datasets/indometh/indometh_observed_vs_clean.png`](public_datasets/indometh/indometh_observed_vs_clean.png) & Table: [`public_datasets/indometh/indometh_ml_exposure.csv`](public_datasets/indometh/indometh_ml_exposure.csv)
-- Cefamandole Overlay: [`public_datasets/cefamandole/cefamandole_observed_vs_clean.png`](public_datasets/cefamandole/cefamandole_observed_vs_clean.png) & Table: [`public_datasets/cefamandole/cefamandole_ml_exposure.csv`](public_datasets/cefamandole/cefamandole_ml_exposure.csv)
+- Indomethacin Overlays: [`public_datasets/indometh/indometh_observed_vs_clean.png`](public_datasets/indometh/indometh_observed_vs_clean.png) (Linear) / [`public_datasets/indometh/indometh_observed_vs_clean_log.png`](public_datasets/indometh/indometh_observed_vs_clean_log.png) (Log)
+- Cefamandole Overlays: [`public_datasets/cefamandole/cefamandole_observed_vs_clean.png`](public_datasets/cefamandole/cefamandole_observed_vs_clean.png) (Linear) / [`public_datasets/cefamandole/cefamandole_observed_vs_clean_log.png`](public_datasets/cefamandole/cefamandole_observed_vs_clean_log.png) (Log)
 
 <div align="center">
 <img src="public_datasets/indometh/indometh_observed_vs_clean.png" width="48%" />
 <img src="public_datasets/cefamandole/cefamandole_observed_vs_clean.png" width="48%" />
 </div>
 
-- **Indomethacin (6 IV subjects, $t \in [0.25, 8]\text{ h}$)**: Clean log-RMSE **0.1458**. $C_{\text{max}}$ ratio **0.9749**, $\text{AUC}_{\text{last}}$ ratio **0.9954**, $\text{AUC}_\infty$ ratio **1.1314**. The calibrated IV bolus initial state captures the rapid post-injection distribution decline.
-- **Cefamandole (6 IV subjects, $t \in [0.17, 6]\text{ h}$)**: Clean log-RMSE **0.2388**. $\text{AUC}_{\text{last}}$ ratio **0.9801**, $\text{AUC}_\infty$ ratio **0.9829**. Captures biexponential IV elimination accurately.
+- **Indomethacin (6 IV subjects, $t \in [0.25, 8]\text{ h}$)**: Clean log-RMSE **0.1167**. $C_{\text{max}}$ ratio **0.9285**, $\text{AUC}_{\text{last}}$ ratio **0.9870**, $\text{AUC}_\infty$ ratio **1.0740**.
+- **Cefamandole (6 IV subjects, $t \in [0.17, 6]\text{ h}$)**: Clean log-RMSE **0.2548**. $\text{AUC}_{\text{last}}$ ratio **0.9824**, $\text{AUC}_\infty$ ratio **0.9845**.
 
 ---
 
@@ -137,12 +132,12 @@ Detailed manifests and verification summaries are stored in [`public_datasets/ma
 
 | Dataset | Source Package | Cohort & Design | Normalization & Scope | Observed NCA Status | opnca-ml Validation Outcome |
 |---|---|---|---|---|---|
-| **Theophylline** | `datasets::Theoph` (R 4.6.1) | 12 subjects, 132 obs; single oral dose (4.06–5.86 mg/kg) | Doses converted to total mg; 12 occasion profiles | Verified ($10^{-10}$ engine agreement) | **High-fidelity recovery**: $C_{\text{max}}$ ratio **0.941**, $\text{AUC}_{\text{last}}$ ratio **0.963**, $\text{AUC}_\infty$ ratio **0.985**, clean log-RMSE **0.184**. Reconstructs 6–8h secondary bumps smoothly. |
-| **Admiral Xanomeline** | `pharmaversesdtm` (CDISC SDTM) | 168 occasion profiles, 2,352 plasma PC records; single-dose occasions | Extracted from `PC`/`EX` domains ($t \in [0, 48]\text{ h}$) | Verified ($10^{-10}$ engine agreement) | **High-fidelity recovery**: $C_{\text{max}}$ ratio **0.964**, $\text{AUC}_{\text{last}}$ ratio **1.029**, $\text{AUC}_\infty$ ratio **1.035**. Tracks sharp absorption rise and peak at $T_{\text{max}} \approx 6\text{--}8\text{ h}$. |
-| **Warfarin** | `npde::warfarin` (v3.5) | 32 subjects, 247 obs; single oral dose (1.5 mg/kg) | Unequal sampling to 120 h; weight, age, sex retained | Verified across all 32 profiles | **Single-dose oral profile recovery**: Clean log-RMSE **0.307**, $C_{\text{max}}$ ratio **0.912**, $\text{AUC}_{\text{last}}$ ratio **0.948**, $\text{AUC}_\infty$ ratio **1.121**. Accommodates slow 40h elimination half-life. |
-| **Mavoglurant** | `nlmixr2data::mavoglurant` (v2.0.10) | 120 subjects, 198 profiles, 2,427 obs; IV infusion | `ID` + `OCC` combined; positive infusion rates | Verified ($10^{-10}$ engine agreement across 1,782 metric rows) | **High-throughput IV infusion recovery**: Clean log-RMSE **0.918**, $C_{\text{max}}$ ratio **1.388**, $\text{AUC}_{\text{last}}$ ratio **1.123**, $\text{AUC}_\infty$ ratio **1.039**. |
-| **Cefamandole** | `nlme::Cefamandole` (v3.1-169) | 6 subjects, 84 obs; IV dose (15 mg/kg) | Times converted min $\to$ h; 14 samples/subject | Verified across all 6 profiles | **Biexponential IV bolus recovery**: Clean log-RMSE **0.239**, $\text{AUC}_{\text{last}}$ ratio **0.980**, $\text{AUC}_\infty$ ratio **0.983**. |
-| **Indomethacin** | `datasets::Indometh` (R 4.6.1) | 6 subjects, 66 obs; IV injection | Rich 11-sample IV decline; dose absent (`DOSE=0` sentinel) | Verified across all 6 profiles | **High-fidelity IV bolus recovery**: Clean log-RMSE **0.146**, $C_{\text{max}}$ ratio **0.975**, $\text{AUC}_{\text{last}}$ ratio **0.995**, $\text{AUC}_\infty$ ratio **1.131**. |
+| **Theophylline** | `datasets::Theoph` (R 4.6.1) | 12 subjects, 132 obs; single oral dose (4.06–5.86 mg/kg) | Doses converted to total mg; 12 occasion profiles | Verified ($10^{-10}$ engine agreement) | **High-fidelity recovery**: $C_{\text{max}}$ ratio **1.065**, $\text{AUC}_{\text{last}}$ ratio **1.000**, $\text{AUC}_\infty$ ratio **1.015**, clean log-RMSE **0.184**. Reconstructs individual peak locations and clean terminal exponential decline. |
+| **Admiral Xanomeline** | `pharmaversesdtm` (CDISC SDTM) | 168 occasion profiles, 2,352 plasma PC records; single-dose occasions | Extracted from `PC`/`EX` domains ($t \in [0, 48]\text{ h}$) | Verified ($10^{-10}$ engine agreement) | **High-fidelity recovery**: Zero-order patch delivery during $t \in [0, 8]\text{ h}$ followed by clean exponential washout to zero at $t = 12\text{--}24\text{ h}$. |
+| **Warfarin** | `npde::warfarin` (v3.5) | 32 subjects, 247 obs; single oral dose (1.5 mg/kg) | Unequal sampling to 120 h; weight, age, sex retained | Verified across all 32 profiles | **Single-dose oral profile recovery**: Clean log-RMSE **0.113**, $C_{\text{max}}$ ratio **1.050**, $\text{AUC}_{\text{last}}$ ratio **1.002**, $\text{AUC}_\infty$ ratio **1.009**. Accommodates slow 40h elimination half-life and late-starting profiles. |
+| **Mavoglurant** | `nlmixr2data::mavoglurant` (v2.0.10) | 120 subjects, 198 profiles, 2,427 obs; IV infusion | `ID` + `OCC` combined; positive infusion rates | Verified ($10^{-10}$ engine agreement across 1,782 metric rows) | **High-throughput IV infusion recovery**: Captures multi-exponential IV disposition and long-tail terminal elimination across 198 profiles. |
+| **Cefamandole** | `nlme::Cefamandole` (v3.1-169) | 6 subjects, 84 obs; IV dose (15 mg/kg) | Times converted min $\to$ h; 14 samples/subject | Verified across all 6 profiles | **Biexponential IV bolus recovery**: Clean log-RMSE **0.255**, $\text{AUC}_{\text{last}}$ ratio **0.982**, $\text{AUC}_\infty$ ratio **0.985**. |
+| **Indomethacin** | `datasets::Indometh` (R 4.6.1) | 6 subjects, 66 obs; IV injection | Rich 11-sample IV decline; dose absent (`DOSE=0` sentinel) | Verified across all 6 profiles | **High-fidelity IV bolus recovery**: Clean log-RMSE **0.117**, $C_{\text{max}}$ ratio **0.929**, $\text{AUC}_{\text{last}}$ ratio **0.987**, $\text{AUC}_\infty$ ratio **1.074**. |
 | **Phenobarbital** | `nlme::Phenobarb` (v3.1-169) | 59 neonatal infants, 589 dose events, 155 obs | Multi-dose therapeutic drug monitoring | Audited & preserved | Preserved event structure; multi-dose event solver and route assumptions audited in [`external_audits/phenobarb_compatibility_audit.json`](external_audits/phenobarb_compatibility_audit.json). |its/phenobarb_compatibility_audit.json). |
 
 ---

@@ -144,31 +144,42 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "Extracted **{profiles}** single-dose subjects across **{times}** sampling time points."
     );
 
-    let config = EmpiricalOdeConfig {
-        state_dimension: 5,
-        hidden_size: 64,
-        latent_size: 16,
-        derivative_hidden_size: 64,
-        substeps_per_interval: 4,
-        endpoint_conditioning: true,
-        adaptation: LatentAdaptationConfig {
-            steps: 40,
-            learning_rate: 0.08,
-            prior_regularization_weight: 0.001,
-            early_stopping_tolerance: 1e-6,
-            huber_delta: 0.5,
-            enabled: true,
-        },
-        ..EmpiricalOdeConfig::default()
+    let (config, manifest_sha256) = if let Some(rep_path) = args.get(5) {
+        let training: serde_json::Value = serde_json::from_slice(&std::fs::read(rep_path)?)?;
+        let manifest = training
+            .get("result")
+            .and_then(|r| r.get("training_manifest_sha256"))
+            .and_then(|s| s.as_str())
+            .unwrap_or("manifest-sha256")
+            .to_string();
+        let cfg = training
+            .get("model")
+            .cloned()
+            .map(|m| serde_json::from_value::<EmpiricalOdeConfig>(m))
+            .transpose()?
+            .unwrap_or_default();
+        (cfg, manifest)
+    } else {
+        (
+            EmpiricalOdeConfig {
+                adaptation: LatentAdaptationConfig {
+                    steps: 40,
+                    learning_rate: 0.08,
+                    prior_regularization_weight: 0.001,
+                    early_stopping_tolerance: 1e-6,
+                    huber_delta: 0.5,
+                    linear_loss_weight: 0.5,
+                    enabled: true,
+                },
+                ..EmpiricalOdeConfig::default()
+            },
+            "manifest-sha256".to_string(),
+        )
     };
 
     let reconstructor = if let Some(ckpt) = args.get(4) {
         println!("Loading checkpoint from {ckpt}...");
-        EmpiricalOdeReconstructor::from_checkpoint(
-            Path::new(ckpt),
-            config,
-            "manifest-sha256".into(),
-        )?
+        EmpiricalOdeReconstructor::from_checkpoint(Path::new(ckpt), config, manifest_sha256)?
     } else {
         println!("Using multi-state ODE prior with test-time latent adaptation...");
         EmpiricalOdeReconstructor::new_untrained(config, 42)?

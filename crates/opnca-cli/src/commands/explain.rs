@@ -30,6 +30,7 @@ pub fn run(args: ExplainArgs) -> Result<(), String> {
         concentration: args.conc_col.clone(),
         dose: args.dose_col.clone(),
         route: args.route_col.clone(),
+        infusion_duration: None,
         lloq: None,
         blq: None,
         missing: None,

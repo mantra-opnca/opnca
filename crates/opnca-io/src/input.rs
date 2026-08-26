@@ -37,6 +37,7 @@ pub struct RawColumns {
     pub concentration: Vec<f64>,
     pub dose: Vec<f64>,
     pub route: Vec<String>,
+    pub infusion_duration: Option<Vec<f64>>,
     pub lloq: Option<Vec<f64>>,
     pub blq: Option<Vec<bool>>,
     pub missing: Option<Vec<bool>>,
@@ -52,6 +53,7 @@ pub struct CsvColumns {
     pub concentration: String,
     pub dose: String,
     pub route: String,
+    pub infusion_duration: Option<String>,
     pub lloq: Option<String>,
     pub blq: Option<String>,
     pub missing: Option<String>,
@@ -67,6 +69,7 @@ impl Default for CsvColumns {
             concentration: "CONC".into(),
             dose: "DOSE".into(),
             route: "ROUTE".into(),
+            infusion_duration: None,
             lloq: None,
             blq: None,
             missing: None,
@@ -104,6 +107,11 @@ pub fn read_csv(path: &Path, columns: &CsvColumns) -> Result<RawColumns, IoError
     let conc_idx = index_of(&columns.concentration)?;
     let dose_idx = index_of(&columns.dose)?;
     let route_idx = index_of(&columns.route)?;
+    let duration_idx = columns
+        .infusion_duration
+        .as_deref()
+        .map(index_of)
+        .transpose()?;
     let lloq_idx = columns.lloq.as_deref().map(index_of).transpose()?;
     let blq_idx = columns.blq.as_deref().map(index_of).transpose()?;
     let missing_idx = columns.missing.as_deref().map(index_of).transpose()?;
@@ -115,6 +123,7 @@ pub fn read_csv(path: &Path, columns: &CsvColumns) -> Result<RawColumns, IoError
     let mut concentration = Vec::new();
     let mut dose = Vec::new();
     let mut route = Vec::new();
+    let mut infusion_duration = duration_idx.map(|_| Vec::new());
     let mut lloq = lloq_idx.map(|_| Vec::new());
     let mut blq = blq_idx.map(|_| Vec::new());
     let mut missing = missing_idx.map(|_| Vec::new());
@@ -179,6 +188,15 @@ pub fn read_csv(path: &Path, columns: &CsvColumns) -> Result<RawColumns, IoError
         }
         dose.push(parse_f64(&columns.dose, dose_idx)?);
         route.push(record[route_idx].trim().to_string());
+        if let (Some(idx), Some(values)) = (duration_idx, infusion_duration.as_mut()) {
+            values.push(parse_f64(
+                columns
+                    .infusion_duration
+                    .as_deref()
+                    .unwrap_or("INFUSION_DURATION"),
+                idx,
+            )?);
+        }
         if let (Some(idx), Some(values)) = (lloq_idx, lloq.as_mut()) {
             values.push(parse_f64(columns.lloq.as_deref().unwrap_or("LLOQ"), idx)?);
         }
@@ -204,6 +222,7 @@ pub fn read_csv(path: &Path, columns: &CsvColumns) -> Result<RawColumns, IoError
         concentration,
         dose,
         route,
+        infusion_duration,
         lloq,
         blq,
         missing,
@@ -251,6 +270,10 @@ pub fn batch_from_columns(cols: &RawColumns) -> Result<BatchInput, IoError> {
     require_len("ROUTE", cols.route.len())?;
     for (name, values) in [
         ("NOMINAL_TIME", cols.nominal_time.as_ref().map(Vec::len)),
+        (
+            "INFUSION_DURATION",
+            cols.infusion_duration.as_ref().map(Vec::len),
+        ),
         ("LLOQ", cols.lloq.as_ref().map(Vec::len)),
         ("BLQ", cols.blq.as_ref().map(Vec::len)),
         ("MISSING", cols.missing.as_ref().map(Vec::len)),
@@ -306,12 +329,20 @@ pub fn batch_from_columns(cols: &RawColumns) -> Result<BatchInput, IoError> {
         .map(|_| Array2::<f64>::zeros((n_profiles, n_time)));
 
     let mut dose = Array2::<f64>::zeros((n_profiles, 1));
+    let mut infusion_duration = cols
+        .infusion_duration
+        .as_ref()
+        .map(|_| Array2::<f64>::zeros((n_profiles, 1)));
     let mut route = Vec::with_capacity(n_profiles);
     let mut profile_ids = Vec::with_capacity(n_profiles);
 
     for (i, rows) in sorted_rows.iter().enumerate() {
         profile_ids.push(ProfileId(order[i].clone()));
         dose[[i, 0]] = cols.dose[rows[0]];
+        if let (Some(values), Some(tensor)) = (&cols.infusion_duration, infusion_duration.as_mut())
+        {
+            tensor[[i, 0]] = values[rows[0]];
+        }
         route.push(parse_route(&cols.route[rows[0]])?);
 
         for (t, &row) in rows.iter().enumerate() {
@@ -352,7 +383,7 @@ pub fn batch_from_columns(cols: &RawColumns) -> Result<BatchInput, IoError> {
             profile_ids,
             dose,
             route,
-            infusion_duration: None,
+            infusion_duration,
             interval_bounds: None,
             urine: None,
             first_dose_profile_index: None,
@@ -816,6 +847,7 @@ mod tests {
                 "extravascular".into(),
                 "iv-bolus".into(),
             ],
+            infusion_duration: None,
             lloq: None,
             blq: None,
             missing: None,
