@@ -115,3 +115,83 @@ comparison <- inner_join(
 print(comparison)
 # Results match to double-precision tolerance!
 ```
+
+---
+
+## Clinical Bioequivalence Analysis (`opnca_bioequivalence`)
+
+Evaluate clinical bioequivalence directly in R across $2\times 2$, $2\times 4$ replicate, parallel, or Williams study designs without external mixed-effects packages:
+
+```R
+library(opnca)
+
+study_data <- read.csv("crossover_study.csv")
+
+# Run 2x2 Crossover Bioequivalence with Joint TOST and Wild Bootstrap:
+be_fit <- opnca_bioequivalence(
+  data = study_data,
+  id = "USUBJID",
+  period = "PERIOD",
+  treatment = "TREATMENT",
+  sequence = "SEQUENCE",
+  design = "2x2",
+  metrics = c("auclast", "cmax"),
+  joint = TRUE,
+  bootstrap = TRUE,
+  bootstrap_replicates = 2000L,
+  sensitivity = TRUE,
+  engine = "tensor"
+)
+
+# Formatted clinical report:
+print(be_fit)
+
+# Extract standard summary data frame:
+df_summary <- as.data.frame(be_fit)
+
+# Inspect joint bivariate Hotelling outcome:
+print(be_fit$joint)
+
+# Inspect top influential leverage observations:
+head(be_fit$sensitivity)
+```
+
+---
+
+## Multi-Tiered Outlier Screening (`screen_outliers`)
+
+Screen pharmacokinetic observations, trajectory covariance, scalar metric distributions, and Leave-One-Timepoint-Out (LOTO) leverage:
+
+```R
+library(opnca)
+
+# Configure statistical rule thresholds:
+rules <- point_outlier_rules(
+  zscore = 3.0,
+  mad = 3.0,
+  iqr = 1.5,
+  dixon_alpha = 0.05,
+  grubbs_alpha = 0.05,
+  max_curvature = 50.0
+)
+
+# Run screening:
+outlier_fit <- screen_outliers(
+  data = study_data,
+  rules = rules,
+  trajectory_quantile = 0.90,
+  metrics = c("auclast", "cmax"),
+  loto_sensitivity = TRUE,
+  engine = "tensor"
+)
+
+# Summary of flagged items:
+print(outlier_fit)
+
+# Extract specific tiers:
+obs_triggers <- outlier_fit$observation_outliers
+traj_outliers <- outlier_fit$trajectory_outliers
+metric_outliers <- outlier_fit$metric_outliers
+loto_leverage <- outlier_fit$sensitivity_leverage
+```
+

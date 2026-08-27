@@ -153,6 +153,71 @@ This generates the **Decision Sensitivity Heatmap**, identifying high-leverage p
 
 ---
 
+## Practical Execution: CLI & R Interface
+
+Users do not need to write Rust code or recompile crates to screen outliers. Both the CLI and R package provide full multi-tiered screening.
+
+### 1. Command-Line Interface (`opnca outliers`)
+
+```bash
+# Multi-tiered screening with custom fences and LOTO sensitivity:
+opnca outliers \
+  --input clinical_study.csv \
+  --zscore-threshold 3.0 \
+  --mad-threshold 3.0 \
+  --iqr-multiplier 1.5 \
+  --dixon-alpha 0.05 \
+  --grubbs-alpha 0.05 \
+  --max-curvature 50.0 \
+  --trajectory-quantile 0.90 \
+  --metrics auclast,cmax \
+  --loto-sensitivity true \
+  --format table
+
+# Export detailed screening reports as JSON or CSV:
+opnca outliers --input clinical_study.csv --format json --output outlier_audit.json
+```
+
+### 2. R Package Interface (`screen_outliers`)
+
+```R
+library(opnca)
+
+# 1. Configure statistical rules:
+rules <- point_outlier_rules(
+  zscore = 3.0,
+  mad = 3.0,
+  iqr = 1.5,
+  dixon_alpha = 0.05,
+  grubbs_alpha = 0.05,
+  max_curvature = 50.0
+)
+
+# 2. Run multi-tiered screening in a single batch-level call:
+outliers <- screen_outliers(
+  data = read.csv("clinical_study.csv"),
+  rules = rules,
+  trajectory_quantile = 0.90,
+  metrics = c("auclast", "cmax"),
+  loto_sensitivity = TRUE,
+  engine = "tensor"
+)
+
+# 3. View structured clinical results:
+print(outliers)
+
+# Inspect observation point triggers:
+print(outliers$observation_outliers)
+
+# Inspect trajectory Mahalanobis flags:
+print(outliers$trajectory_outliers)
+
+# Inspect high-leverage blood draws:
+head(outliers$sensitivity_leverage)
+```
+
+---
+
 ## Regulatory Governance & Scientific Warning
 
 > [!WARNING]

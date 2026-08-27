@@ -11,6 +11,8 @@ fn main() {
         cli::Command::Benchmark(args) => commands::benchmark::run(args),
         cli::Command::Explain(args) => commands::explain::run(args),
         cli::Command::Bundle(args) => commands::bundle::run(args),
+        cli::Command::Bioequivalence(args) => commands::bioequivalence::run(args),
+        cli::Command::Outliers(args) => commands::outliers::run(args),
     };
     if let Err(e) = result {
         eprintln!("error: {e}");

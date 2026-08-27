@@ -38,7 +38,7 @@ We call this methodology **Tensor-Native Operator Noncompartmental Analysis (TNO
   - **`ReferenceEngine`**: Independent profile-wise reference engine providing both naive $O(T^2)$ refit and rolling $O(T)$ baseline modes for scientific verification.
 - **Rigorous Handling of BLQ and Missing Data**: Deterministic substitutions (`zero`, `half-lloq`, `lloq-over-sqrt2`), model-assisted censored-lognormal terminal likelihood (Tobit/AIC/BIC), and occasion-lognormal multiple imputation with retained replicate axes.
 - **Self-Describing Provenance & Quality Flags**: Explicit quality flags and deterministic execution plan hashes embedded in every result record, guaranteeing that model-assisted or imputed estimates are never silently confounded with observed-only data.
-- **Multi-Language Interfaces**: Native CLI (`opnca calculate`, `opnca explain`, `opnca validate`, `opnca bundle`) and direct R package bindings (`opnca`).
+- **Multi-Language Interfaces**: Native CLI (`opnca calculate`, `opnca bioequivalence`, `opnca outliers`, `opnca explain`, `opnca validate`, `opnca bundle`) and direct R package bindings (`opnca`, `opnca_bioequivalence`, `screen_outliers`).
 
 ---
 

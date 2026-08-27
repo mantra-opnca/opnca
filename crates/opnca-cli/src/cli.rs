@@ -23,6 +23,11 @@ pub enum Command {
     Benchmark(BenchmarkArgs),
     Explain(ExplainArgs),
     Bundle(BundleArgs),
+    /// Clinical bioequivalence and comparative bioavailability decision analysis
+    #[command(alias = "be", alias = "stats")]
+    Bioequivalence(BioequivalenceArgs),
+    /// Multi-tiered point, trajectory, metric, and crossover outlier screening
+    Outliers(OutlierArgs),
 }
 
 #[derive(Clone, Copy, ValueEnum, Debug, PartialEq, Eq)]
@@ -285,4 +290,151 @@ pub struct BundleArgs {
     /// Path to an existing manifest to verify (defaults to reproducibility/bundle_manifest.json).
     #[arg(long)]
     pub manifest: Option<PathBuf>,
+}
+
+#[derive(Clone, Copy, ValueEnum, Debug, PartialEq, Eq)]
+#[value(rename_all = "kebab-case")]
+pub enum CrossoverDesignChoice {
+    #[value(name = "two-by-two", alias = "2x2")]
+    TwoByTwo,
+    #[value(name = "replicated-two-by-four", alias = "2x4")]
+    ReplicatedTwoByFour,
+    #[value(name = "parallel")]
+    Parallel,
+    #[value(name = "williams-four-by-four", alias = "williams")]
+    WilliamsFourByFour,
+}
+
+impl From<CrossoverDesignChoice> for opnca_types::CrossoverDesignType {
+    fn from(c: CrossoverDesignChoice) -> Self {
+        match c {
+            CrossoverDesignChoice::TwoByTwo => opnca_types::CrossoverDesignType::TwoByTwo,
+            CrossoverDesignChoice::ReplicatedTwoByFour => {
+                opnca_types::CrossoverDesignType::ReplicatedTwoByFour
+            }
+            CrossoverDesignChoice::Parallel => opnca_types::CrossoverDesignType::Parallel,
+            CrossoverDesignChoice::WilliamsFourByFour => {
+                opnca_types::CrossoverDesignType::WilliamsFourByFour
+            }
+        }
+    }
+}
+
+#[derive(Clone, Copy, ValueEnum, Debug, PartialEq, Eq)]
+#[value(rename_all = "kebab-case")]
+pub enum OutputFormatChoice {
+    Table,
+    Csv,
+    Json,
+}
+
+#[derive(Parser)]
+pub struct BioequivalenceArgs {
+    #[arg(long)]
+    pub input: PathBuf,
+    #[arg(long, default_value = "USUBJID")]
+    pub id_col: String,
+    #[arg(long, default_value = "ACTUAL_TIME")]
+    pub time_col: String,
+    #[arg(long)]
+    pub nominal_time_col: Option<String>,
+    #[arg(long, default_value = "CONC")]
+    pub conc_col: String,
+    #[arg(long, default_value = "DOSE")]
+    pub dose_col: String,
+    #[arg(long, default_value = "ROUTE")]
+    pub route_col: String,
+    #[arg(long, default_value = "PERIOD")]
+    pub period_col: String,
+    #[arg(long, default_value = "TREATMENT")]
+    pub treatment_col: String,
+    #[arg(long)]
+    pub sequence_col: Option<String>,
+    #[arg(long)]
+    pub subject_col: Option<String>,
+
+    #[arg(long, value_enum, default_value = "two-by-two")]
+    pub design: CrossoverDesignChoice,
+    #[arg(long, value_delimiter = ',', default_value = "auclast,cmax")]
+    pub metrics: Vec<String>,
+    #[arg(long, default_value_t = 0.05)]
+    pub alpha: f64,
+    #[arg(long, default_value_t = 0.80)]
+    pub lower_limit: f64,
+    #[arg(long, default_value_t = 1.25)]
+    pub upper_limit: f64,
+
+    #[arg(long, default_value_t = false)]
+    pub joint: bool,
+    #[arg(long, default_value_t = false)]
+    pub bootstrap: bool,
+    #[arg(long, default_value_t = 1000)]
+    pub bootstrap_replicates: usize,
+    #[arg(long, default_value_t = 20_260_824)]
+    pub bootstrap_seed: u64,
+    #[arg(long, default_value_t = false)]
+    pub sensitivity: bool,
+
+    #[arg(long, value_enum, default_value = "tensor")]
+    pub engine: EngineChoice,
+    #[arg(long)]
+    pub output: Option<PathBuf>,
+    #[arg(long, value_enum, default_value = "table")]
+    pub format: OutputFormatChoice,
+}
+
+#[derive(Parser)]
+pub struct OutlierArgs {
+    #[arg(long)]
+    pub input: PathBuf,
+    #[arg(long, default_value = "USUBJID")]
+    pub id_col: String,
+    #[arg(long, default_value = "ACTUAL_TIME")]
+    pub time_col: String,
+    #[arg(long)]
+    pub nominal_time_col: Option<String>,
+    #[arg(long, default_value = "CONC")]
+    pub conc_col: String,
+    #[arg(long, default_value = "DOSE")]
+    pub dose_col: String,
+    #[arg(long, default_value = "ROUTE")]
+    pub route_col: String,
+
+    #[arg(long, default_value_t = 3.0)]
+    pub zscore_threshold: f64,
+    #[arg(long, default_value_t = 3.0)]
+    pub mad_threshold: f64,
+    #[arg(long, default_value_t = 1.5)]
+    pub iqr_multiplier: f64,
+    #[arg(long, default_value_t = 0.05)]
+    pub dixon_alpha: f64,
+    #[arg(long, default_value_t = 0.05)]
+    pub grubbs_alpha: f64,
+    #[arg(long, default_value_t = 50.0)]
+    pub max_curvature: f64,
+
+    #[arg(long, default_value_t = 0.90)]
+    pub trajectory_quantile: f64,
+    #[arg(long, value_delimiter = ',', default_value = "auclast,cmax")]
+    pub metrics: Vec<String>,
+    #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
+    pub loto_sensitivity: bool,
+
+    #[arg(long)]
+    pub period_col: Option<String>,
+    #[arg(long)]
+    pub treatment_col: Option<String>,
+    #[arg(long)]
+    pub sequence_col: Option<String>,
+    #[arg(long)]
+    pub subject_col: Option<String>,
+    #[arg(long, value_enum)]
+    pub design: Option<CrossoverDesignChoice>,
+
+    #[arg(long, value_enum, default_value = "tensor")]
+    pub engine: EngineChoice,
+    #[arg(long)]
+    pub output: Option<PathBuf>,
+    #[arg(long, value_enum, default_value = "table")]
+    pub format: OutputFormatChoice,
 }

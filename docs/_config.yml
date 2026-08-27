@@ -48,6 +48,10 @@ navigation:
         url: "/guide/09_r_package.html"
       - title: "10. Quality Flags & Diagnostics"
         url: "/guide/10_quality_flags.html"
+      - title: "11. Outlier Detection & Sensitivity"
+        url: "/guide/11_outlier_detection_and_sensitivity.html"
+      - title: "12. Bioequivalence & Statistical Engine"
+        url: "/guide/12_bioequivalence_and_statistical_engine.html"
   - title: "Specifications & Theory"
     children:
       - title: "Tensor-Native Specification"

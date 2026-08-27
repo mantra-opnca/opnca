@@ -146,3 +146,5 @@ selection-rules (compatibility=Pknca):
 - Explore the **[Core Concepts & Architecture](/guide/02_core_concepts.html)** to understand how `opnca` vectorizes computations without outer loops.
 - Learn about column formats and observation masks in **[Input Data Formats & Masks](/guide/03_data_formats.html)**.
 - See how terminal slope selection rules and PKNCA compatibility are formalized in **[Terminal Slope Selection](/guide/04_terminal_slope.html)**.
+- Perform multi-tiered screening in **[Outlier Detection & Sensitivity](/guide/11_outlier_detection_and_sensitivity.html)**.
+- Run complete clinical trials in **[Bioequivalence & Statistical Engine](/guide/12_bioequivalence_and_statistical_engine.html)**.

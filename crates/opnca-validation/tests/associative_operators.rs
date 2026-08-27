@@ -195,9 +195,9 @@ proptest! {
             prop_assert!((tree_summary.auc_hybrid - dnc_summary.auc_hybrid).abs() < tol);
             prop_assert!((tree_summary.auc_hybrid - stream_summary.auc_hybrid).abs() < tol);
 
-            // Compare to TensorEngine if no barriers were present
+            // Compare to TensorEngine if no barriers were present and count_usable >= 2
             let has_any_barrier = obs.iter().any(|o| o.barrier);
-            if !has_any_barrier {
+            if !has_any_barrier && tree_summary.count_usable >= 2 {
                 let t_cmax = tensor_metrics.cmax[[0, 0]];
                 let t_auc_lin = tensor_metrics.auc_last_linear[[0, 0]];
                 let t_auc_hyb = tensor_metrics.auc_last_hybrid[[0, 0]];

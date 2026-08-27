@@ -6,17 +6,19 @@ description: "Comprehensive command-line interface documentation for calculate, 
 
 ## Command Overview
 
-The `opnca` CLI provides five core subcommands:
+The `opnca` CLI provides seven subcommands:
 
 ```
 opnca <COMMAND> [OPTIONS]
 
 Commands:
-  calculate   Compute whole-batch NCA metrics from tabular data
-  explain     Inspect candidate frontiers and rule rejection reasons for a profile
-  validate    Execute differential testing against analytical and reference engines
-  benchmark   Run multi-condition performance and scaling benchmarks
-  bundle      Generate complete self-contained reproducibility bundles
+  calculate       Compute whole-batch NCA metrics from tabular data
+  bioequivalence  Clinical bioequivalence and comparative bioavailability decision analysis
+  outliers        Multi-tiered point, trajectory, metric, and crossover outlier screening
+  explain         Inspect candidate frontiers and rule rejection reasons for a profile
+  validate        Execute differential testing against analytical and reference engines
+  benchmark       Run multi-condition performance and scaling benchmarks
+  bundle          Generate complete self-contained reproducibility bundles
 ```
 
 ---
@@ -119,6 +121,115 @@ opnca bundle \
   --input data.csv \
   --metrics cmax,auclast,lambda_z \
   --output reproducibility/bundle_manifest.json
+```
+
+---
+
+## 6. `opnca bioequivalence`
+
+Performs tensor-native clinical bioequivalence and comparative bioavailability decision analysis across crossover or parallel study designs without requiring external LME modeling packages.
+
+### Syntax
+```bash
+opnca bioequivalence --input <FILE> [OPTIONS]
+```
+
+### Options
+
+| Option | Default | Description |
+| :--- | :---: | :--- |
+| `--input <PATH>` | *Required* | Path to crossover or parallel study dataset CSV/TSV. |
+| `--design <DESIGN>` | `two-by-two` | Study design: `two-by-two`, `replicated-two-by-four`, `parallel`, `williams-four-by-four`. |
+| `--metrics <METRICS>` | `auclast,cmax` | Comma-separated exposure metrics to evaluate. |
+| `--period-col <COL>` | `PERIOD` | Period column name. |
+| `--treatment-col <COL>`| `TREATMENT` | Treatment arm column name (e.g. `R`, `T`). |
+| `--sequence-col <COL>` | *Inferred* | Optional sequence column (e.g. `RT`, `TR`). Inferred from period treatments if omitted. |
+| `--subject-col <COL>` | *Inferred* | Subject ID column (defaults to `--id-col` value). |
+| `--alpha <ALPHA>` | `0.05` | Alpha level for 90% confidence interval ($1 - 2\alpha$). |
+| `--lower-limit <VAL>` | `0.80` | Regulatory bioequivalence lower bound (default 80.00%). |
+| `--upper-limit <VAL>` | `1.25` | Regulatory bioequivalence upper bound (default 125.00%). |
+| `--joint` | `false` | Evaluate simultaneous bivariate (AUC & Cmax) Hotelling $F$-test. |
+| `--bootstrap` | `false` | Compute Studentized wild bootstrap-t empirical confidence intervals. |
+| `--bootstrap-replicates <N>` | `1000` | Number of wild bootstrap-t resampling iterations. |
+| `--bootstrap-seed <SEED>` | `20260824` | Random seed for bootstrap reproducibility. |
+| `--sensitivity` | `false` | Compute closed-form sample leverage derivatives ($\partial \text{GMR}/\partial C_{i,t}$). |
+| `--engine <ENGINE>` | `tensor` | Engine: `tensor` (whole-batch) or `reference` (scalar loop). |
+| `--format <FORMAT>` | `table` | Output presentation format: `table`, `csv`, `json`. |
+| `--output <PATH>` | `stdout` | Output destination file path. |
+
+### Example Recipes
+
+```bash
+# Standard 2x2 Crossover Bioequivalence:
+opnca bioequivalence --input clinical_crossover.csv --design two-by-two
+
+# Replicated 2x4 with RSABE, Joint Bivariate TOST, and Wild Bootstrap:
+opnca bioequivalence \
+  --input replicated_study.csv \
+  --design replicated-two-by-four \
+  --joint \
+  --bootstrap \
+  --bootstrap-replicates 5000 \
+  --format table
+
+# Export Decision Sensitivity and Influential Sample Leverage to CSV:
+opnca bioequivalence \
+  --input clinical_crossover.csv \
+  --design two-by-two \
+  --sensitivity \
+  --format csv \
+  --output be_decision_sensitivity.csv
+```
+
+---
+
+## 7. `opnca outliers`
+
+Runs multi-tiered statistical, trajectory, scalar metric, crossover delta, and Leave-One-Timepoint-Out (LOTO) leverage outlier screening.
+
+### Syntax
+```bash
+opnca outliers --input <FILE> [OPTIONS]
+```
+
+### Options
+
+| Option | Default | Description |
+| :--- | :---: | :--- |
+| `--input <PATH>` | *Required* | Path to input concentration-time dataset. |
+| `--zscore-threshold <VAL>` | `3.0` | Standard deviation fence threshold ($Z$-score). |
+| `--mad-threshold <VAL>` | `3.0` | Median Absolute Deviation robust fence multiplier. |
+| `--iqr-multiplier <VAL>` | `1.5` | Tukey boxplot interquartile range multiplier. |
+| `--dixon-alpha <VAL>` | `0.05` | Dixon $Q$-test significance alpha level. |
+| `--grubbs-alpha <VAL>` | `0.05` | Grubbs maximum studentized residual test alpha. |
+| `--max-curvature <VAL>` | `50.0` | Discrete acceleration / kinetic curvature cutoff ($\Delta^2 C/\Delta t^2$). |
+| `--trajectory-quantile <VAL>` | `0.90` | Regularized Mahalanobis distance quantile threshold for whole curves. |
+| `--metrics <METRICS>` | `auclast,cmax` | Comma-separated list of metrics to screen across profiles. |
+| `--loto-sensitivity <BOOL>`| `true` | Compute Leave-One-Timepoint-Out (LOTO) exposure impact and derivatives. |
+| `--design <DESIGN>` | `None` | Optional crossover design (e.g. `two-by-two`) for within-subject delta screening. |
+| `--engine <ENGINE>` | `tensor` | Execution engine: `tensor` or `reference`. |
+| `--format <FORMAT>` | `table` | Output format: `table`, `csv`, `json`. |
+| `--output <PATH>` | `stdout` | Output destination file path. |
+
+### Example Recipes
+
+```bash
+# Screen observations and trajectory Mahalanobis distances:
+opnca outliers --input study_data.csv --trajectory-quantile 0.95
+
+# Custom point fences and LOTO sensitivity impact:
+opnca outliers \
+  --input study_data.csv \
+  --zscore-threshold 2.5 \
+  --mad-threshold 2.5 \
+  --iqr-multiplier 1.5 \
+  --max-curvature 30.0 \
+  --metrics auclast,cmax \
+  --loto-sensitivity true \
+  --format table
+
+# Export flagged outlier summary to JSON:
+opnca outliers --input study_data.csv --format json --output outlier_report.json
 ```
 
 ---

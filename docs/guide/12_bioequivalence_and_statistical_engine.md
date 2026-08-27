@@ -152,14 +152,82 @@ When intra-subject variability exceeds $30\%$ ($CV_w > 0.30$), standard unscaled
 
 ## 5. Decision Sensitivity & Leverage Heatmaps
 
-`compute_decision_sensitivity` computes analytical Jacobians $\frac{\partial \text{GMR}}{\partial C_{i,p,t}}$ and $\frac{\partial \text{CI}_{\text{width}}}{\partial C_{i,p,t}}$, generating decision leverage rankings that show which specific samples exerted the strongest influence on the trial's outcome:
+`compute_decision_sensitivity` computes analytical Jacobians $\frac{\partial \text{GMR}}{\partial C_{i,p,t}}$ and $\frac{\partial \text{CI}_{\text{width}}}{\partial C_{i,p,t}}$, generating decision leverage rankings that show which specific samples exerted the strongest influence on the trial's outcome.
 
-```rust
-use opnca_tensor_engine::bioequivalence::compute_decision_sensitivity;
+---
 
-let sens = compute_decision_sensitivity(&batch, &design, MetricId::AucLast)?;
-for entry in &sens.top_influential_samples[..5] {
-    println!("Top leverage: Profile {}, Time t={:.1}h (Sensitivity = {:.4})",
-             entry.profile_id, entry.actual_time, entry.decision_sensitivity);
-}
+## 6. Practical Execution: CLI & R Interface
+
+Users do not need to write Rust code or recompile crates to perform bioequivalence analyses. Both the CLI and R package provide full turnkey bioequivalence decision analysis.
+
+### 1. Command-Line Interface (`opnca bioequivalence`)
+
+```bash
+# Standard 2x2 Crossover Bioequivalence:
+opnca bioequivalence \
+  --input crossover_trial.csv \
+  --design two-by-two \
+  --period-col PERIOD \
+  --treatment-col TREATMENT \
+  --metrics auclast,cmax
+
+# Full Replicated 2x4 with RSABE, Joint Bivariate TOST, and Wild Bootstrap:
+opnca bioequivalence \
+  --input replicated_trial.csv \
+  --design replicated-two-by-four \
+  --period-col PERIOD \
+  --treatment-col TREATMENT \
+  --joint \
+  --bootstrap \
+  --bootstrap-replicates 2000 \
+  --sensitivity \
+  --format table
+
+# Export detailed summary table to CSV:
+opnca bioequivalence \
+  --input crossover_trial.csv \
+  --design two-by-two \
+  --format csv \
+  --output be_summary.csv
 ```
+
+### 2. R Package Interface (`opnca_bioequivalence`)
+
+```R
+library(opnca)
+
+# 1. Load clinical dataset:
+study_data <- read.csv("crossover_trial.csv")
+
+# 2. Run bioequivalence in a single batch-level call:
+be_fit <- opnca_bioequivalence(
+  data = study_data,
+  id = "USUBJID",
+  period = "PERIOD",
+  treatment = "TREATMENT",
+  sequence = "SEQUENCE",
+  design = "2x2",
+  metrics = c("auclast", "cmax"),
+  joint = TRUE,
+  bootstrap = TRUE,
+  bootstrap_replicates = 1000L,
+  sensitivity = TRUE,
+  engine = "tensor"
+)
+
+# 3. View structured clinical results:
+print(be_fit)
+
+# Extract standard summary table:
+df_summary <- as.data.frame(be_fit)
+
+# Inspect Joint Bivariate outcome:
+print(be_fit$joint)
+
+# Inspect Studentized wild bootstrap distribution:
+print(be_fit$bootstrap)
+
+# Inspect sample leverage rankings:
+head(be_fit$sensitivity)
+```
+
