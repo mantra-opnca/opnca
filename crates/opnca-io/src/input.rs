@@ -21,7 +21,7 @@ use ndarray::Array2;
 use opnca_likelihood::{CensoredTerminalConfig, LikelihoodCriterion, MultipleImputationConfig};
 use opnca_policy::{
     BlqPolicy, BlqSubstitution, CompatibilityMode, IntegrationMethod, IntegrationPolicy,
-    MissingnessPolicy, RoutePolicy, TerminalEstimator, TerminalSelectionPolicy,
+    MemoryPolicy, MissingnessPolicy, RoutePolicy, TerminalEstimator, TerminalSelectionPolicy,
 };
 use opnca_types::{AxisLayout, BatchInput, BatchMetadata, ProfileId, Route, UnitSpecification};
 use serde::{Deserialize, Serialize};
@@ -294,19 +294,20 @@ pub fn batch_from_columns(cols: &RawColumns) -> Result<BatchInput, IoError> {
         }
     }
 
-    let mut order: Vec<String> = Vec::new();
-    let mut groups: HashMap<String, Vec<usize>> = HashMap::new();
+    let mut order: Vec<&str> = Vec::new();
+    let mut groups: HashMap<&str, Vec<usize>> = HashMap::new();
     for (row, id) in cols.ids.iter().enumerate() {
-        if !groups.contains_key(id) {
-            order.push(id.clone());
-        }
-        groups.entry(id.clone()).or_default().push(row);
+        let entry = groups.entry(id.as_str()).or_insert_with(|| {
+            order.push(id.as_str());
+            Vec::new()
+        });
+        entry.push(row);
     }
 
     let n_profiles = order.len();
     let mut sorted_rows: Vec<Vec<usize>> = Vec::with_capacity(n_profiles);
     for id in &order {
-        let mut rows = groups[id].clone();
+        let mut rows = groups.remove(*id).unwrap();
         rows.sort_by(|&a, &b| cols.actual_time[a].total_cmp(&cols.actual_time[b]));
         sorted_rows.push(rows);
     }
@@ -337,7 +338,7 @@ pub fn batch_from_columns(cols: &RawColumns) -> Result<BatchInput, IoError> {
     let mut profile_ids = Vec::with_capacity(n_profiles);
 
     for (i, rows) in sorted_rows.iter().enumerate() {
-        profile_ids.push(ProfileId(order[i].clone()));
+        profile_ids.push(ProfileId(order[i].to_string()));
         dose[[i, 0]] = cols.dose[rows[0]];
         if let (Some(values), Some(tensor)) = (&cols.infusion_duration, infusion_duration.as_mut())
         {
@@ -396,6 +397,119 @@ pub fn batch_from_columns(cols: &RawColumns) -> Result<BatchInput, IoError> {
     })
 }
 
+/// Compute profile count and maximum sampling horizon `(n_profiles, max_t)` from raw columns.
+pub fn profile_summary(cols: &RawColumns) -> (usize, usize) {
+    if cols.ids.is_empty() {
+        return (0, 0);
+    }
+    let mut order: Vec<&str> = Vec::new();
+    let mut counts: HashMap<&str, usize> = HashMap::new();
+    for id in &cols.ids {
+        let entry = counts.entry(id.as_str()).or_insert_with(|| {
+            order.push(id.as_str());
+            0
+        });
+        *entry += 1;
+    }
+    let n_profiles = order.len();
+    let max_t = counts.values().copied().max().unwrap_or(0);
+    (n_profiles, max_t)
+}
+
+/// Stream each raw column chunk one at a time to a closure, avoiding materializing
+/// all chunk clones simultaneously in memory.
+pub fn for_each_raw_chunk<E, F>(cols: &RawColumns, chunk_size: usize, mut f: F) -> Result<(), E>
+where
+    F: FnMut(&RawColumns) -> Result<(), E>,
+{
+    if cols.ids.is_empty() || chunk_size == 0 {
+        return Ok(());
+    }
+
+    let mut order: Vec<&str> = Vec::new();
+    let mut groups: HashMap<&str, Vec<usize>> = HashMap::new();
+    for (row, id) in cols.ids.iter().enumerate() {
+        let entry = groups.entry(id.as_str()).or_insert_with(|| {
+            order.push(id.as_str());
+            Vec::new()
+        });
+        entry.push(row);
+    }
+
+    if chunk_size >= order.len() {
+        return f(cols);
+    }
+
+    for profile_slice in order.chunks(chunk_size) {
+        let mut row_indices: Vec<usize> = Vec::new();
+        for id in profile_slice {
+            row_indices.extend(groups[id].iter().copied());
+        }
+        row_indices.sort_unstable();
+
+        let slice = RawColumns {
+            ids: row_indices.iter().map(|&r| cols.ids[r].clone()).collect(),
+            actual_time: row_indices.iter().map(|&r| cols.actual_time[r]).collect(),
+            nominal_time: cols
+                .nominal_time
+                .as_ref()
+                .map(|v| row_indices.iter().map(|&r| v[r]).collect()),
+            concentration: row_indices.iter().map(|&r| cols.concentration[r]).collect(),
+            dose: row_indices.iter().map(|&r| cols.dose[r]).collect(),
+            route: row_indices.iter().map(|&r| cols.route[r].clone()).collect(),
+            infusion_duration: cols
+                .infusion_duration
+                .as_ref()
+                .map(|v| row_indices.iter().map(|&r| v[r]).collect()),
+            lloq: cols
+                .lloq
+                .as_ref()
+                .map(|v| row_indices.iter().map(|&r| v[r]).collect()),
+            blq: cols
+                .blq
+                .as_ref()
+                .map(|v| row_indices.iter().map(|&r| v[r]).collect()),
+            missing: cols
+                .missing
+                .as_ref()
+                .map(|v| row_indices.iter().map(|&r| v[r]).collect()),
+            excluded: cols
+                .excluded
+                .as_ref()
+                .map(|v| row_indices.iter().map(|&r| v[r]).collect()),
+        };
+        f(&slice)?;
+    }
+    Ok(())
+}
+
+/// Partition raw column observations into profile-bounded chunks where each chunk
+/// contains at most `chunk_size` distinct profiles. Original profile grouping and
+/// row sequences within each profile are preserved exactly.
+pub fn partition_raw_columns(cols: &RawColumns, chunk_size: usize) -> Vec<RawColumns> {
+    let mut chunks = Vec::new();
+    let _ = for_each_raw_chunk::<(), _>(cols, chunk_size, |chunk| {
+        chunks.push(chunk.clone());
+        Ok(())
+    });
+    chunks
+}
+
+/// Convert raw columns into one or more [`BatchInput`] tensors according to the provided [`MemoryPolicy`].
+pub fn batch_from_columns_chunked(
+    cols: &RawColumns,
+    memory_policy: &MemoryPolicy,
+) -> Result<Vec<BatchInput>, IoError> {
+    let (n_profiles, max_t) = profile_summary(cols);
+    let chunk_size = memory_policy.compute_chunk_size(n_profiles, max_t);
+    if chunk_size >= n_profiles {
+        Ok(vec![batch_from_columns(cols)?])
+    } else {
+        let chunks = partition_raw_columns(cols, chunk_size);
+        chunks.iter().map(batch_from_columns).collect()
+    }
+}
+
 /// Versioned analysis configuration (spec §13.5), extended with a required top-level
 /// `schema_version` (the spec's own example predates the "versioned configuration"
 /// deliverable). Phase 7 activates conventional `[blq]`/`[missingness]`; Phase 8 adds
@@ -422,6 +536,9 @@ pub struct AnalysisConfig {
     /// `[missingness].policy = "multiple-imputation"`.
     #[serde(default)]
     pub imputation: Option<ImputationSection>,
+    /// Memory allocation and profile chunking settings.
+    #[serde(default)]
+    pub memory: Option<MemorySection>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -537,6 +654,29 @@ pub struct ImputationSection {
     pub sensitivity_shifts: Vec<f64>,
     #[serde(default = "default_optimizer_iterations")]
     pub max_iterations: usize,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, Default)]
+pub struct MemorySection {
+    /// Maximum working memory target in megabytes. `None` or non-positive / infinite values indicate unlimited memory.
+    #[serde(default)]
+    pub max_memory_mb: Option<f64>,
+    /// Explicit profile chunk size override.
+    #[serde(default)]
+    pub chunk_size: Option<usize>,
+}
+
+impl MemorySection {
+    pub fn to_policy(&self) -> MemoryPolicy {
+        let max_bytes = match self.max_memory_mb {
+            Some(mb) if mb > 0.0 && mb.is_finite() => Some((mb * 1024.0 * 1024.0) as usize),
+            _ => None,
+        };
+        MemoryPolicy {
+            max_memory_bytes: max_bytes,
+            profile_chunk_size: self.chunk_size,
+        }
+    }
 }
 
 fn default_censored_model() -> String {

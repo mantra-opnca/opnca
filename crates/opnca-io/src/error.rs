@@ -53,6 +53,8 @@ pub enum GatherError {
     Backend(String),
     #[error("invalid model-assisted request: {0}")]
     InvalidModelAssistedRequest(String),
+    #[error("io / batch construction error: {0}")]
+    Io(#[from] IoError),
 }
 
 impl From<opnca_metric_graph::GraphError> for GatherError {

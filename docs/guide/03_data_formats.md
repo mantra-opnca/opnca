@@ -54,6 +54,22 @@ SUBJ-002,24.00,0.00,100,iv_bolus,0.05,1
 
 ---
 
+## Profile Identifiers & Simulation Batches (Composite Keys)
+
+Every observation in `opnca` belongs to a single concentration-time profile identified by the `USUBJID` / `id` column.
+
+In clinical trial simulations or population PK datasets, profiles are often indexed by multiple design variables (e.g. `SIM_ID`, `TREATMENT_ARM`, `USUBJID`, `OCCASION`). Because the high-performance tensor execution engine ingests a single profile identifier key:
+1. **Combine multi-column design keys into a composite ID** prior to calling `opnca` (e.g., `paste(SIM_ID, USUBJID, sep = "_")` in R or `SIM_001_SUBJ_01` in CSV).
+2. **Batch the entire simulation panel in a single call**: The engine handles 100,000+ profiles simultaneously without profile-loop overhead.
+
+### Metadata Decoupling & Re-attachment Principle
+
+Non-NCA metadata (e.g., demographic covariates such as `AGE` and `WEIGHT`, trial design factors, or true simulation parameters like `CL_TRUE`) are intentionally decoupled from the numerical tensor graph:
+- **During computation**: Only numerical matrices and orthogonal boolean masks cross the FFI boundary to maximize CPU/GPU cache residency and SIMD vector throughput.
+- **Post computation**: Output tables are emitted with `profile_id`. Preserved metadata tables are re-joined via standard tabular joins (`left_join(profile_metadata, nca_results, by = "profile_id")` in R/Python) to produce wide summary tables with metrics as columns.
+
+---
+
 ## Actual Sampling Time Principle
 
 A central tenet of `opnca` is the **Actual Sampling Time Principle**:

@@ -14,8 +14,8 @@ use opnca_metric_graph::{
 };
 use opnca_policy::{
     BlqPolicy, DiagnosticPolicy, ExecutionPlan, IntegrationMethod, IntegrationPolicy,
-    IntervalPolicy, MissingnessPolicy, NumericalPolicy, OutOfSupportPolicy, RoutePolicy,
-    TerminalSelectionPolicy,
+    IntervalPolicy, MemoryPolicy, MissingnessPolicy, NumericalPolicy, OutOfSupportPolicy,
+    RoutePolicy, TerminalSelectionPolicy,
 };
 use opnca_reference_engine::ReferenceEngine;
 use opnca_tensor_engine::TensorEngine;
@@ -25,6 +25,7 @@ use opnca_types::{
 };
 
 use crate::error::GatherError;
+use crate::input::{self, RawColumns};
 use crate::metric_id;
 /// Explicit request for a second, censored-lognormal terminal estimand. Conventional
 /// observed-only rows are retained by default and model-assisted rows are appended,
@@ -642,6 +643,239 @@ pub fn gather_reference(
         },
     };
     execute_reference_plan(engine, batch, &plan, engine_label).map_err(GatherError::from)
+}
+
+/// Compute [`MetricResult`]s for raw columns across one or more chunks using the tensor engine,
+/// respecting the provided [`MemoryPolicy`].
+#[allow(clippy::too_many_arguments)]
+pub fn gather_tensor_chunked<B>(
+    engine: &TensorEngine<B>,
+    cols: &RawColumns,
+    metrics: &[MetricId],
+    integration: &IntegrationPolicy,
+    terminal: &TerminalSelectionPolicy,
+    route: &RoutePolicy,
+    blq: &BlqPolicy,
+    missingness: MissingnessPolicy,
+    memory: &MemoryPolicy,
+) -> Result<Vec<Vec<MetricResult>>, GatherError>
+where
+    B: FusedNcaKernels<
+        FloatTensor = Array2<f64>,
+        BoolTensor = Array2<bool>,
+        IndexTensor = Array2<i64>,
+    >,
+    B::Error: std::fmt::Display,
+{
+    let (n_profiles, max_t) = input::profile_summary(cols);
+    let chunk_size = memory.compute_chunk_size(n_profiles, max_t);
+
+    if chunk_size >= n_profiles {
+        let batch = input::batch_from_columns(cols).map_err(GatherError::from)?;
+        return gather_tensor(
+            engine,
+            &batch,
+            metrics,
+            integration,
+            terminal,
+            route,
+            blq,
+            missingness,
+        );
+    }
+
+    let mut all_results = Vec::with_capacity(n_profiles);
+    input::for_each_raw_chunk::<GatherError, _>(cols, chunk_size, |chunk| {
+        let chunk_batch = input::batch_from_columns(chunk)?;
+        let chunk_results = gather_tensor(
+            engine,
+            &chunk_batch,
+            metrics,
+            integration,
+            terminal,
+            route,
+            blq,
+            missingness,
+        )?;
+        all_results.extend(chunk_results);
+        Ok(())
+    })?;
+    Ok(all_results)
+}
+
+/// Compute [`MetricResult`]s with censored terminal likelihood across one or more chunks using the tensor engine,
+/// respecting the provided [`MemoryPolicy`].
+#[allow(clippy::too_many_arguments)]
+pub fn gather_tensor_censored_chunked<B>(
+    engine: &TensorEngine<B>,
+    cols: &RawColumns,
+    metrics: &[MetricId],
+    integration: &IntegrationPolicy,
+    terminal: &TerminalSelectionPolicy,
+    route: &RoutePolicy,
+    blq: &BlqPolicy,
+    missingness: MissingnessPolicy,
+    censored: &CensoredOutputPolicy,
+    memory: &MemoryPolicy,
+) -> Result<Vec<Vec<MetricResult>>, GatherError>
+where
+    B: FusedNcaKernels<
+        FloatTensor = Array2<f64>,
+        BoolTensor = Array2<bool>,
+        IndexTensor = Array2<i64>,
+    >,
+    B::Error: std::fmt::Display,
+{
+    let (n_profiles, max_t) = input::profile_summary(cols);
+    let chunk_size = memory.compute_chunk_size(n_profiles, max_t);
+
+    if chunk_size >= n_profiles {
+        let batch = input::batch_from_columns(cols).map_err(GatherError::from)?;
+        return gather_tensor_censored(
+            engine,
+            &batch,
+            metrics,
+            integration,
+            terminal,
+            route,
+            blq,
+            missingness,
+            censored,
+        );
+    }
+
+    let mut all_results = Vec::with_capacity(n_profiles);
+    input::for_each_raw_chunk::<GatherError, _>(cols, chunk_size, |chunk| {
+        let chunk_batch = input::batch_from_columns(chunk)?;
+        let chunk_results = gather_tensor_censored(
+            engine,
+            &chunk_batch,
+            metrics,
+            integration,
+            terminal,
+            route,
+            blq,
+            missingness,
+            censored,
+        )?;
+        all_results.extend(chunk_results);
+        Ok(())
+    })?;
+    Ok(all_results)
+}
+
+/// Compute [`MetricResult`]s with multiple imputation across one or more chunks using the tensor engine,
+/// respecting the provided [`MemoryPolicy`].
+#[allow(clippy::too_many_arguments)]
+pub fn gather_tensor_imputed_chunked<B>(
+    engine: &TensorEngine<B>,
+    cols: &RawColumns,
+    metrics: &[MetricId],
+    integration: &IntegrationPolicy,
+    terminal: &TerminalSelectionPolicy,
+    route: &RoutePolicy,
+    blq: &BlqPolicy,
+    missingness: MissingnessPolicy,
+    imputation: &ImputationOutputPolicy,
+    memory: &MemoryPolicy,
+) -> Result<Vec<Vec<MetricResult>>, GatherError>
+where
+    B: FusedNcaKernels<
+        FloatTensor = Array2<f64>,
+        BoolTensor = Array2<bool>,
+        IndexTensor = Array2<i64>,
+    >,
+    B::Error: std::fmt::Display,
+{
+    let (n_profiles, max_t) = input::profile_summary(cols);
+    let chunk_size = memory.compute_chunk_size(n_profiles, max_t);
+
+    if chunk_size >= n_profiles {
+        let batch = input::batch_from_columns(cols).map_err(GatherError::from)?;
+        return gather_tensor_imputed(
+            engine,
+            &batch,
+            metrics,
+            integration,
+            terminal,
+            route,
+            blq,
+            missingness,
+            imputation,
+        );
+    }
+
+    let mut all_results = Vec::with_capacity(n_profiles);
+    input::for_each_raw_chunk::<GatherError, _>(cols, chunk_size, |chunk| {
+        let chunk_batch = input::batch_from_columns(chunk)?;
+        let chunk_results = gather_tensor_imputed(
+            engine,
+            &chunk_batch,
+            metrics,
+            integration,
+            terminal,
+            route,
+            blq,
+            missingness,
+            imputation,
+        )?;
+        all_results.extend(chunk_results);
+        Ok(())
+    })?;
+    Ok(all_results)
+}
+
+/// Compute [`MetricResult`]s for raw columns across one or more chunks using the reference engine,
+/// respecting the provided [`MemoryPolicy`].
+#[allow(clippy::too_many_arguments)]
+pub fn gather_reference_chunked(
+    engine: &ReferenceEngine,
+    cols: &RawColumns,
+    metrics: &[MetricId],
+    integration: &IntegrationPolicy,
+    terminal: &TerminalSelectionPolicy,
+    route: &RoutePolicy,
+    blq: &BlqPolicy,
+    missingness: MissingnessPolicy,
+    engine_label: &str,
+    memory: &MemoryPolicy,
+) -> Result<Vec<Vec<MetricResult>>, GatherError> {
+    let (n_profiles, max_t) = input::profile_summary(cols);
+    let chunk_size = memory.compute_chunk_size(n_profiles, max_t);
+
+    if chunk_size >= n_profiles {
+        let batch = input::batch_from_columns(cols).map_err(GatherError::from)?;
+        return gather_reference(
+            engine,
+            &batch,
+            metrics,
+            integration,
+            terminal,
+            route,
+            blq,
+            missingness,
+            engine_label,
+        );
+    }
+
+    let mut all_results = Vec::with_capacity(n_profiles);
+    input::for_each_raw_chunk::<GatherError, _>(cols, chunk_size, |chunk| {
+        let chunk_batch = input::batch_from_columns(chunk)?;
+        let chunk_results = gather_reference(
+            engine,
+            &chunk_batch,
+            metrics,
+            integration,
+            terminal,
+            route,
+            blq,
+            missingness,
+            engine_label,
+        )?;
+        all_results.extend(chunk_results);
+        Ok(())
+    })?;
+    Ok(all_results)
 }
 
 #[cfg(test)]

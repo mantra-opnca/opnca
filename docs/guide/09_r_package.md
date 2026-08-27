@@ -38,15 +38,89 @@ data <- data.frame(
   ROUTE = rep("extravascular", 10)
 )
 
-# Run calculation:
-results <- opnca::calculate(
+# Run whole-batch calculation (single Rust FFI call):
+fit <- opnca(
   data,
+  id = "USUBJID",
+  time = "ACTUAL_TIME",
+  concentration = "CONC",
+  dose = "DOSE",
+  route = "ROUTE",
   metrics = c("cmax", "tmax", "auclast", "lambda_z", "half_life", "cl_f"),
   integration = "linear-up-log-down"
 )
 
-print(results)
+# Convert to tidy long-format data.frame:
+df_results <- as.data.frame(fit)
+print(df_results)
 ```
+
+---
+
+## Processing Large Simulation Panels & Retaining Metadata
+
+In clinical trial simulations (or population PK simulations), thousands of concentration-time profiles are generated across multiple trial arms, simulation replicates, and demographic covariate subgroups.
+
+`opnca` evaluates the entire batch of profiles simultaneously in pure Rust/tensor memory with zero per-profile R looping overhead. To preserve arbitrary profile-level metadata (e.g. `SIM_ID`, `ARM`, `AGE`, `WEIGHT`, `CL_TRUE`) and produce a wide profile-level summary tibble with NCA metrics as columns, use the following standard recipe:
+
+```R
+library(dplyr)
+library(tidyr)
+library(opnca)
+
+# Example simulation dataset with design axes and subject covariates:
+sim_data <- tibble::tibble(
+  SIM_ID = rep(c(1, 2), each = 10),
+  USUBJID = rep(c("S1", "S2", "S1", "S2"), each = 5),
+  ARM = rep(c("Active", "Active", "Placebo", "Placebo"), each = 5),
+  AGE = rep(c(45, 52, 45, 52), each = 5),
+  WEIGHT = rep(c(72.5, 81.0, 72.5, 81.0), each = 5),
+  DOSE = rep(100, 20),
+  ROUTE = rep("extravascular", 20),
+  ACTUAL_TIME = rep(c(0, 1, 2, 4, 8), 4),
+  CONC = c(
+    0, 12.4, 9.8, 4.2, 1.1,
+    0, 15.1, 11.2, 5.0, 1.3,
+    0,  0.0,  0.0, 0.0, 0.0,
+    0,  0.0,  0.0, 0.0, 0.0
+  )
+)
+
+# 1. Create a composite unique profile ID if identified by multiple columns:
+sim_data <- sim_data %>%
+  mutate(profile_id = paste(SIM_ID, USUBJID, sep = "_"))
+
+# 2. Extract profile-level metadata/covariates to retain:
+profile_metadata <- sim_data %>%
+  distinct(profile_id, SIM_ID, USUBJID, ARM, AGE, WEIGHT, DOSE, ROUTE)
+
+# 3. Execute whole-batch NCA in a single call:
+fit <- opnca(
+  data = sim_data,
+  id = "profile_id",
+  time = "ACTUAL_TIME",
+  concentration = "CONC",
+  dose = "DOSE",
+  route = "ROUTE",
+  metrics = c("cmax", "tmax", "auclast", "lambda_z", "half_life")
+)
+
+# 4. Pivot long-format NCA results to wide columns:
+nca_wide <- as.data.frame(fit) %>%
+  # When using model-assisted BLQ or imputation, filter to the primary estimand:
+  filter(is.na(estimand) | estimand == "observed_only") %>%
+  select(profile_id, metric, value) %>%
+  pivot_wider(names_from = metric, values_from = value)
+
+# 5. Join wide NCA columns back to the preserved simulation metadata:
+sim_profiles_with_nca <- profile_metadata %>%
+  left_join(nca_wide, by = "profile_id")
+
+print(sim_profiles_with_nca)
+```
+
+### Why this design?
+`opnca` decouples non-numerical metadata from the core tensor execution graph. Ingesting pure numeric and boolean mask tensors across the FFI boundary keeps data structures compact and cache-resident, enabling batch calculations over 100,000+ simulated profiles in milliseconds. Re-joining on the unique `profile_id` at the R boundary gives you complete flexibility over which covariates and simulation columns to keep.
 
 ---
 
@@ -64,19 +138,33 @@ rules <- opnca::terminal_rules(
   compatibility = "pknca"
 )
 
-results <- opnca::calculate(
+fit <- opnca::opnca(
   data,
   metrics = c("lambda_z", "half_life", "aucinf_obs"),
-  terminal_policy = rules
+  terminal = rules
 )
 ```
 
-### Integration Policy
+### BLQ and Missing Data Policies
 ```R
-policy <- opnca::integration_policy(
-  method = "linear-up-log-down",
-  bridge_missing = TRUE,
-  actual_time_required = TRUE
+# Model-assisted censored-lognormal terminal phase:
+fit_blq <- opnca::opnca(
+  data,
+  lloq = "LLOQ",
+  blq = "BLQ",
+  model = blq_model("censored_lognormal", criterion = "bic")
+)
+
+# Occasion-lognormal multiple imputation:
+fit_imp <- opnca::opnca(
+  data,
+  nominal_time = "NOMINAL_TIME",
+  missingness = "multiple-imputation",
+  imputation = imputation_model(
+    "occasion_lognormal",
+    replicates = 50L,
+    sensitivity_shifts = c(-0.5, 0, 0.5)
+  )
 )
 ```
 
@@ -99,15 +187,16 @@ pknca_res <- pk.nca(data_obj)
 pknca_summary <- as.data.frame(pknca_res)
 
 # 2. Run with opnca
-opnca_res <- opnca::calculate(
+fit <- opnca::opnca(
   data,
   metrics = c("cmax", "tmax", "auclast", "lambda_z", "half_life"),
-  terminal_policy = opnca::terminal_rules(compatibility = "pknca")
+  terminal = opnca::terminal_rules(compatibility = "pknca")
 )
+opnca_res <- as.data.frame(fit)
 
 # 3. Compare Cmax and AUClast:
 comparison <- inner_join(
-  opnca_res %>% filter(metric == "Cmax") %>% select(USUBJID = profile_id, opnca_cmax = value),
+  opnca_res %>% filter(metric == "cmax") %>% select(USUBJID = profile_id, opnca_cmax = value),
   pknca_summary %>% filter(PPTESTCD == "cmax") %>% select(USUBJID = USUBJID, pknca_cmax = PPORRES),
   by = "USUBJID"
 )

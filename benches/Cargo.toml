@@ -91,4 +91,9 @@ name = "morphometry"
 harness = false
 path = "morphometry.rs"
 
+[[bench]]
+name = "memory_chunking"
+harness = false
+path = "memory_chunking.rs"
+
 

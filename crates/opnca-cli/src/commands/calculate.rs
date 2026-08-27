@@ -4,7 +4,7 @@ use opnca_backend_ndarray::NdarrayBackend;
 use opnca_likelihood::{CensoredTerminalConfig, LikelihoodCriterion, MultipleImputationConfig};
 use opnca_policy::{
     BlqPolicy, BlqSubstitution, CompatibilityMode, IntegrationMethod, IntegrationPolicy,
-    MissingnessPolicy, RoutePolicy, TerminalEstimator, TerminalSelectionPolicy,
+    MemoryPolicy, MissingnessPolicy, RoutePolicy, TerminalEstimator, TerminalSelectionPolicy,
 };
 use opnca_reference_engine::{ReferenceEngine, ReferenceTerminalMode};
 use opnca_tensor_engine::TensorEngine;
@@ -35,17 +35,15 @@ pub fn run(args: CalculateArgs) -> Result<(), String> {
         })
         .collect::<Result<_, _>>()?;
 
-    let (integration, terminal, route, blq, missingness, censored, imputation) = if let Some(
-        config_path,
-    ) = &args.config
-    {
-        let config = input::load_config(config_path).map_err(|e| e.to_string())?;
-        let multiple_imputation = config
-            .missingness
-            .as_ref()
-            .is_some_and(|section| section.policy == "multiple-imputation");
-        let imputation = if multiple_imputation {
-            Some(
+    let (integration, terminal, route, blq, missingness, censored, imputation, memory_policy) =
+        if let Some(config_path) = &args.config {
+            let config = input::load_config(config_path).map_err(|e| e.to_string())?;
+            let multiple_imputation = config
+                .missingness
+                .as_ref()
+                .is_some_and(|section| section.policy == "multiple-imputation");
+            let imputation = if multiple_imputation {
+                Some(
                     config
                         .imputation
                         .as_ref()
@@ -53,138 +51,169 @@ pub fn run(args: CalculateArgs) -> Result<(), String> {
                         .to_policy()
                         .map_err(|e| e.to_string())?,
                 )
+            } else {
+                None
+            };
+            let censored = if multiple_imputation {
+                None
+            } else {
+                config
+                    .censored
+                    .as_ref()
+                    .map(|section| section.to_policy())
+                    .transpose()
+                    .map_err(|e| e.to_string())?
+            };
+            (
+                config.integration.to_policy().map_err(|e| e.to_string())?,
+                config.terminal.to_policy().map_err(|e| e.to_string())?,
+                config
+                    .route
+                    .as_ref()
+                    .map(|r| r.to_policy())
+                    .unwrap_or(RoutePolicy {
+                        require_identifiable_systemic_volume: true,
+                    }),
+                config
+                    .blq
+                    .as_ref()
+                    .map(|b| b.to_policy())
+                    .transpose()
+                    .map_err(|e| e.to_string())?
+                    .unwrap_or(default_blq_policy()),
+                config
+                    .missingness
+                    .as_ref()
+                    .map(|m| m.to_policy())
+                    .transpose()
+                    .map_err(|e| e.to_string())?
+                    .unwrap_or(MissingnessPolicy::ExcludeAndBridge),
+                censored,
+                imputation,
+                config
+                    .memory
+                    .as_ref()
+                    .map(|m| m.to_policy())
+                    .unwrap_or_else(|| {
+                        let max_bytes = match args.max_memory_mb {
+                            Some(mb) if mb > 0.0 && mb.is_finite() => {
+                                Some((mb * 1024.0 * 1024.0) as usize)
+                            }
+                            Some(_) => None,
+                            None => Some(512 * 1024 * 1024),
+                        };
+                        MemoryPolicy {
+                            max_memory_bytes: max_bytes,
+                            profile_chunk_size: args.chunk_size,
+                        }
+                    }),
+            )
         } else {
-            None
-        };
-        let censored = if multiple_imputation {
-            None
-        } else {
-            config
-                .censored
-                .as_ref()
-                .map(|section| section.to_policy())
-                .transpose()
-                .map_err(|e| e.to_string())?
-        };
-        (
-            config.integration.to_policy().map_err(|e| e.to_string())?,
-            config.terminal.to_policy().map_err(|e| e.to_string())?,
-            config
-                .route
-                .as_ref()
-                .map(|r| r.to_policy())
-                .unwrap_or(RoutePolicy {
-                    require_identifiable_systemic_volume: true,
-                }),
-            config
-                .blq
-                .as_ref()
-                .map(|b| b.to_policy())
-                .transpose()
-                .map_err(|e| e.to_string())?
-                .unwrap_or(default_blq_policy()),
-            config
-                .missingness
-                .as_ref()
-                .map(|m| m.to_policy())
-                .transpose()
-                .map_err(|e| e.to_string())?
-                .unwrap_or(MissingnessPolicy::ExcludeAndBridge),
-            censored,
-            imputation,
-        )
-    } else {
-        let multiple_imputation = matches!(args.missingness, MissingnessChoice::MultipleImputation);
-        let censored = if multiple_imputation {
-            None
-        } else {
-            match args.blq_policy {
-                BlqAnalysisChoice::Conventional => None,
-                BlqAnalysisChoice::CensoredLognormal => {
-                    let defaults = CensoredTerminalConfig::default();
-                    let criterion = match args.censored_criterion {
-                        LikelihoodCriterionChoice::Aic => LikelihoodCriterion::Aic,
-                        LikelihoodCriterionChoice::Aicc => LikelihoodCriterion::Aicc,
-                        LikelihoodCriterionChoice::Bic => LikelihoodCriterion::Bic,
-                    };
-                    let config = CensoredTerminalConfig {
+            let multiple_imputation =
+                matches!(args.missingness, MissingnessChoice::MultipleImputation);
+            let censored = if multiple_imputation {
+                None
+            } else {
+                match args.blq_policy {
+                    BlqAnalysisChoice::Conventional => None,
+                    BlqAnalysisChoice::CensoredLognormal => {
+                        let defaults = CensoredTerminalConfig::default();
+                        let criterion = match args.censored_criterion {
+                            LikelihoodCriterionChoice::Aic => LikelihoodCriterion::Aic,
+                            LikelihoodCriterionChoice::Aicc => LikelihoodCriterion::Aicc,
+                            LikelihoodCriterionChoice::Bic => LikelihoodCriterion::Bic,
+                        };
+                        let config = CensoredTerminalConfig {
+                            optimizer: opnca_likelihood::BoundedOptimizerConfig {
+                                max_iterations: args.censored_max_iterations,
+                                ..defaults.optimizer
+                            },
+                            shortlist_size: args.censored_shortlist_size,
+                            tile_size: args.censored_tile_size,
+                            min_observed: args.censored_min_observed,
+                            exclude_tmax: args.terminal_exclude_tmax,
+                            criterion,
+                            ..defaults
+                        };
+                        Some(gather::CensoredOutputPolicy {
+                            config,
+                            include_observed_only: args.include_observed_only,
+                        })
+                    }
+                }
+            };
+            let imputation = multiple_imputation.then(|| {
+                let defaults = MultipleImputationConfig::default();
+                gather::ImputationOutputPolicy {
+                    config: MultipleImputationConfig {
+                        replicates: args.imputation_replicates,
+                        seed: args.imputation_seed,
+                        replicate_tile_size: args.imputation_tile_size,
+                        sensitivity_shifts: args.imputation_sensitivity_shifts.clone(),
                         optimizer: opnca_likelihood::BoundedOptimizerConfig {
-                            max_iterations: args.censored_max_iterations,
+                            max_iterations: args.imputation_max_iterations,
                             ..defaults.optimizer
                         },
-                        shortlist_size: args.censored_shortlist_size,
-                        tile_size: args.censored_tile_size,
-                        min_observed: args.censored_min_observed,
-                        exclude_tmax: args.terminal_exclude_tmax,
-                        criterion,
-                        ..defaults
-                    };
-                    Some(gather::CensoredOutputPolicy {
-                        config,
-                        include_observed_only: args.include_observed_only,
-                    })
+                    },
+                    include_observed_only: args.include_observed_only,
+                    impute_blq: args.blq_policy == BlqAnalysisChoice::CensoredLognormal,
                 }
-            }
-        };
-        let imputation = multiple_imputation.then(|| {
-            let defaults = MultipleImputationConfig::default();
-            gather::ImputationOutputPolicy {
-                config: MultipleImputationConfig {
-                    replicates: args.imputation_replicates,
-                    seed: args.imputation_seed,
-                    replicate_tile_size: args.imputation_tile_size,
-                    sensitivity_shifts: args.imputation_sensitivity_shifts.clone(),
-                    optimizer: opnca_likelihood::BoundedOptimizerConfig {
-                        max_iterations: args.imputation_max_iterations,
-                        ..defaults.optimizer
+            });
+            (
+                IntegrationPolicy {
+                    method: match args.integration {
+                        IntegrationChoice::Linear => IntegrationMethod::Linear,
+                        IntegrationChoice::LogDown => IntegrationMethod::LogDown,
+                        IntegrationChoice::LinearUpLogDown => IntegrationMethod::LinearUpLogDown,
+                    },
+                    bridge_missing: true,
+                    actual_time_required: true,
+                },
+                TerminalSelectionPolicy {
+                    min_points: args.terminal_min_points,
+                    adjusted_r2_tolerance: args.terminal_adjusted_r2_tolerance,
+                    exclude_tmax: args.terminal_exclude_tmax,
+                    require_positive_lambda: args.terminal_require_positive_lambda,
+                    min_adjusted_r2: args.terminal_min_r2_adjusted,
+                    min_half_life_span: args.terminal_min_half_life_span,
+                    max_auc_extrapolated_pct: args.terminal_max_auc_extrapolated_pct,
+                    estimator: TerminalEstimator::Ols,
+                    compatibility: match args.terminal_compatibility {
+                        CompatibilityChoice::Pknca => CompatibilityMode::Pknca,
+                        CompatibilityChoice::SignFirst => CompatibilityMode::SignFirst,
                     },
                 },
-                include_observed_only: args.include_observed_only,
-                impute_blq: args.blq_policy == BlqAnalysisChoice::CensoredLognormal,
-            }
-        });
-        (
-            IntegrationPolicy {
-                method: match args.integration {
-                    IntegrationChoice::Linear => IntegrationMethod::Linear,
-                    IntegrationChoice::LogDown => IntegrationMethod::LogDown,
-                    IntegrationChoice::LinearUpLogDown => IntegrationMethod::LinearUpLogDown,
+                RoutePolicy {
+                    require_identifiable_systemic_volume: args
+                        .route_require_identifiable_systemic_volume,
                 },
-                bridge_missing: true,
-                actual_time_required: true,
-            },
-            TerminalSelectionPolicy {
-                min_points: args.terminal_min_points,
-                adjusted_r2_tolerance: args.terminal_adjusted_r2_tolerance,
-                exclude_tmax: args.terminal_exclude_tmax,
-                require_positive_lambda: args.terminal_require_positive_lambda,
-                min_adjusted_r2: args.terminal_min_r2_adjusted,
-                min_half_life_span: args.terminal_min_half_life_span,
-                max_auc_extrapolated_pct: args.terminal_max_auc_extrapolated_pct,
-                estimator: TerminalEstimator::Ols,
-                compatibility: match args.terminal_compatibility {
-                    CompatibilityChoice::Pknca => CompatibilityMode::Pknca,
-                    CompatibilityChoice::SignFirst => CompatibilityMode::SignFirst,
+                BlqPolicy {
+                    predose: blq_choice(args.blq_predose),
+                    postdose: blq_choice(args.blq_postdose),
+                    terminal: blq_choice(args.blq_terminal),
                 },
-            },
-            RoutePolicy {
-                require_identifiable_systemic_volume: args
-                    .route_require_identifiable_systemic_volume,
-            },
-            BlqPolicy {
-                predose: blq_choice(args.blq_predose),
-                postdose: blq_choice(args.blq_postdose),
-                terminal: blq_choice(args.blq_terminal),
-            },
-            match args.missingness {
-                MissingnessChoice::ExcludeAndBridge => MissingnessPolicy::ExcludeAndBridge,
-                MissingnessChoice::ExcludeNoBridge => MissingnessPolicy::ExcludeNoBridge,
-                MissingnessChoice::MultipleImputation => MissingnessPolicy::ExcludeAndBridge,
-            },
-            censored,
-            imputation,
-        )
-    };
+                match args.missingness {
+                    MissingnessChoice::ExcludeAndBridge => MissingnessPolicy::ExcludeAndBridge,
+                    MissingnessChoice::ExcludeNoBridge => MissingnessPolicy::ExcludeNoBridge,
+                    MissingnessChoice::MultipleImputation => MissingnessPolicy::ExcludeAndBridge,
+                },
+                censored,
+                imputation,
+                {
+                    let max_bytes = match args.max_memory_mb {
+                        Some(mb) if mb > 0.0 && mb.is_finite() => {
+                            Some((mb * 1024.0 * 1024.0) as usize)
+                        }
+                        Some(_) => None,
+                        None => Some(512 * 1024 * 1024),
+                    };
+                    MemoryPolicy {
+                        max_memory_bytes: max_bytes,
+                        profile_chunk_size: args.chunk_size,
+                    }
+                },
+            )
+        };
 
     if (censored.is_some() || imputation.is_some()) && args.engine == EngineChoice::Reference {
         return Err(
@@ -207,15 +236,14 @@ pub fn run(args: CalculateArgs) -> Result<(), String> {
         excluded: args.excluded_col.clone(),
     };
     let raw = input::read_csv(&args.input, &columns).map_err(|e| e.to_string())?;
-    let batch = input::batch_from_columns(&raw).map_err(|e| e.to_string())?;
 
     let (results, engine_label) = match args.engine {
         EngineChoice::Tensor => {
             let engine = TensorEngine::new(NdarrayBackend);
             let r = match (&imputation, &censored) {
-                (Some(policy), _) => gather::gather_tensor_imputed(
+                (Some(policy), _) => gather::gather_tensor_imputed_chunked(
                     &engine,
-                    &batch,
+                    &raw,
                     &metrics,
                     &integration,
                     &terminal,
@@ -223,10 +251,11 @@ pub fn run(args: CalculateArgs) -> Result<(), String> {
                     &blq,
                     missingness,
                     policy,
+                    &memory_policy,
                 ),
-                (None, Some(policy)) => gather::gather_tensor_censored(
+                (None, Some(policy)) => gather::gather_tensor_censored_chunked(
                     &engine,
-                    &batch,
+                    &raw,
                     &metrics,
                     &integration,
                     &terminal,
@@ -234,16 +263,18 @@ pub fn run(args: CalculateArgs) -> Result<(), String> {
                     &blq,
                     missingness,
                     policy,
+                    &memory_policy,
                 ),
-                (None, None) => gather::gather_tensor(
+                (None, None) => gather::gather_tensor_chunked(
                     &engine,
-                    &batch,
+                    &raw,
                     &metrics,
                     &integration,
                     &terminal,
                     &route,
                     &blq,
                     missingness,
+                    &memory_policy,
                 ),
             }
             .map_err(|e| e.to_string())?;
@@ -270,9 +301,9 @@ pub fn run(args: CalculateArgs) -> Result<(), String> {
                 ReferenceTerminalMode::RollingSufficientStatistics => "reference:rolling",
             };
             let engine = ReferenceEngine::new(mode);
-            let r = gather::gather_reference(
+            let r = gather::gather_reference_chunked(
                 &engine,
-                &batch,
+                &raw,
                 &metrics,
                 &integration,
                 &terminal,
@@ -280,18 +311,19 @@ pub fn run(args: CalculateArgs) -> Result<(), String> {
                 &blq,
                 missingness,
                 label,
+                &memory_policy,
             )
             .map_err(|e| e.to_string())?;
             (r, label.to_string())
         }
     };
 
-    let profile_ids: Vec<String> = batch
-        .metadata
-        .profile_ids
-        .iter()
-        .map(|p| p.0.clone())
-        .collect();
+    let mut profile_ids: Vec<String> = Vec::new();
+    for id in &raw.ids {
+        if !profile_ids.contains(id) {
+            profile_ids.push(id.clone());
+        }
+    }
     let envelope = output::to_envelope(&profile_ids, &results, &engine_label);
 
     let format = match &args.format {
@@ -311,10 +343,11 @@ pub fn run(args: CalculateArgs) -> Result<(), String> {
     }
 
     if let Some(diag_path) = &args.diagnostics {
+        let diag_batch = input::batch_from_columns(&raw).map_err(|e| e.to_string())?;
         write_diagnostics(
             diag_path,
             &args,
-            &batch,
+            &diag_batch,
             &integration,
             &terminal,
             &route,

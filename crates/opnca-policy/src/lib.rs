@@ -135,6 +135,77 @@ pub struct DiagnosticPolicy {
     pub include_rejection_reasons: bool,
 }
 
+/// Memory allocation and profile chunking policy.
+///
+/// Controls the target maximum memory footprint during whole-batch tensor execution.
+/// A value of `max_memory_bytes: None` indicates unbounded/unlimited memory
+/// (single monolithic batch without chunking), which is the execution mode used
+/// in all historical benchmark suites.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MemoryPolicy {
+    /// Target maximum working memory in bytes per tensor batch chunk.
+    /// `None` indicates unlimited memory (single monolithic batch without chunking).
+    pub max_memory_bytes: Option<usize>,
+    /// Explicit profile chunk size override.
+    /// If `Some(k)`, forces at most `k` profiles per chunk regardless of memory estimates.
+    /// If `None`, chunk size is derived dynamically from `max_memory_bytes` and `max_t`.
+    pub profile_chunk_size: Option<usize>,
+}
+
+impl Default for MemoryPolicy {
+    fn default() -> Self {
+        Self {
+            max_memory_bytes: Some(512 * 1024 * 1024), // Default: 512 MB target
+            profile_chunk_size: None,
+        }
+    }
+}
+
+impl MemoryPolicy {
+    /// Unbounded/unlimited memory policy (disables chunking, running entire dataset as one batch).
+    pub fn unlimited() -> Self {
+        Self {
+            max_memory_bytes: None,
+            profile_chunk_size: None,
+        }
+    }
+
+    /// Policy with explicit maximum working memory limit in bytes.
+    pub fn with_max_bytes(bytes: usize) -> Self {
+        Self {
+            max_memory_bytes: Some(bytes),
+            profile_chunk_size: None,
+        }
+    }
+
+    /// Policy with explicit profile chunk size.
+    pub fn with_chunk_size(chunk_size: usize) -> Self {
+        Self {
+            max_memory_bytes: None,
+            profile_chunk_size: Some(chunk_size),
+        }
+    }
+
+    /// Compute effective profile chunk size for a given total profile count `total_profiles` and max time horizon `max_t`.
+    pub fn compute_chunk_size(&self, total_profiles: usize, max_t: usize) -> usize {
+        if total_profiles == 0 {
+            return 0;
+        }
+        if let Some(explicit) = self.profile_chunk_size {
+            return explicit.max(1).min(total_profiles);
+        }
+        match self.max_memory_bytes {
+            None => total_profiles, // Unlimited: single batch
+            Some(bytes) => {
+                // Estimated peak working footprint per profile: ~120 bytes per cell (f64s + bool masks + intermediate moments/buffers)
+                let bytes_per_profile = (max_t.max(1) * 120).max(1);
+                let target_profiles = bytes / bytes_per_profile;
+                target_profiles.clamp(1, total_profiles)
+            }
+        }
+    }
+}
+
 /// The complete scientific configuration for one run (spec §11.6).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ExecutionPlan {
@@ -202,5 +273,20 @@ mod tests {
         let round_tripped: ExecutionPlan =
             serde_json::from_str(&json).expect("ExecutionPlan must deserialize");
         assert_eq!(round_tripped, plan);
+    }
+
+    #[test]
+    fn memory_policy_chunk_size_calculation() {
+        let unlimited = MemoryPolicy::unlimited();
+        assert_eq!(unlimited.compute_chunk_size(1000, 24), 1000);
+
+        let explicit = MemoryPolicy::with_chunk_size(64);
+        assert_eq!(explicit.compute_chunk_size(1000, 24), 64);
+        assert_eq!(explicit.compute_chunk_size(30, 24), 30);
+
+        // 120 bytes * 24 = 2880 bytes / profile.
+        // Budget = 28800 bytes -> 10 profiles
+        let budget = MemoryPolicy::with_max_bytes(28800);
+        assert_eq!(budget.compute_chunk_size(1000, 24), 10);
     }
 }

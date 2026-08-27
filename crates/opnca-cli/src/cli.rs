@@ -144,6 +144,13 @@ pub struct CalculateArgs {
     #[arg(long, default_value_t = true)]
     pub route_require_identifiable_systemic_volume: bool,
 
+    /// Maximum working memory target in megabytes (default: 512; pass <= 0 or inf for unlimited).
+    #[arg(long)]
+    pub max_memory_mb: Option<f64>,
+    /// Explicit profile chunk size override.
+    #[arg(long)]
+    pub chunk_size: Option<usize>,
+
     #[arg(long)]
     pub config: Option<PathBuf>,
 
