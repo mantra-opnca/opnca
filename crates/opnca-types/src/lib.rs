@@ -197,6 +197,8 @@ pub enum QualityFlag {
     PartialImputationReplicates,
     RouteMetricNotIdentifiable,
     UrineCollectionIncomplete,
+    PostHocOutlierExclusion,
+    Type1ErrorUncalibrated,
 }
 
 /// Scientific estimand represented by a result row.  This field is deliberately
@@ -310,6 +312,214 @@ pub struct MetricResult {
     pub status: ResultStatus,
     pub flags: Vec<QualityFlag>,
     pub provenance: MetricProvenance,
+}
+
+/// Point-level statistical outlier detection rules evaluated per timepoint / occasion.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub enum PointOutlierRule {
+    /// Studentized standard deviation distance from the timepoint mean: |c - mean| > threshold * std.
+    ZScore { threshold: f64 },
+    /// Median Absolute Deviation distance: |c - median| > threshold * 1.4826 * MAD.
+    RobustMad { threshold: f64 },
+    /// Tukey interquartile range fences: c < Q1 - multiplier*IQR or c > Q3 + multiplier*IQR.
+    TukeyIqr { multiplier: f64 },
+    /// Dixon's Q test for extreme single-endpoint detection (for N in 3..=30).
+    DixonsQ { alpha: f64 },
+    /// Grubbs' test for maximum studentized residual outlier.
+    Grubbs { alpha: f64 },
+    /// Local kinetic acceleration / second-difference violation.
+    KineticCurvature { max_curvature: f64 },
+}
+
+/// Detailed trigger record for a specific observation point.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct PointRuleTrigger {
+    pub profile_index: usize,
+    pub profile_id: ProfileId,
+    pub time_index: usize,
+    pub actual_time: f64,
+    pub concentration: f64,
+    pub rule: String,
+    pub test_statistic: f64,
+    pub threshold: f64,
+}
+
+/// Complete report of observation-level outlier screening across a batch.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ObservationOutlierReport {
+    /// Boolean mask indicating points flagged by observation-level rules: `[profile, time]`.
+    pub flagged_mask: TensorBool,
+    /// Point-level test statistics / normalized scores: `[profile, time]`.
+    pub test_statistics: TensorF64,
+    /// Number of flagged observations per profile: `[profile]`.
+    pub flags_per_profile: Vec<usize>,
+    /// Structured list of rule triggers with context.
+    pub triggers: Vec<PointRuleTrigger>,
+}
+
+/// Trajectory-level Mahalanobis and leverage report.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TrajectoryOutlierReport {
+    /// Mahalanobis distance per profile against batch trajectory mean: `[profile]`.
+    pub mahalanobis_distance: Vec<f64>,
+    /// Flags indicating profiles exceeding threshold quantile.
+    pub flagged_profiles: Vec<bool>,
+    /// Leave-one-timepoint-out (LOTO) max absolute AUC swing per profile: `[profile]`.
+    pub max_loto_auc_swing: Vec<f64>,
+}
+
+/// Detailed trigger record for a scalar metric outlier.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct MetricOutlierTrigger {
+    pub profile_index: usize,
+    pub profile_id: ProfileId,
+    pub metric: MetricId,
+    pub value: f64,
+    pub rule: String,
+    pub test_statistic: f64,
+    pub threshold: f64,
+}
+
+/// Report of scalar metric-level outlier screening across subjects.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MetricOutlierReport {
+    pub metric: MetricId,
+    pub outlier_indices: Vec<usize>,
+    pub triggers: Vec<MetricOutlierTrigger>,
+    pub clean_mean: f64,
+    pub clean_sd: f64,
+}
+
+/// Report of within-subject crossover delta exposure outlier screening (dAUC, dCmax).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CrossoverDeltaOutlierReport {
+    pub metric: MetricId,
+    pub flagged_subjects: Vec<usize>,
+    pub subject_deltas: Vec<f64>,
+    pub sequence_mean_deltas: Vec<f64>,
+    pub bivariate_mahalanobis_distances: Option<Vec<f64>>,
+    pub triggers: Vec<MetricOutlierTrigger>,
+}
+
+/// Point-level sensitivity derivatives and Leave-One-Timepoint-Out (LOTO) leverage report.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MetricSensitivityReport {
+    pub metric: MetricId,
+    /// Analytical derivatives w.r.t. concentrations: `[profile, time]` d(Metric)/d(C_it).
+    pub point_derivatives: TensorF64,
+    /// Exact Leave-One-Timepoint-Out delta impacts: `[profile, time]` Metric - Metric^(-t).
+    pub loto_delta_impacts: TensorF64,
+    /// Time index with maximum absolute leverage per profile: `[profile]`.
+    pub max_leverage_time_indices: Vec<usize>,
+}
+
+/// Standard clinical bioequivalence / comparative bioavailability study designs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum CrossoverDesignType {
+    /// Standard 2x2 crossover (2 sequences: RT, TR; 2 periods).
+    TwoByTwo,
+    /// Replicated 2x4 crossover (2 sequences: RTRT, TRTR; 4 periods) or 2x3.
+    ReplicatedTwoByFour,
+    /// 4x4 Williams design for 4 treatments.
+    WilliamsFourByFour,
+    /// Parallel two-arm design (Reference vs Test).
+    Parallel,
+}
+
+/// Crossover study layout specifying sequence, period, and treatment mappings.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CrossoverDesignSpec {
+    pub design_type: CrossoverDesignType,
+    /// Sequences (e.g. `["RT", "TR"]`).
+    pub sequences: Vec<String>,
+    /// Subject sequence assignment index (length `N_subjects`).
+    pub subject_sequence: Vec<usize>,
+    /// Period index for each profile (length `N_profiles`).
+    pub profile_period: Vec<usize>,
+    /// Treatment label ("R" or "T") for each profile (length `N_profiles`).
+    pub profile_treatment: Vec<String>,
+    /// Subject index for each profile row (length `N_profiles`).
+    pub profile_subject: Vec<usize>,
+}
+
+/// Bioequivalence regulatory decision limits and significance level.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct BioequivalenceCriteria {
+    pub lower_limit: f64,
+    pub upper_limit: f64,
+    pub alpha: f64,
+}
+
+impl Default for BioequivalenceCriteria {
+    fn default() -> Self {
+        Self {
+            lower_limit: 0.80,
+            upper_limit: 1.25,
+            alpha: 0.05,
+        }
+    }
+}
+
+/// Bioequivalence summary for a single pharmacokinetic metric.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BioequivalenceSummary {
+    pub metric: MetricId,
+    pub geometric_mean_ratio: f64,
+    pub log_difference: f64,
+    pub se_log_difference: f64,
+    pub ci_lower: f64,
+    pub ci_upper: f64,
+    pub intra_subject_cv: f64,
+    pub total_error_variance: f64,
+    pub is_be_regulatory: bool,
+    pub rsabe_applicable: bool,
+    pub rsabe_passed: Option<bool>,
+    pub p_value_tost: f64,
+    pub degrees_of_freedom: usize,
+}
+
+/// Joint multivariate bioequivalence summary across AUC and Cmax.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct JointBioequivalenceSummary {
+    pub joint_passed: bool,
+    pub auc_summary: BioequivalenceSummary,
+    pub cmax_summary: BioequivalenceSummary,
+    pub correlation_auc_cmax: f64,
+    pub hotelling_f_stat: f64,
+    pub joint_p_value: f64,
+}
+
+/// Empirical wild-bootstrap bioequivalence result.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BootstrapBioequivalenceSummary {
+    pub gmr_mean: f64,
+    pub gmr_median: f64,
+    pub bootstrap_ci_lower: f64,
+    pub bootstrap_ci_upper: f64,
+    pub bootstrap_passed: bool,
+    pub n_replicates: usize,
+}
+
+/// Individual observation sensitivity and decision influence entry.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SampleInfluenceEntry {
+    pub profile_index: usize,
+    pub profile_id: ProfileId,
+    pub time_index: usize,
+    pub actual_time: f64,
+    pub concentration: f64,
+    pub d_gmr_d_conc: f64,
+    pub d_ci_width_d_conc: f64,
+    pub leverage_score: f64,
+}
+
+/// Complete decision-level sensitivity report mapping sample leverage on BE outcome.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DecisionSensitivityReport {
+    pub metric: MetricId,
+    pub d_gmr_d_conc: TensorF64,
+    pub d_ci_width_d_conc: TensorF64,
+    pub top_influential_samples: Vec<SampleInfluenceEntry>,
 }
 
 #[cfg(test)]

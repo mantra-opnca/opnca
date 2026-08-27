@@ -56,6 +56,8 @@ fn flag_str(flag: QualityFlag) -> &'static str {
         QualityFlag::PartialImputationReplicates => "partial_imputation_replicates",
         QualityFlag::RouteMetricNotIdentifiable => "route_metric_not_identifiable",
         QualityFlag::UrineCollectionIncomplete => "urine_collection_incomplete",
+        QualityFlag::PostHocOutlierExclusion => "post_hoc_outlier_exclusion",
+        QualityFlag::Type1ErrorUncalibrated => "type1_error_uncalibrated",
     }
 }
 

@@ -7,10 +7,12 @@
 //! types in `opnca-types`/`opnca-policy` (CLAUDE.md's non-negotiable constraint: the
 //! two engines must not share algorithm code).
 
+pub mod bioequivalence;
 pub mod conventional;
 pub mod dose;
 pub mod exposure;
 pub mod likelihood;
+pub mod outliers;
 pub mod sparse;
 pub mod terminal;
 

@@ -1,0 +1,67 @@
+{
+  "n_simulated_trials": 500,
+  "sample_size": 24,
+  "true_gmr": 1.05,
+  "pairwise_concordance": [
+    {
+      "method_a": "Tensor TOST (Exact LME)",
+      "method_b": "Joint Bivariate TOST",
+      "concordance_rate": 0.614,
+      "cohens_kappa": 0.26849605821710126,
+      "both_pass_count": 230,
+      "both_fail_count": 77,
+      "a_pass_b_fail": 193,
+      "a_fail_b_pass": 0
+    },
+    {
+      "method_a": "Tensor TOST (Exact LME)",
+      "method_b": "Wild Bootstrap TOST",
+      "concordance_rate": 0.974,
+      "cohens_kappa": 0.9007451746884925,
+      "both_pass_count": 416,
+      "both_fail_count": 71,
+      "a_pass_b_fail": 7,
+      "a_fail_b_pass": 6
+    },
+    {
+      "method_a": "Tensor TOST (Exact LME)",
+      "method_b": "Robust Bounded-Influence BE",
+      "concordance_rate": 0.796,
+      "cohens_kappa": 0.3542832544123981,
+      "both_pass_count": 352,
+      "both_fail_count": 46,
+      "a_pass_b_fail": 71,
+      "a_fail_b_pass": 31
+    },
+    {
+      "method_a": "Joint Bivariate TOST",
+      "method_b": "Wild Bootstrap TOST",
+      "concordance_rate": 0.604,
+      "cohens_kappa": 0.2493175614194721,
+      "both_pass_count": 227,
+      "both_fail_count": 75,
+      "a_pass_b_fail": 3,
+      "a_fail_b_pass": 195
+    },
+    {
+      "method_a": "Joint Bivariate TOST",
+      "method_b": "Robust Bounded-Influence BE",
+      "concordance_rate": 0.538,
+      "cohens_kappa": 0.11372007366482505,
+      "both_pass_count": 191,
+      "both_fail_count": 78,
+      "a_pass_b_fail": 39,
+      "a_fail_b_pass": 192
+    },
+    {
+      "method_a": "Wild Bootstrap TOST",
+      "method_b": "Robust Bounded-Influence BE",
+      "concordance_rate": 0.794,
+      "cohens_kappa": 0.3501413284877854,
+      "both_pass_count": 351,
+      "both_fail_count": 46,
+      "a_pass_b_fail": 71,
+      "a_fail_b_pass": 32
+    }
+  ]
+}

@@ -5,4 +5,5 @@
 
 pub mod censoring;
 pub mod imputation;
+pub mod statistical_simulations;
 pub mod strategies;

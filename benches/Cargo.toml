@@ -75,3 +75,9 @@ name = "flex_backend"
 harness = false
 path = "flex_backend.rs"
 required-features = ["flex-research"]
+
+[[bench]]
+name = "statistical_tensor"
+harness = false
+path = "statistical_tensor.rs"
+

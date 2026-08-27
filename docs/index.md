@@ -56,6 +56,8 @@ We call this methodology **Tensor-Native Operator Noncompartmental Analysis (TNO
 | **[8. CLI Reference & Recipes](/guide/08_cli_reference.html)** | Complete reference for all CLI subcommands, TOML configs, and pipeline recipes. |
 | **[9. R Package Guide](/guide/09_r_package.html)** | Using `opnca` in R, tibble/data.frame workflows, and side-by-side PKNCA equivalence checks. |
 | **[10. Quality Flags & Diagnostics](/guide/10_quality_flags.html)** | Taxonomy of `QualityFlag` and `ResultStatus` codes, explainability, and reproducibility bundles. |
+| **[11. Outlier Detection & Sensitivity](/guide/11_outlier_detection_and_sensitivity.html)** | Multi-tiered outlier screening (point-level, curvature, trajectory Mahalanobis, dAUC/dCmax, and LOTO leverage). |
+| **[12. Bioequivalence & Statistical Engine](/guide/12_bioequivalence_and_statistical_engine.html)** | Tensor-native TOST, proof of Mixed-Effects ANOVA equivalence, Joint Bivariate TOST, RSABE, and Studentized Bootstrap-t. |
 
 ---
 

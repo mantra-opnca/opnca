@@ -56,6 +56,11 @@ and a comprehensive multi-suite CLI benchmark runner exist:
   operators across varying profile lengths: $O(1)$ streaming ingestion throughput,
   $O(\log T)$ segment tree point updates vs. $O(T)$ full recomputation, and
   multi-dose occasion segmented scans.
+- `statistical_tensor.rs` — **exists (issues #25 and #27).** Evaluates tensor-native
+  statistical routines across subjects ($N = 24 \dots 1024$): closed-form orthogonal
+  crossover contrast projections vs profile-by-profile ANOVA/TOST loops, fast whole-tensor
+  wild bootstrap residual resampling ($B=1,000$ and $B=10,000$), multi-rule point-level outlier
+  screening (6 rules), and regularized trajectory-level Mahalanobis distance.
 - `flex_backend.rs` — **exists (issue #19 research; requires `--features
   flex-research`).** Compares one equivalent linear-AUC kernel in direct eager ndarray
   and Burn/Flex `f64`, with Flex host ingress and result egress inside the timed call.
@@ -415,6 +420,44 @@ Causal interpretation:
 | 32 | 24 | 8.4 µs | 9.0 µs | 8.4 µs | 91.5M samples/s |
 | 128 | 24 | 29.5 µs | 31.1 µs | 29.5 µs | 104.2M samples/s |
 | 512 | 24 | 116.4 µs | 112.5 µs | 111.1 µs | 110.6M samples/s |
+
+**`statistical_tensor.rs` Criterion benchmark run** (Issues #25 and #27, 2026-08-27; single-threaded release mode):
+
+1. `crossover_bioequivalence` (2x2 Crossover Orthogonal Contrast Projections vs Reference Profile Loop):
+
+| Subjects $N$ | Profiles $2N$ | Tensor Crossover Projection | Reference Profile Loop | Speedup $S_{\text{tensor}}$ |
+|---:|---:|---:|---:|---:|
+| 24 | 48 | 1.08 µs | 1.43 µs | 1.32x |
+| 96 | 192 | 9.01 µs | 11.41 µs | 1.27x |
+| 384 | 768 | 87.95 µs | 132.09 µs | 1.50x |
+| 1,024 | 2,048 | 517.68 µs | 877.96 µs | 1.70x |
+
+2. `wild_bootstrap_resampling` (Whole-Tensor Rademacher Residual Resampling):
+
+| Subjects $N$ | Bootstrap $B = 1,000$ Replicates | Bootstrap $B = 10,000$ Replicates | Throughput (reps/s) |
+|---:|---:|---:|---:|
+| 24 | 4.64 µs | 37.64 µs | 265.7M |
+| 96 | 10.95 µs | 34.42 µs | 290.5M |
+| 384 | 90.02 µs | 112.43 µs | 88.9M |
+
+3. `observation_outlier_screening` (6 Simultaneous Point Rules: Z-Score, MAD, IQR, Dixon Q, Grubbs, Curvature):
+
+| Profiles $2N$ | Observations $(2N \times 8)$ | Tensor Point Screening | Reference Point Screening |
+|---:|---:|---:|---:|
+| 48 | 384 | 18.61 µs | 21.39 µs |
+| 192 | 1,536 | 50.78 µs | 61.13 µs |
+| 768 | 6,144 | 185.12 µs | 240.31 µs |
+| 2,048 | 16,384 | 486.48 µs | 635.66 µs |
+
+4. `trajectory_mahalanobis_distance` (Regularized Covariance Inversion & Mahalanobis Distance):
+
+| Profiles $2N$ | Dimension $T$ | Tensor Mahalanobis | Reference Mahalanobis |
+|---:|---:|---:|---:|
+| 48 | 8 | 10.40 µs | 9.52 µs |
+| 192 | 8 | 40.19 µs | 36.59 µs |
+| 768 | 8 | 156.55 µs | 145.27 µs |
+| 2,048 | 8 | 424.94 µs | 400.87 µs |
+
 
 This refresh followed Phase 7's new semantic-barrier argument to the fused exposure
 kernel. Simple/exposure/partial/terminal tensor timings now include barrier and

@@ -15,9 +15,11 @@
 //! reference engine against.
 
 pub mod apso;
+pub mod bioequivalence;
 pub mod conventional;
 pub mod dose;
 pub mod exposure;
+pub mod outliers;
 pub mod sparse;
 pub mod terminal;
 
@@ -29,10 +31,15 @@ pub use apso::{
     reduce_tree, segmented_scan_batch, segmented_scan_profile, NcaSegmentTree,
     StreamingNcaAccumulator,
 };
+pub use bioequivalence::{
+    compute_decision_sensitivity, evaluate_bioequivalence, evaluate_joint_bioequivalence,
+    wild_bootstrap_bioequivalence,
+};
 pub use dose::{
     DoseMetricsBatch, DoseNormalizedMetricsBatch, SteadyStateMetricsBatch, UrineMetricsBatch,
 };
 pub use exposure::ExposureMetricsBatch;
+pub use outliers::{detect_trajectory_outliers, screen_observation_outliers};
 pub use sparse::SparseAucBatch;
 pub use terminal::TerminalMetricsBatch;
 
