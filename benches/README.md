@@ -61,11 +61,18 @@ and a comprehensive multi-suite CLI benchmark runner exist:
   crossover contrast projections vs profile-by-profile ANOVA/TOST loops, fast whole-tensor
   wild bootstrap residual resampling ($B=1,000$ and $B=10,000$), multi-rule point-level outlier
   screening (6 rules), and regularized trajectory-level Mahalanobis distance.
+- `information_geometry.rs` — **exists (issue #24 research).** Evaluates $O(K)$ Thomas-algorithm
+  tridiagonal Riemannian metric inversion vs $O(K^3)$ dense matrix inversion across
+  $K \in [8 \dots 128]$ (yielding up to **1,203x speedup**), continuous sampling-design optimization
+  (Riemannian simplex descent vs. Diffeomorphic log-gap Adam vs. Euclidean Adam with boundary clipping),
+  and Amari $\alpha$-connection exposure evaluation across linear ($\alpha=1$), Fisher-Rao ($\alpha=0$),
+  and log-trapezoidal ($\alpha=-1$) geodesics.
 - `flex_backend.rs` — **exists (issue #19 research; requires `--features
   flex-research`).** Compares one equivalent linear-AUC kernel in direct eager ndarray
   and Burn/Flex `f64`, with Flex host ingress and result egress inside the timed call.
   Numerical equivalence is asserted before every group. It is intentionally isolated
   from the `f32` ML process and is not a `TensorNcaBackend` implementation.
+
 
 ## Result-equivalence discipline
 
@@ -458,6 +465,34 @@ Causal interpretation:
 | 768 | 8 | 156.55 µs | 145.27 µs |
 | 2,048 | 8 | 424.94 µs | 400.87 µs |
 
+**`information_geometry.rs` Criterion benchmark run** (Issue #24, 2026-08-27; single-threaded release mode):
+
+1. `metric_inversion_scaling` ($O(K)$ Thomas Tridiagonal Solver vs $O(K^3)$ Dense Matrix Inversion):
+
+| Points $K$ | Dense Inversion ($O(K^3)$) | Thomas Algorithm Solve ($O(K)$) | Speedup $S_{\text{Thomas}}$ |
+|---:|---:|---:|---:|
+| 8 | 293.06 ns | 98.50 ns | 2.98x |
+| 16 | 1.832 µs | 151.31 ns | 12.11x |
+| 32 | 13.318 µs | 256.17 ns | 51.99x |
+| 64 | 104.46 µs | 504.54 ns | 207.04x |
+| 128 | 1.103 ms | 917.31 ns | **1,202.97x** |
+
+2. `simplex_design_optimization` (Continuous Sampling Schedule Optimization on Simplex):
+
+| Method | Mean Latency | Convergence & Boundary Behavior |
+|:---|---:|:---|
+| `riemannian_simplex_descent` | 10.87 µs | $d_g(\mathbf{t}, \partial \Omega) = \infty$, strictly prevents point collision |
+| `diffeomorphic_log_gap_adam` | 12.13 µs | Smooth unconstrained log-gap chart, preserves ordering |
+| `euclidean_adam_clipped` | 6.49 µs | Naive Euclidean steps with heuristic boundary projection |
+
+3. `alpha_exposure_evaluations` (Amari $\alpha$-Connection Exposure and Jacobians, $N=64, T=16$):
+
+| Connection | Parameter | Mean Latency | Exposure Kernel / Limit |
+|:---|:---|---:|:---|
+| `linear_alpha_1` | $\alpha = 1.0$ | 3.52 µs | Linear Trapezoidal: $\frac{C_1 + C_2}{2}$ |
+| `fisher_rao_alpha_0` | $\alpha = 0.0$ | 4.17 µs | Fisher-Rao Geodesic: $\frac{C_1 + \sqrt{C_1 C_2} + C_2}{3}$ |
+| `log_alpha_neg_1` | $\alpha = -1.0$ | 7.24 µs | Log-Linear Trapezoidal: $\frac{C_2 - C_1}{\ln(C_2 / C_1)}$ |
+
 
 This refresh followed Phase 7's new semantic-barrier argument to the fused exposure
 kernel. Simple/exposure/partial/terminal tensor timings now include barrier and
@@ -477,6 +512,8 @@ for `full_panel.rs`.
 Run with `cargo bench --bench full_panel` / `cargo bench --bench layout_simd` /
 `cargo bench --bench auc` / `cargo bench --bench terminal` / `cargo bench --bench
 partial_interval` / `cargo bench --bench missingness` / `cargo bench --bench
-likelihood` / `cargo bench --bench associative` from the repo root, or `cargo bench
+likelihood` / `cargo bench --bench associative` / `cargo bench --bench statistical_tensor` /
+`cargo bench --bench information_geometry` from the repo root, or `cargo bench
 --bench <name> -- --test` for a fast correctness-only smoke run.
+
 

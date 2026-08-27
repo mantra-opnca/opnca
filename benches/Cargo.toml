@@ -81,3 +81,9 @@ name = "statistical_tensor"
 harness = false
 path = "statistical_tensor.rs"
 
+[[bench]]
+name = "information_geometry"
+harness = false
+path = "information_geometry.rs"
+
+

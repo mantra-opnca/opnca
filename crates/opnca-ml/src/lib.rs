@@ -14,8 +14,10 @@ pub mod empirical_ode_model;
 pub mod endpoints;
 pub mod error;
 pub mod evaluation;
+pub mod geometry;
 pub mod optimization;
 pub mod readout;
+
 pub mod reconstruction;
 pub mod simulation;
 
@@ -48,6 +50,14 @@ pub use evaluation::{
     evaluate_masked_folds, evaluate_synthetic_robustness, EndpointErrorSummary,
     MaskedEvaluationConfig, MaskedEvaluationReport, PointPredictionSummary, RobustnessGateConfig,
     SyntheticRobustnessReport,
+};
+pub use geometry::{
+    alpha_geodesic_mean, alpha_geodesic_mean_derivatives, compute_natural_gradient,
+    evaluate_alpha_auc_and_sensitivity, evaluate_bates_watts_curvature,
+    evaluate_fisher_information_matrix, invert_symmetric_metric,
+    optimize_sampling_design_diffeomorphic, optimize_sampling_design_riemannian,
+    AlphaConnectionConfig, BatesWattsDiagnostics, PkManifoldModel, ResidualErrorStructure,
+    SamplingSimplexManifold,
 };
 pub use optimization::{
     evaluate_design_loss_and_gradient, optimize_dose_bisection, optimize_dose_gradient,
