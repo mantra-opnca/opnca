@@ -1,0 +1,66 @@
+---
+layout: default
+title: "Tensor-Native Operator Noncompartmental Analysis"
+description: "High-performance, algebraically exact Noncompartmental Analysis (NCA) implemented as whole-batch tensor operations."
+---
+
+## Welcome to opnca
+
+**`opnca`** implements pharmacokinetic Noncompartmental Analysis (NCA) as a composition of whole-batch tensor operators — scans, masked selections, reductions, gathers, and batched likelihood optimizations — over named multidimensional axes (study, subject, period, analyte, sampling time, imputation replicate), rather than as an outer loop over individual concentration-time profiles.
+
+We call this methodology **Tensor-Native Operator Noncompartmental Analysis (TNO-NCA)**.
+
+```
+       CONVENTIONAL NCA (Loop-Based)                     OPNCA (Tensor-Native)
+ ┌──────────────────────────────────────┐     ┌──────────────────────────────────────┐
+ │ for profile in dataset.profiles() {  │     │ Batch Input Tensors (N × T)          │
+ │    clean_points(profile);            │     │    [Concentration, Time, Masks]      │
+ │    cmax = find_max(profile);         │     │                  │                   │
+ │    auc  = integrate_trapz(profile);  │     │                  ▼                   │
+ │    for suffix in candidates {        │     │  Whole-Batch Tensor Operators:       │
+ │       fit_ols(suffix);               │     │   • Masked Argmax (Cmax, Tmax)       │
+ │    }                                 │     │   • Fused Trapezoidal Integration    │
+ │ }                                    │     │   • Reverse Centered-Moment Scans    │
+ │ (O(N · T²) profile iterations)       │     │   • Lexicographic Tensor Reductions  │
+ └──────────────────────────────────────┘     │ (O(N · T) linear work, batch-wide)   │
+                                              └──────────────────────────────────────┘
+```
+
+---
+
+## Key Features
+
+- **Whole-Batch Operator Algebra**: Computes $C_{\max}$, $T_{\max}$, $\text{AUC}_{\text{last}}$, $\text{AUMC}_{\text{last}}$, partial AUCs, and clearance/volume metrics across thousands of profiles simultaneously with zero profile iteration.
+- **Linear-Time Terminal Elimination**: Batch-wide reverse centered-moment scans evaluate all eligible terminal regression suffixes in $O(NT)$ work rather than naive $O(NT^2)$ repeated fits, with exact time-origin centering to prevent numerical cancellation.
+- **Strict PKNCA Rules Compatibility**: Fully reproduces PKNCA's documented two-stage adjusted-$R^2$ candidate selection rule, tolerance thresholds, and deterministic lexicographic tie-breaking.
+- **Dual Independently Implemented Engines**:
+  - **`TensorEngine`**: Production engine composing whole-batch tensor primitives.
+  - **`ReferenceEngine`**: Independent profile-wise reference engine providing both naive $O(T^2)$ refit and rolling $O(T)$ baseline modes for scientific verification.
+- **Rigorous Handling of BLQ and Missing Data**: Deterministic substitutions (`zero`, `half-lloq`, `lloq-over-sqrt2`), model-assisted censored-lognormal terminal likelihood (Tobit/AIC/BIC), and occasion-lognormal multiple imputation with retained replicate axes.
+- **Self-Describing Provenance & Quality Flags**: Explicit quality flags and deterministic execution plan hashes embedded in every result record, guaranteeing that model-assisted or imputed estimates are never silently confounded with observed-only data.
+- **Multi-Language Interfaces**: Native CLI (`opnca calculate`, `opnca explain`, `opnca validate`, `opnca bundle`) and direct R package bindings (`opnca`).
+
+---
+
+## User Guide Navigation
+
+| Chapter | Description |
+| :--- | :--- |
+| **[1. Getting Started](/guide/01_getting_started.html)** | Quick installation guide for Rust CLI & R package; 5-minute Theophylline quickstart. |
+| **[2. Core Concepts & Architecture](/guide/02_core_concepts.html)** | The TNO-NCA paradigm, tensor vs reference engines, execution plans, and axis layouts. |
+| **[3. Input Data Formats & Masks](/guide/03_data_formats.html)** | Column naming standards (`USUBJID`, `ACTUAL_TIME`, `CONC`, etc.) and orthogonal observation masks. |
+| **[4. Terminal Slope ($\lambda_z$) Selection](/guide/04_terminal_slope.html)** | Reverse scans, PKNCA 2-stage rules, sign-first rules, tolerance windows, and `opnca explain`. |
+| **[5. Exposure & Route Identifiability](/guide/05_exposure_and_pk.html)** | Trapezoidal methods (linear vs linear-up/log-down), partial AUC reuse, and IV vs EV clearance. |
+| **[6. Steady State & Urinalysis](/guide/06_steady_state_urine.html)** | Dosing intervals ($\tau$), accumulation ratios, steady-state fluctuation, and urinary excretion. |
+| **[7. BLQ & Missingness Handling](/guide/07_blq_and_missing.html)** | Deterministic imputation, censored terminal lognormal models, and multiple imputation workflows. |
+| **[8. CLI Reference & Recipes](/guide/08_cli_reference.html)** | Complete reference for all CLI subcommands, TOML configs, and pipeline recipes. |
+| **[9. R Package Guide](/guide/09_r_package.html)** | Using `opnca` in R, tibble/data.frame workflows, and side-by-side PKNCA equivalence checks. |
+| **[10. Quality Flags & Diagnostics](/guide/10_quality_flags.html)** | Taxonomy of `QualityFlag` and `ResultStatus` codes, explainability, and reproducibility bundles. |
+
+---
+
+## Technical Specifications
+
+For full scientific definitions, operator algebras, complexity proofs, and validation protocols:
+- **[Tensor-Native Specification (spec §1–§18)](/opnca_tensor_native_specification.html)**: Authoritative 2,300+ line technical specification.
+- **[Associative PK Summary Operators (APSO)](/opnca_associative_pharmacokinetic_operators.html)**: Monoidal PK summaries, 2-cocycle exposure bridging, and segment-tree scan theory.

@@ -1,3 +1,9 @@
+---
+layout: default
+title: "Associative PK Summary Operators"
+description: "Companion research: Ordered associative merge operators, 2-cocycle exposure bridging, and segment-tree scan theory."
+---
+
 # Associative Pharmacokinetic Summary Operators
 
 ## A practical and mathematical foundation for tensor-native noncompartmental analysis

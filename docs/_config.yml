@@ -1,0 +1,56 @@
+title: "opnca Documentation"
+description: "Tensor-Native Operator Noncompartmental Analysis (TNO-NCA) User Guide and Technical Reference"
+baseurl: ""
+url: ""
+
+# Build settings
+markdown: kramdown
+kramdown:
+  input: GFM
+  syntax_highlighter: rouge
+  math_engine: mathjax
+
+# Plugins compatible with GitHub Pages
+plugins:
+  - jekyll-feed
+  - jekyll-seo-tag
+  - jekyll-sitemap
+
+# Exclude list
+exclude:
+  - Gemfile
+  - Gemfile.lock
+  - vendor
+
+# Navigation structure
+navigation:
+  - title: "Overview"
+    url: "/"
+  - title: "User Guide"
+    children:
+      - title: "1. Getting Started"
+        url: "/guide/01_getting_started.html"
+      - title: "2. Core Concepts & Architecture"
+        url: "/guide/02_core_concepts.html"
+      - title: "3. Input Data Formats & Masks"
+        url: "/guide/03_data_formats.html"
+      - title: "4. Terminal Slope (λz) Selection"
+        url: "/guide/04_terminal_slope.html"
+      - title: "5. Exposure & Route Identifiability"
+        url: "/guide/05_exposure_and_pk.html"
+      - title: "6. Steady State & Urinalysis"
+        url: "/guide/06_steady_state_urine.html"
+      - title: "7. BLQ & Missingness Handling"
+        url: "/guide/07_blq_and_missing.html"
+      - title: "8. CLI Reference & Recipes"
+        url: "/guide/08_cli_reference.html"
+      - title: "9. R Package Guide"
+        url: "/guide/09_r_package.html"
+      - title: "10. Quality Flags & Diagnostics"
+        url: "/guide/10_quality_flags.html"
+  - title: "Specifications & Theory"
+    children:
+      - title: "Tensor-Native Specification"
+        url: "/opnca_tensor_native_specification.html"
+      - title: "Associative PK Operators (APSO)"
+        url: "/opnca_associative_pharmacokinetic_operators.html"
