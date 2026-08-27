@@ -58,3 +58,18 @@ This associativity property enables:
 1. **$O(1)$ Progressive Streaming Accumulation**: Real-time sample ingestion without re-reading past history (~4.2 ns/point).
 2. **$O(\log T)$ Interactive Segment Trees**: Local point corrections, outlier toggling, and range queries in logarithmic time (~85x speedup at $T=1024$).
 3. **Associative Reset Scans**: Multi-dose steady-state occasion segmentation via semiring reset scans $(a, f_a) \star (b, f_b)$.
+
+## Continuous Geodesic Flows on Pharmacokinetic Exposure Manifolds
+
+Beyond discrete piecewise interpolations, `opnca` formulates concentration-time profiles as continuous **geodesic flows on the infinite-dimensional Riemannian manifold of positive exposure functions $\mathcal{M}$**.
+
+1. **Continuous Spatial Covariance Operator**:
+   To bridge asynchronous observation times ($t_{ik} \neq t_{jk}$), the cohort exposure space is endowed with a continuous Matérn-5/2 spatial covariance kernel $\mathbf{K}_{\text{cohort}}(u, v)$ parameterized on continuous progress $u = (t - t_0)/(t_{\text{last}} - t_0) \in [0, 1]$:
+   $$\mathbf{K}(u, v) = \sigma_{\text{smooth}}^2 \left(1 + \frac{\sqrt{5}|u - v|}{\rho} + \frac{5(u - v)^2}{3\rho^2}\right) \exp\left(-\frac{\sqrt{5}|u - v|}{\rho}\right) + \delta(u - v) \cdot 10^{-5}$$
+2. **Evidence-Conditioned Biharmonic Curvature Regularization**:
+   The Bayesian log-posterior balances data likelihood (with a one-sided Tobit barrier for BLQ censoring) against a continuous curvature energy:
+   $$\mathcal{E}(\mathbf{c}_i) = \frac{1}{2\sigma_{\text{assay}}^2} \sum_{k \in \text{Obs}} (\ln c_{ik} - \ln \hat{c}_{ik})^2 + \frac{1}{2} \int_{t_0}^{t_{\text{last}}} \lambda_{\text{eff}}(t) \left(\frac{d^2 \ln \hat{c}_i}{dt^2}\right)^2 dt$$
+   where $\lambda_{\text{eff}}(t) = \lambda_0 (1 - \alpha_{\text{relax}} E_{\text{cohort}}(t))$.
+3. **Smooth Functional MCMC Proposals**:
+   Functional deformations $\delta \mathbf{y} = \epsilon \mathbf{L}_{\text{cohort}} \mathbf{z}$ drawn along the manifold tangent space yield strictly smooth $C^1/C^2$ continuous trajectories, zero Runge-type overshoot, and calibrated uncertainty ribbons.
+

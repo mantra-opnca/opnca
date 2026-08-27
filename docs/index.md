@@ -58,6 +58,7 @@ We call this methodology **Tensor-Native Operator Noncompartmental Analysis (TNO
 | **[10. Quality Flags & Diagnostics](/guide/10_quality_flags.html)** | Taxonomy of `QualityFlag` and `ResultStatus` codes, explainability, and reproducibility bundles. |
 | **[11. Outlier Detection & Sensitivity](/guide/11_outlier_detection_and_sensitivity.html)** | Multi-tiered outlier screening (point-level, curvature, trajectory Mahalanobis, dAUC/dCmax, and LOTO leverage). |
 | **[12. Bioequivalence & Statistical Engine](/guide/12_bioequivalence_and_statistical_engine.html)** | Tensor-native TOST, proof of Mixed-Effects ANOVA equivalence, Joint Bivariate TOST, RSABE, and Studentized Bootstrap-t. |
+| **[13. Cohort Morphometry & Manifolds](/guide/13_cohort_morphometry_and_manifolds.html)** | Continuous Riemannian geodesic flows on $\mathcal{M}$, Matérn-5/2 spatial covariance, functional MCMC, and feature attribution. |
 
 ---
 
@@ -66,3 +67,4 @@ We call this methodology **Tensor-Native Operator Noncompartmental Analysis (TNO
 For full scientific definitions, operator algebras, complexity proofs, and validation protocols:
 - **[Tensor-Native Specification (spec §1–§18)](/opnca_tensor_native_specification.html)**: Authoritative 2,300+ line technical specification.
 - **[Associative PK Summary Operators (APSO)](/opnca_associative_pharmacokinetic_operators.html)**: Monoidal PK summaries, 2-cocycle exposure bridging, and segment-tree scan theory.
+- **[Information Geometry & PK Manifolds Research](/opnca_information_geometry_research.html)**: Riemannian manifolds, $\alpha$-connections, and natural gradient optimization.

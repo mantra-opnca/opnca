@@ -86,4 +86,9 @@ name = "information_geometry"
 harness = false
 path = "information_geometry.rs"
 
+[[bench]]
+name = "morphometry"
+harness = false
+path = "morphometry.rs"
+
 

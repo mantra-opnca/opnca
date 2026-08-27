@@ -195,3 +195,43 @@ metric_outliers <- outlier_fit$metric_outliers
 loto_leverage <- outlier_fit$sensitivity_leverage
 ```
 
+---
+
+## 7. Cohort Morphometry & Geodesic Manifold Reconstruction (`opnca_morphometry`)
+
+Fit a cohort-conditioned Riemannian exposure manifold, perform functional MCMC shape sampling, and evaluate dense continuous trajectories:
+
+```r
+library(opnca)
+library(ggplot2)
+
+morph_fit <- opnca_morphometry(
+  theoph_data,
+  base_smoothing_penalty = 12.0,
+  correlation_length_scale = 0.20,
+  prior_smoothing_scale = 0.10,
+  mcmc_draws = 20L,
+  dense_points = 100L
+)
+
+# Access tidy outputs:
+exposures <- morph_fit$exposures
+curves <- morph_fit$curves
+attributions <- morph_fit$attributions
+
+# Plot continuous trajectories with 90% credible ribbons:
+ggplot(curves, aes(x = actual_time)) +
+  geom_ribbon(
+    aes(ymin = reconstructed_interval_lower, ymax = reconstructed_interval_upper),
+    fill = "#B2182B", alpha = 0.20
+  ) +
+  geom_line(aes(y = reconstructed_mean), colour = "#B2182B", linewidth = 0.85) +
+  geom_point(
+    data = subset(curves, !is.na(observed_concentration)),
+    aes(y = observed_concentration), colour = "#2166AC", size = 1.8
+  ) +
+  facet_wrap(~subject, scales = "free_y") +
+  theme_bw()
+```
+
+

@@ -52,9 +52,13 @@ navigation:
         url: "/guide/11_outlier_detection_and_sensitivity.html"
       - title: "12. Bioequivalence & Statistical Engine"
         url: "/guide/12_bioequivalence_and_statistical_engine.html"
+      - title: "13. Cohort Morphometry & Manifolds"
+        url: "/guide/13_cohort_morphometry_and_manifolds.html"
   - title: "Specifications & Theory"
     children:
       - title: "Tensor-Native Specification"
         url: "/opnca_tensor_native_specification.html"
       - title: "Associative PK Operators (APSO)"
         url: "/opnca_associative_pharmacokinetic_operators.html"
+      - title: "Information Geometry & Manifolds"
+        url: "/opnca_information_geometry_research.html"

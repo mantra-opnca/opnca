@@ -199,6 +199,12 @@ pub enum QualityFlag {
     UrineCollectionIncomplete,
     PostHocOutlierExclusion,
     Type1ErrorUncalibrated,
+    MorphologicalPeakInterpolated,
+    MorphologicalSecondaryExtremumConfirmed,
+    MorphologicalSpikeRejectedAsNoise,
+    MorphologicalInflectionConfirmed,
+    MorphologicalVariableLagDetected,
+    MorphologicalPlateauDetected,
 }
 
 /// Scientific estimand represented by a result row.  This field is deliberately

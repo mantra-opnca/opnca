@@ -58,6 +58,14 @@ fn flag_str(flag: QualityFlag) -> &'static str {
         QualityFlag::UrineCollectionIncomplete => "urine_collection_incomplete",
         QualityFlag::PostHocOutlierExclusion => "post_hoc_outlier_exclusion",
         QualityFlag::Type1ErrorUncalibrated => "type1_error_uncalibrated",
+        QualityFlag::MorphologicalPeakInterpolated => "morphological_peak_interpolated",
+        QualityFlag::MorphologicalSecondaryExtremumConfirmed => {
+            "morphological_secondary_extremum_confirmed"
+        }
+        QualityFlag::MorphologicalSpikeRejectedAsNoise => "morphological_spike_rejected_as_noise",
+        QualityFlag::MorphologicalInflectionConfirmed => "morphological_inflection_confirmed",
+        QualityFlag::MorphologicalVariableLagDetected => "morphological_variable_lag_detected",
+        QualityFlag::MorphologicalPlateauDetected => "morphological_plateau_detected",
     }
 }
 

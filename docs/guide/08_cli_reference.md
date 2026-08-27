@@ -277,3 +277,32 @@ Run with:
 ```bash
 opnca calculate --input data.csv --config plan.toml --output results.csv
 ```
+
+---
+
+## 8. `opnca morph` / `opnca morphometry`
+
+Executes Bayesian Cohort Morphometry, continuous Riemannian geodesic flows, and latent shape manifold sampling (TNO-Morph).
+
+### Syntax
+```bash
+opnca morph --input <FILE> --output-dir <DIR> [OPTIONS]
+```
+
+### Morphometry Options
+
+| Flag | Default | Description |
+|---|:---:|---|
+| `--base-smoothing-penalty <F64>` | `12.0` | Base Riemannian curvature smoothness penalty $\lambda_0$. |
+| `--cohort-feature-relaxation <F64>`| `0.85` | Relaxation factor $\alpha_{\text{relax}}$ reducing smoothing near cohort-supported features. |
+| `--correlation-length-scale <F64>` | `0.20` | Matérn-5/2 spatial correlation length $\rho$ spanning continuous domain progress $[0, 1]$. |
+| `--prior-smoothing-scale <F64>` | `0.10` | Functional proposal variance scale along manifold tangent spaces. |
+| `--mcmc-step-size <F64>` | `0.15` | MCMC random-walk step scale $\epsilon$. |
+| `--mcmc-draws <USIZE>` | `20` | Number of MCMC posterior shape draws retained. |
+| `--assay-cv <F64>` | `0.05` | Expected analytical assay coefficient of variation. |
+| `--spike-z-threshold <F64>` | `3.5` | Outlier z-score threshold for isolated spike rejection. |
+| `--cohort-evidence-threshold <F64>` | `0.20` | Evidence threshold above which secondary features are confirmed. |
+| `--blq-penalty-weight <F64>` | `1.0` | One-sided Tobit barrier weight for BLQ observations. |
+| `--dense-points <USIZE>` | `100` | Number of query points per profile for dense continuous trajectories. |
+| `--output-dir <PATH>` | `None` | Directory to write `morphometry_exposures.csv`, `morphometry_curves.csv`, and `morphometry_attributions.json`. |
+

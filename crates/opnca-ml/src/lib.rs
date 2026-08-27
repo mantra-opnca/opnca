@@ -15,6 +15,7 @@ pub mod endpoints;
 pub mod error;
 pub mod evaluation;
 pub mod geometry;
+pub mod morphometry;
 pub mod optimization;
 pub mod readout;
 
@@ -58,6 +59,13 @@ pub use geometry::{
     optimize_sampling_design_diffeomorphic, optimize_sampling_design_riemannian,
     AlphaConnectionConfig, BatesWattsDiagnostics, PkManifoldModel, ResidualErrorStructure,
     SamplingSimplexManifold,
+};
+pub use morphometry::{
+    evaluate_feature_attribution, extract_morphological_features, find_optimal_warping,
+    srvf_l2_distance, AbsorptionGeometry, CohortMorphometryConfig, CohortMorphometryReconstructor,
+    CohortShapeDictionary, DiffeomorphicWarping, ElasticCurve, ExtremumFeature,
+    FeatureAttributionReport, LogSlopeInflection, MorphologicalDiagnostics, PeakSamplePlacement,
+    ProfileLatentCoordinates, ReboundHumpFeature, ShapeEigenmode, SrvfRepresentation,
 };
 pub use optimization::{
     evaluate_design_loss_and_gradient, optimize_dose_bisection, optimize_dose_gradient,

@@ -13,6 +13,7 @@ fn main() {
         cli::Command::Bundle(args) => commands::bundle::run(args),
         cli::Command::Bioequivalence(args) => commands::bioequivalence::run(args),
         cli::Command::Outliers(args) => commands::outliers::run(args),
+        cli::Command::Morphometry(args) => commands::morphometry::run(args),
     };
     if let Err(e) = result {
         eprintln!("error: {e}");

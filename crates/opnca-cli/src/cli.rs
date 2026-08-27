@@ -28,6 +28,9 @@ pub enum Command {
     Bioequivalence(BioequivalenceArgs),
     /// Multi-tiered point, trajectory, metric, and crossover outlier screening
     Outliers(OutlierArgs),
+    /// Bayesian cohort morphometry, Riemannian geodesic flows, and latent shape manifolds
+    #[command(alias = "morph")]
+    Morphometry(MorphometryArgs),
 }
 
 #[derive(Clone, Copy, ValueEnum, Debug, PartialEq, Eq)]
@@ -435,6 +438,87 @@ pub struct OutlierArgs {
     pub engine: EngineChoice,
     #[arg(long)]
     pub output: Option<PathBuf>,
+    #[arg(long, value_enum, default_value = "table")]
+    pub format: OutputFormatChoice,
+}
+
+#[derive(Parser)]
+pub struct MorphometryArgs {
+    #[arg(long)]
+    pub input: PathBuf,
+    #[arg(long, default_value = "USUBJID")]
+    pub id_col: String,
+    #[arg(long, default_value = "ACTUAL_TIME")]
+    pub time_col: String,
+    #[arg(long)]
+    pub nominal_time_col: Option<String>,
+    #[arg(long, default_value = "CONC")]
+    pub conc_col: String,
+    #[arg(long, default_value = "DOSE")]
+    pub dose_col: String,
+    #[arg(long, default_value = "ROUTE")]
+    pub route_col: String,
+    #[arg(long)]
+    pub lloq_col: Option<String>,
+    #[arg(long)]
+    pub blq_col: Option<String>,
+    #[arg(long)]
+    pub missing_col: Option<String>,
+    #[arg(long)]
+    pub excluded_col: Option<String>,
+
+    /// Base Riemannian curvature smoothness penalty lambda_0
+    #[arg(long, default_value_t = 16.0)]
+    pub base_smoothing_penalty: f64,
+
+    /// Relaxation factor alpha_relax near cohort-supported features
+    #[arg(long, default_value_t = 0.85)]
+    pub cohort_feature_relaxation: f64,
+
+    /// Spatial correlation length scale rho for Matérn-5/2 covariance
+    #[arg(long, default_value_t = 0.20)]
+    pub correlation_length_scale: f64,
+
+    /// Prior variance scale for continuous geodesic smoothing
+    #[arg(long, default_value_t = 0.10)]
+    pub prior_smoothing_scale: f64,
+
+    /// Step size scale for functional MCMC proposals
+    #[arg(long, default_value_t = 0.12)]
+    pub mcmc_step_size: f64,
+
+    /// Number of MCMC posterior shape draws
+    #[arg(long, default_value_t = 20)]
+    pub mcmc_draws: usize,
+
+    /// Expected analytical assay CV
+    #[arg(long, default_value_t = 0.10)]
+    pub assay_cv: f64,
+
+    /// Outlier z-score threshold for isolated spike rejection
+    #[arg(long, default_value_t = 3.5)]
+    pub spike_z_threshold: f64,
+
+    /// Cohort feature evidence threshold above which secondary features are confirmed
+    #[arg(long, default_value_t = 0.20)]
+    pub cohort_evidence_threshold: f64,
+
+    /// Weight applied to one-sided Tobit barrier penalty for BLQ points
+    #[arg(long, default_value_t = 1.0)]
+    pub blq_penalty_weight: f64,
+
+    /// Number of evaluation points per profile for dense continuous curves
+    #[arg(long, default_value_t = 100)]
+    pub dense_points: usize,
+
+    /// Destination output directory
+    #[arg(long)]
+    pub output_dir: Option<PathBuf>,
+
+    /// Destination single output file (optional)
+    #[arg(long)]
+    pub output: Option<PathBuf>,
+
     #[arg(long, value_enum, default_value = "table")]
     pub format: OutputFormatChoice,
 }
