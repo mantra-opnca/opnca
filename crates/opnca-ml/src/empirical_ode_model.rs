@@ -280,7 +280,7 @@ impl<B: Backend> EmpiricalNeuralOde<B> {
         let t_scale = input.time_scale.clone().clamp_min(1.0);
         let c_scale = input.concentration_scale.clone().clamp_min(1e-6);
 
-        let kel = (padded_latent.clone().slice_dim(1, 0..1).clamp(-3.0, 3.0) + 1.2).exp()
+        let kel = (padded_latent.clone().slice_dim(1, 0..1).clamp(-3.0, 3.0) + 2.0).exp()
             / t_scale.clone();
         let log_v_rel = padded_latent.clone().slice_dim(1, 1..2).clamp(-3.0, 3.0);
         let k12 = (padded_latent.clone().slice_dim(1, 2..3).clamp(-4.0, 2.0) + 0.8).exp()
@@ -289,7 +289,7 @@ impl<B: Backend> EmpiricalNeuralOde<B> {
             / t_scale.clone();
         let bolus_c0_boost =
             (padded_latent.clone().slice_dim(1, 4..5).clamp(-3.0, 3.0) + 0.5).exp();
-        let f_zero = burn::tensor::activation::sigmoid(
+        let learned_f_zero = burn::tensor::activation::sigmoid(
             padded_latent.clone().slice_dim(1, 5..6).clamp(-4.0, 4.0),
         );
         let tlag_zero = burn::tensor::activation::sigmoid(
@@ -301,8 +301,10 @@ impl<B: Backend> EmpiricalNeuralOde<B> {
         let explicit_dur = input.infusion_duration.clone() * input.extravascular.clone();
         let has_explicit_dur = explicit_dur.clone().greater_elem(0.0).float();
         let tabs_zero = has_explicit_dur.clone() * explicit_dur
-            + (Tensor::ones_like(&has_explicit_dur) - has_explicit_dur) * learned_tabs;
-        let ka_base = (padded_latent.clone().slice_dim(1, 8..9).clamp(-4.0, 4.0) + 1.5).exp()
+            + (Tensor::ones_like(&has_explicit_dur) - has_explicit_dur.clone()) * learned_tabs;
+        let f_zero = has_explicit_dur.clone() * Tensor::ones_like(&has_explicit_dur)
+            + (Tensor::ones_like(&has_explicit_dur) - has_explicit_dur.clone()) * learned_f_zero;
+        let ka_base = (padded_latent.clone().slice_dim(1, 8..9).clamp(-4.0, 4.0) + 2.5).exp()
             / t_scale.clone();
 
         let state_dim = self.state_dimension;
@@ -311,6 +313,7 @@ impl<B: Backend> EmpiricalNeuralOde<B> {
         let init_central = scale_factor.clone() * bolus_c0_boost * input.intravenous_bolus.clone();
         let init_depot = scale_factor.clone()
             * (Tensor::ones_like(&f_zero) - f_zero.clone())
+            * (Tensor::ones_like(&has_explicit_dur) - has_explicit_dur)
             * input.extravascular.clone();
         let init_periph = if state_dim > 2 {
             Tensor::zeros([batch, state_dim - 2], &init_central.device())
@@ -689,7 +692,7 @@ impl ProfileReconstructor for EmpiricalOdeReconstructor {
             .into_data()
             .to_vec::<f32>()
             .map_err(|error| MlError::Reconstruction(error.to_string()))?;
-        if self.config.profile_scale_adaptation {
+        if self.config.profile_scale_adaptation && !self.config.adaptation.enabled {
             adapt_profile_scale(request, &prepared, &mut clean, draw_range.len());
         }
         let log_sd = output

@@ -163,12 +163,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         (
             EmpiricalOdeConfig {
                 adaptation: LatentAdaptationConfig {
-                    steps: 80,
-                    learning_rate: 0.08,
-                    prior_regularization_weight: 0.0001,
+                    steps: 60,
+                    learning_rate: 0.05,
+                    prior_regularization_weight: 0.001,
                     early_stopping_tolerance: 1e-6,
                     huber_delta: 0.5,
-                    linear_loss_weight: 0.2,
+                    linear_loss_weight: 0.5,
                     enabled: true,
                 },
                 ..EmpiricalOdeConfig::default()

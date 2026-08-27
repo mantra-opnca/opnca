@@ -48,7 +48,7 @@ const fn default_adaptation_learning_rate() -> f64 {
 }
 
 const fn default_prior_regularization_weight() -> f64 {
-    0.0001
+    0.001
 }
 
 const fn default_early_stopping_tolerance() -> f64 {
@@ -60,7 +60,7 @@ const fn default_huber_delta() -> f32 {
 }
 
 const fn default_linear_loss_weight() -> f32 {
-    0.2
+    0.5
 }
 
 const fn default_enabled() -> bool {
