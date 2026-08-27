@@ -1,0 +1,47 @@
+---
+title: "4. Matched Reference Engine and Fairness Invariants"
+---
+
+# The Matched Profile-Wise Reference Engine
+
+A fundamental pitfall in computational pharmacology is comparing a modern compiled implementation (e.g., Rust or C++) against a dynamic, interpreted baseline (such as R or Python) and attributing the entire runtime difference to a methodological or architectural improvement.
+
+To avoid this confounding, `opnca` adopts a **three-condition benchmark design** with an independently implemented, production-quality matched Rust profile-wise reference engine (`opnca-reference-engine`).
+
+## Purpose of the Sister Algorithm (Spec §12.1)
+
+1. **Differential Testing Oracle**: Acts as an independent computational oracle for proptest verification, ensuring the tensor backend never suffers subtle mathematical regressions.
+2. **Same-Language Performance Baseline**: Evaluates profile-wise logic in optimized Rust rather than R, ensuring execution runtime comparisons isolate computational organization.
+3. **Decomposition of Speedup Sources**: Separates mathematical reformulation (linear rolling statistics) from tensor batching benefits.
+
+## The Three Experimental Conditions (Spec §12.3)
+
+| Condition | Implementation Unit | Algorithmic Mechanism | What the Comparison Isolates |
+|---|---|---|---|
+| `reference:refit` | Profile-wise procedural loop | Refit ordinary linear regression for every suffix | Naive repeated-fit baseline ($\mathcal{O}(NT^2)$ work) |
+| `reference:rolling` | Profile-wise procedural loop | Rolling suffix sufficient statistics | Mathematical optimization without tensor batching ($\mathcal{O}(NT)$ work) |
+| `tensor` | Whole-batch operator graph | Reverse sufficient-statistic scan & fused kernels | Tensor organization plus mathematical optimization ($\mathcal{O}(NT)$ work) |
+
+## Mathematical vs. Tensor Execution Speedup Decomposition
+
+The relative execution times provide three distinct causal speedup metrics:
+
+$$S_{\text{math+tensor}} = \frac{t_{\text{reference:refit}}}{t_{\text{tensor}}}$$
+
+$$S_{\text{math only}} = \frac{t_{\text{reference:refit}}}{t_{\text{reference:rolling}}}$$
+
+$$S_{\text{tensor incremental}} = \frac{t_{\text{reference:rolling}}}{t_{\text{tensor}}}$$
+
+::: {.callout-important}
+## Scientific Interpretation Rule (Spec §12.3)
+If $S_{\text{tensor incremental}} \le 1$, the tensor implementation does not possess an additional execution runtime advantage over equally optimized profile-wise code for that workload. In such regimes, TNO-NCA's benefits are declarative structure, backend portability, and DAG plan optimization, rather than raw single-thread throughput.
+:::
+
+## Strict Fairness Invariants (Spec §12.2)
+
+To ensure scientific fairness, all primary benchmark comparisons enforce:
+- **Identical Toolchain & Flags**: Same `rustc` compiler version, release optimization level (`opt-level = 3`, LTO), and CPU architecture.
+- **Identical Numeric Precision**: IEEE-754 `f64` double precision throughout.
+- **Single-Thread Execution**: Default scientific comparisons run on **exactly one CPU thread** to eliminate thread-scheduling variability.
+- **Identical Policy & Tie-Breaking**: Exact match on PKNCA compatibility rules, $T_{\max}$ exclusion, minimum point counts ($n \ge 3$), and tolerance thresholds ($10^{-4}$).
+- **Pre-Execution Equivalence Checks**: Every timed benchmark run verifies bit-for-bit or tolerance-bounded numerical agreement before measuring wall-clock duration.

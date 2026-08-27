@@ -22,6 +22,7 @@ pub enum Command {
     Validate(ValidateArgs),
     Benchmark(BenchmarkArgs),
     Explain(ExplainArgs),
+    Bundle(BundleArgs),
 }
 
 #[derive(Clone, Copy, ValueEnum, Debug, PartialEq, Eq)]
@@ -271,4 +272,17 @@ pub struct ExplainArgs {
     pub terminal_min_points: usize,
     #[arg(long, default_value_t = false)]
     pub terminal_exclude_tmax: bool,
+}
+
+#[derive(Parser)]
+pub struct BundleArgs {
+    /// Path to write the generated reproducibility manifest (defaults to reproducibility/bundle_manifest.json).
+    #[arg(long)]
+    pub output: Option<PathBuf>,
+    /// Verify all fixture checksums and plan hashes in the manifest against workspace files.
+    #[arg(long, default_value_t = false)]
+    pub verify: bool,
+    /// Path to an existing manifest to verify (defaults to reproducibility/bundle_manifest.json).
+    #[arg(long)]
+    pub manifest: Option<PathBuf>,
 }

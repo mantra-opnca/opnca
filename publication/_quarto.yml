@@ -1,0 +1,43 @@
+project:
+  type: manuscript
+  output-dir: _site
+
+manuscript:
+  article: index.qmd
+  sub-articles:
+    - chapters/01_introduction.qmd
+    - chapters/02_operator_algebra.qmd
+    - chapters/03_complexity_and_algorithms.qmd
+    - chapters/04_matched_reference_engine.qmd
+    - chapters/05_empirical_results.qmd
+    - chapters/06_limitations_and_discussion.qmd
+
+title: "Tensor-Native Operator Noncompartmental Analysis: Whole-Batch Operator Graphs and Exact Associative Reductions for Pharmacokinetics"
+subtitle: "Methodological Formulation, Matched Profile-Wise Reference Controls, and Empirical Scaling"
+author:
+  - name: "John Prybylski"
+    affiliation: "opnca Development Team"
+
+abstract: |
+  Noncompartmental Analysis (NCA) is commonly implemented as an outer iterative loop over individual concentration-time profiles. We formulate NCA as a whole-batch tensor computation $\mathcal{F}_\theta: (C, A, M, D, Q) \to (Y, G)$ over named axes (study, subject, period, analyte, actual sampling time, replicate) using an explicit vocabulary of tensor operators, scans, and associative merge monoids (TNO-NCA). For ordinary terminal-phase suffix selection, batch-wide reverse sufficient-statistic scans evaluate all eligible regression candidates in linear rather than quadratic work. To separate algorithmic advantages from runtime language artifacts, all performance claims are evaluated against an independently implemented, matched profile-wise Rust reference engine under strict fairness invariants.
+
+format:
+  html:
+    toc: true
+    number-sections: true
+    theme: cosmo
+    code-fold: true
+    callout-appearance: default
+  pdf:
+    documentclass: article
+    geometry:
+      - top=1in
+      - bottom=1in
+      - left=1in
+      - right=1in
+    toc: false
+    number-sections: true
+    colorlinks: true
+
+execute:
+  freeze: auto

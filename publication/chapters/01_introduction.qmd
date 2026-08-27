@@ -1,0 +1,38 @@
+---
+title: "1. Introduction and Methodological Thesis"
+---
+
+# Introduction
+
+Noncompartmental Analysis (NCA) is the standard method for analyzing empirical pharmacokinetic (PK) data in preclinical development, clinical trials, and regulatory submissions. The core estimands of NCA—including peak concentration ($C_{\max}$), time to peak ($T_{\max}$), area under the concentration-time curve ($\text{AUC}$), area under the first moment curve ($\text{AUMC}$), terminal elimination rate ($\lambda_z$), half-life ($t_{1/2}$), systemic clearance ($\text{CL}$), and steady-state volume of distribution ($V_{ss}$)—form the basis of regulatory bioequivalence assessments and dose selection.
+
+## The Procedural Paradigm and Its Limitations
+
+Current industrial and open-source NCA toolchains (such as Phoenix WinNonlin and R's PKNCA package) are built around a **procedural, profile-wise paradigm**:
+1. Group the input clinical dataset by subject, analyte, period, and treatment occasion.
+2. Iterate through each individual concentration-time profile using nested loops or `lapply` constructs.
+3. Within each profile, sequentially sort observations, filter below-quantification-limit (BLQ) values, evaluate terminal regression suffixes through trial fits, and integrate exposure trapezoids.
+4. Assemble scalar outputs into tabular summaries.
+
+While intuitive, this procedural paradigm encounters structural bottlenecks in modern pharmacology workflows:
+- **Redundant Suffix Evaluation**: Naively evaluating all terminal regression candidates by repeatedly invoking ordinary least-squares (OLS) solvers across all suffixes of length $k \ge 3$ requires $O(T^2)$ quadratic computational work per profile of length $T$.
+- **Disjoint Memory Access**: Iterating over disparate profile heap allocations inhibits continuous vectorization (SIMD), register reuse, and high-throughput memory streaming.
+- **Impedance Mismatch with Accelerator Workflows**: Population PK simulations, differentiable design optimization, and neural-ODE surrogate pipelines execute natively on batched tensor runtimes. Profile-wise NCA forces constant GPU-to-CPU host transfers and dataset compaction.
+
+## The Tensor-Native Operator Hypothesis
+
+We propose **Tensor-Native Operator Noncompartmental Analysis (TNO-NCA)**.
+
+::: {.callout-note}
+## Central Thesis (Spec §1.1)
+A broad, practically important class of NCA estimands can be written as one whole-batch computation:
+$$\mathcal{F}_\theta: (C, A, M, D, Q) \to (Y, G)$$
+mapping a concentration tensor $C$, actual sampling time tensor $A$, observation-state mask tensor $M$, dosing/route metadata $D$, and quantification limits $Q$ to metric estimates $Y$ and quality/provenance masks $G$, using an explicit vocabulary of tensor operators, scans, reductions, gathers, and batched optimizations, with **no outer scientific loop over individual profiles**.
+:::
+
+## Core Contributions and Claims
+
+1. **Explicit Operator Algebra**: We formalize NCA metrics as compositions of linear, bilinear, and nonlinear tensor operators over named axes ($\text{study}, \text{subject}, \text{period}, \text{analyte}, \text{time}, \text{replicate}$).
+2. **Linear-Time Terminal Scans**: We prove and empirically verify that a batch-wide reverse centered sufficient-statistic scan evaluates all eligible terminal regression candidates in $O(NT)$ linear work rather than $O(NT^2)$ work.
+3. **Associative Monoids (APSO)**: We establish that PK exposure summaries form an ordered associative monoid with exact 2-cocycle bridge evaluation, enabling $O(1)$ streaming ingestion and $O(\log T)$ interactive segment-tree range queries.
+4. **Fairness Invariants & Like-for-Like Controls**: To isolate mathematical reuse from tensor batching, we develop an independent profile-wise Rust reference engine supporting both naive `RefitEachSuffix` and rolling-sufficient-statistic modes, evaluated under identical single-thread CPU release conditions.

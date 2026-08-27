@@ -1,0 +1,33 @@
+---
+title: "6. Limitations, Precision Caveats, and Discussion"
+---
+
+# Limitations and Boundary Conditions
+
+In accordance with the project's defensible claims discipline (spec §18), we explicitly identify where TNO-NCA does not provide advantages and document boundary conditions.
+
+## Small Batch Sizes and Constant-Factor Overhead
+
+At very small batch sizes ($N \le 8$), tensor initialization, contiguous buffer allocations, and reduction masking incur constant-factor overheads compared to simple scalar variables on the stack.
+
+For example, on a simple single-profile linear AUC calculation, the scalar reference implementation is faster than allocating and slicing an `ndarray` batch tensor. Tensor batching is primarily advantageous when:
+- Batch size $N \ge 32$ amortizes setup costs.
+- Profile length $T \ge 12$ benefits from suffix scans.
+- Query interval count $K \ge 4$ benefits from cumulative exposure reuse.
+
+## Precision and Floating-Point Semantics
+
+::: {.callout-warning}
+## GPU Double-Precision (f64) Limitations (Spec §11.7)
+Regulated pharmacokinetic bioequivalence decisions require IEEE-754 double precision (`f64`). Many consumer GPU and web-oriented accelerators provide severely throttled `f64` compute throughput (often 1:32 or 1:64 of single-precision `f32`). While single-precision `f32` may suffice for neural network training, it can cause catastrophic cancellation in terminal slope ratios $1/\lambda_z$ and small-$q$ log-trapezoids. CPU `f64` remains the default, assumed-correct production target.
+:::
+
+## Estimand Transparency and Model-Assisted Estimates
+
+Model-assisted techniques (such as censored-likelihood regression and multiple imputation) must never be blended silently into conventional observed-only outputs.
+- **Assay Censoring**: Censored lognormal maximum likelihood reduces slope bias under severe BLQ proportions, but post-selection Wald confidence intervals suffer from severe undercoverage due to candidate selection conditioning.
+- **Multiple Imputation**: Multiple imputation reflects between-imputation parameter variance under declared missingness assumptions (MAR/MNAR shifts), but does not recover missing observations without structural identifying assumptions.
+
+## Conclusion and Future Directions
+
+Tensor-Native Operator Noncompartmental Analysis formalizes NCA as an explicit tensor computation over named axes. By replacing procedural loops with whole-batch scans, associative monoids, and staged reductions, TNO-NCA unifies classical noncompartmental analysis with modern tensor compilation frameworks, simulation-resident workflows, and differentiable clinical trial design.

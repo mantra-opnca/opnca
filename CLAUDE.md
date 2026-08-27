@@ -133,11 +133,18 @@ bioequivalence decisions, continuous gradient-based sampling-design optimization
 Criterion benchmark `benches/simulation_resident.rs` (~3.4–4.8x simulation speedup, ~7.0x optimization speedup)
 are implemented and verified.
 
+**Phase 10 (fused runtime, reproducibility bundle, and publication scaffolding, issue #11) was completed 2026-08-26.**
+The backend and layout differential testing suite (`crates/opnca-validation/tests/backend_differential.rs`),
+the comprehensive multi-suite benchmark runner emitting machine-readable reports (`validation/reports/benchmark_report.json`),
+the formal reproducibility manifest generator and verification engine (`opnca bundle`, `opnca-io::bundle`, `reproducibility/bundle_manifest.json`),
+the master end-to-end audit runner (`reproducibility/reproduce_all.sh`), and the Quarto publication project
+scaffold (`publication/_quarto.yml`, `publication/index.qmd`, chapters 1–6, figures/tables, and render scripts)
+are implemented and verified. All 118 workspace tests pass cleanly.
+
 **Phase 9 (multiple imputation and sensitivity scenarios) was completed 2026-08-24**
 (issue #10, spec §15). Counter-addressed occasion-lognormal draws, retained replicate
 and MNAR-shift axes, tiled whole-batch execution, transparent pooling, CLI/config/R
-wiring, and the fixed-seed misspecification assessment are implemented. Phase 10
-(optional fused runtime and publication, issue #11) is next.
+wiring, and the fixed-seed misspecification assessment are implemented.
 
 **Phase 0** (issue #1): independent-reviewer sign-off against the existing spec text
 (no spec edits needed) confirmed every performance/correctness claim is either a

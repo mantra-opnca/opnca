@@ -10,6 +10,7 @@ fn main() {
         cli::Command::Validate(args) => commands::validate::run(args),
         cli::Command::Benchmark(args) => commands::benchmark::run(args),
         cli::Command::Explain(args) => commands::explain::run(args),
+        cli::Command::Bundle(args) => commands::bundle::run(args),
     };
     if let Err(e) = result {
         eprintln!("error: {e}");

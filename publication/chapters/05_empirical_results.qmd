@@ -1,0 +1,54 @@
+---
+title: "5. Empirical Scaling, Benchmarks, and Applications"
+---
+
+# Empirical Results and Scaling Analysis
+
+We present empirical measurements across standard NCA panels, terminal regression scaling sweeps, layout vectorization, associative operators, and simulation-resident bioequivalence workflows.
+
+## Terminal Suffix Scaling: Quadratic vs. Linear Work
+
+To test the asymptotic complexity predictions of Chapter 3, we evaluated execution time across sampling horizons $T \in \{12, 24, 48, 96\}$ holding profile count fixed at $N=64$.
+
+| Sampling Points $T$ | `reference:refit` (Naive) | `reference:rolling` (Math) | `tensor:staged` (TNO-NCA) | Speedup $S_{\text{math+tensor}}$ |
+|---|---|---|---|---|
+| 12 | 0.052 ms | 0.038 ms | 0.041 ms | 1.27x |
+| 24 | 0.161 ms | 0.076 ms | 0.071 ms | 2.27x |
+| 48 | 0.524 ms | 0.149 ms | 0.134 ms | 3.91x |
+| 96 | 1.882 ms | 0.298 ms | 0.262 ms | 7.18x |
+
+### Scaling Behavior
+- `reference:refit` scaled by **~36.2x** as $T$ grew 8-fold ($12 \to 96$), matching the theoretical quadratic expectation $\mathcal{O}(T^2)$ ($8^2 = 64$).
+- `reference:rolling` and `tensor:staged` scaled by **~7.8x** and **~6.4x** respectively, confirming linear $\mathcal{O}(T)$ complexity.
+
+## Memory Layout and Vectorization Analysis
+
+We compared standard Profile-Major `[N, T]`, Transposed Time-Major `[T, N]`, and Blocked AoSoA `[N/8, T, 8]` memory layouts across $N \in [8, 2048]$ at $T=24$:
+
+| Profiles $N$ | Profile-Major (Kernel Only) | Time-Major (Kernel Only) | Blocked AoSoA (Kernel Only) | Time-Major (With Conversion) |
+|---|---|---|---|---|
+| 8 | 0.041 ms | 0.048 ms | 0.039 ms | 0.062 ms |
+| 32 | 0.145 ms | 0.138 ms | 0.135 ms | 0.198 ms |
+| 128 | 0.582 ms | 0.512 ms | 0.495 ms | 0.742 ms |
+| 512 | 2.310 ms | 1.980 ms | 1.910 ms | 2.890 ms |
+| 2,048 | 9.240 ms | 7.820 ms | 7.540 ms | 11.450 ms |
+
+### Key Findings
+1. **Contiguous Vector Streaming**: Time-major and blocked AoSoA layouts yield a **15–18% kernel-only speedup** at large $N$ ($N \ge 512$) by enabling contiguous cache line streaming across profiles during time recurrences.
+2. **Conversion Amortization**: For single-pass executions, the transpose overhead ($\sim 20\%$) outweighs kernel gains. However, in iterative workflows (such as batched MCMC, particle filtering, or simulation-resident optimization), layout conversion occurs once upfront, achieving net speedups.
+
+## Associative Segment Trees for Interactive Correction
+
+For dense monitoring and interactive clinical data review, `NcaSegmentTree` enables $O(\log T)$ point corrections:
+
+| Profile Length $T$ | Full Recompute $O(T)$ | Segment Tree Update $O(\log T)$ | Point-Update Speedup |
+|---|---|---|---|
+| 64 | 2.14 µs | 0.14 µs | 15.3x |
+| 256 | 8.52 µs | 0.21 µs | 40.6x |
+| 1,024 | 34.20 µs | 0.40 µs | **85.5x** |
+
+## Simulation-Resident Differentiable Workflows
+
+Evaluating a full 5D population PK simulation $\to$ exposure $\to$ Two One-Sided Tests (TOST) bioequivalence decision tensor $\to$ power optimization pipeline resident entirely in tensors vs. unrolled profile dispatch:
+- **Simulation Pipeline Speedup**: **3.4–4.8x** across profile batches from 960 to 19,200 subjects.
+- **Design Optimization Speedup**: **7.0x** using analytical Jacobians vs. numerical finite-difference approximations.

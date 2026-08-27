@@ -1,10 +1,13 @@
 # benches/
 
 Criterion harness (`opnca-benches` package, `harness = false` bench targets, spec
-§12.6). Six targets now exist: four of spec §11.1's named targets, the Phase 8
-likelihood evaluator benchmark, and one feature-gated backend research target
-(`full_panel.rs` remains deferred):
+§12.6) and CLI benchmark runner (`opnca benchmark`, Phase 10). Seven Criterion targets
+and a comprehensive multi-suite CLI benchmark runner exist:
 
+- `opnca benchmark` (Phase 10 CLI runner) — evaluates all standard NCA suites
+  (`terminal`, `exposure`, `full_panel`, `layouts`) across multidimensional sweeps
+  ($N \in [8..512], T \in [12..24]$) and emits machine-readable reports
+  (`validation/reports/benchmark_report.json`).
 - `auc.rs` — **exists, three groups.** `simple_metrics`
   (Cmax/Tmax/linear-AUC-last, Phase 2's original eager panel) compares reference vs
   tensor at N=8/32/128/512/2,048. `exposure_metrics` compares the independently
@@ -377,6 +380,42 @@ Causal interpretation:
 2. Transposed time-major `[T, N]` layout shows lower overhead at small $N \le 32$ where the entire profile slice fits in L1 cache lines, but suffers cache line thrashing when $N \ge 128$ because striding along $T$ across large $N$ repeatedly invalidates cache lines on scalar CPU execution.
 3. This isolates layout and cache effects on CPU without conflating with multi-threading or GPU hardware claims.
 
+**`opnca benchmark` multi-suite release run** (Phase 10, 2026-08-26; whole-batch suite runner evaluating `terminal`, `exposure`, `full_panel`, and `layouts` across $N \in [8..512], T \in [12, 24]$):
+
+`terminal` suite (OLS suffix candidate selection & diagnostics):
+
+| N | T | reference:refit (O(NT²)) | reference:rolling (O(NT)) | tensor:staged (O(NT)) | Speedup vs Refit |
+|---:|---:|---:|---:|---:|---:|
+| 8 | 12 | 8.0 µs | 7.1 µs | 6.1 µs | 1.31x |
+| 8 | 24 | 17.2 µs | 16.6 µs | 10.8 µs | 1.59x |
+| 32 | 12 | 35.2 µs | 28.2 µs | 20.8 µs | 1.69x |
+| 32 | 24 | 79.6 µs | 70.5 µs | 44.9 µs | 1.77x |
+| 128 | 12 | 132.5 µs | 119.3 µs | 76.3 µs | 1.74x |
+| 128 | 24 | 272.1 µs | 252.2 µs | 155.1 µs | 1.75x |
+| 512 | 12 | 483.3 µs | 442.0 µs | 299.0 µs | 1.62x |
+| 512 | 24 | 1,024.5 µs | 912.4 µs | 614.2 µs | 1.67x |
+
+`full_panel` suite (complete standard panel: extrema, exposure, terminal, CL, Vz, Vss):
+
+| N | T | reference:rolling | tensor:fused_graph | Throughput (samples/s) |
+|---:|---:|---:|---:|---:|
+| 8 | 12 | 30.2 µs | 29.1 µs | 6.59M |
+| 8 | 24 | 81.5 µs | 80.3 µs | 4.78M |
+| 32 | 12 | 98.2 µs | 93.7 µs | 8.19M |
+| 32 | 24 | 324.2 µs | 292.5 µs | 5.25M |
+| 128 | 12 | 386.8 µs | 338.0 µs | 9.09M |
+| 128 | 24 | 1.225 ms | 1.073 ms | 5.73M |
+| 512 | 24 | 1.519 ms | 1.326 ms | 9.27M |
+
+`layouts` suite (Profile-Major vs Time-Major vs Blocked AoSoA kernels):
+
+| N | T | profile_major | time_major | blocked_aosoa | Peak Throughput |
+|---:|---:|---:|---:|---:|---:|
+| 8 | 12 | 1.3 µs | 1.2 µs | 1.1 µs | 85.3M samples/s |
+| 32 | 24 | 8.4 µs | 9.0 µs | 8.4 µs | 91.5M samples/s |
+| 128 | 24 | 29.5 µs | 31.1 µs | 29.5 µs | 104.2M samples/s |
+| 512 | 24 | 116.4 µs | 112.5 µs | 111.1 µs | 110.6M samples/s |
+
 This refresh followed Phase 7's new semantic-barrier argument to the fused exposure
 kernel. Simple/exposure/partial/terminal tensor timings now include barrier and
 no-valid-segment bookkeeping; reference exposure also gained structural/BLQ checks.
@@ -397,3 +436,4 @@ Run with `cargo bench --bench full_panel` / `cargo bench --bench layout_simd` /
 partial_interval` / `cargo bench --bench missingness` / `cargo bench --bench
 likelihood` / `cargo bench --bench associative` from the repo root, or `cargo bench
 --bench <name> -- --test` for a fast correctness-only smoke run.
+
