@@ -31,6 +31,16 @@ pub struct IntegrationPolicy {
     pub actual_time_required: bool,
 }
 
+impl Default for IntegrationPolicy {
+    fn default() -> Self {
+        Self {
+            method: IntegrationMethod::LinearUpLogDown,
+            bridge_missing: true,
+            actual_time_required: true,
+        }
+    }
+}
+
 /// Terminal-phase regression estimator (spec §7). Only ordinary least squares is a
 /// Phase 1 concern; censored maximum likelihood (spec §7.7, §8.4) is Phase 8.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

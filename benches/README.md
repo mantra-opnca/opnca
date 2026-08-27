@@ -42,6 +42,10 @@ likelihood evaluator benchmark, and one feature-gated backend research target
   tensor-resident simulation -> exposure -> TOST bioequivalence -> power pipeline
   against the unrolled profile-wise baseline across profile counts 960..19,200. Also
   measures analytical gradient vs. finite-difference sampling-design optimization.
+- `associative.rs` — **exists (issues #12 and #15).** Evaluates associative summary
+  operators across varying profile lengths: $O(1)$ streaming ingestion throughput,
+  $O(\log T)$ segment tree point updates vs. $O(T)$ full recomputation, and
+  multi-dose occasion segmented scans.
 - `flex_backend.rs` — **exists (issue #19 research; requires `--features
   flex-research`).** Compares one equivalent linear-AUC kernel in direct eager ndarray
   and Burn/Flex `f64`, with Flex host ingress and result egress inside the timed call.
@@ -299,6 +303,23 @@ to quantify the memory tradeoff.
 |---|---:|---:|---:|
 | Analytical Gradient Adam | 5.66 µs | ~0.19 µs | ~7.0x |
 | Finite Difference Adam | 39.49 µs | ~1.32 µs | 1.0x (baseline) |
+
+**`associative.rs`** (APSO streaming, segment tree, and segmented scan):
+
+`segment_tree_point_update` ($O(\log T)$ single-point update vs $O(T)$ full profile recompute):
+
+| Profile Length $T$ | Segment Tree Update ($O(\log T)$) | Full Recompute ($O(T)$) | Speedup |
+|---:|---:|---:|---:|
+| 16 | 65.16 ns | 214.04 ns | ~3.3x |
+| 64 | 91.38 ns | 895.93 ns | ~9.8x |
+| 256 | 107.86 ns | 3.10 µs | ~28.7x |
+| 1,024 | 108.47 ns | 9.28 µs | ~85.5x |
+
+`streaming_ingestion` ($O(1)$ progressive ingestion throughput):
+- ~4.2 ns per appended observation across all measured sequence lengths ($4.2 \mu\text{s} / 1024 \approx 4.1 \text{ ns}$ per point).
+
+`segmented_scan_multidose` (single-pass occasion scan over 64 profiles × 4 dosing occasions = 256 occasions):
+- 54.57 µs total execution time.
 
 The tensor-resident simulation pipeline avoids allocating $O(N_{\text{sim}} \cdot N_{\text{des}} \cdot N_{\text{subj}} \cdot N_{\text{per}})$
 individual profile objects and evaluates whole-tensor exposure reductions directly. In continuous design optimization,

@@ -295,3 +295,6 @@ pub trait FusedNcaKernels: TensorNcaBackend {
     where
         Self: Sized;
 }
+
+pub mod apso;
+pub use apso::{ApsoExposureSummary, ApsoObservation, OrderedSummary};

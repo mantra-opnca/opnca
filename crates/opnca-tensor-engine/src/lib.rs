@@ -14,6 +14,7 @@
 //! sufficient to give Phase 2 a real (not toy) tensor-side computation to check the
 //! reference engine against.
 
+pub mod apso;
 pub mod conventional;
 pub mod dose;
 pub mod exposure;
@@ -24,6 +25,10 @@ use ndarray::{Array2, Zip};
 use opnca_backend_api::TensorNcaBackend;
 use opnca_types::BatchInput;
 
+pub use apso::{
+    reduce_tree, segmented_scan_batch, segmented_scan_profile, NcaSegmentTree,
+    StreamingNcaAccumulator,
+};
 pub use dose::{
     DoseMetricsBatch, DoseNormalizedMetricsBatch, SteadyStateMetricsBatch, UrineMetricsBatch,
 };

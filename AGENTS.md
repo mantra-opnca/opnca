@@ -115,6 +115,14 @@ the code still "works":
 
 ## Current stage
 
+**Issue #12 (Associative Pharmacokinetic Summary Operators: Streaming, Segment Trees, Segmented Scans) was completed 2026-08-26.**
+The `OrderedSummary` trait and `ApsoExposureSummary` algebraic monoid with exact 2-cocycle bridge evaluation
+(linear and stable logarithmic $\phi_1, \phi_2$), $O(1)$ progressive sample ingestion via `StreamingNcaAccumulator` (~4.2 ns/point),
+$O(\log T)$ interactive point correction and range queries via `NcaSegmentTree` (yielding ~85.5x speedup at $T=1024$),
+multi-dose occasion segmentation via associative semiring reset scans `(a, f_a) ⋆ (b, f_b)`, binary-tree reductions,
+algebraic property and differential tests (`tests/associative_operators.rs`), and the Criterion benchmark
+`benches/associative.rs` are implemented and verified.
+
 **Issue #16 (Differentiable NCA and accelerator-resident simulation workflows) was completed 2026-08-25.**
 Closed-form analytical Jacobians for linear/log AUC and AUMC w.r.t. concentrations and times,
 smooth terminal slope sensitivities ($\lambda_z, \text{AUC}_\infty$) under frozen selection,

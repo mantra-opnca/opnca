@@ -13,6 +13,7 @@ opnca-ml = { path = "../crates/opnca-ml", features = ["flex-nca-experiments"], o
 
 [dev-dependencies]
 opnca-types = { path = "../crates/opnca-types" }
+opnca-backend-api = { path = "../crates/opnca-backend-api" }
 opnca-backend-ndarray = { path = "../crates/opnca-backend-ndarray" }
 opnca-tensor-engine = { path = "../crates/opnca-tensor-engine" }
 opnca-reference-engine = { path = "../crates/opnca-reference-engine" }
@@ -52,6 +53,11 @@ path = "likelihood.rs"
 name = "simulation_resident"
 harness = false
 path = "simulation_resident.rs"
+
+[[bench]]
+name = "associative"
+harness = false
+path = "associative.rs"
 
 [[bench]]
 name = "flex_backend"
