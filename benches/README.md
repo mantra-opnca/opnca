@@ -23,8 +23,15 @@ likelihood evaluator benchmark, and one feature-gated backend research target
   `integrate_segments` call, cumulative exposure reused across every query column) vs
   `partial_auc_naive` (full reintegration per query column, spec §5.6's `O(NKT)`
   baseline), at K=1/4/16/64 query boundaries, N=64 profiles, T=24 points.
-- `full_panel.rs` — not yet created — later phase, once more of the metric panel
-  exists.
+- `full_panel.rs` — **exists (issues #13 and #15).** Whole-panel standard NCA workflow
+  (extrema, exposure, terminal slope/half-life/extrapolations, CL, Vz, Vss) comparing
+  three causal conditions: `reference:rolling`, `tensor:eager`, and planned fused
+  execution via `opnca-metric-graph` (`tensor:fused_graph`). Evaluated across N=8..2,048
+  at T=24 and T=12..96 at N=128.
+- `layout_simd.rs` — **exists (issues #14 and #15).** Evaluates three memory layouts:
+  profile-major `[N, T]`, time-major `[T, N]` (contiguous subject lane vectors along time),
+  and blocked AoSoA `[N/8, T, 8]`, isolating kernel-only execution from layout
+  transposition/packing costs.
 - `missingness.rs` — **exists (Phase 7).** `missing_gap_exposure` compares bridged and
   non-bridged exposure at three missing-sample densities for both engines;
   `deterministic_blq_policy` measures the independent conventional-policy transforms
@@ -321,9 +328,54 @@ to quantify the memory tradeoff.
 `segmented_scan_multidose` (single-pass occasion scan over 64 profiles × 4 dosing occasions = 256 occasions):
 - 54.57 µs total execution time.
 
-The tensor-resident simulation pipeline avoids allocating $O(N_{\text{sim}} \cdot N_{\text{des}} \cdot N_{\text{subj}} \cdot N_{\text{per}})$
-individual profile objects and evaluates whole-tensor exposure reductions directly. In continuous design optimization,
-closed-form analytical gradients yield an exact $O(1)$ evaluation per iteration rather than $2K$ function evaluations for central differences.
+**`full_panel.rs`** (`--quick`, 2026-08-26; whole-panel standard NCA workflow comparing `reference:rolling`, `tensor:eager`, and planned `tensor:fused_graph` via `opnca-metric-graph`):
+
+`full_panel_by_profiles_t24` (T=24):
+
+| N | reference rolling | tensor eager | tensor fused graph |
+|---:|---:|---:|---:|
+| 8 | 25.46 µs | 18.55 µs | 23.37 µs |
+| 32 | 86.08 µs | 59.74 µs | 83.12 µs |
+| 128 | 346.93 µs | 226.42 µs | 320.29 µs |
+| 512 | 1.355 ms | 0.957 ms | 1.254 ms |
+| 2,048 | 5.749 ms | 4.074 ms | 5.443 ms |
+
+`full_panel_by_time_n128` (N=128):
+
+| T | reference rolling | tensor eager | tensor fused graph |
+|---:|---:|---:|---:|
+| 12 | 282.04 µs | 118.60 µs | 262.14 µs |
+| 24 | 349.95 µs | 225.87 µs | 329.13 µs |
+| 48 | 466.18 µs | 471.50 µs | 426.27 µs |
+| 96 | 701.77 µs | 956.81 µs | 653.80 µs |
+
+Planned fused graph execution (`execute_tensor_plan`) eliminates redundant panel evaluations: exposure metrics compute extrema and trapezoids together, terminal selection reuses exposure outputs without re-evaluating, and dose metrics reuse the selected terminal results directly. As $T$ scales to $T=96$ at $N=128$, `tensor:fused_graph` is ~31.6% faster than `tensor:eager` (653.8 µs vs 956.8 µs) and ~6.8% faster than `reference:rolling`. Furthermore, allocator tracking (`tests/full_panel_memory.rs`) confirms peak live allocated bytes drop by ~1.7x at $N=512, T=96$ (12.48 MB eager vs 7.19 MB fused graph).
+
+**`layout_simd.rs`** (`--quick`, 2026-08-26; cross-subject layout evaluation isolating kernel compute from layout transposition/packing):
+
+`layout_by_profiles_t24` (T=24):
+
+| N | profile major (kernel) | time major (kernel) | time major (with conv) | blocked AoSoA (kernel) | blocked AoSoA (with conv) |
+|---:|---:|---:|---:|---:|---:|
+| 8 | 13.91 µs | 6.78 µs | 7.37 µs | 2.05 µs | 2.52 µs |
+| 32 | 48.24 µs | 23.36 µs | 25.17 µs | 7.35 µs | 8.84 µs |
+| 128 | 65.63 µs | 80.17 µs | 84.66 µs | 28.36 µs | 32.98 µs |
+| 512 | 274.84 µs | 322.33 µs | 344.31 µs | 123.18 µs | 132.09 µs |
+| 2,048 | 1.171 ms | 1.635 ms | 2.068 ms | 473.66 µs | 539.96 µs |
+
+`layout_by_time_n128` (N=128):
+
+| T | profile major (kernel) | time major (kernel) | time major (with conv) | blocked AoSoA (kernel) | blocked AoSoA (with conv) |
+|---:|---:|---:|---:|---:|---:|
+| 12 | 33.17 µs | 40.30 µs | 42.98 µs | 14.14 µs | 16.37 µs |
+| 24 | 65.63 µs | 80.17 µs | 84.66 µs | 28.36 µs | 32.98 µs |
+| 48 | 129.75 µs | 144.89 µs | 156.53 µs | 56.91 µs | 66.85 µs |
+| 96 | 264.32 µs | 299.79 µs | 324.46 µs | 116.43 µs | 139.21 µs |
+
+Causal interpretation:
+1. Blocked AoSoA `[N/8, T, 8]` layout achieves high single-thread throughput across all batch sizes because working registers fit in CPU L1/registers for 8 lanes while preserving spatial locality along the time recurrence axis. Even when layout packing conversion is included in the timing boundary, it remains ~1.9-2.3x faster than standard profile-major execution at moderate-to-large $N$.
+2. Transposed time-major `[T, N]` layout shows lower overhead at small $N \le 32$ where the entire profile slice fits in L1 cache lines, but suffers cache line thrashing when $N \ge 128$ because striding along $T$ across large $N$ repeatedly invalidates cache lines on scalar CPU execution.
+3. This isolates layout and cache effects on CPU without conflating with multi-threading or GPU hardware claims.
 
 This refresh followed Phase 7's new semantic-barrier argument to the fused exposure
 kernel. Simple/exposure/partial/terminal tensor timings now include barrier and
@@ -334,14 +386,14 @@ The terminal and partial-interval scaling conclusions remain unchanged.
 deterministic synthetic batch shared by the existing benches, so runs are
 reproducible.
 
-Fairness invariants (spec §12.2): all five existing benches run under Criterion's
-default single-threaded harness, and neither engine spawns worker threads, so "the same
-thread count, primarily one" already holds without extra configuration — revisit this
-note if optional parallelism (spec §11.9) is ever added to either engine. Measurement
-layer is numerical-kernel-only (spec §12.4 layer 1): the batch is prebuilt before each
-benchmark closure runs.
+Fairness invariants (spec §12.2): all benchmarks run under Criterion's default
+single-threaded harness, and neither engine spawns worker threads, so "the same
+thread count, primarily one" holds without extra configuration. Measurement layer is
+numerical-kernel-only (spec §12.4 layer 1) for kernel benchmarks and whole-plan layer
+for `full_panel.rs`.
 
-Run with `cargo bench --bench auc` / `cargo bench --bench terminal` /
-`cargo bench --bench partial_interval` / `cargo bench --bench missingness` /
-`cargo bench --bench likelihood` from the repo root, or `cargo bench --bench <name>
--- --test` for a fast correctness-only smoke run.
+Run with `cargo bench --bench full_panel` / `cargo bench --bench layout_simd` /
+`cargo bench --bench auc` / `cargo bench --bench terminal` / `cargo bench --bench
+partial_interval` / `cargo bench --bench missingness` / `cargo bench --bench
+likelihood` / `cargo bench --bench associative` from the repo root, or `cargo bench
+--bench <name> -- --test` for a fast correctness-only smoke run.

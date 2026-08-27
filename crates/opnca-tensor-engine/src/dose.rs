@@ -132,6 +132,17 @@ where
         route_policy: &RoutePolicy,
     ) -> Result<DoseMetricsBatch, B::Error> {
         let terminal_out = self.compute_terminal_metrics(batch, integration, terminal)?;
+        self.compute_dose_metrics_from_terminal(batch, &terminal_out, route_policy)
+    }
+
+    /// Compute clearance and distribution metrics from an already-evaluated terminal batch,
+    /// avoiding redundant recomputation of terminal slopes and exposure panels (spec §6.4).
+    pub fn compute_dose_metrics_from_terminal(
+        &self,
+        batch: &BatchInput,
+        terminal_out: &crate::TerminalMetricsBatch,
+        route_policy: &RoutePolicy,
+    ) -> Result<DoseMetricsBatch, B::Error> {
         let n = batch.concentration.dim().0;
 
         let (is_iv_bolus, is_iv_infusion, is_extravascular) = route_masks(batch);
@@ -313,6 +324,18 @@ where
         batch: &BatchInput,
         integration: &IntegrationPolicy,
     ) -> Result<UrineMetricsBatch, B::Error> {
+        let exposure = self.compute_exposure_metrics(batch, integration)?;
+        self.compute_urine_metrics_from_exposure(batch, &exposure, integration)
+    }
+
+    /// Compute urine metrics from an already-evaluated exposure batch, avoiding redundant
+    /// exposure recomputation (spec §6.6).
+    pub fn compute_urine_metrics_from_exposure(
+        &self,
+        batch: &BatchInput,
+        exposure: &crate::ExposureMetricsBatch,
+        integration: &IntegrationPolicy,
+    ) -> Result<UrineMetricsBatch, B::Error> {
         let n = batch.concentration.dim().0;
         let Some(urine) = &batch.metadata.urine else {
             return Ok(UrineMetricsBatch {
@@ -340,13 +363,12 @@ where
 
         let fraction_excreted = masked_ratio(&amount_excreted, &batch.metadata.dose, &identifiable);
 
-        let exposure = self.compute_exposure_metrics(batch, integration)?;
         let auc_basis = match integration.method {
-            opnca_policy::IntegrationMethod::Linear => exposure.auc_last_linear,
-            _ => exposure.auc_last_hybrid,
+            opnca_policy::IntegrationMethod::Linear => &exposure.auc_last_linear,
+            _ => &exposure.auc_last_hybrid,
         };
         let renal_clearance = Zip::from(&amount_excreted)
-            .and(&auc_basis)
+            .and(auc_basis)
             .and(&identifiable)
             .map_collect(|&a, &auc, &id| if id && auc > 0.0 { a / auc } else { f64::NAN });
 
@@ -365,13 +387,23 @@ where
         integration: &IntegrationPolicy,
     ) -> Result<DoseNormalizedMetricsBatch, B::Error> {
         let exposure = self.compute_exposure_metrics(batch, integration)?;
+        self.compute_dose_normalized_metrics_from_exposure(batch, &exposure, integration)
+    }
+
+    /// Dose-normalized Cmax and AUC-last from an already-computed exposure batch (spec §6.7).
+    pub fn compute_dose_normalized_metrics_from_exposure(
+        &self,
+        batch: &BatchInput,
+        exposure: &crate::ExposureMetricsBatch,
+        integration: &IntegrationPolicy,
+    ) -> Result<DoseNormalizedMetricsBatch, B::Error> {
         let auc_basis = match integration.method {
-            opnca_policy::IntegrationMethod::Linear => exposure.auc_last_linear,
-            _ => exposure.auc_last_hybrid,
+            opnca_policy::IntegrationMethod::Linear => &exposure.auc_last_linear,
+            _ => &exposure.auc_last_hybrid,
         };
         let always_true = Array2::from_elem(batch.metadata.dose.dim(), true);
         let cmax_dose_normalized = masked_ratio(&exposure.cmax, &batch.metadata.dose, &always_true);
-        let auc_last_dose_normalized = masked_ratio(&auc_basis, &batch.metadata.dose, &always_true);
+        let auc_last_dose_normalized = masked_ratio(auc_basis, &batch.metadata.dose, &always_true);
         Ok(DoseNormalizedMetricsBatch {
             cmax_dose_normalized,
             auc_last_dose_normalized,

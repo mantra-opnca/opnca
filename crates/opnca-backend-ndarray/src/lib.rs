@@ -8,6 +8,7 @@
 //! over profiles (spec §10.1).
 
 pub mod error;
+pub mod layout;
 pub mod memory;
 pub mod numerics;
 

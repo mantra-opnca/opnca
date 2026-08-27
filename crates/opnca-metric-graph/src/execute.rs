@@ -121,26 +121,17 @@ where
     let n_profiles = batch.concentration.dim().0;
     let plan_hash_str = compute_plan_hash(plan);
 
-    // Evaluate ONLY the intermediate stages required by the requested metrics!
-    let simple = if required.contains(&OperatorNode::Extrema)
-        || required.contains(&OperatorNode::DoseNormalized)
-    {
-        Some(
-            engine
-                .compute_simple_metrics(batch)
-                .map_err(|e| GraphError::Backend(e.to_string()))?,
-        )
-    } else {
-        None
-    };
-
-    let exposure = if required.contains(&OperatorNode::Exposure)
+    // Evaluate intermediate stages efficiently according to DAG requirements (Issue #13).
+    // Fused exposure computes Cmax, Tmax, Cmin, Tmin, Clast, Tlast, and linear/hybrid AUC/AUMC in a single pass.
+    let needs_exposure = required.contains(&OperatorNode::Exposure)
+        || required.contains(&OperatorNode::Extrema)
         || required.contains(&OperatorNode::Terminal)
         || required.contains(&OperatorNode::Dose)
         || required.contains(&OperatorNode::SteadyState)
         || required.contains(&OperatorNode::Urine)
-        || required.contains(&OperatorNode::DoseNormalized)
-    {
+        || required.contains(&OperatorNode::DoseNormalized);
+
+    let exposure = if needs_exposure {
         Some(
             engine
                 .compute_exposure_metrics(batch, integration)
@@ -162,9 +153,12 @@ where
         };
 
     let dose = if required.contains(&OperatorNode::Dose) {
+        let term_ref = term
+            .as_ref()
+            .expect("terminal metrics present when dose required");
         Some(
             engine
-                .compute_dose_metrics(batch, integration, &plan.terminal, &plan.route)
+                .compute_dose_metrics_from_terminal(batch, term_ref, &plan.route)
                 .map_err(|e| GraphError::Backend(e.to_string()))?,
         )
     } else {
@@ -184,9 +178,12 @@ where
     };
 
     let urine = if required.contains(&OperatorNode::Urine) && batch.metadata.urine.is_some() {
+        let exp_ref = exposure
+            .as_ref()
+            .expect("exposure metrics present when urine required");
         Some(
             engine
-                .compute_urine_metrics(batch, integration)
+                .compute_urine_metrics_from_exposure(batch, exp_ref, integration)
                 .map_err(|e| GraphError::Backend(e.to_string()))?,
         )
     } else {
@@ -194,9 +191,12 @@ where
     };
 
     let dose_norm = if required.contains(&OperatorNode::DoseNormalized) {
+        let exp_ref = exposure
+            .as_ref()
+            .expect("exposure metrics present when dose_norm required");
         Some(
             engine
-                .compute_dose_normalized_metrics(batch, integration)
+                .compute_dose_normalized_metrics_from_exposure(batch, exp_ref, integration)
                 .map_err(|e| GraphError::Backend(e.to_string()))?,
         )
     } else {
@@ -210,11 +210,11 @@ where
             let selected = term.as_ref().map(|t| t.selected[[i, 0]]).unwrap_or(false);
 
             let (value, status, mut flags) = match metric {
-                MetricId::Cmax => simple
+                MetricId::Cmax => exposure
                     .as_ref()
                     .map(|s| ok_or_insufficient(s.cmax[[i, 0]]))
                     .unwrap_or_else(unavailable),
-                MetricId::Tmax => simple
+                MetricId::Tmax => exposure
                     .as_ref()
                     .map(|s| ok_or_insufficient(s.tmax[[i, 0]]))
                     .unwrap_or_else(unavailable),
@@ -474,21 +474,15 @@ pub fn execute_reference_plan(
     let n_profiles = batch.concentration.dim().0;
     let plan_hash_str = compute_plan_hash(plan);
 
-    let simple = if required.contains(&OperatorNode::Extrema)
-        || required.contains(&OperatorNode::DoseNormalized)
-    {
-        Some(engine.compute_simple_metrics(batch))
-    } else {
-        None
-    };
-
-    let exposure = if required.contains(&OperatorNode::Exposure)
+    let needs_exposure = required.contains(&OperatorNode::Exposure)
+        || required.contains(&OperatorNode::Extrema)
         || required.contains(&OperatorNode::Terminal)
         || required.contains(&OperatorNode::Dose)
         || required.contains(&OperatorNode::SteadyState)
         || required.contains(&OperatorNode::Urine)
-        || required.contains(&OperatorNode::DoseNormalized)
-    {
+        || required.contains(&OperatorNode::DoseNormalized);
+
+    let exposure = if needs_exposure {
         Some(engine.compute_exposure_metrics_with_policy(batch, integration))
     } else {
         None
@@ -502,7 +496,10 @@ pub fn execute_reference_plan(
         };
 
     let dose = if required.contains(&OperatorNode::Dose) {
-        Some(engine.compute_dose_metrics(batch, integration, &plan.terminal, &plan.route))
+        let term_ref = term
+            .as_ref()
+            .expect("terminal metrics present when dose required");
+        Some(engine.compute_dose_metrics_from_terminal(batch, term_ref, &plan.route))
     } else {
         None
     };
@@ -516,13 +513,19 @@ pub fn execute_reference_plan(
     };
 
     let urine = if required.contains(&OperatorNode::Urine) && batch.metadata.urine.is_some() {
-        Some(engine.compute_urine_metrics(batch, integration))
+        let exp_ref = exposure
+            .as_ref()
+            .expect("exposure metrics present when urine required");
+        Some(engine.compute_urine_metrics_from_exposure(batch, exp_ref, integration))
     } else {
         None
     };
 
     let dose_norm = if required.contains(&OperatorNode::DoseNormalized) {
-        Some(engine.compute_dose_normalized_metrics(batch, integration))
+        let exp_ref = exposure
+            .as_ref()
+            .expect("exposure metrics present when dose_norm required");
+        Some(engine.compute_dose_normalized_metrics_from_exposure(batch, exp_ref, integration))
     } else {
         None
     };
@@ -562,8 +565,8 @@ pub fn execute_reference_plan(
         let mut row = Vec::with_capacity(plan.metrics.len());
         for &metric in &plan.metrics {
             let (value, status, mut flags) = match metric {
-                MetricId::Cmax => plain(simple.as_ref().and_then(|sm| sm[i].cmax)),
-                MetricId::Tmax => plain(simple.as_ref().and_then(|sm| sm[i].tmax)),
+                MetricId::Cmax => plain(e.and_then(|e| e.cmax)),
+                MetricId::Tmax => plain(e.and_then(|e| e.tmax)),
                 MetricId::Cmin => plain(e.and_then(|e| e.cmin)),
                 MetricId::Tmin => plain(e.and_then(|e| e.tmin)),
                 MetricId::Clast => plain(e.and_then(|e| e.clast)),

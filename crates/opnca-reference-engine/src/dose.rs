@@ -72,6 +72,17 @@ impl ReferenceEngine {
         route_policy: &RoutePolicy,
     ) -> Vec<DoseResult> {
         let terminal_out = self.compute_terminal(batch, integration, terminal);
+        self.compute_dose_metrics_from_terminal(batch, &terminal_out, route_policy)
+    }
+
+    /// Compute clearance and distribution metrics from an already-evaluated terminal batch,
+    /// avoiding redundant recomputation of terminal slopes and exposure panels (spec §6.4).
+    pub fn compute_dose_metrics_from_terminal(
+        &self,
+        batch: &BatchInput,
+        terminal_out: &[Option<crate::TerminalResult>],
+        route_policy: &RoutePolicy,
+    ) -> Vec<DoseResult> {
         let n = batch.concentration.dim().0;
         let mut out = Vec::with_capacity(n);
 
@@ -257,6 +268,18 @@ impl ReferenceEngine {
         batch: &BatchInput,
         integration: &IntegrationPolicy,
     ) -> Vec<UrineResult> {
+        let exposure = self.compute_exposure_metrics_with_policy(batch, integration);
+        self.compute_urine_metrics_from_exposure(batch, &exposure, integration)
+    }
+
+    /// Compute urine metrics from an already-evaluated exposure batch, avoiding redundant
+    /// exposure recomputation (spec §6.6).
+    pub fn compute_urine_metrics_from_exposure(
+        &self,
+        batch: &BatchInput,
+        exposure: &[crate::ExposureMetrics],
+        integration: &IntegrationPolicy,
+    ) -> Vec<UrineResult> {
         let n_profiles = batch.concentration.dim().0;
         let mut out = vec![UrineResult::default(); n_profiles];
 
@@ -264,7 +287,6 @@ impl ReferenceEngine {
             return out;
         };
         let n_intervals = urine.concentration.dim().1;
-        let exposure = self.compute_exposure_metrics_with_policy(batch, integration);
 
         for i in 0..n_profiles {
             let mut complete = true;
@@ -306,6 +328,16 @@ impl ReferenceEngine {
         integration: &IntegrationPolicy,
     ) -> Vec<DoseNormalizedResult> {
         let exposure = self.compute_exposure_metrics_with_policy(batch, integration);
+        self.compute_dose_normalized_metrics_from_exposure(batch, &exposure, integration)
+    }
+
+    /// Compute dose-normalized metrics from an already-evaluated exposure batch (spec §6.7).
+    pub fn compute_dose_normalized_metrics_from_exposure(
+        &self,
+        batch: &BatchInput,
+        exposure: &[crate::ExposureMetrics],
+        integration: &IntegrationPolicy,
+    ) -> Vec<DoseNormalizedResult> {
         let n_profiles = batch.concentration.dim().0;
         let mut out = Vec::with_capacity(n_profiles);
 

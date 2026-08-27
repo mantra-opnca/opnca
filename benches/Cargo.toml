@@ -17,12 +17,23 @@ opnca-backend-api = { path = "../crates/opnca-backend-api" }
 opnca-backend-ndarray = { path = "../crates/opnca-backend-ndarray" }
 opnca-tensor-engine = { path = "../crates/opnca-tensor-engine" }
 opnca-reference-engine = { path = "../crates/opnca-reference-engine" }
+opnca-metric-graph = { path = "../crates/opnca-metric-graph" }
 opnca-policy = { path = "../crates/opnca-policy" }
 opnca-io = { path = "../crates/opnca-io" }
 opnca-likelihood = { path = "../crates/opnca-likelihood" }
 opnca-ml = { path = "../crates/opnca-ml" }
 ndarray.workspace = true
 criterion.workspace = true
+
+[[bench]]
+name = "full_panel"
+harness = false
+path = "full_panel.rs"
+
+[[bench]]
+name = "layout_simd"
+harness = false
+path = "layout_simd.rs"
 
 [[bench]]
 name = "auc"
