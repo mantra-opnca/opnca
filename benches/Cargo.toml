@@ -96,4 +96,9 @@ name = "memory_chunking"
 harness = false
 path = "memory_chunking.rs"
 
+[[bench]]
+name = "exposure_apso"
+harness = false
+path = "exposure_apso.rs"
+
 

@@ -2600,6 +2600,22 @@ Compare:
 - Subject-axis SIMD layouts.
 - Schedule bucketing.
 
+**Fused summaries vs. the production fused batch kernel — measured, 2026-08-28.**
+`opnca-tensor-engine::exposure::compute_exposure_metrics_apso` wires the merge-operator
+algebra from sections 1-20 into `opnca calculate`'s production gather path as a
+selectable, non-default exposure-computation strategy (`--exposure-engine apso`,
+`opnca_policy::ExposureStrategy`), computing the identical Cmax/Tmax/Cmin/Tmin/
+AUC-last/AUMC-last panel as the existing fused kernel via one `segmented_scan_batch`
+call per profile. A dedicated Criterion benchmark (`benches/exposure_apso.rs`) found it
+consistently ~2.0-2.3x slower than the fused kernel across N=8..2,048 (T=24) and
+T=12..96 (N=64) — see `benches/README.md`'s `exposure_apso.rs` table. The production
+default remains the fused kernel; the APSO path stays available and independently
+correctness-tested. This closes the "fused summaries" comparison item above for the
+one-shot whole-profile-reduction workload specifically; the remaining Stage 5
+comparisons (scalar rolling reference vs. eager tensors, recomputed vs. materialized
+candidate statistics, SIMD layouts, schedule bucketing) are unrelated axes and remain
+open.
+
 ### Stage 6: Extend to research workflows
 
 Evaluate:

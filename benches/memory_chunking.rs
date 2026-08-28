@@ -3,8 +3,8 @@
 //! Evaluates throughput and execution overhead across memory management modes:
 //! 1. `unlimited`: monolithic unbounded whole-batch execution (historical default for previous benchmarks).
 //! 2. `budget_512mb`: default 512 MB working memory budget.
-//! 3. `budget_64mb`: memory-constrained 64 MB budget triggering automatic chunking on moderate batches.
-//! 4. `chunk_size_512`: explicit 512-profile fixed chunk size.
+//! 3. `budget_constrained`: memory-constrained 256 KB budget triggering automatic chunking on moderate batches.
+//! 4. `chunk_size_256`: explicit 256-profile fixed chunk size.
 
 use criterion::{criterion_group, criterion_main, BenchmarkId, Criterion};
 use opnca_backend_ndarray::NdarrayBackend;

@@ -206,6 +206,21 @@ impl MemoryPolicy {
     }
 }
 
+/// Which computation strategy the tensor engine uses for the `Exposure` node
+/// (Cmax/Tmax/Cmin/Tmin/AUC-last/AUMC-last). `Apso` reduces each profile
+/// through the Associative Pharmacokinetic Summary Operators algebra
+/// (`opnca_tensor_engine::apso::segmented_scan_batch`, issue #12) instead of
+/// the default fused batch kernel; see
+/// docs/guide/14_associative_operators.md for the measured comparison. Only
+/// consulted by `execute_tensor_plan` — the independently implemented
+/// reference engine never reads this field.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub enum ExposureStrategy {
+    #[default]
+    Fused,
+    Apso,
+}
+
 /// The complete scientific configuration for one run (spec §11.6).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ExecutionPlan {
@@ -218,6 +233,8 @@ pub struct ExecutionPlan {
     pub route: RoutePolicy,
     pub numerical: NumericalPolicy,
     pub diagnostics: DiagnosticPolicy,
+    #[serde(default)]
+    pub exposure_strategy: ExposureStrategy,
 }
 
 #[cfg(test)]
@@ -263,6 +280,7 @@ mod tests {
                 include_terminal_candidates: true,
                 include_rejection_reasons: true,
             },
+            exposure_strategy: ExposureStrategy::default(),
         }
     }
 

@@ -115,6 +115,138 @@ the code still "works":
 
 ## Current stage
 
+**APSO wired into `opnca calculate` as a selectable exposure engine; a real
+pre-existing bridging bug found and fixed, 2026-08-28 (issue #12 follow-up).**
+Prompted by a chapter 14 audit request — confirmed true by grep: zero
+occurrences of apso/Apso/StreamingNcaAccumulator/NcaSegmentTree/segmented_scan
+existed anywhere in `opnca-metric-graph`/`opnca-io`/`opnca-cli` before this
+slice.
+
+- **Blocking correctness fix, found before any wiring work.**
+  `ApsoExposureSummary::merge_ordered`'s bridge gate
+  (`crates/opnca-backend-api/src/apso.rs`) computed
+  `can_bridge = policy.bridge_missing || !has_barrier` against a whole-block
+  *sticky* `has_barrier` flag. `barrier_mask`
+  (`opnca-tensor-engine::barrier_mask`) already resolves `bridge_missing` into
+  each cell's `barrier` value before any `ApsoObservation` is built —
+  structural padding and explicit exclusions are unconditional hard barriers,
+  ordinary missing cells are barriers only under the no-bridge policy — so the
+  fused kernel's own bridge check (`opnca-backend-ndarray`) never re-consults
+  the policy. APSO's re-consultation double-applied it: under the common
+  `bridge_missing = true` default, `can_bridge` became unconditionally `true`,
+  silently bridging across cells that must never bridge; and because
+  `has_barrier` accumulated over a block's *entire* span (not just its
+  edges), one early barrier could wrongly suppress an unrelated, later,
+  barrier-free gap in the same profile. The one differential test that would
+  have caught this (`tests/associative_operators.rs`) instead skipped every
+  barrier-bearing case entirely — meaning APSO's barrier/bridging semantics,
+  the exact thing chapter 14 claimed matched Chapter 7 "exactly," had never
+  actually been checked. Fixed by replacing the sticky flag with edge-scoped
+  `leading_barrier`/`trailing_barrier` fields (gating strictly on
+  `!(self.trailing_barrier || other.leading_barrier)` at each merge, with
+  `policy.bridge_missing` no longer consulted inside `merge_ordered` at all —
+  it's already baked into whichever `barrier` value was fed in upstream). The
+  proptest's barrier skip was removed (now compares unconditionally, 100
+  cases), and five new fixtures pin the failure mode directly: a hard
+  (excluded) barrier blocking a bridge under the default policy, a soft
+  (ordinary-missing) barrier blocking/not-blocking under each `bridge_missing`
+  setting, and an early hard barrier *not* suppressing a later, unrelated,
+  barrier-free gap (the non-local staleness half of the bug). Also found and
+  fixed while writing that regression test: the proptest's own
+  `arbitrary_observations` strategy had generated `usable=true, barrier=true`
+  states that a real `BatchInput` can never actually produce (production
+  `usable_mask`/`barrier_mask` are always mutually exclusive) — constrained to
+  stay representable.
+- **A second, independent quiet divergence, caught by the differential test
+  itself once the barrier skip was removed**: the production fused kernel
+  reports AUC/AUMC-last as `NaN` (not `0.0`) whenever a profile's usable
+  points exist but never actually connect across a barrier-free gap — a
+  sticky per-lane `has_segment` flag in `opnca-backend-ndarray::exposure_metrics`
+  that `ApsoExposureSummary` had no equivalent of. `Cmax`/`Cmin`/`Clast`/etc.
+  stay well-defined in this case; only the integral fields are undefined.
+  Added a matching `has_segment: bool` field (propagated the same
+  associative way as the barrier flags: true once any usable-to-usable bridge
+  has ever formed anywhere in the block) so `ApsoExposureSummary`'s own raw
+  accumulator stays a correct zero (the right representation for the monoid
+  itself) while the presentation-boundary mapping into `ExposureMetricsBatch`
+  converts to `NaN` exactly where production does.
+- **Wiring.** New `opnca_policy::ExposureStrategy` (`Fused` default / `Apso`)
+  and an `ExecutionPlan.exposure_strategy` field (8 existing construction
+  sites updated); `TensorEngine::compute_exposure_metrics_apso`
+  (`opnca-tensor-engine::exposure`) builds `ApsoObservation`s from the same
+  `usable_mask`/`barrier_mask` the fused path uses and reduces each profile
+  via `segmented_scan_batch` (one segment per row — no occasion boundaries in
+  this wiring); `execute_tensor_plan` (`opnca-metric-graph`) dispatches on the
+  new field — `execute_reference_plan` never reads it, preserving the
+  reference/tensor independence constraint. `opnca-io::gather` gained
+  `gather_tensor_with_strategy`/`gather_tensor_chunked_with_strategy`
+  alongside the existing `gather_tensor`/`gather_tensor_chunked` (now thin
+  `Fused`-defaulting wrappers, so none of their ~8 existing call sites
+  needed to change). `opnca-cli` gained `--exposure-engine fused|apso`
+  (default `fused`); `calculate` rejects `apso` combined with `--engine
+  reference` or with censored-lognormal/multiple-imputation modes (v1 scope
+  limit, not silent fallback) and labels the output envelope
+  `tensor+exposure-apso` when selected. Verified end-to-end: `opnca calculate
+  --exposure-engine fused` and `--exposure-engine apso` produce byte-identical
+  CSV output on real data (`docs/assets/data/theoph_sample.csv`).
+- **Extended correctness coverage.** A new differential proptest
+  (`tests/associative_operators.rs`) compares
+  `compute_exposure_metrics_apso` against `compute_exposure_metrics`'s actual
+  `ExposureMetricsBatch` output field-for-field (prior coverage only checked
+  `ApsoExposureSummary`'s own fields via `reduce_tree` on one profile) —
+  multi-profile batches, both `bridge_missing` settings, NaN-aware
+  equality. 241 `cargo test` cases now pass across the workspace,
+  `cargo clippy --workspace --all-targets` is clean, `cargo fmt --check` is
+  clean.
+- **Benchmark and decision (the actual "keep if advantageous" gate).** New
+  `benches/exposure_apso.rs`: head-to-head `compute_exposure_metrics` vs
+  `compute_exposure_metrics_apso` at N=8..2,048 (T=24) and T=12..96 (N=64),
+  same-result equivalence asserted before every timed group, single-threaded,
+  full (non-`--quick`) run. **Result: APSO measured consistently ~2.0-2.3x
+  slower than the fused kernel at every tested scale** — not a borderline or
+  noise-level difference. This matches the a priori expectation stated before
+  running it: the associative-merge tree amortizes construction cost against
+  *incremental* reuse (repeated appends/point corrections — exactly what
+  issue #12's original streaming/segment-tree benchmarks measure), which a
+  one-shot whole-profile batch reduction has none of, while the fused kernel
+  is already a single flat `O(N·T)` pass with no per-point object
+  construction. The "clear win" gate was not met, so **`ExposureStrategy::default()`
+  stays `Fused`** and `--exposure-engine` still defaults to `fused` — no
+  change to the production default. Per this file's own §18 constraint, this
+  is reported as one narrow, measured, single-workload result, not a general
+  claim that a tensor-execution or associative-algebra strategy is faster or
+  slower in general.
+- **Documentation updated to match, in both directions.** `docs/guide/
+  14_associative_operators.md`'s bridge-semantics section now describes the
+  fixed edge-scoped design (and states plainly that the earlier "matches
+  Chapter 7 exactly" claim wasn't true before this fix); its Scope section
+  now describes the real wiring and the measured negative result instead of
+  "not yet wired in." `docs/opnca_associative_pharmacokinetic_operators.md`'s
+  Stage 5 gained a dated note that the "fused summaries" comparison item is
+  now measured for the one-shot-reduction workload specifically (other Stage
+  5 items remain open). `crates/README.md`'s `opnca-tensor-engine` row and
+  `benches/README.md` (new `exposure_apso.rs` bullet, results table, and
+  fixed the "Result-equivalence discipline" paragraph's pre-existing
+  inaccuracy that vacuously described `associative.rs` — which never touches
+  `MemoryPolicy` — as "unlimited working memory") were updated too. Two
+  small, independently-confirmed pre-existing documentation bugs were fixed
+  as drive-bys while in this neighborhood: `benches/README.md`'s bench
+  invocation list was missing `memory_chunking`/`morphometry`/`flex_backend`;
+  `benches/memory_chunking.rs`'s header comment said `budget_64mb`/
+  `chunk_size_512` when the actual code uses a 256 KB budget
+  (`budget_constrained`) and a 256-profile chunk size (`chunk_size_256`).
+- **Gaps left open on purpose.** `gather_tensor_censored(_chunked)`/
+  `gather_tensor_imputed(_chunked)` still don't accept `--exposure-engine`
+  (always `Fused`) — a stated v1 scope limit, not a silent drop.
+  `opnca_tensor_engine::apso`'s streaming/segment-tree capabilities remain
+  exactly where they were (no CLI/R surfacing) — only the exposure-summary
+  *algebra* itself gained a production caller this slice. Stage 5's other
+  execution-strategy comparisons (scalar rolling reference vs. eager tensors,
+  recomputed vs. materialized candidate statistics, SIMD layouts, schedule
+  bucketing) remain unexplored. `--exposure-engine` is CLI-flag-only in v1,
+  matching the existing precedent that `--engine`/`--reference-terminal` are
+  also not exposed through the `--config` TOML schema.
+
 **GitHub Pages setup correction, 2026-08-28.** The docs/ Jekyll site had a
 `.github/workflows/docs.yml` (added in the same commit as the guide itself,
 `fa46043`, "resolves #26") that built and deployed it via GitHub Actions — both the

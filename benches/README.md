@@ -56,6 +56,13 @@ and a comprehensive multi-suite CLI benchmark runner exist:
   operators across varying profile lengths: $O(1)$ streaming ingestion throughput,
   $O(\log T)$ segment tree point updates vs. $O(T)$ full recomputation, and
   multi-dose occasion segmented scans.
+- `exposure_apso.rs` — **exists (issue #12 production-wiring follow-up, 2026-08-28).**
+  Head-to-head comparison of `TensorEngine::compute_exposure_metrics` (the default
+  fused batch kernel) against `compute_exposure_metrics_apso` (the same Cmax/Tmax/
+  Cmin/Tmin/AUC-last/AUMC-last metrics reduced through the APSO associative-merge
+  algebra, now reachable in production via `--exposure-engine apso`), at N=8..2,048
+  (T=24) and T=12..96 (N=64). Same-result equivalence is asserted before every timed
+  group.
 - `statistical_tensor.rs` — **exists (issues #25 and #27).** Evaluates tensor-native
   statistical routines across subjects ($N = 24 \dots 1024$): closed-form orthogonal
   crossover contrast projections vs profile-by-profile ANOVA/TOST loops, fast whole-tensor
@@ -84,10 +91,16 @@ and a comprehensive multi-suite CLI benchmark runner exist:
 
 All historical benchmarks (`auc.rs`, `terminal.rs`, `full_panel.rs`, `layout_simd.rs`,
 `partial_interval.rs`, `missingness.rs`, `likelihood.rs`, `simulation_resident.rs`,
-`associative.rs`, `statistical_tensor.rs`, `information_geometry.rs`) were executed and
-reported under **unlimited working memory** (`max_memory = unlimited`, equivalent to
-`MemoryPolicy::unlimited()`), where profile batches are ingested as single monolithic
-arrays without outer profile chunk partitioning.
+`statistical_tensor.rs`, `information_geometry.rs`) call `gather_tensor_chunked` or
+`TensorEngine`/`ReferenceEngine` methods on a single monolithic batch, which is the
+same execution shape `MemoryPolicy::unlimited()` produces — so these are accurately
+described as running under **unlimited working memory**. `associative.rs` and
+`exposure_apso.rs` are a distinct case worth stating precisely rather than folding
+into that same description: both call `TensorEngine`/`opnca_tensor_engine::apso`
+methods directly and never construct or consult a `MemoryPolicy` at all, so
+"unlimited working memory" does not actually characterize anything about how they
+run — there is no memory-budget axis in play for either target, not merely an
+unbounded setting of one.
 
 When the memory-bounded chunking policy (default 512 MB, or custom `--max-memory-mb` /
 `--chunk-size`) is active, `memory_chunking.rs` demonstrates that chunked execution
@@ -361,6 +374,50 @@ to quantify the memory tradeoff.
 `segmented_scan_multidose` (single-pass occasion scan over 64 profiles × 4 dosing occasions = 256 occasions):
 - 54.57 µs total execution time.
 
+**`exposure_apso.rs`** (full, non-`--quick` run, 2026-08-28; `compute_exposure_metrics`
+("fused", the production default) vs `compute_exposure_metrics_apso` ("apso", issue
+#12 production-wiring follow-up), single-threaded, same-result equivalence asserted
+before every timed group):
+
+`exposure_apso_by_n_t24` (T=24):
+
+| N | fused | apso | apso / fused |
+|---:|---:|---:|---:|
+| 8 | 2.069 µs | 4.323 µs | 2.09x |
+| 32 | 7.592 µs | 16.54 µs | 2.18x |
+| 128 | 29.81 µs | 65.68 µs | 2.20x |
+| 512 | 120.1 µs | 262.9 µs | 2.19x |
+| 2,048 | 498.7 µs | 1.076 ms | 2.16x |
+
+`exposure_apso_by_time_n64` (N=64):
+
+| T | fused | apso | apso / fused |
+|---:|---:|---:|---:|
+| 12 | 7.679 µs | 17.99 µs | 2.34x |
+| 24 | 15.14 µs | 33.05 µs | 2.18x |
+| 48 | 30.24 µs | 63.02 µs | 2.08x |
+| 96 | 61.19 µs | 123.3 µs | 2.02x |
+
+**Negative result, as anticipated going in.** APSO is consistently ~2.0-2.3x
+*slower* than the fused kernel across every measured $N$ and $T$ — not a
+borderline or noise-level difference, and not confined to one scale. This matches
+the a priori expectation stated in `compute_exposure_metrics_apso`'s own doc comment
+before this run: `segmented_scan_batch`'s associative-merge tree/recursion is built
+to amortize its per-node construction cost against *incremental* reuse (repeated
+appends, repeated point corrections — exactly what the `streaming_ingestion` and
+`segment_tree_point_update` results above measure), not against a single one-shot
+whole-profile reduction, where the fused kernel's flat `O(N \cdot T)` scan with no
+per-point object construction has no equivalent overhead to amortize away. The
+agreed "clear win" gate (a reproducible, non-noise-level speedup, consistent across
+both sweeps — see the design note in `docs/guide/14_associative_operators.md`) was
+not met, so **`ExposureStrategy::default()` remains `Fused`** and `--exposure-engine`
+still defaults to `fused`. `compute_exposure_metrics_apso` and `--exposure-engine
+apso` remain real, tested, callable production wiring — not deleted — the same way
+the Flex-backend research slice and several `opnca-ml` slices stayed in the tree as
+documented, available, non-default surfaces after failing their own gates (see
+CLAUDE.md). No claim of a general tensor-execution speed law is made either way, per
+spec §18: this is one narrow, measured, single-workload comparison.
+
 **`full_panel.rs`** (`--quick`, 2026-08-26; whole-panel standard NCA workflow comparing `reference:rolling`, `tensor:eager`, and planned `tensor:fused_graph` via `opnca-metric-graph`):
 
 `full_panel_by_profiles_t24` (T=24):
@@ -542,8 +599,12 @@ for `full_panel.rs`.
 Run with `cargo bench --bench full_panel` / `cargo bench --bench layout_simd` /
 `cargo bench --bench auc` / `cargo bench --bench terminal` / `cargo bench --bench
 partial_interval` / `cargo bench --bench missingness` / `cargo bench --bench
-likelihood` / `cargo bench --bench associative` / `cargo bench --bench statistical_tensor` /
-`cargo bench --bench information_geometry` from the repo root, or `cargo bench
---bench <name> -- --test` for a fast correctness-only smoke run.
+likelihood` / `cargo bench --bench associative` / `cargo bench --bench
+exposure_apso` / `cargo bench --bench statistical_tensor` / `cargo bench --bench
+information_geometry` / `cargo bench --bench memory_chunking` / `cargo bench --bench
+morphometry` from the repo root, or `cargo bench --bench <name> -- --test` for a fast
+correctness-only smoke run. `cargo bench --bench flex_backend --features
+flex-research` additionally requires that feature (issue #19 research; not part of
+the default bench set).
 
 

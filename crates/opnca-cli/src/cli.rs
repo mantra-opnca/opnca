@@ -47,6 +47,20 @@ pub enum ReferenceTerminalChoice {
     Rolling,
 }
 
+/// Which computation strategy the tensor engine uses for exposure metrics
+/// (Cmax/Tmax/Cmin/Tmin/AUC-last/AUMC-last). `apso` reduces each profile
+/// through the Associative Pharmacokinetic Summary Operators algebra
+/// (issue #12) instead of the default fused batch kernel; see
+/// docs/guide/14_associative_operators.md for the measured comparison.
+/// Only applies with `--engine tensor`, and is not yet wired into the
+/// censored-lognormal or multiple-imputation gather paths.
+#[derive(Clone, Copy, ValueEnum, Debug, PartialEq, Eq)]
+#[value(rename_all = "kebab-case")]
+pub enum ExposureEngineChoice {
+    Fused,
+    Apso,
+}
+
 #[derive(Parser)]
 pub struct CalculateArgs {
     #[arg(long)]
@@ -117,6 +131,8 @@ pub struct CalculateArgs {
     pub engine: EngineChoice,
     #[arg(long, value_enum, default_value = "rolling")]
     pub reference_terminal: ReferenceTerminalChoice,
+    #[arg(long, value_enum, default_value = "fused")]
+    pub exposure_engine: ExposureEngineChoice,
 
     #[arg(long, value_enum, default_value = "linear-up-log-down")]
     pub integration: IntegrationChoice,

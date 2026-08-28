@@ -222,6 +222,21 @@ pub fn run(args: CalculateArgs) -> Result<(), String> {
         );
     }
 
+    if args.exposure_engine == crate::cli::ExposureEngineChoice::Apso {
+        if args.engine == EngineChoice::Reference {
+            return Err(
+                "--exposure-engine apso only applies to --engine tensor (the reference engine has its own independent exposure implementation)"
+                    .into(),
+            );
+        }
+        if censored.is_some() || imputation.is_some() {
+            return Err(
+                "--exposure-engine apso is not yet wired into the censored-lognormal or multiple-imputation gather paths; use --exposure-engine fused (the default) with these modes"
+                    .into(),
+            );
+        }
+    }
+
     let columns = CsvColumns {
         id: args.id_col.clone(),
         actual_time: args.time_col.clone(),
@@ -265,27 +280,40 @@ pub fn run(args: CalculateArgs) -> Result<(), String> {
                     policy,
                     &memory_policy,
                 ),
-                (None, None) => gather::gather_tensor_chunked(
-                    &engine,
-                    &raw,
-                    &metrics,
-                    &integration,
-                    &terminal,
-                    &route,
-                    &blq,
-                    missingness,
-                    &memory_policy,
-                ),
+                (None, None) => {
+                    let exposure_strategy = match args.exposure_engine {
+                        crate::cli::ExposureEngineChoice::Fused => {
+                            opnca_policy::ExposureStrategy::Fused
+                        }
+                        crate::cli::ExposureEngineChoice::Apso => {
+                            opnca_policy::ExposureStrategy::Apso
+                        }
+                    };
+                    gather::gather_tensor_chunked_with_strategy(
+                        &engine,
+                        &raw,
+                        &metrics,
+                        &integration,
+                        &terminal,
+                        &route,
+                        &blq,
+                        missingness,
+                        &memory_policy,
+                        exposure_strategy,
+                    )
+                }
             }
             .map_err(|e| e.to_string())?;
             let label = if imputation.is_some() {
-                "tensor+multiple-imputation"
+                "tensor+multiple-imputation".to_string()
             } else if censored.is_some() {
-                "tensor+censored-lognormal"
+                "tensor+censored-lognormal".to_string()
+            } else if args.exposure_engine == crate::cli::ExposureEngineChoice::Apso {
+                "tensor+exposure-apso".to_string()
             } else {
-                "tensor"
+                "tensor".to_string()
             };
-            (r, label.to_string())
+            (r, label)
         }
         EngineChoice::Reference => {
             let mode = match args.reference_terminal {
