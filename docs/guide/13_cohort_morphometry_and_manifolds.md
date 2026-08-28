@@ -149,9 +149,9 @@ ggplot(curves_df, aes(x = actual_time)) +
 
 ---
 
-## 4. Interpreting Complex Curvature in Multi-Phasic PK Drugs (e.g. Warfarin Subject 11)
+## 4. Interpreting Complex Curvature in Multi-Phasic PK Drugs
 
-In clinical PK datasets with complex disposition (such as enterohepatic recirculation, delayed or multi-depot absorption, and high inter-individual clearance variability), certain profiles (such as `warfarin-11`) display multi-modal or undulating curvature.
+In clinical PK datasets with complex disposition (such as enterohepatic recirculation, delayed or multi-depot absorption, and high inter-individual clearance variability), certain profiles display multi-modal or undulating curvature.
 
 While these trajectories visually resemble flexible splines, they are **not empirical smoothers**:
 1. **Geodesic Flow on the Pharmacokinetic Manifold $\mathcal{M}$**: Trajectories represent geodesic flows conditioned on the whole study cohort.
