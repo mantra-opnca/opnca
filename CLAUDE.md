@@ -115,6 +115,151 @@ the code still "works":
 
 ## Current stage
 
+**Issue #30 (custom BE crossover designs + rBA difference-from-zero analysis)
+completed 2026-08-28.** Bioequivalence previously supported only 4 hardcoded
+`CrossoverDesignType` variants (`TwoByTwo`, `ReplicatedTwoByFour`, `Parallel`,
+`WilliamsFourByFour`), each a closed-form formula hardcoding literal `"R"`/`"T"`
+string comparisons and 2-sequence/2-period assumptions; there was no way to
+analyze an arbitrary sequence/period/treatment design, and no "relative
+bioavailability" (rBA) conventional difference-from-zero output alongside the
+existing TOST equivalence decision.
+
+- **A real pre-existing bug was found and fixed while scoping this work**:
+  `CrossoverDesignType::WilliamsFourByFour` silently fell into the exact same
+  branch as `Parallel` in both engines, discarding all period/sequence
+  structure and running a plain 2-arm t-test instead of a genuine 4x4 Williams
+  square — untested anywhere (`bioequivalence_differential.rs` only ever
+  exercised `TwoByTwo`). Fixed by routing it through the new general engine
+  below (`reference_treatment="R", test_treatment="T"`, matching its existing
+  call contract). `crossover_anova::tests::williams_four_by_four_fix_uses_...`
+  in the new differential test file demonstrates the fix two ways: the
+  corrected residual degrees of freedom now properly reflect subject-level
+  repeated-measures clustering (much smaller than the naive per-row count a
+  Parallel collapse would use), and, under an unbalanced sequence allocation
+  with a real period effect present, the point estimate itself now differs
+  from the old parallel-collapse behavior.
+- **Custom designs** (`opnca-types::CustomCrossoverDesign`,
+  `CrossoverDesignType::Custom`): a new YAML design-file loader
+  (`opnca-io::design`, new `serde_yaml` dependency) is a *tolerant superset
+  reader* of the sibling `miepower` project's own `StudyDesign` simulation
+  schema (`schema_version`, `name`, `treatments`, `sequences: [{name,
+  treatments, allocation}]`) — unknown/simulation-only fields (`subjects`,
+  `dosing`, `washout_hours`, `sampling`, `dropout`, `missing_samples`) are
+  accepted and ignored, so an existing miepower design YAML can be pointed at
+  directly. `reference_treatment` is the one opnca-specific addition
+  (defaults to the first listed treatment). `read_custom_crossover_batch`
+  (`opnca-io::stats`) validates each subject's realized period-ordered
+  treatment sequence against the declared sequences instead of
+  auto-inferring one (a data error, not silently mis-binned, when no
+  declared sequence matches).
+- **General fixed-effects crossover ANOVA** (`crossover_anova` module,
+  independently implemented in both `opnca-tensor-engine` and
+  `opnca-reference-engine`, per this file's own established BE-differential-
+  testing pattern): `log(y) = intercept + treatment + subject-within-sequence
+  (only for subjects contributing >=2 comparison-relevant rows) + period +
+  error`, fit by OLS via Gauss-Jordan elimination on the normal equations,
+  with rank-revealing column dropping (an exactly-redundant column, e.g. no
+  subject ever repeats — a plain parallel design — is fixed at zero rather
+  than dividing by ~0) so the same code path degrades correctly to a plain
+  two-sample comparison. This is the literature-standard "conventional ANOVA
+  method" (Chow & Liu) generalized from the existing hand-written 2x2 formula,
+  not new statistics; validated by reproducing the existing closed-form
+  2x2/replicate/parallel numeric results through the general engine as a
+  correctness cross-check (not a replacement — those four branches are
+  numerically untouched). RSABE is out of scope for this path; it always
+  reports standard ABE. `evaluate_custom_crossover_bioequivalence[_reference]`
+  take an explicit `reference_treatment`/`test_treatment` pair per call, so a
+  design with more than 2 treatments needs one call per comparison (CLI/R
+  loop over all non-reference treatments by default).
+- **rBA difference-from-zero fields**, computed purely from numbers every
+  design branch (old and new) already has in scope
+  (`log_difference`/`se_log_difference`/`degrees_of_freedom`), so this needed
+  no new modeling: `BioequivalenceSummary` gained `reference_treatment`,
+  `test_treatment`, `rba_alpha`, `rba_ci_lower`, `rba_ci_upper`,
+  `p_value_difference`, `is_significantly_different`. Both engines populate
+  the five rBA-labeled fields with inert placeholders (0.0/false) when
+  constructing a summary — this is deliberately a presentation-boundary step,
+  mirroring this file's own established pattern (masks/statistics computed in
+  the engine, gathered into presentation fields only at the CLI/R boundary):
+  `opnca_io::stats::augment_with_difference_test` fills in the real values
+  from an independent two-sided Student-t helper, using a new
+  `BioequivalenceCriteria.rba_alpha` field (default 0.05 → 95% two-sided CI,
+  intentionally decoupled from `alpha`'s TOST 90%-CI role since a two-sided
+  test at the same alpha needs a different critical value). Any direct caller
+  of an engine's `evaluate_*` function (as the differential tests are) must
+  call this augmentation step before trusting those five fields — documented
+  on the struct itself.
+- **CLI**: `opnca bioequivalence` gained `--design-file <PATH>` (overrides
+  `--design`), `--test-treatment <CODE>` (repeatable, defaults to all
+  non-reference treatments), and `--rba-alpha <F64>` (default 0.05).
+  `--joint`/`--bootstrap`/`--sensitivity` are explicitly rejected in
+  combination with `--design-file` (v1 scope limit, not silent fallback) —
+  none of the three (`evaluate_joint_bioequivalence`,
+  `wild_bootstrap_bioequivalence`, `compute_decision_sensitivity`) generalize
+  to arbitrary designs yet. `bioequivalence_summaries_to_csv`'s CSV header and
+  `format_bioequivalence_table`'s text output both gained the new
+  reference/test-treatment and rBA columns/section; the JSON path is
+  automatic (`BioequivalenceSummary` fields alone).
+- **R bindings** (`bindings/r`, a separate git submodule with its own
+  self-contained vendored copy of the core crates under `src/rust/crates/` —
+  confirmed already out of sync with the top-level `crates/` in unrelated
+  files, e.g. `opnca-io::gather`/`opnca-tensor-engine::exposure`, from earlier
+  work never having been propagated there; left that pre-existing drift
+  untouched and synced only the files this issue actually changed):
+  `rust_bioequivalence` gained `design_file`/`test_treatments`/`rba_alpha`
+  parameters and the same custom-design dispatch as the CLI;
+  `opnca_bioequivalence()` gained matching R parameters. Regenerated via
+  `rextendr::document()`/`devtools::document()`, which also caught up
+  pre-existing unrelated documentation drift (`opnca()`'s already-added
+  `infusion_duration` parameter had never had its `.Rd` regenerated, and
+  several man pages for already-shipped functions like `opnca_morphometry`/
+  `screen_outliers` didn't exist yet) — left that regenerated output in place
+  rather than reverting it, since stale/missing docs are themselves a gap,
+  not something introduced here. Added `tests/testthat/test-bioequivalence.R`
+  (previously zero testthat coverage existed for bioequivalence at all).
+  Verified end-to-end: `opnca_bioequivalence()` produces bit-identical output
+  to the CLI on the same input, for both the legacy 2x2 path and the new
+  `design_file` path.
+- **Docs**: new guide sections (`docs/guide/12_bioequivalence_and_statistical_
+  engine.md` §7-8: custom design YAML schema + example, rBA output fields),
+  updated CLI reference flag table, updated `crates/README.md` (bioequivalence
+  had no crate-catalog mention at all before this). New fixture
+  (`docs/assets/data/be_partial_replicate_sample.csv` +
+  `be_partial_replicate_design.yaml`, generated by the new
+  `scripts/generate_be_custom_partial_replicate_sample.py`, following the
+  same fixed-seed/documented-noise-model precedent as
+  `scripts/generate_be_2x2_sample.py` from issue #28) and a new VHS tape
+  (`bioequivalence_custom.tape`) demonstrating `--design-file`. Regenerating
+  tapes via `scripts/tapes/regenerate.sh` again touched unrelated tapes
+  (`calculate`/`outliers`/`benchmark` — the same VHS capture-jitter/wall-clock
+  noise this file already documents from issue #28/#29's slice); those were
+  reverted to `HEAD`, keeping only the real `bioequivalence`
+  golden/GIF change and the new `bioequivalence_custom` pair.
+- **Tests**: new `crates/opnca-validation/tests/bioequivalence_custom_
+  differential.rs` — a proptest comparing tensor vs. reference general-engine
+  output across four hand-verified-estimable design shapes (2x2, 2x4
+  replicate, 3-sequence partial replicate, parallel) with randomized
+  GMR/subject-count/seed (500 cases run explicitly, not just the 256
+  default); a fixed regression case cross-checking the general engine against
+  the existing closed-form 2x2 formula; the two-part Williams-fix
+  demonstration described above; and a 3-treatment (R/T/X) case confirming
+  independent per-comparison output. Unit tests in each new `crossover_anova`
+  module (hand-computed small cases, a degenerate-parallel-design case, an
+  absent-treatment error case) and in `opnca-io::design` (YAML validation,
+  including tolerating a real miepower-shaped file with simulation-only
+  fields). `cargo test --workspace`, `cargo clippy --workspace --all-targets`,
+  and `cargo fmt --check` are all clean, at both the top-level workspace and
+  the `bindings/r/src/rust` submodule workspace (aside from clippy/fmt
+  findings in pre-existing code this issue didn't touch, e.g.
+  `compute_profile_metric_values_r` in the R binding's `src/lib.rs`, left as
+  found).
+- **Gaps left open on purpose**: RSABE for custom/Williams designs;
+  `--joint`/`--bootstrap`/`--sensitivity` for custom designs; a `--config`
+  TOML surface for bioequivalence (still doesn't exist, matching its
+  pre-existing state); reconciling the R submodule's broader pre-existing
+  drift from the top-level `crates/` (out of scope — a sync-tooling gap, not
+  a bioequivalence one).
+
 **Doc/tape fixture fixes for issues #28 and #29, 2026-08-28 — docs/tooling
 only, no crate source touched.** User-filed: the `calculate` GIF looked like
 every metric came back `0`, and the `bioequivalence` example produced a

@@ -381,6 +381,17 @@ pub struct BioequivalenceArgs {
 
     #[arg(long, value_enum, default_value = "two-by-two")]
     pub design: CrossoverDesignChoice,
+    /// YAML custom design description (see `opnca_io::design`). When given, overrides
+    /// `--design` entirely and switches to the general fixed-effects crossover ANOVA
+    /// engine, validating `--period-col`/`--treatment-col`/`--subject-col` rows against
+    /// this file's declared sequences instead of auto-inferring them.
+    #[arg(long)]
+    pub design_file: Option<PathBuf>,
+    /// Treatment code(s) to compare against the design file's reference treatment.
+    /// Only valid with `--design-file`; defaults to every non-reference treatment
+    /// declared in the file.
+    #[arg(long, value_delimiter = ',')]
+    pub test_treatment: Vec<String>,
     #[arg(long, value_delimiter = ',', default_value = "auclast,cmax")]
     pub metrics: Vec<String>,
     #[arg(long, default_value_t = 0.05)]
@@ -389,6 +400,10 @@ pub struct BioequivalenceArgs {
     pub lower_limit: f64,
     #[arg(long, default_value_t = 1.25)]
     pub upper_limit: f64,
+    /// Two-sided significance level for the conventional (rBA-style)
+    /// difference-from-zero CI/p-value, independent of `--alpha`'s TOST role.
+    #[arg(long, default_value_t = 0.05)]
+    pub rba_alpha: f64,
 
     #[arg(long, default_value_t = false)]
     pub joint: bool,

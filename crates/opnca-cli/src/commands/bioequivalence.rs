@@ -6,20 +6,25 @@
 use std::fs;
 use std::path::Path;
 
+use opnca_io::design::load_custom_design;
 use opnca_io::metric_id;
 use opnca_io::stats::{
-    bioequivalence_summaries_to_csv, bootstrap_bioequivalence_to_csv, decision_sensitivity_to_csv,
-    format_bioequivalence_table, joint_bioequivalence_to_csv, read_crossover_batch,
-    CrossoverCsvColumns,
+    augment_with_difference_test, bioequivalence_summaries_to_csv, bootstrap_bioequivalence_to_csv,
+    decision_sensitivity_to_csv, format_bioequivalence_table, joint_bioequivalence_to_csv,
+    read_crossover_batch, read_custom_crossover_batch, CrossoverCsvColumns,
 };
-use opnca_reference_engine::bioequivalence::evaluate_bioequivalence_reference;
+use opnca_reference_engine::bioequivalence::{
+    evaluate_bioequivalence_reference, evaluate_custom_crossover_bioequivalence_reference,
+};
 use opnca_tensor_engine::bioequivalence::{
-    compute_decision_sensitivity, evaluate_bioequivalence, evaluate_joint_bioequivalence,
+    compute_decision_sensitivity, evaluate_bioequivalence,
+    evaluate_custom_crossover_bioequivalence, evaluate_joint_bioequivalence,
     wild_bootstrap_bioequivalence,
 };
 use opnca_types::{
     BioequivalenceCriteria, BioequivalenceSummary, BootstrapBioequivalenceSummary,
-    DecisionSensitivityReport, JointBioequivalenceSummary, MetricId,
+    CrossoverDesignSpec, CustomCrossoverDesign, DecisionSensitivityReport,
+    JointBioequivalenceSummary, MetricId,
 };
 
 use crate::cli::{BioequivalenceArgs, EngineChoice, OutputFormatChoice};
@@ -64,24 +69,84 @@ pub fn run(args: BioequivalenceArgs) -> Result<(), String> {
         subject: args.subject_col.clone(),
     };
 
-    let (batch, design) =
-        read_crossover_batch(&args.input, &cols, args.design.into()).map_err(|e| e.to_string())?;
-
     let criteria = BioequivalenceCriteria {
         lower_limit: args.lower_limit,
         upper_limit: args.upper_limit,
         alpha: args.alpha,
+        rba_alpha: args.rba_alpha,
     };
 
-    let mut summaries = Vec::new();
-    for &m in &metrics {
-        let summary = match args.engine {
-            EngineChoice::Tensor => evaluate_bioequivalence(&batch, &design, &criteria, m)?,
-            EngineChoice::Reference => {
-                evaluate_bioequivalence_reference(&batch, &design, &criteria, m)?
-            }
+    let (batch, design, custom_design): (_, CrossoverDesignSpec, Option<CustomCrossoverDesign>) =
+        if let Some(design_file) = &args.design_file {
+            let custom = load_custom_design(design_file).map_err(|e| e.to_string())?;
+            let (batch, design) = read_custom_crossover_batch(&args.input, &cols, &custom)
+                .map_err(|e| e.to_string())?;
+            (batch, design, Some(custom))
+        } else {
+            let (batch, design) = read_crossover_batch(&args.input, &cols, args.design.into())
+                .map_err(|e| e.to_string())?;
+            (batch, design, None)
         };
-        summaries.push(summary);
+
+    let mut summaries = Vec::new();
+    if let Some(custom) = &custom_design {
+        let test_treatments: Vec<String> = if args.test_treatment.is_empty() {
+            custom
+                .treatments
+                .iter()
+                .filter(|t| **t != custom.reference_treatment)
+                .cloned()
+                .collect()
+        } else {
+            args.test_treatment.clone()
+        };
+        if test_treatments.is_empty() {
+            return Err(format!(
+                "design {:?} declares no non-reference treatments to compare against {:?}",
+                custom.name, custom.reference_treatment
+            ));
+        }
+        for test_treatment in &test_treatments {
+            for &m in &metrics {
+                let summary = match args.engine {
+                    EngineChoice::Tensor => evaluate_custom_crossover_bioequivalence(
+                        &batch,
+                        &design,
+                        &custom.reference_treatment,
+                        test_treatment,
+                        &criteria,
+                        m,
+                    )?,
+                    EngineChoice::Reference => evaluate_custom_crossover_bioequivalence_reference(
+                        &batch,
+                        &design,
+                        &custom.reference_treatment,
+                        test_treatment,
+                        &criteria,
+                        m,
+                    )?,
+                };
+                summaries.push(augment_with_difference_test(&summary, criteria.rba_alpha));
+            }
+        }
+    } else {
+        for &m in &metrics {
+            let summary = match args.engine {
+                EngineChoice::Tensor => evaluate_bioequivalence(&batch, &design, &criteria, m)?,
+                EngineChoice::Reference => {
+                    evaluate_bioequivalence_reference(&batch, &design, &criteria, m)?
+                }
+            };
+            summaries.push(augment_with_difference_test(&summary, criteria.rba_alpha));
+        }
+    }
+
+    if custom_design.is_some() && (args.joint || args.bootstrap || args.sensitivity) {
+        return Err(
+            "--joint, --bootstrap, and --sensitivity are not yet supported for custom designs \
+             (--design-file); rerun without them, or without --design-file for a canonical design"
+                .into(),
+        );
     }
 
     let joint_summary: Option<JointBioequivalenceSummary> = if args.joint {

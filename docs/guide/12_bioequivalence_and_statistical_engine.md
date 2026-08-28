@@ -42,6 +42,14 @@ Traditionally, pharmacokineticists compute scalar NCA metrics ($AUC, C_{\max}$) 
 4. **Two-Arm Parallel Design (`Parallel`)**:
    Independent reference and test cohort evaluations.
 
+Beyond these four, an arbitrary sequence/period/treatment design — any number of
+sequences, periods, or treatment codes — is supported via `CrossoverDesignType::Custom`
+and a declared design description; see [§7, Custom Study
+Designs](#7-custom-study-designs---design-file) below. `WilliamsFourByFour` is itself
+implemented on top of that same general engine (not a fifth closed-form formula), since
+a genuine 4x4 Williams square needs real period/sequence adjustment rather than
+collapsing to a plain two-arm comparison.
+
 ```rust
 use opnca_types::{CrossoverDesignSpec, CrossoverDesignType};
 
@@ -248,4 +256,133 @@ print(be_fit$bootstrap)
 # Inspect sample leverage rankings:
 head(be_fit$sensitivity)
 ```
+
+---
+
+## 7. Custom Study Designs (`--design-file`)
+
+The four built-in `CrossoverDesignType` variants cover the common regulatory designs,
+but not every study fits them — a 3-sequence partial replicate, an unbalanced
+3-treatment comparison, or any other arbitrary sequence/period/treatment layout. For
+these, declare the design explicitly in a small YAML file and pass `--design-file`
+instead of `--design`.
+
+The schema deliberately mirrors the study-design vocabulary used by the sibling
+`miepower` simulation tool (`treatments`, `sequences: [{name, treatments}]`) — a design
+YAML written for that tool's simulation-only fields (`subjects`, `dosing`,
+`washout_hours`, `sampling`, `dropout`, `missing_samples`, per-sequence `allocation`) is
+accepted as-is; opnca reads only the fields it needs and ignores the rest. The one
+opnca-specific addition is `reference_treatment`, which names which declared treatment
+code is the comparator; when omitted it defaults to the first treatment listed
+(matching the convention of always listing the reference first):
+
+```yaml
+schema_version: "1"
+name: partial_replicate_3seq
+treatments: [R, T]
+reference_treatment: R
+sequences:
+  - name: TRR
+    treatments: [T, R, R]
+  - name: RTR
+    treatments: [R, T, R]
+  - name: RRT
+    treatments: [R, R, T]
+```
+
+Each subject's realized, period-ordered treatment sequence (from `--period-col`/
+`--treatment-col`, exactly as with the built-in designs) is validated against these
+declared `sequences` — a subject whose sequence matches none of them is a data error,
+reported by name, not silently dropped or mis-binned. No `SEQUENCE` CSV column is
+needed: sequence membership is derived entirely from each subject's own period/
+treatment rows.
+
+Estimation uses a general fixed-effects crossover ANOVA (intercept + treatment +
+subject-within-sequence, for subjects contributing more than one comparison-relevant
+period + period, fit by ordinary least squares) instead of a closed-form per-design
+formula — the same "conventional ANOVA method" family as §2's $2\times2$ derivation,
+generalized to any number of sequences/periods. It degrades correctly to a plain
+two-sample comparison when every subject contributes only one period (a parallel-style
+sequence), and is independently implemented in both the tensor and reference engines
+(`crossover_anova` module in each crate) for differential testing. Reference-scaled BE
+(RSABE) is not available on this path; it always reports standard ABE against
+`--lower-limit`/`--upper-limit`, and `--joint`/`--bootstrap`/`--sensitivity` are not yet
+supported for custom designs.
+
+When a design declares more than one non-reference treatment, every non-reference
+treatment is compared against the reference by default (one summary row per metric per
+comparison) — narrow this with `--test-treatment`:
+
+```bash
+# All non-reference treatments (here, both T and X) vs R, for both metrics:
+opnca bioequivalence \
+  --input custom_trial.csv \
+  --design-file custom_design.yaml \
+  --metrics auclast,cmax
+
+# Only T vs R:
+opnca bioequivalence \
+  --input custom_trial.csv \
+  --design-file custom_design.yaml \
+  --test-treatment T \
+  --metrics auclast,cmax
+```
+
+<details>
+<summary>🎬 Watch a live run</summary>
+<img src="{{ '/assets/img/bioequivalence_custom.gif' | relative_url }}" alt="Terminal recording of opnca bioequivalence --design-file running the general crossover ANOVA engine on a 3-sequence partial-replicate design." width="700" loading="lazy">
+</details>
+
+In R, pass the same file path via `design_file`:
+
+```R
+be_fit <- opnca_bioequivalence(
+  data = study_data,
+  id = "USUBJID",
+  period = "PERIOD",
+  treatment = "TREATMENT",
+  design_file = "custom_design.yaml",
+  metrics = c("auclast", "cmax")
+)
+```
+
+---
+
+## 8. Relative Bioavailability (rBA): Conventional Difference-from-Zero Testing
+
+TOST answers "is the test formulation equivalent to the reference, within
+`[lower_limit, upper_limit]`?" — a one-sided-pair equivalence test at `--alpha` (90% CI
+by convention, since two one-sided tests at level $\alpha$ correspond to a
+$100(1-2\alpha)\%$ two-sided interval). A relative-bioavailability (rBA) comparison
+instead asks the conventional question, "does the estimated difference significantly
+differ from zero?" — an ordinary two-sided hypothesis test, using its own two-sided
+significance level (independent of `--alpha`, since a two-sided test at the same
+$\alpha$ needs a $100(1-\alpha)\%$ interval, not $100(1-2\alpha)\%$).
+
+Both are reported side by side: every `BioequivalenceSummary` carries the existing TOST
+fields (`ci_lower`/`ci_upper`/`p_value_tost`/`is_be_regulatory`) alongside the
+difference-from-zero fields (`rba_ci_lower`/`rba_ci_upper`/`p_value_difference`/
+`is_significantly_different`), computed from the same fitted log-difference,
+standard error, and degrees of freedom — the "same analytical machinery," just a
+different summary layered on top, controlled by `--rba-alpha` (default 0.05, giving a
+95% two-sided CI):
+
+```bash
+opnca bioequivalence \
+  --input crossover_trial.csv \
+  --design two-by-two \
+  --rba-alpha 0.05 \
+  --metrics auclast,cmax
+```
+
+```
+Conventional Difference-from-Zero (rBA-style)
+95% Confidence Interval  : [0.9001, 1.0652] ([90.01%, 106.52%])
+Two-sided p-value (H0: no difference): 9.74398e-2
+Significantly Different (alpha=0.050): NO
+```
+
+In R, `rba_alpha` is a parameter on `opnca_bioequivalence()` with the same default; the
+resulting `summaries` data frame carries the same additional columns as the CLI's CSV
+output.
 

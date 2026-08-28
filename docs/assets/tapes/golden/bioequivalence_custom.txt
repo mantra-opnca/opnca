@@ -1,0 +1,550 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ opnca bioequivalence --input docs/assets/data/be_partial_replicate_sample.csv --design-file docs/assets/data/be
+_partial_replicate_design.yaml --metrics auclast,cmax --rba-alpha 0.05 --format table
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ opnca bioequivalence --input docs/assets/data/be_partial_replicate_sample.csv --design-file docs/assets/data/be
+_partial_replicate_design.yaml --metrics auclast,cmax --rba-alpha 0.05 --format table
+================================================================================
+BIOEQUIVALENCE SUMMARY: auclast (T vs R)
+================================================================================
+Geometric Mean Ratio (GMR) : 0.9792 (97.92%)
+Log Difference (Test - Ref) : -0.0210 (SE: 0.0373)
+90% Confidence Interval     : [0.9172, 1.0453] ([91.72%, 104.53%])
+Intra-Subject CV (s_w)      : 9.15%
+Total Error Variance (s_w^2): 0.008338
+Degrees of Freedom (df)     : 15
+TOST p-value                : 1.82856e-5
+Regulatory Criteria [0.8-1.25]: PASS (BE)
+RSABE Applied: NO (standard ABE)
+--------------------------------------------------------------------------------
+Conventional Difference-from-Zero (rBA-style)
+95% Confidence Interval  : [0.9001, 1.0652] ([90.01%, 106.52%])
+Two-sided p-value (H0: no difference): 9.74398e-2
+Significantly Different (alpha=0.050): NO
+================================================================================
+================================================================================
+BIOEQUIVALENCE SUMMARY: cmax (T vs R)
+================================================================================
+Geometric Mean Ratio (GMR) : 0.9754 (97.54%)
+Log Difference (Test - Ref) : -0.0249 (SE: 0.0416)
+90% Confidence Interval     : [0.9067, 1.0492] ([90.67%, 104.92%])
+Intra-Subject CV (s_w)      : 10.22%
+Total Error Variance (s_w^2): 0.010393
+Degrees of Freedom (df)     : 15
+TOST p-value                : 5.71682e-5
+Regulatory Criteria [0.8-1.25]: PASS (BE)
+RSABE Applied: NO (standard ABE)
+--------------------------------------------------------------------------------
+Conventional Difference-from-Zero (rBA-style)
+95% Confidence Interval  : [0.8878, 1.0715] ([88.78%, 107.15%])
+Two-sided p-value (H0: no difference): 1.01398e-1
+Significantly Different (alpha=0.050): NO
+================================================================================
+$
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ opnca bioequivalence --input docs/assets/data/be_partial_replicate_sample.csv --design-file docs/assets/data/be
+_partial_replicate_design.yaml --metrics auclast,cmax --rba-alpha 0.05 --format table
+================================================================================
+BIOEQUIVALENCE SUMMARY: auclast (T vs R)
+================================================================================
+Geometric Mean Ratio (GMR) : 0.9792 (97.92%)
+Log Difference (Test - Ref) : -0.0210 (SE: 0.0373)
+90% Confidence Interval     : [0.9172, 1.0453] ([91.72%, 104.53%])
+Intra-Subject CV (s_w)      : 9.15%
+Total Error Variance (s_w^2): 0.008338
+Degrees of Freedom (df)     : 15
+TOST p-value                : 1.82856e-5
+Regulatory Criteria [0.8-1.25]: PASS (BE)
+RSABE Applied: NO (standard ABE)
+--------------------------------------------------------------------------------
+Conventional Difference-from-Zero (rBA-style)
+95% Confidence Interval  : [0.9001, 1.0652] ([90.01%, 106.52%])
+Two-sided p-value (H0: no difference): 9.74398e-2
+Significantly Different (alpha=0.050): NO
+================================================================================
+================================================================================
+BIOEQUIVALENCE SUMMARY: cmax (T vs R)
+================================================================================
+Geometric Mean Ratio (GMR) : 0.9754 (97.54%)
+Log Difference (Test - Ref) : -0.0249 (SE: 0.0416)
+90% Confidence Interval     : [0.9067, 1.0492] ([90.67%, 104.92%])
+Intra-Subject CV (s_w)      : 10.22%
+Total Error Variance (s_w^2): 0.010393
+Degrees of Freedom (df)     : 15
+TOST p-value                : 5.71682e-5
+Regulatory Criteria [0.8-1.25]: PASS (BE)
+RSABE Applied: NO (standard ABE)
+--------------------------------------------------------------------------------
+Conventional Difference-from-Zero (rBA-style)
+95% Confidence Interval  : [0.8878, 1.0715] ([88.78%, 107.15%])
+Two-sided p-value (H0: no difference): 1.01398e-1
+Significantly Different (alpha=0.050): NO
+================================================================================
+$
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────

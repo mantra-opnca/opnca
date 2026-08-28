@@ -235,20 +235,23 @@ opnca bioequivalence --input <FILE> [OPTIONS]
 | Option | Default | Description |
 | :--- | :---: | :--- |
 | `--input <PATH>` | *Required* | Path to crossover or parallel study dataset CSV/TSV. |
-| `--design <DESIGN>` | `two-by-two` | Study design: `two-by-two`, `replicated-two-by-four`, `parallel`, `williams-four-by-four`. |
+| `--design <DESIGN>` | `two-by-two` | Study design: `two-by-two`, `replicated-two-by-four`, `parallel`, `williams-four-by-four`. Ignored when `--design-file` is given. |
+| `--design-file <PATH>` | *None* | YAML custom design description (see [guide §12.7](12_bioequivalence_and_statistical_engine.html#7-custom-study-designs---design-file)); overrides `--design` and switches to the general fixed-effects crossover ANOVA engine for arbitrary sequence/period/treatment layouts. |
+| `--test-treatment <CODE>` | *All non-reference* | Comma-separated treatment code(s) to compare against the design file's reference treatment. Only valid with `--design-file`. |
 | `--metrics <METRICS>` | `auclast,cmax` | Comma-separated exposure metrics to evaluate. |
 | `--period-col <COL>` | `PERIOD` | Period column name. |
 | `--treatment-col <COL>`| `TREATMENT` | Treatment arm column name (e.g. `R`, `T`). |
-| `--sequence-col <COL>` | *Inferred* | Optional sequence column (e.g. `RT`, `TR`). Inferred from period treatments if omitted. |
+| `--sequence-col <COL>` | *Inferred* | Optional sequence column (e.g. `RT`, `TR`). Inferred from period treatments if omitted. Ignored when `--design-file` is given (sequences are validated against the file instead). |
 | `--subject-col <COL>` | *Inferred* | Subject ID column (defaults to `--id-col` value). |
-| `--alpha <ALPHA>` | `0.05` | Alpha level for 90% confidence interval ($1 - 2\alpha$). |
+| `--alpha <ALPHA>` | `0.05` | Alpha level for the TOST 90% confidence interval ($1 - 2\alpha$). |
 | `--lower-limit <VAL>` | `0.80` | Regulatory bioequivalence lower bound (default 80.00%). |
 | `--upper-limit <VAL>` | `1.25` | Regulatory bioequivalence upper bound (default 125.00%). |
-| `--joint` | `false` | Evaluate simultaneous bivariate (AUC & Cmax) Hotelling $F$-test. |
-| `--bootstrap` | `false` | Compute Studentized wild bootstrap-t empirical confidence intervals. |
+| `--rba-alpha <ALPHA>` | `0.05` | Two-sided significance level for the conventional (rBA-style) difference-from-zero CI/p-value (see [guide §12.8](12_bioequivalence_and_statistical_engine.html#8-relative-bioavailability-rba-conventional-difference-from-zero-testing)) — independent of `--alpha`'s TOST role. |
+| `--joint` | `false` | Evaluate simultaneous bivariate (AUC & Cmax) Hotelling $F$-test. Not supported with `--design-file`. |
+| `--bootstrap` | `false` | Compute Studentized wild bootstrap-t empirical confidence intervals. Not supported with `--design-file`. |
 | `--bootstrap-replicates <N>` | `1000` | Number of wild bootstrap-t resampling iterations. |
 | `--bootstrap-seed <SEED>` | `20260824` | Random seed for bootstrap reproducibility. |
-| `--sensitivity` | `false` | Compute closed-form sample leverage derivatives ($\partial \text{GMR}/\partial C_{i,t}$). |
+| `--sensitivity` | `false` | Compute closed-form sample leverage derivatives ($\partial \text{GMR}/\partial C_{i,t}$). Not supported with `--design-file`. |
 | `--engine <ENGINE>` | `tensor` | Engine: `tensor` (whole-batch) or `reference` (scalar loop). |
 | `--format <FORMAT>` | `table` | Output presentation format: `table`, `csv`, `json`. |
 | `--output <PATH>` | `stdout` | Output destination file path. |
@@ -275,6 +278,14 @@ opnca bioequivalence \
   --sensitivity \
   --format csv \
   --output be_decision_sensitivity.csv
+
+# Custom (e.g. 3-sequence partial replicate) design via --design-file, with the
+# conventional rBA difference-from-zero CI at a 95% two-sided level:
+opnca bioequivalence \
+  --input custom_trial.csv \
+  --design-file custom_design.yaml \
+  --rba-alpha 0.05 \
+  --format table
 ```
 
 <details>

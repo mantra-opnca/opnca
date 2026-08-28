@@ -1,0 +1,11 @@
+schema_version: "1"
+name: partial_replicate_3seq
+treatments: [R, T]
+reference_treatment: R
+sequences:
+  - name: TRR
+    treatments: [T, R, R]
+  - name: RTR
+    treatments: [R, T, R]
+  - name: RRT
+    treatments: [R, R, T]

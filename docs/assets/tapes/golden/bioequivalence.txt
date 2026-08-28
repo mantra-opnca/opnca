@@ -1,4 +1,4 @@
->
+
 
 
 
@@ -51,7 +51,7 @@
 
 
 ────────────────────────────────────────────────────────────────────────────────
->
+
 
 
 
@@ -390,9 +390,35 @@ $
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
 ────────────────────────────────────────────────────────────────────────────────
 $ opnca bioequivalence --input docs/assets/data/be_2x2_sample.csv --design two-by-two --metrics auclast,cmax --fo
 rmat table
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -429,7 +455,7 @@ rmat table
 $ opnca bioequivalence --input docs/assets/data/be_2x2_sample.csv --design two-by-two --metrics auclast,cmax --fo
 rmat table
 ================================================================================
-BIOEQUIVALENCE SUMMARY: auclast
+BIOEQUIVALENCE SUMMARY: auclast (T vs R)
 ================================================================================
 Geometric Mean Ratio (GMR) : 0.9666 (96.66%)
 Log Difference (Test - Ref) : -0.0340 (SE: 0.0733)
@@ -440,9 +466,14 @@ Degrees of Freedom (df)     : 4
 TOST p-value                : 1.59095e-2
 Regulatory Criteria [0.8-1.25]: PASS (BE)
 RSABE Applied: NO (standard ABE)
+--------------------------------------------------------------------------------
+Conventional Difference-from-Zero (rBA-style)
+95% Confidence Interval  : [0.7805, 1.1969] ([78.05%, 119.69%])
+Two-sided p-value (H0: no difference): 8.51967e-2
+Significantly Different (alpha=0.050): NO
 ================================================================================
 ================================================================================
-BIOEQUIVALENCE SUMMARY: cmax
+BIOEQUIVALENCE SUMMARY: cmax (T vs R)
 ================================================================================
 Geometric Mean Ratio (GMR) : 0.9696 (96.96%)
 Log Difference (Test - Ref) : -0.0309 (SE: 0.0778)
@@ -453,8 +484,16 @@ Degrees of Freedom (df)     : 4
 TOST p-value                : 1.71908e-2
 Regulatory Criteria [0.8-1.25]: PASS (BE)
 RSABE Applied: NO (standard ABE)
+--------------------------------------------------------------------------------
+Conventional Difference-from-Zero (rBA-style)
+95% Confidence Interval  : [0.7727, 1.2166] ([77.27%, 121.66%])
+Two-sided p-value (H0: no difference): 7.50464e-2
+Significantly Different (alpha=0.050): NO
 ================================================================================
 $
+
+
+
 
 
 
@@ -464,7 +503,7 @@ $
 $ opnca bioequivalence --input docs/assets/data/be_2x2_sample.csv --design two-by-two --metrics auclast,cmax --fo
 rmat table
 ================================================================================
-BIOEQUIVALENCE SUMMARY: auclast
+BIOEQUIVALENCE SUMMARY: auclast (T vs R)
 ================================================================================
 Geometric Mean Ratio (GMR) : 0.9666 (96.66%)
 Log Difference (Test - Ref) : -0.0340 (SE: 0.0733)
@@ -475,9 +514,14 @@ Degrees of Freedom (df)     : 4
 TOST p-value                : 1.59095e-2
 Regulatory Criteria [0.8-1.25]: PASS (BE)
 RSABE Applied: NO (standard ABE)
+--------------------------------------------------------------------------------
+Conventional Difference-from-Zero (rBA-style)
+95% Confidence Interval  : [0.7805, 1.1969] ([78.05%, 119.69%])
+Two-sided p-value (H0: no difference): 8.51967e-2
+Significantly Different (alpha=0.050): NO
 ================================================================================
 ================================================================================
-BIOEQUIVALENCE SUMMARY: cmax
+BIOEQUIVALENCE SUMMARY: cmax (T vs R)
 ================================================================================
 Geometric Mean Ratio (GMR) : 0.9696 (96.96%)
 Log Difference (Test - Ref) : -0.0309 (SE: 0.0778)
@@ -488,8 +532,16 @@ Degrees of Freedom (df)     : 4
 TOST p-value                : 1.71908e-2
 Regulatory Criteria [0.8-1.25]: PASS (BE)
 RSABE Applied: NO (standard ABE)
+--------------------------------------------------------------------------------
+Conventional Difference-from-Zero (rBA-style)
+95% Confidence Interval  : [0.7727, 1.2166] ([77.27%, 121.66%])
+Two-sided p-value (H0: no difference): 7.50464e-2
+Significantly Different (alpha=0.050): NO
 ================================================================================
 $
+
+
+
 
 
 
