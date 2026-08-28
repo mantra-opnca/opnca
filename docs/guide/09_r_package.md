@@ -308,7 +308,7 @@ exposures <- morph_fit$exposures
 curves <- morph_fit$curves
 attributions <- morph_fit$attributions
 
-# Plot continuous trajectories with 90% credible ribbons:
+# Plot continuous trajectories with 95% credible ribbons:
 ggplot(curves, aes(x = actual_time)) +
   geom_ribbon(
     aes(ymin = reconstructed_interval_lower, ymax = reconstructed_interval_upper),

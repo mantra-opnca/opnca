@@ -5,6 +5,9 @@ use opnca_policy::{
 };
 
 use crate::cli::ValidateArgs;
+use opnca_ml::morphometry::{
+    run_morphometry_calibration, MorphometryCalibrationConfig, MorphometryCalibrationReport,
+};
 use opnca_validation::censoring::{
     run_censoring_simulation, CensoringSimulationConfig, CensoringSimulationReport,
 };
@@ -89,6 +92,22 @@ pub fn run(args: ValidateArgs) -> Result<(), String> {
         }
     }
 
+    if args.morphometry_simulation || args.morphometry_report.is_some() {
+        let assessment = run_morphometry_calibration(&MorphometryCalibrationConfig {
+            cohort_size: args.morphometry_simulation_cohort_size,
+            draws: args.morphometry_simulation_draws,
+            seed: args.morphometry_simulation_seed,
+            ..MorphometryCalibrationConfig::default()
+        })
+        .map_err(|error| error.to_string())?;
+        print_morphometry_report(&assessment);
+        if let Some(path) = &args.morphometry_report {
+            let json = serde_json::to_string_pretty(&assessment).map_err(|e| e.to_string())?;
+            std::fs::write(path, json).map_err(|e| e.to_string())?;
+            println!("wrote morphometry calibration report to {}", path.display());
+        }
+    }
+
     if report.all_agree() {
         Ok(())
     } else {
@@ -148,6 +167,47 @@ fn print_censoring_report(report: &CensoringSimulationReport) {
     }
     println!("  coverage: {}", report.coverage_definition);
     println!("  complexity: {}", report.complexity);
+}
+
+fn print_morphometry_report(report: &MorphometryCalibrationReport) {
+    println!(
+        "cohort morphometry MCMC calibration assessment (cohort_size={}, draws={})",
+        report.config.cohort_size, report.config.draws
+    );
+    println!(
+        "  {:>28} {:>6} {:>6} {:>8} {:>8}  {:>7} {:>7} {:>7}",
+        "scenario", "cv", "N", "pt@90%", "pt@95%", "Cmax", "Tmax", "AUClast"
+    );
+    for scenario in &report.scenarios {
+        let point_at = |target: f64| {
+            scenario
+                .point_coverage
+                .iter()
+                .find(|p| (p.interval_probability - target).abs() < 1e-9)
+                .map(|p| p.coverage_rate)
+                .unwrap_or(f64::NAN)
+        };
+        let exposure_at = |metric: opnca_types::MetricId| {
+            scenario
+                .exposure_coverage
+                .iter()
+                .find(|e| e.metric == metric)
+                .map(|e| e.coverage_rate)
+                .unwrap_or(f64::NAN)
+        };
+        println!(
+            "  {:>28} {:>5.0}% {:>6} {:>7.1}% {:>7.1}%  {:>6.1}% {:>6.1}% {:>6.1}%",
+            scenario.label,
+            100.0 * scenario.assay_cv,
+            scenario.sample_count,
+            100.0 * point_at(0.90),
+            100.0 * point_at(0.95),
+            100.0 * exposure_at(opnca_types::MetricId::Cmax),
+            100.0 * exposure_at(opnca_types::MetricId::Tmax),
+            100.0 * exposure_at(opnca_types::MetricId::AucLast),
+        );
+    }
+    println!("  coverage: {}", report.coverage_definition);
 }
 
 fn print_report(report: &AgreementReport) {

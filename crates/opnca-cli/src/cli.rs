@@ -251,6 +251,17 @@ pub struct ValidateArgs {
     pub imputation_simulation_seed: u64,
     #[arg(long)]
     pub imputation_report: Option<PathBuf>,
+    /// Run issue #31's deterministic Cohort Morphometry MCMC calibration/coverage assessment.
+    #[arg(long, default_value_t = false)]
+    pub morphometry_simulation: bool,
+    #[arg(long, default_value_t = 48)]
+    pub morphometry_simulation_cohort_size: usize,
+    #[arg(long, default_value_t = 500)]
+    pub morphometry_simulation_draws: usize,
+    #[arg(long, default_value_t = 20_260_828)]
+    pub morphometry_simulation_seed: u64,
+    #[arg(long)]
+    pub morphometry_report: Option<PathBuf>,
 }
 
 #[derive(Parser)]

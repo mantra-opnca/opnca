@@ -78,7 +78,7 @@ opnca morph \
 ```
 
 ### Generated Output Files
-1. **`morphometry_exposures.csv`**: Contains observed vs. reconstructed NCA parameters ($C_{\max}, T_{\max}, \text{AUC}_{\text{last}}, \lambda_z, t_{1/2}, \text{AUC}_{\infty}, \text{CL}/F, V_z/F$) with 90% credible intervals and reconstruction ratios.
+1. **`morphometry_exposures.csv`**: Contains observed vs. reconstructed NCA parameters ($C_{\max}, T_{\max}, \text{AUC}_{\text{last}}, \lambda_z, t_{1/2}, \text{AUC}_{\infty}, \text{CL}/F, V_z/F$) with 95% credible intervals and reconstruction ratios. See `validation/ml/morphometry/README.md` for a coverage assessment of these intervals — calibration is uneven, not uniformly good.
 2. **`morphometry_curves.csv`**: Contains dense 100-point continuous trajectories per profile (`reconstructed_mean`, `reconstructed_interval_lower`, `reconstructed_interval_upper`, `log_residual`, `contamination_probability`).
 3. **`morphometry_attributions.json`**: Detailed geometric feature detection report (interpolated true $T_{\max}^*$, peak dimensionless curvature $\kappa_{\max}$, transit lag, plateau detection, and rejected spikes).
 
@@ -128,7 +128,7 @@ exposures_df <- fit$exposures
 curves_df <- fit$curves
 attributions_df <- fit$attributions
 
-# Plot continuous trajectories with 90% credible ribbons and observed points
+# Plot continuous trajectories with 95% credible ribbons and observed points
 ggplot(curves_df, aes(x = actual_time)) +
   geom_ribbon(
     aes(ymin = reconstructed_interval_lower, ymax = reconstructed_interval_upper),

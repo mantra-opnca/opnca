@@ -1,0 +1,554 @@
+{
+  "schema_version": "opnca-morphometry-calibration/v1",
+  "assumptions": [
+    "the latent curve is a known one- or two-peak Bateman (absorption/elimination) function, not recovered or assumed by the model under test",
+    "assay noise is independent multiplicative lognormal, applied only to genuinely positive latent concentrations (predose baselines stay exactly zero)",
+    "ground truth (point values and Cmax/Tmax/AUC-last) is computed from the noiseless latent curve via fine-grid trapezoidal integration/max-search, never from the noisy simulated observations",
+    "point-level and exposure-level credible intervals are computed with the exact quantile formula production uses (alpha = (1 - probability) / 2, linear order statistic), applied here directly to one CohortMorphometryReconstructor::reconstruct_tile draw tensor per scenario rather than through repeated reconstruct_clean_curves/ model_assisted_nca calls, to avoid redundant MCMC re-sampling across probability levels",
+    "there is no missingness, BLQ, or dosing/route heterogeneity in this assessment; it isolates posterior-interval calibration from those separately-tested concerns"
+  ],
+  "coverage_definition": "empirical coverage: the fraction of (profile, query-point-or-metric) cases where the known noiseless truth falls inside the produced credible interval at the stated nominal probability; not a claim about frequentist repeated-sampling coverage of any single fixed profile, since each profile's latent curve is itself randomly drawn per replicate",
+  "config": {
+    "seed": 20260828,
+    "cohort_size": 48,
+    "scenarios": [
+      {
+        "label": "sparse_low_cv_monophasic",
+        "sample_times": [
+          0.0,
+          1.0,
+          3.0,
+          6.0,
+          12.0,
+          24.0
+        ],
+        "assay_cv": 0.05,
+        "biphasic": false
+      },
+      {
+        "label": "sparse_low_cv_biphasic",
+        "sample_times": [
+          0.0,
+          1.0,
+          3.0,
+          6.0,
+          12.0,
+          24.0
+        ],
+        "assay_cv": 0.05,
+        "biphasic": true
+      },
+      {
+        "label": "sparse_high_cv_monophasic",
+        "sample_times": [
+          0.0,
+          1.0,
+          3.0,
+          6.0,
+          12.0,
+          24.0
+        ],
+        "assay_cv": 0.2,
+        "biphasic": false
+      },
+      {
+        "label": "sparse_high_cv_biphasic",
+        "sample_times": [
+          0.0,
+          1.0,
+          3.0,
+          6.0,
+          12.0,
+          24.0
+        ],
+        "assay_cv": 0.2,
+        "biphasic": true
+      },
+      {
+        "label": "dense_low_cv_monophasic",
+        "sample_times": [
+          0.0,
+          0.5,
+          1.0,
+          2.0,
+          3.0,
+          4.0,
+          6.0,
+          8.0,
+          10.0,
+          12.0,
+          16.0,
+          20.0,
+          24.0
+        ],
+        "assay_cv": 0.05,
+        "biphasic": false
+      },
+      {
+        "label": "dense_low_cv_biphasic",
+        "sample_times": [
+          0.0,
+          0.5,
+          1.0,
+          2.0,
+          3.0,
+          4.0,
+          6.0,
+          8.0,
+          10.0,
+          12.0,
+          16.0,
+          20.0,
+          24.0
+        ],
+        "assay_cv": 0.05,
+        "biphasic": true
+      },
+      {
+        "label": "dense_high_cv_monophasic",
+        "sample_times": [
+          0.0,
+          0.5,
+          1.0,
+          2.0,
+          3.0,
+          4.0,
+          6.0,
+          8.0,
+          10.0,
+          12.0,
+          16.0,
+          20.0,
+          24.0
+        ],
+        "assay_cv": 0.2,
+        "biphasic": false
+      },
+      {
+        "label": "dense_high_cv_biphasic",
+        "sample_times": [
+          0.0,
+          0.5,
+          1.0,
+          2.0,
+          3.0,
+          4.0,
+          6.0,
+          8.0,
+          10.0,
+          12.0,
+          16.0,
+          20.0,
+          24.0
+        ],
+        "assay_cv": 0.2,
+        "biphasic": true
+      }
+    ],
+    "point_interval_probabilities": [
+      0.8,
+      0.9,
+      0.95
+    ],
+    "exposure_interval_probability": 0.95,
+    "draws": 500,
+    "grid_size": 48,
+    "max_eigenmodes": 4,
+    "dense_query_step": 2.0,
+    "truth_grid_points": 4001
+  },
+  "scenarios": [
+    {
+      "label": "sparse_low_cv_monophasic",
+      "sample_count": 6,
+      "assay_cv": 0.05,
+      "biphasic": false,
+      "point_coverage": [
+        {
+          "interval_probability": 0.8,
+          "covered": 553,
+          "total": 624,
+          "coverage_rate": 0.8862179487179487
+        },
+        {
+          "interval_probability": 0.9,
+          "covered": 588,
+          "total": 624,
+          "coverage_rate": 0.9423076923076923
+        },
+        {
+          "interval_probability": 0.95,
+          "covered": 611,
+          "total": 624,
+          "coverage_rate": 0.9791666666666666
+        }
+      ],
+      "exposure_coverage": [
+        {
+          "metric": "Cmax",
+          "interval_probability": 0.95,
+          "covered": 42,
+          "total": 48,
+          "coverage_rate": 0.875
+        },
+        {
+          "metric": "Tmax",
+          "interval_probability": 0.95,
+          "covered": 31,
+          "total": 48,
+          "coverage_rate": 0.6458333333333334
+        },
+        {
+          "metric": "AucLast",
+          "interval_probability": 0.95,
+          "covered": 35,
+          "total": 48,
+          "coverage_rate": 0.7291666666666666
+        }
+      ]
+    },
+    {
+      "label": "sparse_low_cv_biphasic",
+      "sample_count": 6,
+      "assay_cv": 0.05,
+      "biphasic": true,
+      "point_coverage": [
+        {
+          "interval_probability": 0.8,
+          "covered": 433,
+          "total": 624,
+          "coverage_rate": 0.6939102564102564
+        },
+        {
+          "interval_probability": 0.9,
+          "covered": 487,
+          "total": 624,
+          "coverage_rate": 0.780448717948718
+        },
+        {
+          "interval_probability": 0.95,
+          "covered": 518,
+          "total": 624,
+          "coverage_rate": 0.8301282051282052
+        }
+      ],
+      "exposure_coverage": [
+        {
+          "metric": "Cmax",
+          "interval_probability": 0.95,
+          "covered": 36,
+          "total": 48,
+          "coverage_rate": 0.75
+        },
+        {
+          "metric": "Tmax",
+          "interval_probability": 0.95,
+          "covered": 23,
+          "total": 48,
+          "coverage_rate": 0.4791666666666667
+        },
+        {
+          "metric": "AucLast",
+          "interval_probability": 0.95,
+          "covered": 32,
+          "total": 48,
+          "coverage_rate": 0.6666666666666666
+        }
+      ]
+    },
+    {
+      "label": "sparse_high_cv_monophasic",
+      "sample_count": 6,
+      "assay_cv": 0.2,
+      "biphasic": false,
+      "point_coverage": [
+        {
+          "interval_probability": 0.8,
+          "covered": 274,
+          "total": 624,
+          "coverage_rate": 0.4391025641025641
+        },
+        {
+          "interval_probability": 0.9,
+          "covered": 325,
+          "total": 624,
+          "coverage_rate": 0.5208333333333334
+        },
+        {
+          "interval_probability": 0.95,
+          "covered": 360,
+          "total": 624,
+          "coverage_rate": 0.5769230769230769
+        }
+      ],
+      "exposure_coverage": [
+        {
+          "metric": "Cmax",
+          "interval_probability": 0.95,
+          "covered": 26,
+          "total": 48,
+          "coverage_rate": 0.5416666666666666
+        },
+        {
+          "metric": "Tmax",
+          "interval_probability": 0.95,
+          "covered": 13,
+          "total": 48,
+          "coverage_rate": 0.2708333333333333
+        },
+        {
+          "metric": "AucLast",
+          "interval_probability": 0.95,
+          "covered": 33,
+          "total": 48,
+          "coverage_rate": 0.6875
+        }
+      ]
+    },
+    {
+      "label": "sparse_high_cv_biphasic",
+      "sample_count": 6,
+      "assay_cv": 0.2,
+      "biphasic": true,
+      "point_coverage": [
+        {
+          "interval_probability": 0.8,
+          "covered": 259,
+          "total": 624,
+          "coverage_rate": 0.4150641025641026
+        },
+        {
+          "interval_probability": 0.9,
+          "covered": 315,
+          "total": 624,
+          "coverage_rate": 0.5048076923076923
+        },
+        {
+          "interval_probability": 0.95,
+          "covered": 359,
+          "total": 624,
+          "coverage_rate": 0.5753205128205128
+        }
+      ],
+      "exposure_coverage": [
+        {
+          "metric": "Cmax",
+          "interval_probability": 0.95,
+          "covered": 20,
+          "total": 48,
+          "coverage_rate": 0.4166666666666667
+        },
+        {
+          "metric": "Tmax",
+          "interval_probability": 0.95,
+          "covered": 16,
+          "total": 48,
+          "coverage_rate": 0.3333333333333333
+        },
+        {
+          "metric": "AucLast",
+          "interval_probability": 0.95,
+          "covered": 13,
+          "total": 48,
+          "coverage_rate": 0.2708333333333333
+        }
+      ]
+    },
+    {
+      "label": "dense_low_cv_monophasic",
+      "sample_count": 13,
+      "assay_cv": 0.05,
+      "biphasic": false,
+      "point_coverage": [
+        {
+          "interval_probability": 0.8,
+          "covered": 562,
+          "total": 624,
+          "coverage_rate": 0.9006410256410257
+        },
+        {
+          "interval_probability": 0.9,
+          "covered": 600,
+          "total": 624,
+          "coverage_rate": 0.9615384615384616
+        },
+        {
+          "interval_probability": 0.95,
+          "covered": 612,
+          "total": 624,
+          "coverage_rate": 0.9807692307692307
+        }
+      ],
+      "exposure_coverage": [
+        {
+          "metric": "Cmax",
+          "interval_probability": 0.95,
+          "covered": 45,
+          "total": 48,
+          "coverage_rate": 0.9375
+        },
+        {
+          "metric": "Tmax",
+          "interval_probability": 0.95,
+          "covered": 18,
+          "total": 48,
+          "coverage_rate": 0.375
+        },
+        {
+          "metric": "AucLast",
+          "interval_probability": 0.95,
+          "covered": 34,
+          "total": 48,
+          "coverage_rate": 0.7083333333333334
+        }
+      ]
+    },
+    {
+      "label": "dense_low_cv_biphasic",
+      "sample_count": 13,
+      "assay_cv": 0.05,
+      "biphasic": true,
+      "point_coverage": [
+        {
+          "interval_probability": 0.8,
+          "covered": 552,
+          "total": 624,
+          "coverage_rate": 0.8846153846153846
+        },
+        {
+          "interval_probability": 0.9,
+          "covered": 591,
+          "total": 624,
+          "coverage_rate": 0.9471153846153846
+        },
+        {
+          "interval_probability": 0.95,
+          "covered": 605,
+          "total": 624,
+          "coverage_rate": 0.969551282051282
+        }
+      ],
+      "exposure_coverage": [
+        {
+          "metric": "Cmax",
+          "interval_probability": 0.95,
+          "covered": 45,
+          "total": 48,
+          "coverage_rate": 0.9375
+        },
+        {
+          "metric": "Tmax",
+          "interval_probability": 0.95,
+          "covered": 25,
+          "total": 48,
+          "coverage_rate": 0.5208333333333334
+        },
+        {
+          "metric": "AucLast",
+          "interval_probability": 0.95,
+          "covered": 35,
+          "total": 48,
+          "coverage_rate": 0.7291666666666666
+        }
+      ]
+    },
+    {
+      "label": "dense_high_cv_monophasic",
+      "sample_count": 13,
+      "assay_cv": 0.2,
+      "biphasic": false,
+      "point_coverage": [
+        {
+          "interval_probability": 0.8,
+          "covered": 299,
+          "total": 624,
+          "coverage_rate": 0.4791666666666667
+        },
+        {
+          "interval_probability": 0.9,
+          "covered": 364,
+          "total": 624,
+          "coverage_rate": 0.5833333333333334
+        },
+        {
+          "interval_probability": 0.95,
+          "covered": 398,
+          "total": 624,
+          "coverage_rate": 0.6378205128205128
+        }
+      ],
+      "exposure_coverage": [
+        {
+          "metric": "Cmax",
+          "interval_probability": 0.95,
+          "covered": 24,
+          "total": 48,
+          "coverage_rate": 0.5
+        },
+        {
+          "metric": "Tmax",
+          "interval_probability": 0.95,
+          "covered": 12,
+          "total": 48,
+          "coverage_rate": 0.25
+        },
+        {
+          "metric": "AucLast",
+          "interval_probability": 0.95,
+          "covered": 21,
+          "total": 48,
+          "coverage_rate": 0.4375
+        }
+      ]
+    },
+    {
+      "label": "dense_high_cv_biphasic",
+      "sample_count": 13,
+      "assay_cv": 0.2,
+      "biphasic": true,
+      "point_coverage": [
+        {
+          "interval_probability": 0.8,
+          "covered": 259,
+          "total": 624,
+          "coverage_rate": 0.4150641025641026
+        },
+        {
+          "interval_probability": 0.9,
+          "covered": 300,
+          "total": 624,
+          "coverage_rate": 0.4807692307692308
+        },
+        {
+          "interval_probability": 0.95,
+          "covered": 338,
+          "total": 624,
+          "coverage_rate": 0.5416666666666666
+        }
+      ],
+      "exposure_coverage": [
+        {
+          "metric": "Cmax",
+          "interval_probability": 0.95,
+          "covered": 27,
+          "total": 48,
+          "coverage_rate": 0.5625
+        },
+        {
+          "metric": "Tmax",
+          "interval_probability": 0.95,
+          "covered": 18,
+          "total": 48,
+          "coverage_rate": 0.375
+        },
+        {
+          "metric": "AucLast",
+          "interval_probability": 0.95,
+          "covered": 30,
+          "total": 48,
+          "coverage_rate": 0.625
+        }
+      ]
+    }
+  ]
+}
