@@ -377,8 +377,8 @@ opnca bioequivalence \
 
 ```
 Conventional Difference-from-Zero (rBA-style)
-95% Confidence Interval  : [0.9001, 1.0652] ([90.01%, 106.52%])
-Two-sided p-value (H0: no difference): 9.74398e-2
+95% Confidence Interval  : [0.7885, 1.1848] ([78.85%, 118.48%])
+Two-sided p-value (H0: no difference): 6.66923e-1
 Significantly Different (alpha=0.050): NO
 ```
 

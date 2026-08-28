@@ -1,4 +1,4 @@
-
+>
 
 
 
@@ -51,7 +51,7 @@
 
 
 ────────────────────────────────────────────────────────────────────────────────
-
+>
 
 
 
@@ -463,13 +463,13 @@ Log Difference (Test - Ref) : -0.0340 (SE: 0.0733)
 Intra-Subject CV (s_w)      : 12.75%
 Total Error Variance (s_w^2): 0.016129
 Degrees of Freedom (df)     : 4
-TOST p-value                : 1.59095e-2
+TOST p-value                : 3.06785e-2
 Regulatory Criteria [0.8-1.25]: PASS (BE)
 RSABE Applied: NO (standard ABE)
 --------------------------------------------------------------------------------
 Conventional Difference-from-Zero (rBA-style)
-95% Confidence Interval  : [0.7805, 1.1969] ([78.05%, 119.69%])
-Two-sided p-value (H0: no difference): 8.51967e-2
+95% Confidence Interval  : [0.7885, 1.1848] ([78.85%, 118.48%])
+Two-sided p-value (H0: no difference): 6.66923e-1
 Significantly Different (alpha=0.050): NO
 ================================================================================
 ================================================================================
@@ -481,13 +481,13 @@ Log Difference (Test - Ref) : -0.0309 (SE: 0.0778)
 Intra-Subject CV (s_w)      : 13.55%
 Total Error Variance (s_w^2): 0.018181
 Degrees of Freedom (df)     : 4
-TOST p-value                : 1.71908e-2
+TOST p-value                : 3.45016e-2
 Regulatory Criteria [0.8-1.25]: PASS (BE)
 RSABE Applied: NO (standard ABE)
 --------------------------------------------------------------------------------
 Conventional Difference-from-Zero (rBA-style)
-95% Confidence Interval  : [0.7727, 1.2166] ([77.27%, 121.66%])
-Two-sided p-value (H0: no difference): 7.50464e-2
+95% Confidence Interval  : [0.7811, 1.2035] ([78.11%, 120.35%])
+Two-sided p-value (H0: no difference): 7.11521e-1
 Significantly Different (alpha=0.050): NO
 ================================================================================
 $
@@ -511,13 +511,13 @@ Log Difference (Test - Ref) : -0.0340 (SE: 0.0733)
 Intra-Subject CV (s_w)      : 12.75%
 Total Error Variance (s_w^2): 0.016129
 Degrees of Freedom (df)     : 4
-TOST p-value                : 1.59095e-2
+TOST p-value                : 3.06785e-2
 Regulatory Criteria [0.8-1.25]: PASS (BE)
 RSABE Applied: NO (standard ABE)
 --------------------------------------------------------------------------------
 Conventional Difference-from-Zero (rBA-style)
-95% Confidence Interval  : [0.7805, 1.1969] ([78.05%, 119.69%])
-Two-sided p-value (H0: no difference): 8.51967e-2
+95% Confidence Interval  : [0.7885, 1.1848] ([78.85%, 118.48%])
+Two-sided p-value (H0: no difference): 6.66923e-1
 Significantly Different (alpha=0.050): NO
 ================================================================================
 ================================================================================
@@ -529,13 +529,13 @@ Log Difference (Test - Ref) : -0.0309 (SE: 0.0778)
 Intra-Subject CV (s_w)      : 13.55%
 Total Error Variance (s_w^2): 0.018181
 Degrees of Freedom (df)     : 4
-TOST p-value                : 1.71908e-2
+TOST p-value                : 3.45016e-2
 Regulatory Criteria [0.8-1.25]: PASS (BE)
 RSABE Applied: NO (standard ABE)
 --------------------------------------------------------------------------------
 Conventional Difference-from-Zero (rBA-style)
-95% Confidence Interval  : [0.7727, 1.2166] ([77.27%, 121.66%])
-Two-sided p-value (H0: no difference): 7.50464e-2
+95% Confidence Interval  : [0.7811, 1.2035] ([78.11%, 120.35%])
+Two-sided p-value (H0: no difference): 7.11521e-1
 Significantly Different (alpha=0.050): NO
 ================================================================================
 $
