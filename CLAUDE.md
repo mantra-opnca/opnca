@@ -1453,6 +1453,133 @@ constant, so it could never have caught this.
   the top-level workspace and the R submodule's `src/rust` workspace; the R package
   reloaded via `devtools::load_all` and its full `testthat` suite passes.
 
+**Student-t CDF / incomplete-beta bug fixed in all three independent copies, 2026-08-28
+(issue #33, found as a side effect of #32).** `student_t_cdf` (tensor engine,
+`BioequivalenceSummary.p_value_tost` for the `TwoByTwo` branch), `student_t_cdf_reference`
+(reference engine, `p_value_tost` for the custom-design branch), and `two_sided_p_value`/
+`two_sided_t_critical_value` (`opnca-io::stats`, issue #30's rBA `p_value_difference` and
+`rba_ci_lower`/`rba_ci_upper`) each called their own independent `incomplete_beta`
+helper that was not a real regularized incomplete beta function — a single term of its
+continued-fraction expansion, correct only extremely close to `x = 0`. Checked against
+`scipy.special.betainc`/`scipy.stats.t.cdf`/`scipy.stats.t.ppf`: already wrong by >50%
+(relative) by `x = 0.05`, and for realistic TOST/rBA test statistics (`|t|` roughly
+0.5-3) the old `student_t_cdf` returned e.g. 0.9938 instead of 0.8354 at df=20,t=1.0, and
+the old Newton-solved two-sided critical value was systematically ~5% too wide
+(2.2053 vs. the correct 2.0860 at df=20, alpha=0.05).
+
+- Fixed by replacing all three broken copies with a correct, full-range regularized
+  incomplete beta (standard Numerical-Recipes-style Lentz continued fraction with the
+  small-argument symmetry swap) — the same algorithm issue #32 already wrote once, for
+  a different call site (`f_distribution_upper_tail`'s F-distribution p-value), and
+  left sitting unused by the still-broken `student_t_cdf` at the time. Each of the three
+  locations (`opnca-tensor-engine::bioequivalence`, `opnca-io::stats`,
+  `opnca-reference-engine::bioequivalence`) got its own independently-written copy of
+  the fix, per this file's established "duplicated low-level numerical helper"
+  convention — no new sharing was introduced across the tensor/reference boundary.
+- **The primary regulatory ABE PASS/FAIL decision (`is_be_regulatory`) was never
+  affected** — it's computed from a separate hardcoded critical-value lookup table
+  (`student_t_critical_value`) that never called the broken helper. This bug was scoped
+  to the informational `p_value_tost` field and to issue #30's rBA
+  difference-from-zero fields (`p_value_difference`, `rba_ci_lower`, `rba_ci_upper`,
+  `is_significantly_different`) — all reported incorrectly since their respective
+  original implementation (Phase 2/3 for `p_value_tost`, issue #30 for the rBA fields)
+  until this fix, despite both having been previously "verified."
+- No existing test (Rust or R) pinned an exact p-value or CI-width number, so nothing
+  broke, but nothing would have caught this either. Added small scipy-verified
+  fixture-based regression tests directly to each of the three fixed files
+  (`incomplete_beta_regression_tests` modules) asserting `student_t_cdf`/
+  `student_t_cdf_reference` and `two_sided_t_critical_value` against ground truth from
+  `scipy.stats.t.cdf`/`scipy.stats.t.ppf`.
+- Synced all three fixed files into the `bindings/r` submodule's vendored
+  `src/rust/crates/` copies (confirmed byte-identical to the top-level sources
+  beforehand), per this file's established per-issue sync convention.
+- Regenerated `docs/assets/tapes/golden/bioequivalence.txt`/`bioequivalence_custom.txt`
+  and their GIFs via `scripts/tapes/regenerate.sh`; per this file's own established
+  precedent, unrelated tape drift (`benchmark`/`explain`/`morphometry`/`bundle`/
+  `calculate`/`outliers` — stray capture-prompt characters, one VHS sandbox
+  `setpgid` warning, and wall-clock benchmark timing) was reverted to `HEAD`, keeping
+  only the real `bioequivalence`/`bioequivalence_custom` content changes. Also fixed
+  `docs/guide/12_bioequivalence_and_statistical_engine.md`'s rBA example block, which
+  turned out (while regenerating) to have been showing numbers actually captured from
+  the *different* `bioequivalence_custom.tape` fixture rather than the `--design
+  two-by-two` command the surrounding text documents — replaced with real output from
+  running that exact documented command, now also reflecting the fix.
+- Verified end-to-end: `cargo test --workspace`, `cargo clippy --workspace
+  --all-targets`, and `cargo fmt --check` are clean at the top level and in the R
+  submodule's `src/rust` workspace (aside from the pre-existing `src/lib.rs`
+  clippy/fmt findings this file already documents as left as found); the R package
+  reloaded via `devtools::load_all` and its full 86-test `testthat` suite passes; the
+  `bioequivalence_differential.rs`/`bioequivalence_custom_differential.rs` proptests
+  (including the tensor-vs-reference agreement test) still pass, confirming both
+  engines' independently-fixed `p_value_tost` still agree.
+
+**Cohort Morphometry (TNO-Morph) calibration/coverage assessment added, 2026-08-28
+(issue #31).** Cohort Morphometry's MCMC posterior sampler (`CohortShapeSampler`,
+`crates/opnca-ml/src/morphometry/mcmc.rs`) had never had a calibration study — unlike
+every other interval-producing model-assisted feature in this project (Phase 8's
+censoring assessment, Phase 9's imputation assessment), it also never received its own
+"Current stage" write-up, and the publication asserted "calibrated 90% credible
+envelopes ... (±5-8%)" with no computed coverage number behind it at all.
+
+- Added `crates/opnca-ml/src/morphometry/calibration.rs`
+  (`run_morphometry_calibration`), a fixed-seed synthetic-ground-truth simulation in
+  the Phase 8/9 style: profiles are generated from a *known* noiseless one- or
+  two-peak Bateman (absorption/elimination) latent curve plus independent
+  multiplicative lognormal assay noise, `CohortShapeDictionary`/`CohortShapeSampler`
+  are run exactly as production does (via the same `reconstruct_tile` call
+  `reconstruct_clean_curves`/`model_assisted_nca` use internally — reused once per
+  scenario rather than re-invoked per probability level, to avoid redundant MCMC
+  re-sampling; a unit test confirms the locally-derived quantiles reproduce
+  `reconstruct_clean_curves`'s own output bit-for-bit), and coverage is the fraction
+  of cases where the *known* truth (never the noisy observation an earlier ad hoc
+  check for this issue had compared against) falls inside the produced credible
+  interval. Lives in `opnca-ml` itself, not `opnca-validation` (which has no
+  dependency on the deliberately-separate `opnca-ml` crate) — `opnca-cli` already
+  depends on both, matching how Phase 8/9 are wired.
+- An 8-scenario matrix crosses sample density (sparse/dense), assay CV (5%/20%), and
+  curve complexity (monophasic/biphasic); point-level coverage is assessed at
+  80/90/95%, exposure-metric (Cmax/Tmax/AUC-last) coverage at 95% (the probability the
+  production pipeline actually configures).
+- **Result: calibration is uneven, not uniformly good — reported honestly, following
+  this project's own Phase 8/9 precedent.** Point-level coverage is close to nominal
+  only under low assay noise with a simple curve (94-98%), collapsing to 48-64% under
+  higher noise or a biphasic shape. Exposure-metric coverage is uniformly worse in
+  every scenario tested; Tmax is the least reliable (25-65% against a nominal 95% in
+  every single scenario). See `validation/ml/morphometry/README.md` and the pinned
+  `validation/ml/morphometry/calibration_assessment.json` for the full table.
+- **A second, independent bug found alongside the missing study**: the publication's
+  "90%" claim didn't even match what the generating pipeline actually configures —
+  both `examples/evaluate_morphometry_datasets.rs` and
+  `scripts/generate_morphometry_artifacts.R` set `interval_probability: 0.95`, as does
+  the production `opnca morphometry` CLI command itself
+  (`crates/opnca-cli/src/commands/morphometry.rs`). Fixed the "90%" mentions in
+  `docs/guide/13_cohort_morphometry_and_manifolds.md` and `docs/guide/09_r_package.md`
+  to say 95%, matching actual shipped behavior.
+- Wired into the CLI: `opnca validate --morphometry-simulation`
+  (`--morphometry-simulation-cohort-size`/`--morphometry-simulation-draws`/
+  `--morphometry-simulation-seed`/`--morphometry-report`), mirroring the existing
+  `--censoring-simulation`/`--imputation-simulation` pattern exactly. The full
+  8-scenario sweep (cohort=48, draws=500 — smaller than the production default of
+  1000 draws, for tractability across the sweep, the same precedent Phase 8/9 already
+  set) runs in about two seconds and is confirmed deterministic (byte-identical JSON
+  across repeated runs).
+- Rewrote `publication/chapters/05_empirical_results.qmd`'s "Calibrated Credible
+  Intervals" finding to cite the real measured numbers and the honest uneven-coverage
+  conclusion instead of the prior unsupported claim, and softened the Warfarin
+  results-table row's "calibrated uncertainty ribbons" description to point at the
+  same finding rather than asserting it inline.
+- Verified end-to-end: `cargo test --workspace`, `cargo clippy --workspace
+  --all-targets`, and `cargo fmt --check` are clean; the new module's unit tests
+  (reproducibility, closed-form Bateman Tmax/Cmax recovery, and the
+  `reconstruct_clean_curves` quantile-equivalence check) pass; `opnca validate
+  --morphometry-simulation` was run via the release CLI end-to-end and its output
+  pinned.
+- **Gap left open on purpose**: the internal, currently-dead
+  `McmcProfileResult.lower_credible_trajectory`/`upper_credible_trajectory` fields
+  (`mcmc.rs`) are hardcoded to a 95% quantile and never actually consumed downstream
+  (only `central_trajectory` is read) — not touched here, out of scope for this
+  assessment.
+
 Known gaps left open on purpose:
 - ~~`MetricResult`/`QualityFlag`/`ResultStatus` output records are still not
   assembled~~ — **closed by Phase 6**'s `opnca-io::gather` module.
@@ -1482,6 +1609,13 @@ Known gaps left open on purpose:
 - `bindings/r/` only installs in place from the monorepo checkout (path dependencies
   don't resolve from a portable `R CMD build` tarball) — vendoring `src/rust`'s
   dependencies would fix this for real distribution; not currently scheduled.
+- `AGENTS.md` (documented above as a kept-in-sync mirror of this file) drifted out of
+  sync before this session started — found 2026-08-28 while adding this file's own
+  issue #33 entry: `AGENTS.md` is missing the entire issue #32 "Current stage" entry
+  and the audit-gap bullet immediately above this one. Not backfilled here (out of
+  scope for issues #31/#33); a future session touching either file should reconcile
+  them, or this drift will keep compounding the way `bindings/r`'s broader drift
+  already has.
 - `NumericalPolicy::deterministic_reduction`, `DiagnosticPolicy::include_terminal_candidates`,
   and `DiagnosticPolicy::include_rejection_reasons` (found 2026-08-28 during a
   documentation/test-coverage audit) are constructed with hardcoded values at every
