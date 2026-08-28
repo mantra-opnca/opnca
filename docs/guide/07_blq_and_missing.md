@@ -32,6 +32,35 @@ Under the conventional policy, BLQ observations are transformed based on their p
 | **Terminal BLQ** | `exclude` (Default)| Excluded from OLS terminal slope regression. |
 | | `zero` | Set to $0.0$. |
 
+### The Mask Taxonomy
+
+Every observation cell carries one orthogonal state, and only that state (plus its
+position relative to dosing) decides what happens to it — there's no fallback ordering
+to remember, just this lookup:
+
+```mermaid
+flowchart LR
+    OBS["observed"] --> KEEP["used as-is"]
+
+    BLQ["blq"] --> POS{"position?"}
+    POS -->|predose| BLQ_PRE["zero (default) / exclude"]
+    POS -->|postdose, non-terminal| BLQ_POST["exclude (default) /<br/>half-lloq / lloq-over-sqrt2"]
+    POS -->|terminal| BLQ_TERM["exclude (default) / zero"]
+
+    MISS["missing"] --> BRIDGE{"missingness policy?"}
+    BRIDGE -->|exclude-and-bridge (default)| BR["linear / log-linear<br/>interpolation across the gap"]
+    BRIDGE -->|exclude-no-bridge| NOBR["gap breaks the<br/>integration segment"]
+    BRIDGE -->|multiple-imputation| IMP["drawn from the fitted<br/>occasion model (see below)"]
+
+    EXCL["excluded"] --> ALWAYS["always dropped —<br/>takes precedence over a<br/>simultaneous BLQ state"]
+
+    STRUCT["structural"] --> PAD["dense-array padding,<br/>never a real sample"]
+```
+
+`missing` and `blq` are never simultaneous raw states on the same cell — a cell is one
+or the other, never both — and an explicit `excluded` always wins over a coincident BLQ
+call.
+
 ### Missing Sample Bridging
 When internal scheduled samples are missing:
 - **`exclude-and-bridge` (Default)**: Linear or log-linear interpolation directly connects the adjacent valid observations across the gap.
@@ -64,7 +93,7 @@ The optimal candidate window is chosen by minimizing a penalized criterion acros
 opnca calculate \
   --input data.csv \
   --metrics lambda_z,aucinf_obs \
-  --blq-policy censored-likelihood \
+  --blq-policy censored-lognormal \
   --censored-criterion bic \
   --output censored_results.csv
 ```
@@ -86,8 +115,28 @@ For sparse sampling or high-BLQ datasets, `opnca` includes an **Occasion-Lognorm
 opnca calculate \
   --input data.csv \
   --metrics cmax,auclast,lambda_z \
-  --blq-policy multiple-imputation \
+  --missing-policy multiple-imputation \
   --imputation-replicates 50 \
   --imputation-seed 20260827 \
   --output imputed_results.csv
 ```
+
+`--missing-policy` (alias `--missingness`) selects the imputation path — not `--blq-policy`,
+which only chooses between `conventional` and `censored-lognormal` terminal handling.
+Combining `--missing-policy multiple-imputation` with `--blq-policy censored-lognormal`
+also imputes BLQ cells from the fitted occasion model rather than leaving them under the
+conventional BLQ policy.
+
+```mermaid
+flowchart TB
+    A["Fit one whole-batch occasion-lognormal<br/>model across the cohort (once)"] --> B["Form logical<br/>[profile, sensitivity, replicate, time]<br/>completed-data tensor"]
+    B --> C["Observed cells preserved bit-for-bit;<br/>missing cells drawn from the fitted model;<br/>opted-in BLQ cells drawn truncated below LLOQ"]
+    C --> D["Flatten one replicate tile to a single<br/>[lane, time] batch"]
+    D --> E["Run the ordinary production tensor graph<br/>once per tile — never once per profile/replicate"]
+    E --> F["Online Welford pooling across replicates"]
+    F --> G["Estimand::MultipleImputation row<br/>+ MultipleImputationEstimate flag<br/>(conventional row retained separately)"]
+```
+
+Randomness is counter-addressed by `(seed, profile, time, absolute replicate index)`
+rather than drawn from a mutable generator, so pooled results are exactly invariant to
+replicate tile width and thread scheduling.

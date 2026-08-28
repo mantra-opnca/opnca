@@ -10,6 +10,13 @@ The full design, scientific theory, execution architecture, and validation/bench
 protocol live in [`docs/opnca_tensor_native_specification.md`](docs/opnca_tensor_native_specification.md).
 [`CLAUDE.md`](CLAUDE.md) has the condensed working rules and current project status.
 
+A rendered user guide lives in `docs/` as a Jekyll site (`docs/index.md` +
+`docs/guide/*.md`), published via GitHub Pages' own "Deploy from a branch" build
+(Settings → Pages → Source: Deploy from a branch → Branch: `main`, folder: `/docs`) —
+deliberately not a GitHub Actions build, so no workflow file is needed or expected
+here. `docs/Gemfile` pins the same `github-pages` gem GitHub's builder uses, for local
+preview parity (`cd docs && bundle install && bundle exec jekyll serve`).
+
 Status: The workspace contains independent tensor and profile-wise reference engines,
 conventional BLQ/missingness, censored terminal likelihood, explicitly labeled occasion-lognormal
 multiple imputation, clinical bioequivalence decision analysis (2x2, 2x4 with RSABE, parallel, Williams,

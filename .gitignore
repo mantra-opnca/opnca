@@ -16,6 +16,16 @@ validation/reports/*.json
 validation/reports/*.html
 !validation/reports/README.md
 
+# Jekyll (docs/ - built locally via `bundle exec jekyll serve`/`build`;
+# GitHub Pages builds this itself from the docs/ folder on push, no committed
+# build output needed)
+docs/_site/
+docs/.jekyll-cache/
+docs/.jekyll-metadata
+docs/.sass-cache/
+docs/vendor/
+docs/Gemfile.lock
+
 # OS / editor junk
 .DS_Store
 *.swp

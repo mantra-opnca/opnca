@@ -13,6 +13,10 @@ description: "Companion research: Ordered associative merge operators, 2-cocycle
 **Status:** A standalone research and design companion; not a replacement for the existing `opnca` specification.  
 **Central idea:** Preserve conventional NCA estimands while expressing many calculations as mergeable, ordered, tensor-compatible summaries.
 
+> For what's actually implemented from this design (the merge operator, streaming
+> ingestion, segment-tree corrections, and multi-dose reset scans), see the user guide's
+> **[Chapter 14: Associative Operators (APSO)]({{ '/guide/14_associative_operators.html' | relative_url }})**.
+
 ---
 
 ## Executive summary

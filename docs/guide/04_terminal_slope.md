@@ -45,6 +45,42 @@ $$R^2 = 1 - \frac{SSE}{M_{yy}}, \qquad R^2_{\text{adj}} = 1 - (1 - R^2)\frac{n -
 
 This evaluates all potential terminal suffixes across all profiles in $O(NT)$ linear work.
 
+### One Backward Pass vs. Refitting Every Suffix
+
+```mermaid
+flowchart TB
+    subgraph NAIVE["Naive refit — O(T²) per profile"]
+        direction LR
+        n1["suffix @ t5"] -.fit OLS from scratch.-> n1f["(n,λz,R²)"]
+        n2["suffix @ t4"] -.fit OLS from scratch.-> n2f["(n,λz,R²)"]
+        n3["suffix @ t3"] -.fit OLS from scratch.-> n3f["(n,λz,R²)"]
+        n4["suffix @ t2"] -.fit OLS from scratch.-> n4f["(n,λz,R²)"]
+    end
+
+    subgraph SCAN["Reverse centered-moment scan — O(T) per profile"]
+        direction LR
+        s5["t5: (n=1, μt, μy, 0, 0, 0)"] --> s4["t4: merge t4 into moments"]
+        s4 --> s3["t3: merge t3 into moments"]
+        s3 --> s2["t2: merge t2 into moments"]
+        s2 --> s1["t1: merge t1 into moments"]
+    end
+
+    s5 -.retained as candidate.-> c5["(n=1,λz,R²)"]
+    s4 -.retained as candidate.-> c4["(n=2,λz,R²)"]
+    s3 -.retained as candidate.-> c3["(n=3,λz,R²)"]
+    s2 -.retained as candidate.-> c2["(n=4,λz,R²)"]
+
+    style NAIVE fill:#fee2e2,stroke:#dc2626
+    style SCAN fill:#dcfce7,stroke:#16a34a
+```
+
+Every raw time position becomes that position's terminal-suffix candidate as a
+side-effect of one backward pass over the profile — the naive box on top does the same
+work over again for every candidate suffix it evaluates. This is what §7 of the spec
+calls linear rather than naively quadratic terminal-candidate generation, and it's the
+same reverse-scan machinery `benches/terminal.rs` measures across
+`reference:refit` / `reference:rolling` / `tensor`.
+
 ---
 
 ## 2. Candidate Filtering Rules
@@ -127,28 +163,53 @@ To audit the entire candidate frontier for a specific profile, use the `explain`
 
 ```bash
 opnca explain \
-  --input study_data.csv \
-  --profile SUBJ-101 \
+  --input docs/assets/data/theoph_sample.csv \
+  --profile 1 \
   --metric lambda_z \
   --show candidate-table,selection-rules,quality-flags
 ```
 
-### Example Explain Output:
-```text
-explain: profile=SUBJ-101 metric=lambda_z
+### Example Explain Output
 
-candidate-table (8 eligible point(s), 6 candidate(s)):
-  start_t         n     lambda_z     adj_r2       r2   selected
-  0.5000          8     0.052109   0.912401 0.924915           
-  1.0000          7     0.058312   0.965102 0.970950           
-  2.0000          6     0.061201   0.998412 0.998730        <--
-  4.0000          5     0.061189   0.998395 0.998796           
-  8.0000          4     0.060950   0.995012 0.996675           
-  12.000          3     0.062100   0.991024 0.995512           
+This is a real, verified capture against the theophylline sample from
+[Chapter 1]({{ '/guide/01_getting_started.html' | relative_url }}) (see `docs/assets/tapes/explain.tape`), not
+a hand-typed example:
+
+```text
+explain: profile=1 metric=lambda_z (candidate frontier via reference-engine RollingSufficientStatistics enumeration for display; `calculate`'s production numbers always come from the tensor engine)
+
+candidate-table (10 eligible point(s), 8 candidate(s)):
+  start_t       n   lambda_z     adj_r2       r2   selected
+  0.2500       10   0.026214   0.096338 0.196745           
+  0.5700        9   0.041803   0.796906 0.822293           
+  1.1200        8   0.048660   0.996534 0.997029           
+  2.0200        7   0.047786   0.998562 0.998801           
+  3.8200        6   0.047514   0.998413 0.998730           
+  5.1000        5   0.048174   0.999423 0.999567           
+  7.0300        4   0.047876   0.999416 0.999611           
+  9.0500        3   0.048457   0.999999 1.000000        <--
 
 selection-rules (compatibility=Pknca):
   min_points = 3
-  best adjusted R² = 0.998412
-  tolerance band [0.998312, 0.998412]
-  selected candidate: n=6 (start_t=2.00, lambda_z=0.061201, half_life=11.33 h)
+  min_adjusted_r2 = None
+  min_half_life_span = None
+  max_auc_extrapolated_pct = None
+  require_positive_lambda = true
+  start_t=0.2500   n=10   -> eligible
+  start_t=0.5700   n=9    -> eligible
+  start_t=1.1200   n=8    -> eligible
+  start_t=2.0200   n=7    -> eligible
+  start_t=3.8200   n=6    -> eligible
+  start_t=5.1000   n=5    -> eligible
+  start_t=7.0300   n=4    -> eligible
+  start_t=9.0500   n=3    -> eligible
+
+quality-flags:
+  selected candidate: n=3 lambda_z=0.048457
+  half_life=14.304378 pct_auc_extrapolated_obs=31.5079
 ```
+
+<details>
+<summary>🎬 Watch a live run</summary>
+<img src="{{ '/assets/img/explain.gif' | relative_url }}" alt="Terminal recording of opnca explain printing the candidate frontier, selection rules, and quality flags for a profile." width="700" loading="lazy">
+</details>

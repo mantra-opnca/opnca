@@ -72,6 +72,37 @@ opnca calculate --input <FILE> --metrics <LIST> --output <FILE> [OPTIONS]
 | `--terminal-max-auc-extrapolated-pct <VAL>`| `None`| Maximum allowed percent extrapolated AUC. |
 | `--terminal-compatibility <MODE>` | `pknca` | Rule compatibility: `pknca` or `sign-first`. |
 
+### BLQ Policy Flags
+
+| Flag | Default | Description |
+| :--- | :---: | :--- |
+| `--blq-policy <MODE>` | `conventional` | Terminal-phase BLQ handling: `conventional` (deterministic substitution) or `censored-lognormal` (model-assisted censored MLE, spec §8.4-§8.7). |
+| `--blq-predose <MODE>` | `zero` | `exclude`, `zero`, `half-lloq`, or `lloq-over-sqrt2`. |
+| `--blq-postdose <MODE>` | `exclude` | Same choices, applied to non-terminal postdose BLQ. |
+| `--blq-terminal <MODE>` | `exclude` | Same choices, applied to terminal-phase BLQ. |
+| `--missing-policy <MODE>` (alias `--missingness`) | `exclude-and-bridge` | `exclude-and-bridge`, `exclude-no-bridge`, or `multiple-imputation`. **This flag, not `--blq-policy`, is what turns on multiple imputation** — see [Chapter 7]({{ '/guide/07_blq_and_missing.html' | relative_url }}). |
+
+### Censored-Lognormal Terminal Flags (active when `--blq-policy censored-lognormal`)
+
+| Flag | Default | Description |
+| :--- | :---: | :--- |
+| `--censored-shortlist-size <N>` | `4` | Top-K adjusted-R² OLS candidates prescreened before likelihood fitting. |
+| `--censored-tile-size <N>` | `2` | Candidates fit per batched-optimizer tile (bounds live memory, not arithmetic order). |
+| `--censored-min-observed <N>` | `3` | Minimum quantifiable points required for a candidate to be fit at all. |
+| `--censored-criterion <CRIT>` | `bic` | Model-selection criterion across fitted candidates: `aic`, `aicc`, or `bic`. |
+| `--censored-max-iterations <N>` | `100` | Bounded-BFGS iteration cap per candidate fit. |
+| `--include-observed-only` | `true` | Also emit the conventional observed-only row alongside the model-assisted one. |
+
+### Multiple-Imputation Flags (active when `--missing-policy multiple-imputation`)
+
+| Flag | Default | Description |
+| :--- | :---: | :--- |
+| `--imputation-replicates <N>` | `50` | Number of counter-addressed imputation replicates drawn per profile/sensitivity scenario. |
+| `--imputation-seed <SEED>` | `20260824` | Seed for the counter-addressed draw index — reproducible independent of replicate tile width or thread count. |
+| `--imputation-tile-size <N>` | `8` | Replicates materialized per completed-data tile (bounds peak memory to `O(N·T·D·R_tile)`). |
+| `--imputation-sensitivity-shifts <LIST>` | `0` | Comma-separated log-scale MNAR delta shifts applied to genuinely missing cells only (never to BLQ cells). |
+| `--imputation-max-iterations <N>` | `100` | Bounded-optimizer iteration cap for the occasion-lognormal fit. |
+
 ---
 
 ## 2. `opnca explain`
@@ -98,30 +129,95 @@ opnca validate
 
 # Validate against external PKNCA comparison fixtures:
 opnca validate --fixtures validation/pknca-fixtures
+
+# Run Phase 8's fixed-seed assay-censoring simulation assessment:
+opnca validate --censoring-simulation --simulation-replicates 256 --censoring-report validation/censoring/report.json
+
+# Run Phase 9's fixed-seed missing-data robustness assessment:
+opnca validate --imputation-simulation --imputation-simulation-profiles 256 --imputation-report validation/imputation/report.json
 ```
+
+### Options
+
+| Flag | Default | Description |
+| :--- | :---: | :--- |
+| `--fixtures <DIR>` | `None` | Run Layer-1/Layer-3 fixture files (analytical or PKNCA-comparison JSON) from this directory. |
+| `--report <PATH>` | `None` | Write a machine-readable JSON summary of the fixture run. |
+| `--censoring-simulation` | `false` | Run the deterministic assay-censoring (OLS vs. censored-MLE) simulation assessment. |
+| `--simulation-replicates <N>` | `256` | Simulation replicate count. |
+| `--simulation-seed <SEED>` | `20260824` | Simulation seed. |
+| `--censoring-report <PATH>` | `None` | Write the censoring-simulation JSON report here. |
+| `--imputation-simulation` | `false` | Run the deterministic missing-data (MAR/MNAR) robustness assessment. |
+| `--imputation-simulation-profiles <N>` | `256` | Simulated profile count. |
+| `--imputation-simulation-replicates <N>` | `32` | Imputation replicates per simulated profile. |
+| `--imputation-simulation-seed <SEED>` | `20260824` | Simulation seed. |
+| `--imputation-report <PATH>` | `None` | Write the imputation-simulation JSON report here. |
+
+<details>
+<summary>🎬 Watch a live run</summary>
+<img src="{{ '/assets/img/validate.gif' | relative_url }}" alt="Terminal recording of opnca validate running the internal analytical and differential fixture battery." width="700" loading="lazy">
+</details>
 
 ---
 
 ## 4. `opnca benchmark`
 
-Runs the Criterion benchmark matrix comparing tensor vs reference execution across profile and time dimensions:
+Runs a wall-clock harness across the three fairness-matched conditions
+(`reference:refit` / `reference:rolling` / `tensor`) at CLI-specified profile/sample
+sizes. This is a quick smoke-check, not a Criterion replacement — see
+`benches/README.md` for the rigorous statistical measurements.
 
 ```bash
-opnca benchmark --quick
+opnca benchmark --engines tensor,reference --profiles 32,128 --samples 12,24 --iterations 10
 ```
+
+### Options
+
+| Flag | Default | Description |
+| :--- | :---: | :--- |
+| `--engines <LIST>` | `tensor,reference` | Engines to include in the matrix. |
+| `--reference-terminal <LIST>` | `refit,rolling` | Reference-engine terminal modes to include. |
+| `--threads <N>` | `1` | Thread count — primary comparisons should stay at 1 per the benchmark-fairness invariants. |
+| `--profiles <LIST>` | `32,128` | Profile-count (`N`) values to sweep. |
+| `--samples <LIST>` | `12,24` | Sample-count (`T`) values to sweep. |
+| `--suite <LIST>` | `terminal` | Which benchmark suite(s) to run. |
+| `--iterations <N>` | `10` | Repeated timing runs per condition (mean ± simple spread). |
+| `--report <PATH>` | `None` | Write a JSON report of the run. |
+
+<details>
+<summary>🎬 Watch a live run</summary>
+<img src="{{ '/assets/img/benchmark.gif' | relative_url }}" alt="Terminal recording of opnca benchmark comparing tensor and reference execution across a small profile/sample sweep." width="700" loading="lazy">
+</details>
 
 ---
 
 ## 5. `opnca bundle`
 
-Generates an end-to-end reproducibility artifact bundle containing inputs, serialized execution plan, environment metadata, and SHA-256 hashes:
+Generates a formal reproducibility manifest for the **whole workspace** (fixture
+checksums, canonical execution plan hashes, environment metadata, and pinned
+simulation-report status) — it takes no `--input`/`--metrics`, unlike the other
+subcommands:
 
 ```bash
-opnca bundle \
-  --input data.csv \
-  --metrics cmax,auclast,lambda_z \
-  --output reproducibility/bundle_manifest.json
+# Generate the manifest:
+opnca bundle --output reproducibility/bundle_manifest.json
+
+# Verify an existing manifest against the current workspace state:
+opnca bundle --verify --manifest reproducibility/bundle_manifest.json
 ```
+
+### Options
+
+| Flag | Default | Description |
+| :--- | :---: | :--- |
+| `--output <PATH>` | `reproducibility/bundle_manifest.json` | Where to write the generated manifest. |
+| `--verify` | `false` | Verify fixture checksums and plan hashes in an existing manifest against workspace files, instead of generating a new one. |
+| `--manifest <PATH>` | `reproducibility/bundle_manifest.json` | Manifest path to verify against, when `--verify` is set. |
+
+<details>
+<summary>🎬 Watch a live run</summary>
+<img src="{{ '/assets/img/bundle.gif' | relative_url }}" alt="Terminal recording of opnca bundle generating the workspace reproducibility manifest." width="700" loading="lazy">
+</details>
 
 ---
 
@@ -181,6 +277,11 @@ opnca bioequivalence \
   --output be_decision_sensitivity.csv
 ```
 
+<details>
+<summary>🎬 Watch a live run</summary>
+<img src="{{ '/assets/img/bioequivalence.gif' | relative_url }}" alt="Terminal recording of opnca bioequivalence running a 2x2 crossover TOST bioequivalence analysis." width="700" loading="lazy">
+</details>
+
 ---
 
 ## 7. `opnca outliers`
@@ -231,6 +332,11 @@ opnca outliers \
 # Export flagged outlier summary to JSON:
 opnca outliers --input study_data.csv --format json --output outlier_report.json
 ```
+
+<details>
+<summary>🎬 Watch a live run</summary>
+<img src="{{ '/assets/img/outliers.gif' | relative_url }}" alt="Terminal recording of opnca outliers screening a small cohort and flagging a deliberately elevated point." width="700" loading="lazy">
+</details>
 
 ---
 
@@ -293,16 +399,21 @@ opnca morph --input <FILE> --output-dir <DIR> [OPTIONS]
 
 | Flag | Default | Description |
 |---|:---:|---|
-| `--base-smoothing-penalty <F64>` | `12.0` | Base Riemannian curvature smoothness penalty $\lambda_0$. |
+| `--base-smoothing-penalty <F64>` | `16.0` | Base Riemannian curvature smoothness penalty $\lambda_0$. |
 | `--cohort-feature-relaxation <F64>`| `0.85` | Relaxation factor $\alpha_{\text{relax}}$ reducing smoothing near cohort-supported features. |
 | `--correlation-length-scale <F64>` | `0.20` | Matérn-5/2 spatial correlation length $\rho$ spanning continuous domain progress $[0, 1]$. |
 | `--prior-smoothing-scale <F64>` | `0.10` | Functional proposal variance scale along manifold tangent spaces. |
-| `--mcmc-step-size <F64>` | `0.15` | MCMC random-walk step scale $\epsilon$. |
+| `--mcmc-step-size <F64>` | `0.12` | MCMC random-walk step scale $\epsilon$. |
 | `--mcmc-draws <USIZE>` | `20` | Number of MCMC posterior shape draws retained. |
-| `--assay-cv <F64>` | `0.05` | Expected analytical assay coefficient of variation. |
+| `--assay-cv <F64>` | `0.10` | Expected analytical assay coefficient of variation. |
 | `--spike-z-threshold <F64>` | `3.5` | Outlier z-score threshold for isolated spike rejection. |
 | `--cohort-evidence-threshold <F64>` | `0.20` | Evidence threshold above which secondary features are confirmed. |
 | `--blq-penalty-weight <F64>` | `1.0` | One-sided Tobit barrier weight for BLQ observations. |
 | `--dense-points <USIZE>` | `100` | Number of query points per profile for dense continuous trajectories. |
 | `--output-dir <PATH>` | `None` | Directory to write `morphometry_exposures.csv`, `morphometry_curves.csv`, and `morphometry_attributions.json`. |
+
+<details>
+<summary>🎬 Watch a live run</summary>
+<img src="{{ '/assets/img/morphometry.gif' | relative_url }}" alt="Terminal recording of opnca morphometry running Bayesian cohort morphometry on a small synthetic cohort." width="700" loading="lazy">
+</details>
 

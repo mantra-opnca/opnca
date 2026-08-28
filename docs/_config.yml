@@ -1,7 +1,11 @@
 title: "opnca Documentation"
 description: "Tensor-Native Operator Noncompartmental Analysis (TNO-NCA) User Guide and Technical Reference"
-baseurl: ""
-url: ""
+# Conventional "Deploy from a branch" GitHub Pages project site: GitHub serves this
+# docs/ folder (on the main branch) at https://<owner>.github.io/opnca/, so baseurl
+# must carry the repo name. If this repo is ever moved behind a custom domain
+# (docs/CNAME), set url to that domain and baseurl back to "".
+baseurl: "/opnca"
+url: "https://jprybylski.github.io"
 
 # Build settings
 markdown: kramdown
@@ -54,6 +58,8 @@ navigation:
         url: "/guide/12_bioequivalence_and_statistical_engine.html"
       - title: "13. Cohort Morphometry & Manifolds"
         url: "/guide/13_cohort_morphometry_and_manifolds.html"
+      - title: "14. Associative Operators (APSO)"
+        url: "/guide/14_associative_operators.html"
   - title: "Specifications & Theory"
     children:
       - title: "Tensor-Native Specification"

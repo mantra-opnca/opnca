@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "jq -r '.tool_input.file_path // empty' | grep -qE '(^|/)(crates/opnca-cli/src|crates/opnca-io/src/(output|gather)|docs/guide)' && echo '{\"systemMessage\": \"CLI/output code or a guide chapter changed - run the opnca-tapes skill (scripts/tapes/verify.sh) before considering this done, so docs/guide and docs/assets/tapes stay evergreen.\"}' || true"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -115,6 +115,104 @@ the code still "works":
 
 ## Current stage
 
+**GitHub Pages setup correction, 2026-08-28.** The docs/ Jekyll site had a
+`.github/workflows/docs.yml` (added in the same commit as the guide itself,
+`fa46043`, "resolves #26") that built and deployed it via GitHub Actions — both the
+opposite of the project's original intent (docs meant to publish directly via GitHub
+Pages' own "Deploy from a branch" build, unlike `~/datum`/`~/lengua`'s Actions-based
+setup) and a live violation of this file's own "No GitHub Actions until September
+2026" rule above. Removed it (and the now-empty `.github/`). `docs/_config.yml`'s
+`baseurl`/`url` were also blank, which is wrong for a project-pages deployment (this
+repo, served at `https://jprybylski.github.io/opnca/`, not a `<user>.github.io` root
+repo) — set to `/opnca` and `https://jprybylski.github.io`. That exposed a real,
+pre-existing bug: every internal cross-reference link in the guide content
+(`docs/index.md` and several `docs/guide/*.md` chapters, plus the two I'd just added
+myself) was written as a plain Markdown absolute path (`[text](/guide/x.html)`)
+instead of the Liquid `{{ '/guide/x.html' | relative_url }}` the site's own
+layout/include chrome already used correctly — meaning every one of those links
+would have 404'd once actually deployed under a `/opnca` baseurl. Fixed all ~23
+occurrences across 7 files the same way. `docs/Gemfile` already correctly pinned the
+`github-pages` gem (right choice for local preview parity with GitHub's own builder,
+no change needed); added a `docs/` section to the root `.gitignore` for local Jekyll
+build artifacts (`_site/`, `.jekyll-cache/`, `Gemfile.lock`, etc. — this repo already
+doesn't commit `Cargo.lock` for the same non-reproducibility-critical reason). Added
+a short publishing note to `README.md`. GitHub Pages itself was deliberately **not**
+enabled via the API in this pass — the repo is private, which needs a paid plan for
+Pages, and the user asked to prep files only and flip Settings → Pages themselves.
+
+**User guide enrichment + evergreen VHS-verified CLI tapes, 2026-08-28** — docs/
+tooling only, no crate source changed.
+
+- `docs/guide/08_cli_reference.md` had three real staleness bugs, found and fixed:
+  a documented `opnca benchmark --quick` example (no such flag exists), three wrong
+  `morphometry` defaults (`base-smoothing-penalty` 12.0→16.0,
+  `mcmc-step-size` 0.15→0.12, `assay-cv` 0.05→0.10), and an `opnca bundle` example
+  using `--input`/`--metrics` flags that don't exist on that subcommand at all
+  (`bundle` operates on the whole workspace, not one file). `docs/guide/
+  07_blq_and_missing.md` had two more: `--blq-policy censored-likelihood` (the real
+  value is `censored-lognormal`) and `--blq-policy multiple-imputation` (multiple
+  imputation is actually selected via `--missing-policy multiple-imputation`, not
+  `--blq-policy`). All fixed against `crates/opnca-cli/src/cli.rs` read directly,
+  not against the prior doc text. `08_cli_reference.md` also gained the flag tables
+  Phase 8/9 never got: BLQ policy, censored-lognormal tuning, and multiple-imputation
+  tuning on `calculate`, plus full `validate`/`benchmark`/`bundle` option tables.
+- Added Mermaid-as-code concept diagrams (CDN-loaded via `docs/_includes/head.html`,
+  which converts kramdown's `<code class="language-mermaid">` fences into the
+  `<pre class="mermaid">` shape mermaid.js scans for) to `docs/guide/
+  02_core_concepts.md` (the tensor-operator pipeline), `04_terminal_slope.md` (the
+  reverse centered-moment scan vs. naive per-candidate refit), and `07_blq_and_
+  missing.md` (the BLQ/missing/excluded/structural mask taxonomy, and the multiple-
+  imputation workflow) — diagrams-as-code so they can't independently drift the way
+  the ASCII art already in `docs/index.md`/`02_core_concepts.md` can't either.
+- Added `docs/guide/14_associative_operators.md`, the first guide coverage for the
+  completed APSO work (issue #12): the `OrderedSummary`/`ApsoExposureSummary` merge
+  operator, `O(1)` streaming ingestion (`StreamingNcaAccumulator`), `O(log T)` point
+  correction/range queries (`NcaSegmentTree`), and multi-dose occasion segmentation
+  (`segmented_scan_profile`/`_batch`) — written directly against `crates/
+  opnca-backend-api/src/apso.rs` and `crates/opnca-tensor-engine/src/apso.rs`, not
+  paraphrased from the companion design doc. Linked from `docs/index.md`'s nav table
+  and from `docs/opnca_associative_pharmacokinetic_operators.md`.
+- Built a VHS tape system deliberately stronger than `~/datum`'s (which is GIF-only,
+  no content verification): `docs/assets/tapes/*.tape` (one per CLI subcommand —
+  `calculate`, `explain`, `validate`, `benchmark`, `bundle`, `bioequivalence`,
+  `outliers`, `morphometry`) each emit **two** outputs — a GIF for guide embedding
+  (`docs/assets/img/`) and a golden text transcript (`docs/assets/tapes/golden/`,
+  VHS's own documented CI/integration-testing pattern) for real diffing. New small,
+  deterministic fixtures live in `docs/assets/data/` (`theoph_sample.csv` promoted
+  from the inline quickstart example so guide prose and tapes can't drift apart;
+  `cohort_sample.csv` and `be_2x2_sample.csv` synthesized for outliers/morphometry
+  and bioequivalence). `scripts/tapes/regenerate.sh` rebuilds the CLI and reruns
+  every tape; `scripts/tapes/verify.sh` does the same then diffs each golden
+  transcript against `HEAD` (not the working tree — a file with no committed
+  baseline yet reports `NEW`, not a failure) and exits non-zero on drift, except
+  `benchmark.txt`, which is checked structurally (`reference:refit`/`:rolling`/
+  `terminal` rows present) since wall-clock timing is never byte-reproducible.
+  Confirmed working end-to-end against the real CLI: all 8 tapes captured real
+  (not hand-typed) output, and the diff mechanism was verified by deliberately
+  corrupting a staged golden and confirming `verify.sh` reported `FAIL` before being
+  restored. Hand-typed example output in `01_getting_started.md` and
+  `04_terminal_slope.md` was replaced with the real captured `calculate`/`explain`
+  transcripts for the same reason.
+- Added `.claude/skills/opnca-tapes/SKILL.md` (verify-first workflow, mirroring
+  `~/datum`'s `regenerate-tapes` skill shape but with a real pass/fail verdict
+  instead of an eyeball-the-GIF step) and `.claude/settings.json` (new file — opnca
+  had none before this) with a `PostToolUse` hook nudging to run it whenever
+  `crates/opnca-cli/src/`, `crates/opnca-io/src/(output|gather)`, or `docs/guide/`
+  changes. This is explicitly a local nudge, not enforcement — no GitHub Actions
+  are available until 2026-09-01 per this file's standing constraint above; revisit
+  turning this into a real CI gate after that date.
+- Scope decisions: the golden `.txt` transcripts are VHS's literal multi-frame
+  terminal capture (padded/bordered per-frame, per VHS's own `.txt`/`.ascii` output
+  format) — useful for diffing, too noisy to embed directly in prose, so the guide
+  shows real command output captured by running the CLI directly instead, and the
+  GIF is what's embedded for the visual demo. `verify.sh` intentionally does not
+  require a clean working tree before running (an early version did; that blocked
+  it entirely before these tapes' first commit, since staged-but-uncommitted goldens
+  are a normal state) — it diffs against `HEAD` unconditionally instead. Nothing in
+  this slice has been committed yet; the tape/golden/GIF files exist in the working
+  tree only, so `verify.sh` currently reports every non-benchmark tape as `NEW` —
+  that will start reporting real `PASS`/`FAIL` once they're committed.
+
 **Issue #12 (Associative Pharmacokinetic Summary Operators: Streaming, Segment Trees, Segmented Scans) was completed 2026-08-26.**
 The `OrderedSummary` trait and `ApsoExposureSummary` algebraic monoid with exact 2-cocycle bridge evaluation
 (linear and stable logarithmic $\phi_1, \phi_2$), $O(1)$ progressive sample ingestion via `StreamingNcaAccumulator` (~4.2 ns/point),

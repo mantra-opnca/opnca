@@ -1,0 +1,474 @@
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ opnca explain --input docs/assets/data/theoph_sample.csv --profile 1 --metric lambda_z --show candidate-table,s
+election-rules,quality-flags
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ opnca explain --input docs/assets/data/theoph_sample.csv --profile 1 --metric lambda_z --show candidate-table,s
+election-rules,quality-flags
+explain: profile=1 metric=lambda_z (candidate frontier via reference-engine RollingSufficientStatistics enumerati
+on for display; `calculate`'s production numbers always come from the tensor engine)
+
+candidate-table (10 eligible point(s), 8 candidate(s)):
+  start_t       n   lambda_z     adj_r2       r2   selected
+  0.2500       10   0.026214   0.096338 0.196745
+  0.5700        9   0.041803   0.796906 0.822293
+  1.1200        8   0.048660   0.996534 0.997029
+  2.0200        7   0.047786   0.998562 0.998801
+  3.8200        6   0.047514   0.998413 0.998730
+  5.1000        5   0.048174   0.999423 0.999567
+  7.0300        4   0.047876   0.999416 0.999611
+  9.0500        3   0.048457   0.999999 1.000000        <--
+
+selection-rules (compatibility=Pknca):
+  min_points = 3
+  min_adjusted_r2 = None
+  min_half_life_span = None
+  max_auc_extrapolated_pct = None
+  require_positive_lambda = true
+  start_t=0.2500   n=10   -> eligible
+  start_t=0.5700   n=9    -> eligible
+  start_t=1.1200   n=8    -> eligible
+  start_t=2.0200   n=7    -> eligible
+  start_t=3.8200   n=6    -> eligible
+  start_t=5.1000   n=5    -> eligible
+────────────────────────────────────────────────────────────────────────────────
+$ opnca explain --input docs/assets/data/theoph_sample.csv --profile 1 --metric lambda_z --show candidate-table,s
+election-rules,quality-flags
+explain: profile=1 metric=lambda_z (candidate frontier via reference-engine RollingSufficientStatistics enumerati
+on for display; `calculate`'s production numbers always come from the tensor engine)
+
+candidate-table (10 eligible point(s), 8 candidate(s)):
+  start_t       n   lambda_z     adj_r2       r2   selected
+  0.2500       10   0.026214   0.096338 0.196745
+  0.5700        9   0.041803   0.796906 0.822293
+  1.1200        8   0.048660   0.996534 0.997029
+  2.0200        7   0.047786   0.998562 0.998801
+  3.8200        6   0.047514   0.998413 0.998730
+  5.1000        5   0.048174   0.999423 0.999567
+  7.0300        4   0.047876   0.999416 0.999611
+  9.0500        3   0.048457   0.999999 1.000000        <--
+
+selection-rules (compatibility=Pknca):
+  min_points = 3
+  min_adjusted_r2 = None
+  min_half_life_span = None
+  max_auc_extrapolated_pct = None
+  require_positive_lambda = true
+  start_t=0.2500   n=10   -> eligible
+  start_t=0.5700   n=9    -> eligible
+  start_t=1.1200   n=8    -> eligible
+  start_t=2.0200   n=7    -> eligible
+  start_t=3.8200   n=6    -> eligible
+  start_t=5.1000   n=5    -> eligible
+────────────────────────────────────────────────────────────────────────────────
