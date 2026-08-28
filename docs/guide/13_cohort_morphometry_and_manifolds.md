@@ -68,12 +68,12 @@ Run cohort morphometry over any study dataset from the command line:
 opnca morph \
   --input data/theoph.csv \
   --output-dir results/theoph_morph \
-  --base-smoothing-penalty 12.0 \
+  --base-smoothing-penalty 16.0 \
   --correlation-length-scale 0.20 \
   --prior-smoothing-scale 0.10 \
-  --mcmc-step-size 0.15 \
+  --mcmc-step-size 0.12 \
   --mcmc-draws 20 \
-  --assay-cv 0.05 \
+  --assay-cv 0.10 \
   --dense-points 100
 ```
 
@@ -86,13 +86,13 @@ opnca morph \
 
 | CLI Flag | Default | Description |
 |---|:---:|---|
-| `--base-smoothing-penalty` | `12.0` | Base curvature smoothness penalty $\lambda_0$. Higher values increase denoising strength. |
+| `--base-smoothing-penalty` | `16.0` | Base curvature smoothness penalty $\lambda_0$. Higher values increase denoising strength. |
 | `--cohort-feature-relaxation`| `0.85` | Relaxation factor $\alpha_{\text{relax}}$ reducing smoothing near cohort-supported features. |
 | `--correlation-length-scale` | `0.20` | Matérn-5/2 spatial correlation length $\rho$ spanning continuous domain progress $[0, 1]$. |
 | `--prior-smoothing-scale` | `0.10` | Functional proposal variance scale along manifold tangent spaces. |
-| `--mcmc-step-size` | `0.15` | MCMC random-walk step scale $\epsilon$. |
+| `--mcmc-step-size` | `0.12` | MCMC random-walk step scale $\epsilon$. |
 | `--mcmc-draws` | `20` | Number of MCMC posterior shape draws retained. |
-| `--assay-cv` | `0.05` | Expected analytical assay coefficient of variation (e.g. 5%). |
+| `--assay-cv` | `0.10` | Expected analytical assay coefficient of variation (e.g. 10%). |
 | `--spike-z-threshold` | `3.5` | Outlier z-score threshold for isolated spike rejection. |
 | `--cohort-evidence-threshold` | `0.20` | Evidence threshold above which secondary features are confirmed. |
 | `--blq-penalty-weight` | `1.0` | One-sided Tobit barrier weight for BLQ observations. |

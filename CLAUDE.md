@@ -1390,6 +1390,69 @@ code:
   post-Phase-5 (2026-08-24) by adding a second `exposure_metrics` bench group
   alongside the original `simple_metrics` one, see `benches/README.md`.
 
+**Joint bioequivalence (Hotelling T²) fixed to a real statistic, 2026-08-28 (issue
+#32, found during the same audit as the doc/test-coverage fixes above).**
+`evaluate_joint_bioequivalence` (`crates/opnca-tensor-engine/src/bioequivalence.rs`)
+previously hardcoded `correlation_auc_cmax = 0.65` and `joint_p_value = 0.01` as
+literal constants regardless of the input data; the one differential test covering it
+only asserted `correlation_auc_cmax > 0.0`, trivially true for a hardcoded positive
+constant, so it could never have caught this.
+
+- Replaced with a genuine bivariate Hotelling T² test of whether the joint (log AUC,
+  log Cmax) treatment effect differs from zero — the same kind of difference-from-zero
+  statistic issue #30 already added per-metric (rBA), generalized to the two metrics
+  jointly. `joint_passed` is unchanged (still the simultaneous marginal TOST decision).
+  Dispatches generically on each subject's actual R/T profile presence (no
+  `design_type` match needed): a one-sample paired Hotelling T² when every subject
+  received both treatments (2x2/replicate/Williams-shaped data), or a two-sample
+  pooled-covariance Hotelling T² when subjects are split into independent groups
+  (parallel-shaped data); a batch mixing both structures is rejected explicitly.
+  Singular/near-singular joint covariance (AUC and Cmax contrasts perfectly or
+  near-perfectly collinear across subjects — a realistic outcome for a synthetic
+  fixture built by scaling one shared curve shape) is rejected with a clear error
+  rather than returned as a numerically-unstable-but-technically-finite value.
+- Discovered mid-implementation that the module's existing `incomplete_beta` helper
+  (a single continued-fraction term, accurate only extremely close to `x = 0`) is
+  unsuitable for an F-distribution p-value, whose incomplete-beta argument routinely
+  lands mid-range for realistic sample sizes — verified this by hand against
+  `scipy.special.betainc` before trusting it further. Added a correct, full-range
+  `regularized_incomplete_beta`/`incomplete_beta_continued_fraction` (standard
+  Numerical-Recipes-style Lentz continued fraction) specifically for the new
+  `f_distribution_upper_tail`, rather than touching the existing `incomplete_beta`
+  (which `student_t_cdf` still uses) — that helper turned out to have the same
+  single-term-approximation problem and is now tracked separately as **issue #33**
+  (found as a side effect of this work, not fixed here, since it touches a different
+  blast radius: both engines' `p_value_tost` output and issue #30's already-shipped
+  rBA CI/significance fields in `opnca-io::stats`).
+- `crates/opnca-validation/tests/bioequivalence_differential.rs`'s existing joint test
+  fixture (`create_crossover_batch`, shared with several other tests in that file,
+  left untouched) turned out to be a second, independent bug-shaped problem: it scales
+  every profile by one shared amplitude factor, making AUC and Cmax contrasts exactly
+  collinear across subjects — the correct real implementation rejects it outright
+  (now pinned as its own regression test,
+  `joint_bivariate_bioequivalence_rejects_perfectly_collinear_metrics`, documenting
+  exactly the failure mode that let the old hardcoded constant go undetected). A new,
+  separate fixture (`create_crossover_batch_with_shape_variation`, independent
+  per-profile ka/ke jitter via a small fixed-seed deterministic hash) is used for the
+  real joint-statistic tests; a second new test
+  (`joint_bivariate_bioequivalence_p_value_responds_to_a_real_treatment_difference`)
+  confirms the p-value actually moves with the data (not significant at zero true
+  difference, highly significant at a large one) — the property a hardcoded constant
+  could never have satisfied. `bindings/r/tests/testthat/test-bioequivalence.R`'s own
+  joint/bootstrap/sensitivity test had the identical shared-amplitude-only degeneracy
+  in its R fixture; fixed the same way (per-profile ka/ke jitter via a deterministic
+  sine-hash, avoiding R's 32-bit integer overflow that a literal port of the Rust
+  xorshift hash hit) and its assertions strengthened from type-only checks to
+  data-derived-value checks (`0 < correlation < 1`, finite non-negative F-stat, a
+  p-value in `[0, 1]`) now that there's a real statistic to check.
+- Synced the fixed `bioequivalence.rs` and `bioequivalence_differential.rs` into the
+  `bindings/r` submodule's vendored `src/rust/crates/` copy (used by
+  `rust_bioequivalence`'s `joint = TRUE` path), per this file's own established
+  per-issue sync convention. Verified end-to-end: `cargo test --workspace`,
+  `cargo clippy --workspace --all-targets`, and `cargo fmt --check` are clean in both
+  the top-level workspace and the R submodule's `src/rust` workspace; the R package
+  reloaded via `devtools::load_all` and its full `testthat` suite passes.
+
 Known gaps left open on purpose:
 - ~~`MetricResult`/`QualityFlag`/`ResultStatus` output records are still not
   assembled~~ — **closed by Phase 6**'s `opnca-io::gather` module.
@@ -1419,6 +1482,18 @@ Known gaps left open on purpose:
 - `bindings/r/` only installs in place from the monorepo checkout (path dependencies
   don't resolve from a portable `R CMD build` tarball) — vendoring `src/rust`'s
   dependencies would fix this for real distribution; not currently scheduled.
+- `NumericalPolicy::deterministic_reduction`, `DiagnosticPolicy::include_terminal_candidates`,
+  and `DiagnosticPolicy::include_rejection_reasons` (found 2026-08-28 during a
+  documentation/test-coverage audit) are constructed with hardcoded values at every
+  call site (`gather.rs`, `bundle.rs`, `benchmark.rs`, `opnca-metric-graph`) but are
+  never read by any engine — changing them has no observable effect. There is also no
+  `[numerical]` `--config` TOML section at all (`AnalysisConfig` has no such field, so
+  the guide's own former config example silently dropped it — fixed in
+  `08_cli_reference.md`, whose "TOML Configuration File Example" is now a verified,
+  end-to-end-runnable file). `time_origin_centering` was already known-inert (see
+  above); the other three are a newly-found instance of the same pattern. No phase
+  currently scheduled to wire these up or remove them; flagged with doc comments on
+  the struct fields themselves in `opnca-policy/src/lib.rs` in the meantime.
 
 ## Resuming work ("continue work")
 

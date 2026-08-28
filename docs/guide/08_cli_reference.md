@@ -353,16 +353,25 @@ opnca outliers --input study_data.csv --format json --output outlier_report.json
 
 ## TOML Configuration File Example (`plan.toml`)
 
-Instead of passing dozens of CLI flags, you can define a declarative TOML configuration:
+Instead of passing dozens of CLI flags, you can define a declarative TOML configuration.
+`--config`, when given, fully replaces CLI-flag policy values — but it does **not**
+cover which metrics to compute; `--metrics` is always a required CLI flag, and its
+token spelling matches the CSV/JSON output column names (lowercase, no underscore
+before a metric-name suffix — `auclast`, not `auc_last`; `cl_f`, not `ClOverF`). Every
+other value below must also match its parser's exact token spelling (lowercase,
+hyphenated where noted) — `AnalysisConfig` has no schema tolerance for alternate
+casing, and there is currently no `[numerical]` config section (`NumericalPolicy`'s
+`time_origin_centering` is always applied unconditionally and isn't configurable from
+`--config` at all — see `CLAUDE.md`'s "Known gaps left open on purpose"):
 
 ```toml
-metrics = [
-  "Cmax", "Tmax", "AucLast", "LambdaZ", "HalfLife", 
-  "AucInfObs", "ClOverF", "VzOverF"
-]
+schema_version = 1
+
+[engine]
+name = "tensor"
 
 [integration]
-method = "LinearUpLogDown"
+method = "linear-up-log-down"
 bridge_missing = true
 actual_time_required = true
 
@@ -372,27 +381,25 @@ adjusted_r2_tolerance = 0.0001
 exclude_tmax = true
 require_positive_lambda = true
 min_adjusted_r2 = 0.85
-compatibility = "Pknca"
+compatibility = "pknca"
 
 [blq]
-predose = "Zero"
-postdose = "Exclude"
-terminal = "Exclude"
+predose = "zero"
+postdose = "exclude"
+terminal = "exclude"
 
 [missingness]
-policy = "ExcludeAndBridge"
+policy = "exclude-and-bridge"
 
 [route]
 require_identifiable_systemic_volume = true
-
-[numerical]
-time_origin_centering = true
-deterministic_reduction = true
 ```
 
-Run with:
+Run with (verified end-to-end against `docs/assets/data/theoph_sample.csv`):
 ```bash
-opnca calculate --input data.csv --config plan.toml --output results.csv
+opnca calculate --input data.csv \
+  --metrics cmax,tmax,auclast,lambda_z,half_life,aucinf_obs,cl_f,vz_f \
+  --config plan.toml --output results.csv
 ```
 
 ---
