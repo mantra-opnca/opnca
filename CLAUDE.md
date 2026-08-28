@@ -115,6 +115,72 @@ the code still "works":
 
 ## Current stage
 
+**Doc/tape fixture fixes for issues #28 and #29, 2026-08-28 — docs/tooling
+only, no crate source touched.** User-filed: the `calculate` GIF looked like
+every metric came back `0`, and the `bioequivalence` example produced a
+90%-CI with ~0 width. Investigated first (two independent read-only Explore
+passes) specifically to rule out either tracing back to code shared with a
+real correctness test before touching anything — confirmed both are
+documentation/fixture-only: no crate, benchmark, or `opnca-validation` test
+reads `docs/assets/data/theoph_sample.csv` or `be_2x2_sample.csv`, and the
+underlying engine math (CSV→BatchInput parsing in `opnca-io::input`; the TOST
+SE/CI formula in `opnca-tensor-engine::bioequivalence::evaluate_bioequivalence`)
+is correct and independently exercised elsewhere
+(`bioequivalence_differential.rs`, `lme_equivalence.rs`) with differently-
+shaped synthetic generators.
+
+- **Issue #29.** `calculate.tape` actually wrote and correctly computed all 7
+  requested metrics with real nonzero values — confirmed against the prior
+  golden transcript and `docs/guide/01_getting_started.md`'s own independently
+  written CSV example, which already matched. Two real capture-only defects:
+  `Set Height 500` was too short, so the golden transcript itself proved the
+  7th row (`cl_f`) never scrolled into view before the recording ended even
+  though the CLI's own summary line said 7 rows were written; and the visible
+  `cat` of the full `opnca-results/v4` CSV led with each real value immediately
+  followed by ~40 legitimately-blank trailing provenance columns
+  (`structural_cells` … `uncertainty_kind`), which in a fast terminal
+  recording reads as "everything is 0." Fixed by raising `calculate.tape`'s
+  `Set Height` to 900, and swapping the display step from `cat` to
+  `cut -d, -f1-6` so the recording shows just
+  `profile_id,metric,estimand,value,unit,status` — the real values — instead
+  of the blank provenance tail. The command that actually produces the file
+  (`--format csv`) is unchanged, and so is `01_getting_started.md`'s own full
+  CSV example. Regenerated `calculate.gif`/`golden/calculate.txt`; the new
+  golden shows all 7 metrics with their real values.
+- **Issue #28.** `docs/assets/data/be_2x2_sample.csv` was a hand-authored
+  fixture containing only two distinct concentration-time curves (one "R"
+  shape, one "T" shape) copy-pasted near-verbatim across all 6 subjects with
+  <1% jitter — near-zero intra-subject variance by construction, so
+  `evaluate_bioequivalence`'s standard TOST formula correctly computed
+  `SE ≈ 0` and a degenerate `CI ≈ [0.9501, 0.9501]`. The math wasn't wrong;
+  the input was degenerate. Replaced the hand-authored CSV with one generated
+  by a new, checked-in, documented, fixed-seed script
+  (`scripts/generate_be_2x2_sample.py`, seed 20260828): a one-compartment
+  oral (Bateman) mean curve for R, a test curve at a true GMR of 0.92 (well
+  inside 80–125%), a per-subject log-scale random effect (cancels exactly in
+  the paired TOST contrast, kept only for between-subject realism), a
+  per-occasion log-scale random effect (the actual driver of reported
+  intra-subject variability), and small per-timepoint measurement noise — so
+  the fixture can't silently drift back to a degenerate shape again. The
+  regenerated fixture (verified by actually running `opnca bioequivalence`
+  against it) now yields a realistic, non-degenerate result: GMR 0.9666/0.9696
+  (AUC/Cmax), 90% CIs of [82.67%, 113.01%] / [82.13%, 114.46%], intra-subject
+  CV 12.75%/13.55%, both a clean regulatory PASS — regenerated
+  `bioequivalence.gif`/`golden/bioequivalence.txt` accordingly. Also added the
+  requested small CSV-structure preview (one subject's two periods) to
+  `docs/guide/12_bioequivalence_and_statistical_engine.md`'s CLI section, and
+  noted the new generator script in `bioequivalence.tape`'s header comment.
+- Regenerating tapes via `scripts/tapes/regenerate.sh` reruns every tape, not
+  just the changed ones — it also touched `benchmark.gif`/`.txt` (expected
+  wall-clock jitter, structural-only check) and produced a one-byte-of-noise
+  diff on `outliers.txt` (a stray leading `>` from VHS's own capture, unrelated
+  to anything touched here). Those unrelated regenerations were reverted to
+  `HEAD` rather than folded into this change, per this file's own preference
+  for not bundling unrelated fixes; `outliers.tape`/its fixture were not
+  otherwise touched.
+- `cargo test --workspace` reconfirmed all passing post-change, as expected
+  for a docs/tooling-only change.
+
 **APSO wired into `opnca calculate` as a selectable exposure engine; a real
 pre-existing bridging bug found and fixed, 2026-08-28 (issue #12 follow-up).**
 Prompted by a chapter 14 audit request — confirmed true by grep: zero

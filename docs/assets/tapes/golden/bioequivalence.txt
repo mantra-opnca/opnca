@@ -1,4 +1,4 @@
-
+>
 
 
 
@@ -431,26 +431,26 @@ rmat table
 ================================================================================
 BIOEQUIVALENCE SUMMARY: auclast
 ================================================================================
-Geometric Mean Ratio (GMR) : 0.9501 (95.01%)
-Log Difference (Test - Ref) : -0.0512 (SE: 0.0000)
-90% Confidence Interval     : [0.9501, 0.9501] ([95.01%, 95.01%])
-Intra-Subject CV (s_w)      : 0.00%
-Total Error Variance (s_w^2): 0.000000
+Geometric Mean Ratio (GMR) : 0.9666 (96.66%)
+Log Difference (Test - Ref) : -0.0340 (SE: 0.0733)
+90% Confidence Interval     : [0.8267, 1.1301] ([82.67%, 113.01%])
+Intra-Subject CV (s_w)      : 12.75%
+Total Error Variance (s_w^2): 0.016129
 Degrees of Freedom (df)     : 4
-TOST p-value                : 0.00000e0
+TOST p-value                : 1.59095e-2
 Regulatory Criteria [0.8-1.25]: PASS (BE)
 RSABE Applied: NO (standard ABE)
 ================================================================================
 ================================================================================
 BIOEQUIVALENCE SUMMARY: cmax
 ================================================================================
-Geometric Mean Ratio (GMR) : 0.9594 (95.94%)
-Log Difference (Test - Ref) : -0.0415 (SE: 0.0000)
-90% Confidence Interval     : [0.9594, 0.9594] ([95.94%, 95.94%])
-Intra-Subject CV (s_w)      : 0.00%
-Total Error Variance (s_w^2): 0.000000
+Geometric Mean Ratio (GMR) : 0.9696 (96.96%)
+Log Difference (Test - Ref) : -0.0309 (SE: 0.0778)
+90% Confidence Interval     : [0.8213, 1.1446] ([82.13%, 114.46%])
+Intra-Subject CV (s_w)      : 13.55%
+Total Error Variance (s_w^2): 0.018181
 Degrees of Freedom (df)     : 4
-TOST p-value                : 0.00000e0
+TOST p-value                : 1.71908e-2
 Regulatory Criteria [0.8-1.25]: PASS (BE)
 RSABE Applied: NO (standard ABE)
 ================================================================================
@@ -466,26 +466,26 @@ rmat table
 ================================================================================
 BIOEQUIVALENCE SUMMARY: auclast
 ================================================================================
-Geometric Mean Ratio (GMR) : 0.9501 (95.01%)
-Log Difference (Test - Ref) : -0.0512 (SE: 0.0000)
-90% Confidence Interval     : [0.9501, 0.9501] ([95.01%, 95.01%])
-Intra-Subject CV (s_w)      : 0.00%
-Total Error Variance (s_w^2): 0.000000
+Geometric Mean Ratio (GMR) : 0.9666 (96.66%)
+Log Difference (Test - Ref) : -0.0340 (SE: 0.0733)
+90% Confidence Interval     : [0.8267, 1.1301] ([82.67%, 113.01%])
+Intra-Subject CV (s_w)      : 12.75%
+Total Error Variance (s_w^2): 0.016129
 Degrees of Freedom (df)     : 4
-TOST p-value                : 0.00000e0
+TOST p-value                : 1.59095e-2
 Regulatory Criteria [0.8-1.25]: PASS (BE)
 RSABE Applied: NO (standard ABE)
 ================================================================================
 ================================================================================
 BIOEQUIVALENCE SUMMARY: cmax
 ================================================================================
-Geometric Mean Ratio (GMR) : 0.9594 (95.94%)
-Log Difference (Test - Ref) : -0.0415 (SE: 0.0000)
-90% Confidence Interval     : [0.9594, 0.9594] ([95.94%, 95.94%])
-Intra-Subject CV (s_w)      : 0.00%
-Total Error Variance (s_w^2): 0.000000
+Geometric Mean Ratio (GMR) : 0.9696 (96.96%)
+Log Difference (Test - Ref) : -0.0309 (SE: 0.0778)
+90% Confidence Interval     : [0.8213, 1.1446] ([82.13%, 114.46%])
+Intra-Subject CV (s_w)      : 13.55%
+Total Error Variance (s_w^2): 0.018181
 Degrees of Freedom (df)     : 4
-TOST p-value                : 0.00000e0
+TOST p-value                : 1.71908e-2
 Regulatory Criteria [0.8-1.25]: PASS (BE)
 RSABE Applied: NO (standard ABE)
 ================================================================================
