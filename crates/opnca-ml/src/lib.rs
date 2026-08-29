@@ -39,11 +39,13 @@ pub use clean_curve::{
     CleanProfileCurve,
 };
 pub use cqt::{
-    apply_rate_correction_batch, check_baseline_rate_correction, correct_qt,
-    estimate_individual_qtc_exponent, evaluate_cqt_at_cmax, evaluate_cqt_diagnostics,
-    fit_cqt_model, predict_cqt, screen_cqt_hysteresis, test_cqt_linearity,
+    apply_rate_correction_batch, check_baseline_rate_correction,
+    compute_placebo_corrected_delta_delta, correct_qt, estimate_individual_qtc_exponent,
+    evaluate_cqt_at_cmax, evaluate_cqt_diagnostics, evaluate_delta_delta_cmax, fit_cqt_model,
+    predict_cqt, predict_delta_delta_qtc, screen_cqt_hysteresis, test_cqt_linearity,
     BaselineCorrectionCheckResult, CqtDiagnosticsReport, CqtModelConfig, CqtModelFit,
-    CqtObservation, CqtPrediction, HysteresisTestResult, LinearityTestResult, RateCorrectionMethod,
+    CqtObservation, CqtPrediction, DeltaDeltaQtcPair, HysteresisTestResult, LinearityTestResult,
+    RateCorrectionMethod,
 };
 pub use design::{rank_sampling_times, SamplingRecommendation};
 pub use differentiable::{

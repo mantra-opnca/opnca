@@ -24,6 +24,36 @@ pub struct CqtObservation {
     pub time: Option<f64>,
 }
 
+/// A paired active and placebo observation for evaluating placebo-corrected double-delta QTc ($\Delta\Delta\text{QTc}$).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct DeltaDeltaQtcPair {
+    /// Subject identifier.
+    pub subject_id: usize,
+    /// Active drug plasma concentration at this timepoint.
+    pub concentration: f64,
+    /// Active treatment change from baseline $\Delta\text{QTc}_{\text{active}}(t) = \text{QTc}_{\text{active}}(t) - \text{QTc}_{\text{active}}(0)$.
+    pub active_delta_qtc: f64,
+    /// Time-matched placebo change from baseline $\Delta\text{QTc}_{\text{placebo}}(t) = \text{QTc}_{\text{placebo}}(t) - \text{QTc}_{\text{placebo}}(0)$.
+    pub placebo_delta_qtc: f64,
+    /// Optional sampling time (hours).
+    pub time: Option<f64>,
+}
+
+/// Computes placebo-corrected double-delta QTc ($\Delta\Delta\text{QTc}$) observations from paired active and placebo measurements.
+///
+/// $$\Delta\Delta\text{QTc}_{i,t} = \Delta\text{QTc}_{i,t,\text{active}} - \Delta\text{QTc}_{i,t,\text{placebo}}$$
+pub fn compute_placebo_corrected_delta_delta(pairs: &[DeltaDeltaQtcPair]) -> Vec<CqtObservation> {
+    pairs
+        .iter()
+        .map(|p| CqtObservation {
+            subject_id: p.subject_id,
+            concentration: p.concentration,
+            delta_qtc: p.active_delta_qtc - p.placebo_delta_qtc,
+            time: p.time,
+        })
+        .collect()
+}
+
 /// Configuration options for fitting the concentration-QTc model.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
 pub struct CqtModelConfig {
@@ -324,6 +354,40 @@ pub fn predict_cqt(fit: &CqtModelFit, concentration: f64, alpha: f64) -> CqtPred
     }
 }
 
+/// Predicts the placebo-adjusted change from baseline ($\Delta\Delta\text{QTc}$) at a target concentration.
+///
+/// In the Garnett et al. (2018) White Paper framework, when fitting a model on baseline-adjusted $\Delta\text{QTc}$
+/// with a placebo arm or placebo group, the placebo-corrected change from baseline at concentration $C$
+/// is $\Delta\Delta\text{QTc}(C) = \widehat{\Delta\text{QTc}}(C) - \widehat{\Delta\text{QTc}}(0) = \hat{\beta}_1 C$.
+///
+/// If `include_intercept` is `true` (e.g. when fitting directly on pre-computed $\Delta\Delta\text{QTc}$ data
+/// or testing an active-vs-placebo baseline difference), the prediction is $\hat{\beta}_0 + \hat{\beta}_1 C$.
+pub fn predict_delta_delta_qtc(
+    fit: &CqtModelFit,
+    concentration: f64,
+    alpha: f64,
+    include_intercept: bool,
+) -> CqtPrediction {
+    if include_intercept {
+        predict_cqt(fit, concentration, alpha)
+    } else {
+        let pred = fit.slope * concentration;
+        let se_pred = concentration.abs() * fit.se_slope;
+        let t_crit = two_sided_t_critical_value(fit.residual_df, alpha * 2.0);
+        let ci_lower = pred - t_crit * se_pred;
+        let ci_upper = pred + t_crit * se_pred;
+
+        CqtPrediction {
+            concentration,
+            predicted_delta_qtc: pred,
+            se_prediction: se_pred,
+            ci_lower,
+            ci_upper,
+            ich_e14_negative: ci_upper < 10.0,
+        }
+    }
+}
+
 /// Evaluates C-QT predictions at clinical geometric mean Cmax and optional supratherapeutic Cmax.
 pub fn evaluate_cqt_at_cmax(
     fit: &CqtModelFit,
@@ -333,6 +397,20 @@ pub fn evaluate_cqt_at_cmax(
 ) -> (CqtPrediction, Option<CqtPrediction>) {
     let th_pred = predict_cqt(fit, therapeutic_cmax, alpha);
     let supra_pred = supratherapeutic_cmax.map(|c| predict_cqt(fit, c, alpha));
+    (th_pred, supra_pred)
+}
+
+/// Evaluates placebo-corrected $\Delta\Delta\text{QTc}$ predictions at therapeutic and optional supratherapeutic Cmax.
+pub fn evaluate_delta_delta_cmax(
+    fit: &CqtModelFit,
+    therapeutic_cmax: f64,
+    supratherapeutic_cmax: Option<f64>,
+    alpha: f64,
+    include_intercept: bool,
+) -> (CqtPrediction, Option<CqtPrediction>) {
+    let th_pred = predict_delta_delta_qtc(fit, therapeutic_cmax, alpha, include_intercept);
+    let supra_pred =
+        supratherapeutic_cmax.map(|c| predict_delta_delta_qtc(fit, c, alpha, include_intercept));
     (th_pred, supra_pred)
 }
 

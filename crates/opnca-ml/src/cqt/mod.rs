@@ -19,6 +19,7 @@ pub use diagnostics::{
     LinearityTestResult,
 };
 pub use model::{
-    evaluate_cqt_at_cmax, fit_cqt_model, predict_cqt, CqtModelConfig, CqtModelFit, CqtObservation,
-    CqtPrediction,
+    compute_placebo_corrected_delta_delta, evaluate_cqt_at_cmax, evaluate_delta_delta_cmax,
+    fit_cqt_model, predict_cqt, predict_delta_delta_qtc, CqtModelConfig, CqtModelFit,
+    CqtObservation, CqtPrediction, DeltaDeltaQtcPair,
 };

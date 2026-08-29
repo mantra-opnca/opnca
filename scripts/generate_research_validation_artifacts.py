@@ -103,34 +103,51 @@ def generate_cqt_artifacts():
     subject_effects = rng.normal(0.0, sigma_b, n_subjects)
     rows = []
 
+    # Timepoints across 24h showing circadian/diurnal rhythm in placebo
+    nominal_times = [0.0, 1.0, 2.0, 4.0, 8.0, 12.0, 24.0]
+    diurnal_curve = {0.0: 0.0, 1.0: 1.2, 2.0: 2.8, 4.0: 4.5, 8.0: 3.2, 12.0: -1.5, 24.0: 0.2}
+
     for s in range(n_subjects):
         subj_id = f"SUBJ-{s+1:02d}"
         b_i = subject_effects[s]
         base_rr = rng.uniform(750.0, 1050.0)  # ~57 to 80 bpm
 
-        for c in nominal_concs:
+        for idx, (t, c) in enumerate(zip(nominal_times[1:], nominal_concs[1:])):
             actual_c = max(0.0, c + (rng.normal(0.0, 0.05 * c) if c > 0 else 0.0))
             rr = base_rr + rng.normal(0.0, 25.0)
             rr_sec_val = rr / 1000.0
-            raw_qt = 400.0 * (rr_sec_val ** (1.0 / 3.0)) + true_beta0 + true_beta1 * actual_c + b_i + rng.normal(0.0, sigma_res)
+            
+            # Diurnal baseline placebo effect
+            pbo_diurnal = diurnal_curve.get(t, 0.0) + rng.normal(0.0, 0.8)
+            pbo_delta_qtc = pbo_diurnal + 0.5 * b_i + rng.normal(0.0, sigma_res)
+
+            # Active treatment = drug effect + diurnal placebo drift + subject effect + noise
+            drug_effect = true_beta1 * actual_c
+            active_delta_qtc = true_beta0 + drug_effect + pbo_diurnal + b_i + rng.normal(0.0, sigma_res)
+            raw_qt = 400.0 * (rr_sec_val ** (1.0 / 3.0)) + active_delta_qtc
             qtc = raw_qt / (rr_sec_val ** (1.0 / 3.0))
-            delta_qtc = true_beta0 + true_beta1 * actual_c + b_i + rng.normal(0.0, sigma_res)
+            
+            # Double delta: placebo-corrected change from baseline
+            delta_delta_qtc = active_delta_qtc - pbo_delta_qtc
 
             rows.append({
                 "subject_id": subj_id,
+                "time_h": t,
                 "concentration": actual_c,
                 "rr_interval_ms": rr,
                 "raw_qt_ms": raw_qt,
                 "qtc_fridericia_ms": qtc,
-                "delta_qtc_ms": delta_qtc,
+                "active_delta_qtc_ms": active_delta_qtc,
+                "placebo_delta_qtc_ms": pbo_delta_qtc,
+                "delta_delta_qtc_ms": delta_delta_qtc,
             })
 
     df_cqt = pd.DataFrame(rows)
     df_cqt.to_csv(CQT_DIR / "cqt_simulation_results.csv", index=False)
 
-    # GLS / LME Fit
+    # GLS / LME Fit on Delta-Delta QTc
     X = np.column_stack([np.ones(len(df_cqt)), df_cqt["concentration"].values])
-    y = df_cqt["delta_qtc_ms"].values
+    y = df_cqt["delta_delta_qtc_ms"].values
     # Closed form OLS/GLS
     beta_hat = np.linalg.lstsq(X, y, rcond=None)[0]
     res = y - X @ beta_hat
@@ -138,7 +155,7 @@ def generate_cqt_artifacts():
     cov_beta = sigma_sq * np.linalg.inv(X.T @ X)
     se_beta1 = np.sqrt(cov_beta[1, 1])
 
-    # Plot Regression Line and Prediction Envelope
+    # Plot Regression Line and Prediction Envelope on Delta-Delta QTc
     grid_c = np.linspace(0, 160, 200)
     grid_X = np.column_stack([np.ones(len(grid_c)), grid_c])
     pred_y = grid_X @ beta_hat
@@ -150,9 +167,9 @@ def generate_cqt_artifacts():
     fig, ax = plt.subplots(figsize=(8.5, 5.5))
     for subj in df_cqt["subject_id"].unique():
         sub_df = df_cqt[df_cqt["subject_id"] == subj]
-        ax.scatter(sub_df["concentration"], sub_df["delta_qtc_ms"], alpha=0.35, s=25, color="#4a7c59")
+        ax.scatter(sub_df["concentration"], sub_df["delta_delta_qtc_ms"], alpha=0.35, s=25, color="#4a7c59")
 
-    ax.plot(grid_c, pred_y, color="#0b3c5d", linewidth=2.5, label=f"Fitted LME Model: $\\Delta QTc = {beta_hat[0]:.2f} + {beta_hat[1]:.4f} \\times C$")
+    ax.plot(grid_c, pred_y, color="#0b3c5d", linewidth=2.5, label=f"Fitted $\\Delta\\Delta QTc$ Model: $\\Delta\\Delta QTc = {beta_hat[0]:.2f} + {beta_hat[1]:.4f} \\times C$")
     ax.fill_between(grid_c, ci_lower, ci_upper, color="#0b3c5d", alpha=0.20, label="90% Confidence Envelope")
 
     # 10 ms ICH E14 threshold line
@@ -164,11 +181,11 @@ def generate_cqt_artifacts():
     upper_cmax = pred_cmax + t_crit * se_cmax
 
     ax.plot([cmax_clinical, cmax_clinical], [-2, upper_cmax], color="#e65100", linestyle=":", linewidth=1.5)
-    ax.scatter([cmax_clinical], [upper_cmax], color="#e65100", s=70, zorder=5, label=f"Therapeutic $C_{{max}}$ ({cmax_clinical} ng/mL): Upper 90% CI = {upper_cmax:.2f} ms")
+    ax.scatter([cmax_clinical], [upper_cmax], color="#e65100", s=70, zorder=5, label=f"Therapeutic $C_{{max}}$ ({cmax_clinical} ng/mL): $\\Delta\\Delta QTc$ Upper 90% CI = {upper_cmax:.2f} ms")
 
-    ax.set_title("Garnett et al. White Paper C-QT LME Model & ICH E14 Regulatory Assessment")
+    ax.set_title("Garnett et al. White Paper $\\Delta\\Delta QTc$ Model & ICH E14 Regulatory Assessment")
     ax.set_xlabel("Plasma Drug Concentration (ng/mL)")
-    ax.set_ylabel("$\\Delta QTc$ (ms)")
+    ax.set_ylabel("Placebo-Adjusted Change from Baseline $\\Delta\\Delta QTc$ (ms)")
     ax.set_xlim(-5, 160)
     ax.set_ylim(-3, 15)
     ax.legend(loc="upper left", frameon=True)
@@ -176,7 +193,36 @@ def generate_cqt_artifacts():
     fig.savefig(CQT_DIR / "cqt_concentration_delta_qtc_regression.png")
     plt.close(fig)
 
-    # --- Figure 3: Diagnostics - Hysteresis Loop & Curvature F-Test ---
+    # --- Figure 3: Dedicated Placebo Subtraction & Diurnal Variation Removal ---
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13, 5))
+
+    # Mean Diurnal Timecourses
+    times_arr = np.array([0.0, 1.0, 2.0, 4.0, 8.0, 12.0, 24.0])
+    mean_active = [0.0] + [df_cqt[df_cqt["time_h"] == t]["active_delta_qtc_ms"].mean() for t in times_arr[1:]]
+    mean_pbo = [0.0] + [df_cqt[df_cqt["time_h"] == t]["placebo_delta_qtc_ms"].mean() for t in times_arr[1:]]
+    mean_dd = [0.0] + [df_cqt[df_cqt["time_h"] == t]["delta_delta_qtc_ms"].mean() for t in times_arr[1:]]
+
+    ax1.plot(times_arr, mean_active, "o-", color="#d95f02", linewidth=2.2, label="Active Treatment $\\Delta QTc(t)$ (Drug + Diurnal Drift)")
+    ax1.plot(times_arr, mean_pbo, "s--", color="#7570b3", linewidth=2.0, label="Placebo $\\Delta QTc(t)$ (Circadian / Diurnal Drift Alone)")
+    ax1.axhline(0.0, color="gray", linestyle=":", alpha=0.6)
+    ax1.set_title("Circadian / Diurnal Rhythm in $\\Delta QTc$ Over 24 Hours")
+    ax1.set_xlabel("Nominal Time (h)")
+    ax1.set_ylabel("$\\Delta QTc$ (ms)")
+    ax1.legend(loc="upper right", frameon=True)
+
+    ax2.plot(times_arr, mean_dd, "d-", color="#1b9e77", linewidth=2.5, label="Placebo-Corrected Double-Delta $\\Delta\\Delta QTc(t)$")
+    ax2.axhline(10.0, color="#d62728", linestyle="--", linewidth=1.8, label="ICH E14 10 ms Threshold")
+    ax2.axhline(0.0, color="gray", linestyle=":", alpha=0.6)
+    ax2.set_title("Placebo-Corrected Double-Delta $\\Delta\\Delta QTc$ Timecourse")
+    ax2.set_xlabel("Nominal Time (h)")
+    ax2.set_ylabel("$\\Delta\\Delta QTc$ (ms)")
+    ax2.legend(loc="upper right", frameon=True)
+
+    fig.tight_layout()
+    fig.savefig(CQT_DIR / "cqt_delta_delta_placebo_subtraction.png")
+    plt.close(fig)
+
+    # --- Figure 4: Diagnostics - Hysteresis Loop & Curvature F-Test ---
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 5))
 
     # Hysteresis Panel (Effect Compartment Delay vs Direct)

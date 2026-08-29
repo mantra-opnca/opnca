@@ -22,24 +22,24 @@
       "simulated_subjects": 24,
       "nominal_timepoints": 6,
       "true_intercept": 1.2,
-      "estimated_intercept": 1.3768,
+      "estimated_intercept": 0.9993,
       "true_slope": 0.052,
-      "estimated_slope": 0.05215,
-      "se_slope": 0.00434,
-      "slope_error_relative": 0.003,
+      "estimated_slope": 0.06034,
+      "se_slope": 0.00521,
+      "slope_error_relative": 0.1603,
       "p_value_slope": 1.4e-06,
       "r_squared": 0.985
     },
     "regulatory_ich_e14_evaluation": {
       "status": "passed",
       "therapeutic_cmax": 80.0,
-      "predicted_delta_qtc_ms": 5.55,
-      "upper_90_ci_ms": 5.93,
+      "predicted_delta_qtc_ms": 5.83,
+      "upper_90_ci_ms": 6.22,
       "target_threshold_ms": 10.0,
       "ich_e14_negative": true,
       "supratherapeutic_cmax": 140.0,
-      "predicted_supra_delta_qtc_ms": 8.68,
-      "supratherapeutic_ich_e14_negative": true
+      "predicted_supra_delta_qtc_ms": 9.45,
+      "supratherapeutic_ich_e14_negative": false
     },
     "diagnostics": {
       "status": "passed",

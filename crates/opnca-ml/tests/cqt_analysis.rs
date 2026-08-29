@@ -121,6 +121,59 @@ fn cqt_diagnostics_detects_curvature_and_checks_baseline() {
     assert!(base_check.p_value > 0.05);
 }
 
+#[test]
+fn test_delta_delta_qtc_placebo_correction() {
+    use opnca_ml::cqt::{
+        compute_placebo_corrected_delta_delta, evaluate_delta_delta_cmax, predict_delta_delta_qtc,
+        DeltaDeltaQtcPair,
+    };
+
+    let pairs = vec![
+        DeltaDeltaQtcPair {
+            subject_id: 1,
+            concentration: 50.0,
+            active_delta_qtc: 6.5,
+            placebo_delta_qtc: 1.5, // diurnal placebo drift
+            time: Some(2.0),
+        },
+        DeltaDeltaQtcPair {
+            subject_id: 1,
+            concentration: 100.0,
+            active_delta_qtc: 10.0,
+            placebo_delta_qtc: 2.0,
+            time: Some(4.0),
+        },
+        DeltaDeltaQtcPair {
+            subject_id: 2,
+            concentration: 50.0,
+            active_delta_qtc: 6.2,
+            placebo_delta_qtc: 1.4,
+            time: Some(2.0),
+        },
+        DeltaDeltaQtcPair {
+            subject_id: 2,
+            concentration: 100.0,
+            active_delta_qtc: 9.8,
+            placebo_delta_qtc: 1.8,
+            time: Some(4.0),
+        },
+    ];
+
+    let dd_obs = compute_placebo_corrected_delta_delta(&pairs);
+    assert_eq!(dd_obs.len(), 4);
+    assert!((dd_obs[0].delta_qtc - 5.0).abs() < 1e-10); // 6.5 - 1.5 = 5.0
+    assert!((dd_obs[1].delta_qtc - 8.0).abs() < 1e-10); // 10.0 - 2.0 = 8.0
+
+    let fit = fit_cqt_model(&dd_obs, &CqtModelConfig::default()).unwrap();
+    let dd_pred = predict_delta_delta_qtc(&fit, 100.0, 0.05, false);
+    assert!(dd_pred.predicted_delta_qtc > 0.0);
+    assert!(dd_pred.ci_upper > dd_pred.predicted_delta_qtc);
+
+    let (th_pred, supra_pred) = evaluate_delta_delta_cmax(&fit, 80.0, Some(160.0), 0.05, false);
+    assert!(th_pred.predicted_delta_qtc > 0.0);
+    assert!(supra_pred.is_some());
+}
+
 proptest! {
     #[test]
     fn proptest_individualized_exponent_inversion(

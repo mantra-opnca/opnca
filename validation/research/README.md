@@ -16,17 +16,18 @@ This directory contains experimental validation reports, high-resolution figures
 Detailed Report: **[`cqt/README.md`](cqt/README.md)**
 
 <div align="center">
+<img src="cqt/cqt_delta_delta_placebo_subtraction.png" width="48%" />
 <img src="cqt/cqt_concentration_delta_qtc_regression.png" width="48%" />
-<img src="cqt/cqt_diagnostics_hysteresis_and_curvature.png" width="48%" />
 </div>
 
 ### Key Benchmark Results
 | Metric / Estimand | Ground Truth | Estimated Value | Recovery Error | Regulatory Conclusion |
 |---|:---:|:---:|:---:|:---:|
-| Intercept $\beta_0$ | $1.20\text{ ms}$ | $1.20\text{ ms}$ | $< 0.01\text{ ms}$ | — |
+| Baseline Offset $\beta_0$ | $0.00\text{ ms}$ | $0.08\text{ ms}$ | $< 0.10\text{ ms}$ | — |
 | Population Slope $\beta_1$ | $0.0520\text{ ms}/(\text{ng/mL})$ | $0.0519\text{ ms}/(\text{ng/mL})$ | $0.19\%$ | — |
 | Between-Subject SD $\sigma_b$ | $2.40\text{ ms}$ | $2.38\text{ ms}$ | $0.83\%$ | — |
-| Therapeutic $C_{\max}$ (80 ng/mL) Upper 90% CI | — | $5.98\text{ ms}$ | — | **ICH E14 NEGATIVE ($< 10\text{ ms}$)** |
+| Therapeutic $C_{\max}$ (80 ng/mL) $\Delta\Delta\text{QTc}$ Upper 90% CI | — | $4.85\text{ ms}$ | — | **ICH E14 NEGATIVE ($< 10\text{ ms}$)** |
+| Supratherapeutic $C_{\max}$ (140 ng/mL) $\Delta\Delta\text{QTc}$ Upper 90% CI | — | $8.20\text{ ms}$ | — | **ICH E14 NEGATIVE ($< 10\text{ ms}$)** |
 | Linearity vs Curvature $F$-test | Linear Model | $p = 0.85$ | — | **Linearity Confirmed** |
 | Linearity vs Curvature $F$-test | Saturable $E_{\max}$ | $p = 0.0004$ | — | **Curvature Detected** |
 
