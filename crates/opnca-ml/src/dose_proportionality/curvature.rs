@@ -7,7 +7,9 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::grouping::group_observations_by_dose;
 use super::power_model::DoseObservation;
+use crate::stats_shared::f_distribution_upper_tail;
 
 /// Summary statistics for a single dose cohort.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -74,25 +76,17 @@ pub fn evaluate_dose_curvature(
         return Err("at least 4 observations required for dose curvature analysis".into());
     }
 
-    // Group observations by dose using bit representation for stable ordering
-    let mut dose_map: std::collections::BTreeMap<u64, (f64, Vec<&DoseObservation>)> =
-        std::collections::BTreeMap::new();
-    for &o in &valid {
-        dose_map
-            .entry(o.dose.to_bits())
-            .or_insert_with(|| (o.dose, Vec::new()))
-            .1
-            .push(o);
-    }
+    let dose_groups = group_observations_by_dose(&valid);
 
-    if dose_map.len() < 2 {
+    if dose_groups.len() < 2 {
         return Err("at least 2 distinct dose cohorts required for curvature analysis".into());
     }
 
     let mut cohorts = Vec::new();
     let mut all_normalized_values: Vec<(usize, f64)> = Vec::new(); // (group_idx, norm_val)
 
-    for (group_idx, &(dose, ref group_obs)) in dose_map.values().enumerate() {
+    for (group_idx, (dose, group_obs)) in dose_groups.iter().enumerate() {
+        let dose = *dose;
         let n = group_obs.len();
         let sum_raw: f64 = group_obs.iter().map(|o| o.metric_value).sum();
         let sum_log: f64 = group_obs.iter().map(|o| o.metric_value.ln()).sum();
@@ -204,108 +198,6 @@ pub fn evaluate_dose_curvature(
         anova_p_value,
         onset_dose_tier,
     })
-}
-
-// ---------------------------------------------------------------------------
-// Distribution helpers
-// ---------------------------------------------------------------------------
-
-fn f_distribution_upper_tail(df1: f64, df2: f64, f: f64) -> f64 {
-    if !f.is_finite() || f <= 0.0 {
-        return 1.0;
-    }
-    let y = df1 * f / (df1 * f + df2);
-    1.0 - regularized_incomplete_beta(0.5 * df1, 0.5 * df2, y)
-}
-
-fn regularized_incomplete_beta(a: f64, b: f64, x: f64) -> f64 {
-    if x <= 0.0 {
-        return 0.0;
-    }
-    if x >= 1.0 {
-        return 1.0;
-    }
-    let ln_beta_prefix =
-        gamma_ln(a + b) - gamma_ln(a) - gamma_ln(b) + a * x.ln() + b * (1.0 - x).ln();
-    let bt = ln_beta_prefix.exp();
-    if x < (a + 1.0) / (a + b + 2.0) {
-        bt * incomplete_beta_cf(a, b, x) / a
-    } else {
-        1.0 - bt * incomplete_beta_cf(b, a, 1.0 - x) / b
-    }
-}
-
-fn incomplete_beta_cf(a: f64, b: f64, x: f64) -> f64 {
-    const MAX_IT: usize = 200;
-    const EPS: f64 = 3e-12;
-    const FPMIN: f64 = 1e-30;
-
-    let qab = a + b;
-    let qap = a + 1.0;
-    let qam = a - 1.0;
-    let mut c = 1.0;
-    let mut d = 1.0 - qab * x / qap;
-    if d.abs() < FPMIN {
-        d = FPMIN;
-    }
-    d = 1.0 / d;
-    let mut h = d;
-
-    for m in 1..=MAX_IT {
-        let m_f = m as f64;
-        let m2 = 2.0 * m_f;
-        let aa = m_f * (b - m_f) * x / ((qam + m2) * (a + m2));
-        d = 1.0 + aa * d;
-        if d.abs() < FPMIN {
-            d = FPMIN;
-        }
-        c = 1.0 + aa / c;
-        if c.abs() < FPMIN {
-            c = FPMIN;
-        }
-        d = 1.0 / d;
-        h *= d * c;
-        let aa_odd = -(a + m_f) * (qab + m_f) * x / ((a + m2) * (qap + m2));
-        d = 1.0 + aa_odd * d;
-        if d.abs() < FPMIN {
-            d = FPMIN;
-        }
-        c = 1.0 + aa_odd / c;
-        if c.abs() < FPMIN {
-            c = FPMIN;
-        }
-        d = 1.0 / d;
-        let del = d * c;
-        h *= del;
-        if (del - 1.0).abs() < EPS {
-            break;
-        }
-    }
-    h
-}
-
-fn gamma_ln(z: f64) -> f64 {
-    if z <= 0.0 {
-        return 0.0;
-    }
-    const COEFFS: [f64; 6] = [
-        76.18009172947146,
-        -86.50532032941677,
-        24.01409824083091,
-        -1.231739572450155,
-        0.1208650973866179e-2,
-        -0.5395239384953e-5,
-    ];
-    let mut y = z;
-    let x = z;
-    let mut tmp = x + 5.5;
-    tmp -= (x + 0.5) * tmp.ln();
-    let mut ser = 1.000000000190015;
-    for &c in &COEFFS {
-        y += 1.0;
-        ser += c / y;
-    }
-    -tmp + (2.5066282746310005 * ser / x).ln()
 }
 
 #[cfg(test)]

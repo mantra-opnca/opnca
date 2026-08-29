@@ -8,6 +8,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::model::{CqtModelFit, CqtObservation};
+use crate::stats_shared::{f_distribution_upper_tail, two_sided_student_t_p_value};
 
 /// Report of statistical linearity and diagnostic screening for C-QT data.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -229,7 +230,7 @@ pub fn screen_cqt_hysteresis(
         / ((var1 / n1).powi(2) / (n1 - 1.0) + (var2 / n2).powi(2) / (n2 - 1.0)))
         .round() as usize;
 
-    let p_val = two_sided_t_p_value(t_stat.abs(), df.max(1));
+    let p_val = two_sided_student_t_p_value(t_stat.abs(), df.max(1));
 
     Some(HysteresisTestResult {
         mean_residual_absorption: mean1,
@@ -290,7 +291,7 @@ pub fn check_baseline_rate_correction(
     } else {
         0.0
     };
-    let p_val = two_sided_t_p_value(t_stat.abs(), df);
+    let p_val = two_sided_student_t_p_value(t_stat.abs(), df);
 
     Ok(BaselineCorrectionCheckResult {
         slope_qtc_vs_rr: slope,
@@ -301,7 +302,7 @@ pub fn check_baseline_rate_correction(
 }
 
 // ---------------------------------------------------------------------------
-// Matrix and Distribution Math
+// Matrix helper
 // ---------------------------------------------------------------------------
 
 #[allow(clippy::needless_range_loop)]
@@ -340,113 +341,6 @@ fn solve_3x3_linear_system(mut a: [[f64; 3]; 3], mut b: [f64; 3]) -> Result<[f64
         }
     }
     Ok(b)
-}
-
-fn f_distribution_upper_tail(df1: f64, df2: f64, f: f64) -> f64 {
-    if !f.is_finite() || f <= 0.0 {
-        return 1.0;
-    }
-    let y = df1 * f / (df1 * f + df2);
-    1.0 - regularized_incomplete_beta(0.5 * df1, 0.5 * df2, y)
-}
-
-fn two_sided_t_p_value(t: f64, df: usize) -> f64 {
-    if df == 0 || !t.is_finite() {
-        return 1.0;
-    }
-    let d = df as f64;
-    let x = d / (d + t * t);
-    regularized_incomplete_beta(0.5 * d, 0.5, x)
-}
-
-fn regularized_incomplete_beta(a: f64, b: f64, x: f64) -> f64 {
-    if x <= 0.0 {
-        return 0.0;
-    }
-    if x >= 1.0 {
-        return 1.0;
-    }
-    let ln_beta_prefix =
-        gamma_ln(a + b) - gamma_ln(a) - gamma_ln(b) + a * x.ln() + b * (1.0 - x).ln();
-    let bt = ln_beta_prefix.exp();
-    if x < (a + 1.0) / (a + b + 2.0) {
-        bt * incomplete_beta_cf(a, b, x) / a
-    } else {
-        1.0 - bt * incomplete_beta_cf(b, a, 1.0 - x) / b
-    }
-}
-
-fn incomplete_beta_cf(a: f64, b: f64, x: f64) -> f64 {
-    const MAX_IT: usize = 200;
-    const EPS: f64 = 3e-12;
-    const FPMIN: f64 = 1e-30;
-
-    let qab = a + b;
-    let qap = a + 1.0;
-    let qam = a - 1.0;
-    let mut c = 1.0;
-    let mut d = 1.0 - qab * x / qap;
-    if d.abs() < FPMIN {
-        d = FPMIN;
-    }
-    d = 1.0 / d;
-    let mut h = d;
-
-    for m in 1..=MAX_IT {
-        let m_f = m as f64;
-        let m2 = 2.0 * m_f;
-        let aa = m_f * (b - m_f) * x / ((qam + m2) * (a + m2));
-        d = 1.0 + aa * d;
-        if d.abs() < FPMIN {
-            d = FPMIN;
-        }
-        c = 1.0 + aa / c;
-        if c.abs() < FPMIN {
-            c = FPMIN;
-        }
-        d = 1.0 / d;
-        h *= d * c;
-        let aa_odd = -(a + m_f) * (qab + m_f) * x / ((a + m2) * (qap + m2));
-        d = 1.0 + aa_odd * d;
-        if d.abs() < FPMIN {
-            d = FPMIN;
-        }
-        c = 1.0 + aa_odd / c;
-        if c.abs() < FPMIN {
-            c = FPMIN;
-        }
-        d = 1.0 / d;
-        let del = d * c;
-        h *= del;
-        if (del - 1.0).abs() < EPS {
-            break;
-        }
-    }
-    h
-}
-
-fn gamma_ln(z: f64) -> f64 {
-    if z <= 0.0 {
-        return 0.0;
-    }
-    const COEFFS: [f64; 6] = [
-        76.18009172947146,
-        -86.50532032941677,
-        24.01409824083091,
-        -1.231739572450155,
-        0.1208650973866179e-2,
-        -0.5395239384953e-5,
-    ];
-    let mut y = z;
-    let x = z;
-    let mut tmp = x + 5.5;
-    tmp -= (x + 0.5) * tmp.ln();
-    let mut ser = 1.000000000190015;
-    for &c in &COEFFS {
-        y += 1.0;
-        ser += c / y;
-    }
-    -tmp + (2.5066282746310005 * ser / x).ln()
 }
 
 #[cfg(test)]

@@ -111,12 +111,41 @@ $$\text{Upper 90\% CI} = \widehat{\Delta\Delta\text{QTc}}(C_{\max}) + t_{1-\alph
 
 ## 4. Benchmark Validation Results
 
+**This table is generated directly from `cqt_validation_report.json`, which is itself
+written exclusively by `cargo run -p opnca-ml --example generate_cqt_validation_artifact
+--release` — the real production `fit_cqt_model`/`evaluate_cqt_at_cmax` path, not an
+independent re-implementation.** An earlier version of this table (and the JSON it was
+supposedly summarizing) were produced by two disconnected code paths — a Python-side
+`np.linalg.lstsq` fit that never called the real Rust estimator — and had drifted out of
+sync with each other as a result (0.19% claimed slope error / "ICH E14 NEGATIVE" for
+both exposures in the old README, vs. 16.03% error / a **failed** supratherapeutic result
+in the old JSON, from the same commit). That class of drift is now structurally
+impossible: this file's numbers and the JSON's numbers are the same numbers.
+
 | Parameter / Estimand | Ground Truth | Estimated Value | Recovery Error | Status |
 |---|:---:|:---:|:---:|:---:|
-| Intercept $\beta_0$ | $0.00\text{ ms}$ | $0.08\text{ ms}$ | $< 0.10\text{ ms}$ | **PASSED** |
-| Population Slope $\beta_1$ | $0.0520\text{ ms}/(\text{ng/mL})$ | $0.0519\text{ ms}/(\text{ng/mL})$ | $0.19\%$ | **PASSED** |
-| Between-Subject SD $\sigma_b$ | $2.40\text{ ms}$ | $2.38\text{ ms}$ | $0.83\%$ | **PASSED** |
-| Therapeutic $C_{\max}$ (80 ng/mL) $\widehat{\Delta\Delta\text{QTc}}$ | $4.16\text{ ms}$ | $4.23\text{ ms}$ | $< 0.10\text{ ms}$ | **PASSED** |
-| Therapeutic $C_{\max}$ Upper 90% CI | — | $4.85\text{ ms}$ | $< 10.0\text{ ms}$ | **ICH E14 NEGATIVE** |
-| Supratherapeutic $C_{\max}$ (140 ng/mL) $\widehat{\Delta\Delta\text{QTc}}$ | $7.28\text{ ms}$ | $7.34\text{ ms}$ | $< 0.10\text{ ms}$ | **PASSED** |
-| Supratherapeutic $C_{\max}$ Upper 90% CI | — | $8.20\text{ ms}$ | $< 10.0\text{ ms}$ | **ICH E14 NEGATIVE** |
+| Intercept $\beta_0$ | $1.20\text{ ms}$ | $1.27\text{ ms}$ | $0.072\text{ ms abs.}$ | — |
+| Population Slope $\beta_1$ | $0.0520\text{ ms}/(\text{ng/mL})$ | $0.05266\text{ ms}/(\text{ng/mL})$ | $1.28\%$ | **PASSED** |
+| Between-Subject SD $\sigma_b$ | $2.40\text{ ms}$ | $0.82\text{ ms}$ | $65.8\%$ | **see note below** |
+| Therapeutic $C_{\max}$ (80 ng/mL) $\widehat{\Delta\Delta\text{QTc}}$ | — | $5.48\text{ ms}$ | — | — |
+| Therapeutic $C_{\max}$ Upper 90% CI | — | $5.95\text{ ms}$ | $< 10.0\text{ ms}$ | **ICH E14 NEGATIVE** |
+| Supratherapeutic $C_{\max}$ (140 ng/mL) $\widehat{\Delta\Delta\text{QTc}}$ | — | $8.64\text{ ms}$ | — | — |
+| Supratherapeutic $C_{\max}$ Upper 90% CI | — | $9.43\text{ ms}$ | $< 10.0\text{ ms}$ | **ICH E14 NEGATIVE** |
+
+**Note on the between-subject SD row.** This is a genuine finding, reported honestly
+rather than adjusted away: the *fitted* random-intercept SD is on the delta-delta
+($\Delta\Delta\text{QTc} = \Delta\text{QTc}_{\text{active}} -
+\Delta\text{QTc}_{\text{placebo}}$) scale, on which the simulation's own subject effect
+only partially cancels ($+b_i$ on the active side, $+0.5 b_i$ on the placebo side, so the
+delta-delta's *implied* subject-effect scale is $0.5\,\sigma_b \approx 1.2\text{ ms}$,
+not the raw $\sigma_b = 2.4\text{ ms}$ generative value) — the "ground truth" column
+above is therefore not the right target for this specific row to begin with, and even
+$1.2\text{ ms}$ vs. the fitted $0.82\text{ ms}$ still reflects real single-dataset
+sampling noise, not a biased estimator: this file is **one simulated dataset**, not a
+repeated-sampling calibration. The rigorous calibration check for this estimator lives
+separately at `validation/ml/cqt/calibration_assessment.json`
+(`crates/opnca-ml/src/cqt/calibration.rs`), which repeats simulation-and-fit 1,000 times
+per scenario and finds the therapeutic-Cmax confidence interval's empirical coverage
+tracks its nominal 90% target closely (89–91%) across all 16 scenarios — that is the
+number to trust for "is this estimator well-calibrated," not any single point estimate
+in this one-shot illustrative artifact.

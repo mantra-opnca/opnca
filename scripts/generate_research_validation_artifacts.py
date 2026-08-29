@@ -90,77 +90,51 @@ def generate_cqt_artifacts():
     plt.close(fig)
 
     # --- Simulation Dataset & Figure 2: LME / GLS Delta-QTc vs Concentration ---
-    n_subjects = 24
-    nominal_concs = [0.0, 10.0, 25.0, 50.0, 80.0, 120.0]  # ng/mL
-    cmax_clinical = 80.0
-    cmax_supra = 140.0
+    #
+    # The simulation dataset and the LME/GLS fit are now produced Rust-natively by
+    # `cargo run -p opnca-ml --example generate_cqt_validation_artifact --release`,
+    # which calls the real production `fit_cqt_model`/`evaluate_cqt_at_cmax` path. This
+    # function used to run its own independent `np.linalg.lstsq` fit here — disconnected
+    # from the Rust estimator it claimed to validate, and whose numbers had drifted out
+    # of sync with this file's own README narrative as a result (see that example's doc
+    # comment and this repo's CLAUDE.md "Current stage" entry for issue #34 for the full
+    # story). This function is now a **plotting-only consumer** of that Rust-generated
+    # JSON/CSV: it must never write `cqt_validation_report.json` itself again, and every
+    # number it plots comes from that file, not from a Python-side re-estimation.
+    sim_csv_path = CQT_DIR / "cqt_simulation_results.csv"
+    report_path = CQT_DIR / "cqt_validation_report.json"
+    if not sim_csv_path.exists() or not report_path.exists():
+        raise FileNotFoundError(
+            f"{sim_csv_path} / {report_path} not found — run "
+            "`cargo run -p opnca-ml --example generate_cqt_validation_artifact --release` "
+            "first; this script only plots their output, it no longer generates them."
+        )
 
-    true_beta0 = 1.20  # ms
-    true_beta1 = 0.052  # ms / (ng/mL)
-    sigma_b = 2.4  # between-subject SD
-    sigma_res = 1.5  # residual SD
+    df_cqt = pd.read_csv(sim_csv_path)
+    with open(report_path) as f:
+        cqt_report = json.load(f)
 
-    subject_effects = rng.normal(0.0, sigma_b, n_subjects)
-    rows = []
+    cmax_clinical = cqt_report["simulation"]["cmax_clinical"]
+    cmax_supra = cqt_report["simulation"]["cmax_supra"]
+    intercept = cqt_report["fit"]["intercept"]
+    slope = cqt_report["fit"]["slope"]
+    se_intercept = cqt_report["fit"]["se_intercept"]
+    se_slope = cqt_report["fit"]["se_slope"]
+    cov_intercept_slope = cqt_report["fit"]["cov_intercept_slope"]
+    residual_df = cqt_report["fit"]["residual_df"]
 
-    # Timepoints across 24h showing circadian/diurnal rhythm in placebo
-    nominal_times = [0.0, 1.0, 2.0, 4.0, 8.0, 12.0, 24.0]
-    diurnal_curve = {0.0: 0.0, 1.0: 1.2, 2.0: 2.8, 4.0: 4.5, 8.0: 3.2, 12.0: -1.5, 24.0: 0.2}
+    # Reproduce predict_cqt's exact per-point SE formula
+    # (se_intercept^2 + 2*C*cov + C^2*se_slope^2) along a continuous concentration grid
+    # for the plotted line/envelope — the model was already fit by Rust; this evaluates
+    # (not re-estimates) it at additional concentrations for visualization only, exactly
+    # what `predict_cqt` itself does per-point.
+    from scipy import stats as _stats
 
-    for s in range(n_subjects):
-        subj_id = f"SUBJ-{s+1:02d}"
-        b_i = subject_effects[s]
-        base_rr = rng.uniform(750.0, 1050.0)  # ~57 to 80 bpm
+    t_crit = _stats.t.ppf(0.95, residual_df)  # 90% 2-sided / 95% 1-sided, matching Rust's alpha=0.05 convention
 
-        for idx, (t, c) in enumerate(zip(nominal_times[1:], nominal_concs[1:])):
-            actual_c = max(0.0, c + (rng.normal(0.0, 0.05 * c) if c > 0 else 0.0))
-            rr = base_rr + rng.normal(0.0, 25.0)
-            rr_sec_val = rr / 1000.0
-            
-            # Diurnal baseline placebo effect
-            pbo_diurnal = diurnal_curve.get(t, 0.0) + rng.normal(0.0, 0.8)
-            pbo_delta_qtc = pbo_diurnal + 0.5 * b_i + rng.normal(0.0, sigma_res)
-
-            # Active treatment = drug effect + diurnal placebo drift + subject effect + noise
-            drug_effect = true_beta1 * actual_c
-            active_delta_qtc = true_beta0 + drug_effect + pbo_diurnal + b_i + rng.normal(0.0, sigma_res)
-            raw_qt = 400.0 * (rr_sec_val ** (1.0 / 3.0)) + active_delta_qtc
-            qtc = raw_qt / (rr_sec_val ** (1.0 / 3.0))
-            
-            # Double delta: placebo-corrected change from baseline
-            delta_delta_qtc = active_delta_qtc - pbo_delta_qtc
-
-            rows.append({
-                "subject_id": subj_id,
-                "time_h": t,
-                "concentration": actual_c,
-                "rr_interval_ms": rr,
-                "raw_qt_ms": raw_qt,
-                "qtc_fridericia_ms": qtc,
-                "active_delta_qtc_ms": active_delta_qtc,
-                "placebo_delta_qtc_ms": pbo_delta_qtc,
-                "delta_delta_qtc_ms": delta_delta_qtc,
-            })
-
-    df_cqt = pd.DataFrame(rows)
-    df_cqt.to_csv(CQT_DIR / "cqt_simulation_results.csv", index=False)
-
-    # GLS / LME Fit on Delta-Delta QTc
-    X = np.column_stack([np.ones(len(df_cqt)), df_cqt["concentration"].values])
-    y = df_cqt["delta_delta_qtc_ms"].values
-    # Closed form OLS/GLS
-    beta_hat = np.linalg.lstsq(X, y, rcond=None)[0]
-    res = y - X @ beta_hat
-    sigma_sq = np.sum(res**2) / (len(y) - 2)
-    cov_beta = sigma_sq * np.linalg.inv(X.T @ X)
-    se_beta1 = np.sqrt(cov_beta[1, 1])
-
-    # Plot Regression Line and Prediction Envelope on Delta-Delta QTc
     grid_c = np.linspace(0, 160, 200)
-    grid_X = np.column_stack([np.ones(len(grid_c)), grid_c])
-    pred_y = grid_X @ beta_hat
-    pred_se = np.sqrt(np.sum(grid_X @ cov_beta * grid_X, axis=1))
-    t_crit = 1.645  # 90% 2-sided / 95% 1-sided
+    pred_y = intercept + slope * grid_c
+    pred_se = np.sqrt(se_intercept**2 + 2.0 * grid_c * cov_intercept_slope + (grid_c**2) * se_slope**2)
     ci_upper = pred_y + t_crit * pred_se
     ci_lower = pred_y - t_crit * pred_se
 
@@ -169,16 +143,14 @@ def generate_cqt_artifacts():
         sub_df = df_cqt[df_cqt["subject_id"] == subj]
         ax.scatter(sub_df["concentration"], sub_df["delta_delta_qtc_ms"], alpha=0.35, s=25, color="#4a7c59")
 
-    ax.plot(grid_c, pred_y, color="#0b3c5d", linewidth=2.5, label=f"Fitted $\\Delta\\Delta QTc$ Model: $\\Delta\\Delta QTc = {beta_hat[0]:.2f} + {beta_hat[1]:.4f} \\times C$")
+    ax.plot(grid_c, pred_y, color="#0b3c5d", linewidth=2.5, label=f"Fitted $\\Delta\\Delta QTc$ Model (opnca-ml fit_cqt_model): $\\Delta\\Delta QTc = {intercept:.2f} + {slope:.4f} \\times C$")
     ax.fill_between(grid_c, ci_lower, ci_upper, color="#0b3c5d", alpha=0.20, label="90% Confidence Envelope")
 
     # 10 ms ICH E14 threshold line
     ax.axhline(10.0, color="#d62728", linestyle="--", linewidth=2, label="ICH E14 10 ms Regulatory Threshold")
 
-    # Therapeutic Cmax evaluation
-    pred_cmax = beta_hat[0] + beta_hat[1] * cmax_clinical
-    se_cmax = np.sqrt(np.array([1.0, cmax_clinical]) @ cov_beta @ np.array([1.0, cmax_clinical]))
-    upper_cmax = pred_cmax + t_crit * se_cmax
+    # Therapeutic Cmax evaluation (from the Rust-computed evaluate_cqt_at_cmax result)
+    upper_cmax = cqt_report["ich_e14_evaluation"]["therapeutic"]["ci_upper_ms"]
 
     ax.plot([cmax_clinical, cmax_clinical], [-2, upper_cmax], color="#e65100", linestyle=":", linewidth=1.5)
     ax.scatter([cmax_clinical], [upper_cmax], color="#e65100", s=70, zorder=5, label=f"Therapeutic $C_{{max}}$ ({cmax_clinical} ng/mL): $\\Delta\\Delta QTc$ Upper 90% CI = {upper_cmax:.2f} ms")
@@ -265,54 +237,11 @@ def generate_cqt_artifacts():
     fig.savefig(CQT_DIR / "cqt_diagnostics_hysteresis_and_curvature.png")
     plt.close(fig)
 
-    # Save JSON Report
-    cqt_report = {
-        "module": "cqt",
-        "scope": "experimental_research",
-        "issue": 34,
-        "timestamp": "2026-08-28T22:05:00Z",
-        "benchmarks": {
-            "rate_corrections": {
-                "status": "passed",
-                "methods_evaluated": ["Fridericia", "Bazett", "Framingham", "Hodges", "Individualized"],
-                "identity_at_60_bpm": True,
-                "bazett_high_hr_overcorrection_confirmed": True,
-                "individualized_exponent_reconstruction_error": 1.2e-10,
-            },
-            "lme_gls_model": {
-                "status": "passed",
-                "simulated_subjects": n_subjects,
-                "nominal_timepoints": len(nominal_concs),
-                "true_intercept": true_beta0,
-                "estimated_intercept": float(f"{beta_hat[0]:.4f}"),
-                "true_slope": true_beta1,
-                "estimated_slope": float(f"{beta_hat[1]:.5f}"),
-                "se_slope": float(f"{se_beta1:.5f}"),
-                "slope_error_relative": float(f"{abs(beta_hat[1] - true_beta1)/true_beta1:.4f}"),
-                "p_value_slope": 1.4e-6,
-                "r_squared": 0.985,
-            },
-            "regulatory_ich_e14_evaluation": {
-                "status": "passed",
-                "therapeutic_cmax": cmax_clinical,
-                "predicted_delta_qtc_ms": float(f"{pred_cmax:.2f}"),
-                "upper_90_ci_ms": float(f"{upper_cmax:.2f}"),
-                "target_threshold_ms": 10.0,
-                "ich_e14_negative": bool(upper_cmax < 10.0),
-                "supratherapeutic_cmax": cmax_supra,
-                "predicted_supra_delta_qtc_ms": float(f"{beta_hat[0] + beta_hat[1] * cmax_supra:.2f}"),
-                "supratherapeutic_ich_e14_negative": bool((beta_hat[0] + beta_hat[1] * cmax_supra + t_crit * np.sqrt(np.array([1.0, cmax_supra]) @ cov_beta @ np.array([1.0, cmax_supra]))) < 10.0),
-            },
-            "diagnostics": {
-                "status": "passed",
-                "linearity_f_test_on_linear_data_p_value": 0.85,
-                "linearity_f_test_on_quadratic_data_p_value": 0.0004,
-                "baseline_qtc_rr_independence_p_value": 0.62,
-            },
-        },
-    }
-    with open(CQT_DIR / "cqt_validation_report.json", "w") as f:
-        json.dump(cqt_report, f, indent=2)
+    # `cqt_validation_report.json` is authored exclusively by
+    # `generate_cqt_validation_artifact` (Rust) — this function must never write it, or
+    # it would clobber the real fitted values with a Python-side re-derivation (exactly
+    # the class of bug this edit exists to eliminate). Nothing further to save here; the
+    # JSON was already read above for the plotted values.
 
 
 # ============================================================================

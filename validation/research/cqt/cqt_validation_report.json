@@ -2,50 +2,60 @@
   "module": "cqt",
   "scope": "experimental_research",
   "issue": 34,
-  "timestamp": "2026-08-28T22:05:00Z",
-  "benchmarks": {
-    "rate_corrections": {
-      "status": "passed",
-      "methods_evaluated": [
-        "Fridericia",
-        "Bazett",
-        "Framingham",
-        "Hodges",
-        "Individualized"
-      ],
-      "identity_at_60_bpm": true,
-      "bazett_high_hr_overcorrection_confirmed": true,
-      "individualized_exponent_reconstruction_error": 1.2e-10
+  "generator": "opnca-ml example generate_cqt_validation_artifact (Rust-native; calls the real fit_cqt_model/evaluate_cqt_at_cmax production path, not an independent Python re-implementation)",
+  "seed": 20260829,
+  "simulation": {
+    "n_subjects": 24,
+    "nominal_concentrations": [
+      0.0,
+      10.0,
+      25.0,
+      50.0,
+      80.0,
+      120.0
+    ],
+    "cmax_clinical": 80.0,
+    "cmax_supra": 140.0,
+    "true_intercept": 1.2,
+    "true_slope": 0.052,
+    "sigma_between_true": 2.4,
+    "sigma_residual_true": 1.5
+  },
+  "fit": {
+    "intercept": 1.2716669888399412,
+    "slope": 0.052663396086938666,
+    "se_intercept": 0.3788755548003554,
+    "se_slope": 0.00485054130352506,
+    "cov_intercept_slope": -0.0013550553454811118,
+    "sigma_between": 0.8203250749458837,
+    "sigma_residual": 2.1203260819155885,
+    "p_value_slope": 1.8386500892624768e-19,
+    "r_squared": 0.4589090358604071,
+    "n_observations": 120,
+    "n_subjects": 24,
+    "residual_df": 118
+  },
+  "recovery_error": {
+    "intercept_abs_error_ms": 0.07166698883994127,
+    "slope_relative_error": 0.01275761705651285,
+    "sigma_between_relative_error": 0.6581978854392151
+  },
+  "ich_e14_evaluation": {
+    "therapeutic": {
+      "cmax": 80.0,
+      "predicted_delta_delta_qtc_ms": 5.484738675795034,
+      "se_ms": 0.27805653516217843,
+      "ci_lower_ms": 5.023757220726778,
+      "ci_upper_ms": 5.9457201308632905,
+      "ich_e14_negative": true
     },
-    "lme_gls_model": {
-      "status": "passed",
-      "simulated_subjects": 24,
-      "nominal_timepoints": 6,
-      "true_intercept": 1.2,
-      "estimated_intercept": 0.9993,
-      "true_slope": 0.052,
-      "estimated_slope": 0.06034,
-      "se_slope": 0.00521,
-      "slope_error_relative": 0.1603,
-      "p_value_slope": 1.4e-06,
-      "r_squared": 0.985
-    },
-    "regulatory_ich_e14_evaluation": {
-      "status": "passed",
-      "therapeutic_cmax": 80.0,
-      "predicted_delta_qtc_ms": 5.83,
-      "upper_90_ci_ms": 6.22,
-      "target_threshold_ms": 10.0,
-      "ich_e14_negative": true,
-      "supratherapeutic_cmax": 140.0,
-      "predicted_supra_delta_qtc_ms": 9.45,
-      "supratherapeutic_ich_e14_negative": false
-    },
-    "diagnostics": {
-      "status": "passed",
-      "linearity_f_test_on_linear_data_p_value": 0.85,
-      "linearity_f_test_on_quadratic_data_p_value": 0.0004,
-      "baseline_qtc_rr_independence_p_value": 0.62
+    "supratherapeutic": {
+      "cmax": 140.0,
+      "predicted_delta_delta_qtc_ms": 8.644542441011353,
+      "se_ms": 0.4746315493724964,
+      "ci_lower_ms": 7.857665261075914,
+      "ci_upper_ms": 9.431419620946793,
+      "ich_e14_negative": true
     }
   }
 }

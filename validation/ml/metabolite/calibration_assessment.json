@@ -1,0 +1,394 @@
+{
+  "schema_version": "opnca-metabolite-calibration/v1",
+  "assumptions": [
+    "MPR/MIST calibration assumes equal parent/metabolite molecular weight (so the molecular-weight-adjusted MPR reduces to the raw AUC ratio) and per-subject lognormal noise around a known true population MPR; the MIST decision is evaluated against arithmetic-mean estimated cohort-level steady-state AUCs, representing what a real CSR would report as population exposure.",
+    "Linear-fu calibration holds total AUC/Cmax at known fixed constants and only simulates fu measurement replicate noise, since compute_constant_unbound_exposure_with_uncertainty propagates fu's uncertainty specifically, not total-exposure NCA uncertainty.",
+    "Saturable-binding calibration simulates noisy Kd/Bmax point estimates (as an analyst would obtain from their own binding assay) around known true values, and checks whether propagate_saturable_unbound_uncertainty's delta-method CI covers the AUC_u computed from the true (not noisy) Kd/Bmax on the same concentration profile.",
+    "The saturable-misspecification assessment is a bias demonstration, not a coverage check: it quantifies how far a naive Cmax-representative constant-fu approximation drifts from full saturable integration truth, across randomized one-compartment Bateman profile shapes under one fixed, meaningfully saturating Kd/Bmax."
+  ],
+  "config": {
+    "seed": 20260829,
+    "n_replications": 1000,
+    "mpr_scenarios": [
+      {
+        "label": "small_low_cv_clearly_below",
+        "cohort_size": 8,
+        "between_subject_cv": 0.15,
+        "true_mpr": 0.03
+      },
+      {
+        "label": "small_low_cv_just_below",
+        "cohort_size": 8,
+        "between_subject_cv": 0.15,
+        "true_mpr": 0.09
+      },
+      {
+        "label": "small_low_cv_just_above",
+        "cohort_size": 8,
+        "between_subject_cv": 0.15,
+        "true_mpr": 0.13
+      },
+      {
+        "label": "small_low_cv_clearly_above",
+        "cohort_size": 8,
+        "between_subject_cv": 0.15,
+        "true_mpr": 0.3
+      },
+      {
+        "label": "small_high_cv_clearly_below",
+        "cohort_size": 8,
+        "between_subject_cv": 0.5,
+        "true_mpr": 0.03
+      },
+      {
+        "label": "small_high_cv_just_below",
+        "cohort_size": 8,
+        "between_subject_cv": 0.5,
+        "true_mpr": 0.09
+      },
+      {
+        "label": "small_high_cv_just_above",
+        "cohort_size": 8,
+        "between_subject_cv": 0.5,
+        "true_mpr": 0.13
+      },
+      {
+        "label": "small_high_cv_clearly_above",
+        "cohort_size": 8,
+        "between_subject_cv": 0.5,
+        "true_mpr": 0.3
+      },
+      {
+        "label": "large_low_cv_clearly_below",
+        "cohort_size": 40,
+        "between_subject_cv": 0.15,
+        "true_mpr": 0.03
+      },
+      {
+        "label": "large_low_cv_just_below",
+        "cohort_size": 40,
+        "between_subject_cv": 0.15,
+        "true_mpr": 0.09
+      },
+      {
+        "label": "large_low_cv_just_above",
+        "cohort_size": 40,
+        "between_subject_cv": 0.15,
+        "true_mpr": 0.13
+      },
+      {
+        "label": "large_low_cv_clearly_above",
+        "cohort_size": 40,
+        "between_subject_cv": 0.15,
+        "true_mpr": 0.3
+      },
+      {
+        "label": "large_high_cv_clearly_below",
+        "cohort_size": 40,
+        "between_subject_cv": 0.5,
+        "true_mpr": 0.03
+      },
+      {
+        "label": "large_high_cv_just_below",
+        "cohort_size": 40,
+        "between_subject_cv": 0.5,
+        "true_mpr": 0.09
+      },
+      {
+        "label": "large_high_cv_just_above",
+        "cohort_size": 40,
+        "between_subject_cv": 0.5,
+        "true_mpr": 0.13
+      },
+      {
+        "label": "large_high_cv_clearly_above",
+        "cohort_size": 40,
+        "between_subject_cv": 0.5,
+        "true_mpr": 0.3
+      }
+    ],
+    "linear_fu_scenarios": [
+      {
+        "label": "low_cv_few_replicates",
+        "true_fu": 0.05,
+        "true_cv": 0.05,
+        "n_replicates": 3
+      },
+      {
+        "label": "low_cv_many_replicates",
+        "true_fu": 0.05,
+        "true_cv": 0.05,
+        "n_replicates": 10
+      },
+      {
+        "label": "high_cv_few_replicates",
+        "true_fu": 0.05,
+        "true_cv": 0.2,
+        "n_replicates": 3
+      },
+      {
+        "label": "high_cv_many_replicates",
+        "true_fu": 0.05,
+        "true_cv": 0.2,
+        "n_replicates": 10
+      }
+    ],
+    "saturable_scenarios": [
+      {
+        "label": "moderate_kd_bmax_precision",
+        "true_kd": 8.0,
+        "true_bmax": 40.0,
+        "kd_cv": 0.1,
+        "bmax_cv": 0.1,
+        "times": [
+          0.0,
+          1.0,
+          2.0,
+          4.0,
+          8.0,
+          12.0
+        ],
+        "total_concentrations": [
+          0.0,
+          55.0,
+          42.0,
+          24.0,
+          9.0,
+          2.5
+        ]
+      },
+      {
+        "label": "poor_kd_bmax_precision",
+        "true_kd": 8.0,
+        "true_bmax": 40.0,
+        "kd_cv": 0.3,
+        "bmax_cv": 0.3,
+        "times": [
+          0.0,
+          1.0,
+          2.0,
+          4.0,
+          8.0,
+          12.0
+        ],
+        "total_concentrations": [
+          0.0,
+          55.0,
+          42.0,
+          24.0,
+          9.0,
+          2.5
+        ]
+      }
+    ]
+  },
+  "mpr_scenarios": [
+    {
+      "label": "small_low_cv_clearly_below",
+      "true_mpr": 0.03,
+      "true_metabolite_fraction": 0.029126213592233007,
+      "true_is_disproportionate": false,
+      "n_replications": 1000,
+      "mpr_bias": -0.000024533567612125203,
+      "mpr_ci_coverage_rate": 0.898,
+      "mist_decision_error_rate": 0.0
+    },
+    {
+      "label": "small_low_cv_just_below",
+      "true_mpr": 0.09,
+      "true_metabolite_fraction": 0.08256880733944953,
+      "true_is_disproportionate": false,
+      "n_replications": 1000,
+      "mpr_bias": 0.00019551581951708492,
+      "mpr_ci_coverage_rate": 0.91,
+      "mist_decision_error_rate": 0.0
+    },
+    {
+      "label": "small_low_cv_just_above",
+      "true_mpr": 0.13,
+      "true_metabolite_fraction": 0.11504424778761063,
+      "true_is_disproportionate": true,
+      "n_replications": 1000,
+      "mpr_bias": -0.00028583745433625026,
+      "mpr_ci_coverage_rate": 0.902,
+      "mist_decision_error_rate": 0.001
+    },
+    {
+      "label": "small_low_cv_clearly_above",
+      "true_mpr": 0.3,
+      "true_metabolite_fraction": 0.23076923076923075,
+      "true_is_disproportionate": true,
+      "n_replications": 1000,
+      "mpr_bias": -0.00010538522177729037,
+      "mpr_ci_coverage_rate": 0.888,
+      "mist_decision_error_rate": 0.0
+    },
+    {
+      "label": "small_high_cv_clearly_below",
+      "true_mpr": 0.03,
+      "true_metabolite_fraction": 0.029126213592233007,
+      "true_is_disproportionate": false,
+      "n_replications": 1000,
+      "mpr_bias": 0.00046307169646387205,
+      "mpr_ci_coverage_rate": 0.912,
+      "mist_decision_error_rate": 0.0
+    },
+    {
+      "label": "small_high_cv_just_below",
+      "true_mpr": 0.09,
+      "true_metabolite_fraction": 0.08256880733944953,
+      "true_is_disproportionate": false,
+      "n_replications": 1000,
+      "mpr_bias": 0.001507856945406349,
+      "mpr_ci_coverage_rate": 0.897,
+      "mist_decision_error_rate": 0.239
+    },
+    {
+      "label": "small_high_cv_just_above",
+      "true_mpr": 0.13,
+      "true_metabolite_fraction": 0.11504424778761063,
+      "true_is_disproportionate": true,
+      "n_replications": 1000,
+      "mpr_bias": 0.0025289636673897792,
+      "mpr_ci_coverage_rate": 0.916,
+      "mist_decision_error_rate": 0.065
+    },
+    {
+      "label": "small_high_cv_clearly_above",
+      "true_mpr": 0.3,
+      "true_metabolite_fraction": 0.23076923076923075,
+      "true_is_disproportionate": true,
+      "n_replications": 1000,
+      "mpr_bias": 0.004099677171079,
+      "mpr_ci_coverage_rate": 0.909,
+      "mist_decision_error_rate": 0.0
+    },
+    {
+      "label": "large_low_cv_clearly_below",
+      "true_mpr": 0.03,
+      "true_metabolite_fraction": 0.029126213592233007,
+      "true_is_disproportionate": false,
+      "n_replications": 1000,
+      "mpr_bias": 0.000022783806620784965,
+      "mpr_ci_coverage_rate": 0.915,
+      "mist_decision_error_rate": 0.0
+    },
+    {
+      "label": "large_low_cv_just_below",
+      "true_mpr": 0.09,
+      "true_metabolite_fraction": 0.08256880733944953,
+      "true_is_disproportionate": false,
+      "n_replications": 1000,
+      "mpr_bias": 0.00006695792973137864,
+      "mpr_ci_coverage_rate": 0.899,
+      "mist_decision_error_rate": 0.0
+    },
+    {
+      "label": "large_low_cv_just_above",
+      "true_mpr": 0.13,
+      "true_metabolite_fraction": 0.11504424778761063,
+      "true_is_disproportionate": true,
+      "n_replications": 1000,
+      "mpr_bias": 0.00009138748771681764,
+      "mpr_ci_coverage_rate": 0.904,
+      "mist_decision_error_rate": 0.0
+    },
+    {
+      "label": "large_low_cv_clearly_above",
+      "true_mpr": 0.3,
+      "true_metabolite_fraction": 0.23076923076923075,
+      "true_is_disproportionate": true,
+      "n_replications": 1000,
+      "mpr_bias": -0.00021481731008409231,
+      "mpr_ci_coverage_rate": 0.895,
+      "mist_decision_error_rate": 0.0
+    },
+    {
+      "label": "large_high_cv_clearly_below",
+      "true_mpr": 0.03,
+      "true_metabolite_fraction": 0.029126213592233007,
+      "true_is_disproportionate": false,
+      "n_replications": 1000,
+      "mpr_bias": 0.00012162412805149749,
+      "mpr_ci_coverage_rate": 0.899,
+      "mist_decision_error_rate": 0.0
+    },
+    {
+      "label": "large_high_cv_just_below",
+      "true_mpr": 0.09,
+      "true_metabolite_fraction": 0.08256880733944953,
+      "true_is_disproportionate": false,
+      "n_replications": 1000,
+      "mpr_bias": 0.0004304947463519831,
+      "mpr_ci_coverage_rate": 0.895,
+      "mist_decision_error_rate": 0.111
+    },
+    {
+      "label": "large_high_cv_just_above",
+      "true_mpr": 0.13,
+      "true_metabolite_fraction": 0.11504424778761063,
+      "true_is_disproportionate": true,
+      "n_replications": 1000,
+      "mpr_bias": 0.0006909494499560082,
+      "mpr_ci_coverage_rate": 0.908,
+      "mist_decision_error_rate": 0.001
+    },
+    {
+      "label": "large_high_cv_clearly_above",
+      "true_mpr": 0.3,
+      "true_metabolite_fraction": 0.23076923076923075,
+      "true_is_disproportionate": true,
+      "n_replications": 1000,
+      "mpr_bias": -0.0004673768723599412,
+      "mpr_ci_coverage_rate": 0.914,
+      "mist_decision_error_rate": 0.0
+    }
+  ],
+  "linear_fu_scenarios": [
+    {
+      "label": "low_cv_few_replicates",
+      "n_replications": 1000,
+      "auc_bias": 0.01006416619747506,
+      "auc_ci_coverage_rate": 0.904
+    },
+    {
+      "label": "low_cv_many_replicates",
+      "n_replications": 1000,
+      "auc_bias": 0.001379533350048926,
+      "auc_ci_coverage_rate": 0.903
+    },
+    {
+      "label": "high_cv_few_replicates",
+      "n_replications": 1000,
+      "auc_bias": -0.007495943398562651,
+      "auc_ci_coverage_rate": 0.909
+    },
+    {
+      "label": "high_cv_many_replicates",
+      "n_replications": 1000,
+      "auc_bias": 0.0031110941719493857,
+      "auc_ci_coverage_rate": 0.917
+    }
+  ],
+  "saturable_scenarios": [
+    {
+      "label": "moderate_kd_bmax_precision",
+      "n_replications": 1000,
+      "auc_bias": 0.024213742741710554,
+      "auc_ci_coverage_rate": 0.89
+    },
+    {
+      "label": "poor_kd_bmax_precision",
+      "n_replications": 1000,
+      "auc_bias": 2.2515607868853262,
+      "auc_ci_coverage_rate": 0.869
+    }
+  ],
+  "saturable_misspecification": {
+    "label": "cmax_representative_fu_vs_saturable_integration",
+    "n_replications": 1000,
+    "mean_bias_pct": 24.016724546500576,
+    "min_bias_pct": 5.9118640511024765,
+    "max_bias_pct": 39.66488695139741
+  }
+}

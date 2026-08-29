@@ -7,6 +7,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::unbound::{solve_langmuir_unbound_concentration, LangmuirBindingParameters};
+use crate::stats_shared::two_sided_t_critical_value;
 
 /// Point-level analytical gradients of Metabolite-to-Parent exposure ratio.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -147,6 +148,78 @@ pub fn evaluate_saturable_unbound_sensitivity(
     })
 }
 
+/// Delta-method uncertainty of saturable unbound exposure $\text{AUC}_u$ propagated
+/// from measurement uncertainty in the Langmuir binding parameters $K_d$/$B_{\max}$.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
+pub struct SaturableUnboundUncertainty {
+    /// Point estimate $\text{AUC}_u$ (copied from the supplied profile, for convenience).
+    pub auc_unbound_point_estimate: f64,
+    /// Delta-method standard error of $\text{AUC}_u$.
+    pub auc_unbound_se: f64,
+    /// Lower bound of the $(1 - 2\alpha)$ confidence interval for $\text{AUC}_u$.
+    pub auc_unbound_ci_lower: f64,
+    /// Upper bound of the $(1 - 2\alpha)$ confidence interval for $\text{AUC}_u$.
+    pub auc_unbound_ci_upper: f64,
+}
+
+/// Propagates $K_d$/$B_{\max}$ measurement uncertainty (expressed as coefficients of
+/// variation) into a delta-method confidence interval for saturable unbound exposure:
+///
+/// $$\text{Var}(\text{AUC}_u) \approx \left(\frac{\partial \text{AUC}_u}{\partial K_d}\right)^2 \text{Var}(K_d) + \left(\frac{\partial \text{AUC}_u}{\partial B_{\max}}\right)^2 \text{Var}(B_{\max})$$
+///
+/// with $\text{Var}(K_d) = (\text{kd\_cv\_percent}/100 \cdot K_d)^2$ and analogously for
+/// $B_{\max}$. Unlike [`crate::metabolite::unbound::compute_constant_unbound_exposure_with_uncertainty`]'s
+/// exact linear propagation, this **is** a genuine delta-method (first-order Taylor)
+/// approximation, since $\text{AUC}_u$ is a nonlinear function of $K_d$/$B_{\max}$
+/// through the Langmuir binding equation. It also assumes $K_d$ and $B_{\max}$
+/// measurement errors are independent — in practice these are often jointly estimated
+/// from the same binding assay and may be correlated, which this approximation ignores.
+///
+/// The critical value uses a large-degrees-of-freedom Student-t approximation to the
+/// normal quantile (`df = 100_000`), since $K_d$/$B_{\max}$ uncertainty is assumed to
+/// come from external assay characterization rather than a specific finite in-study
+/// sample size the way [`compute_constant_unbound_exposure_with_uncertainty`]'s
+/// replicate-count-derived $f_u$ standard error does.
+///
+/// [`compute_constant_unbound_exposure_with_uncertainty`]: crate::metabolite::unbound::compute_constant_unbound_exposure_with_uncertainty
+pub fn propagate_saturable_unbound_uncertainty(
+    auc_unbound_point_estimate: f64,
+    sensitivity: &SaturableUnboundSensitivity,
+    kd: f64,
+    bmax: f64,
+    kd_cv_percent: f64,
+    bmax_cv_percent: f64,
+    alpha: f64,
+) -> Result<SaturableUnboundUncertainty, String> {
+    if kd <= 0.0 || bmax <= 0.0 {
+        return Err("kd and bmax must be strictly positive".into());
+    }
+    if !kd_cv_percent.is_finite() || kd_cv_percent < 0.0 {
+        return Err("kd_cv_percent must be finite and non-negative".into());
+    }
+    if !bmax_cv_percent.is_finite() || bmax_cv_percent < 0.0 {
+        return Err("bmax_cv_percent must be finite and non-negative".into());
+    }
+    if !alpha.is_finite() || alpha <= 0.0 || alpha >= 0.5 {
+        return Err("alpha must be in (0, 0.5)".into());
+    }
+
+    let var_kd = (kd_cv_percent / 100.0 * kd).powi(2);
+    let var_bmax = (bmax_cv_percent / 100.0 * bmax).powi(2);
+    let var_auc =
+        sensitivity.d_auc_u_d_kd.powi(2) * var_kd + sensitivity.d_auc_u_d_bmax.powi(2) * var_bmax;
+    let se = var_auc.max(0.0).sqrt();
+
+    let z = two_sided_t_critical_value(100_000, alpha * 2.0);
+
+    Ok(SaturableUnboundUncertainty {
+        auc_unbound_point_estimate,
+        auc_unbound_se: se,
+        auc_unbound_ci_lower: auc_unbound_point_estimate - z * se,
+        auc_unbound_ci_upper: auc_unbound_point_estimate + z * se,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -245,6 +318,68 @@ mod tests {
             .unbound_auc_last;
         let fd_b = (auc_b_hi - auc_b_lo) / (2.0 * h);
         assert!((sens.d_auc_u_d_bmax - fd_b).abs() < 1e-6);
+    }
+
+    #[test]
+    fn saturable_unbound_uncertainty_matches_monte_carlo_perturbation() {
+        use crate::metabolite::unbound::compute_saturable_unbound_profile;
+        use crate::sim_rng::Lcg;
+
+        let times = vec![0.0, 1.0, 2.0, 4.0, 8.0, 12.0];
+        let concs = vec![0.0, 60.0, 45.0, 25.0, 10.0, 3.0];
+        let kd = 8.0;
+        let bmax = 40.0;
+        let kd_cv_percent = 10.0;
+        let bmax_cv_percent = 15.0;
+
+        let params = LangmuirBindingParameters { kd, bmax };
+        let profile = compute_saturable_unbound_profile(&times, &concs, &params).unwrap();
+        let sens = evaluate_saturable_unbound_sensitivity(&times, &concs, &params).unwrap();
+
+        let analytical = propagate_saturable_unbound_uncertainty(
+            profile.unbound_auc_last,
+            &sens,
+            kd,
+            bmax,
+            kd_cv_percent,
+            bmax_cv_percent,
+            0.05,
+        )
+        .unwrap();
+
+        // Independent second-implementation check: perturb Kd/Bmax by their stated CVs
+        // via many random lognormal draws, recompute AUC_u exactly (no linearization)
+        // for each draw, and compare the empirical SD to the analytical delta-method SE.
+        let mut rng = Lcg::new(20260829);
+        let n_draws = 20_000;
+        let mut samples = Vec::with_capacity(n_draws);
+        for _ in 0..n_draws {
+            let kd_draw = kd * (kd_cv_percent / 100.0 * rng.normal()).exp();
+            let bmax_draw = bmax * (bmax_cv_percent / 100.0 * rng.normal()).exp();
+            let draw_params = LangmuirBindingParameters {
+                kd: kd_draw,
+                bmax: bmax_draw,
+            };
+            let draw_profile =
+                compute_saturable_unbound_profile(&times, &concs, &draw_params).unwrap();
+            samples.push(draw_profile.unbound_auc_last);
+        }
+        let mean: f64 = samples.iter().sum::<f64>() / n_draws as f64;
+        let empirical_var: f64 =
+            samples.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / (n_draws as f64 - 1.0);
+        let empirical_se = empirical_var.sqrt();
+
+        // The delta-method linearization and lognormal-vs-normal CV parameterization
+        // both introduce genuine approximation error at these CV magnitudes, so this
+        // checks agreement to within 25% relative, not exact equality.
+        let relative_diff = (analytical.auc_unbound_se - empirical_se).abs() / empirical_se;
+        assert!(
+            relative_diff < 0.25,
+            "analytical SE {} vs Monte Carlo empirical SE {} (relative diff {})",
+            analytical.auc_unbound_se,
+            empirical_se,
+            relative_diff
+        );
     }
 
     fn compute_simple_mpr(

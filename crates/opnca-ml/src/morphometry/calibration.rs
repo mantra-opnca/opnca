@@ -168,39 +168,7 @@ pub struct MorphometryCalibrationReport {
     pub scenarios: Vec<MorphometryScenarioAssessment>,
 }
 
-#[derive(Clone)]
-struct Lcg {
-    state: u64,
-    spare_normal: Option<f64>,
-}
-
-impl Lcg {
-    fn new(seed: u64) -> Self {
-        Self {
-            state: seed,
-            spare_normal: None,
-        }
-    }
-
-    fn uniform_open(&mut self) -> f64 {
-        self.state = self
-            .state
-            .wrapping_mul(6_364_136_223_846_793_005)
-            .wrapping_add(1_442_695_040_888_963_407);
-        let mantissa = self.state >> 11;
-        ((mantissa as f64) + 0.5) / ((1_u64 << 53) as f64)
-    }
-
-    fn normal(&mut self) -> f64 {
-        if let Some(spare) = self.spare_normal.take() {
-            return spare;
-        }
-        let radius = (-2.0 * self.uniform_open().ln()).sqrt();
-        let angle = std::f64::consts::TAU * self.uniform_open();
-        self.spare_normal = Some(radius * angle.sin());
-        radius * angle.cos()
-    }
-}
+use crate::sim_rng::Lcg;
 
 /// Known latent one-/two-peak Bateman curve parameters for one synthetic profile.
 /// `a2 == 0.0` degenerates to a plain monophasic curve.

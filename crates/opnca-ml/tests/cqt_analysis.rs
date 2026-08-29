@@ -67,6 +67,7 @@ fn cqt_lme_recovers_synthetic_parameters_and_assesses_ich_e14() {
     let config = CqtModelConfig {
         alpha: 0.05,
         target_threshold_ms: 10.0,
+        ..CqtModelConfig::default()
     };
 
     let fit = fit_cqt_model(&observations, &config).expect("fit succeeds");
@@ -76,7 +77,7 @@ fn cqt_lme_recovers_synthetic_parameters_and_assesses_ich_e14() {
     assert!(fit.p_value_slope < 1e-4);
 
     // Predict at therapeutic Cmax = 80 ng/mL -> Expected ~ 1.2 + 0.045 * 80 = 4.8 ms
-    let (th_pred, supra_pred) = evaluate_cqt_at_cmax(&fit, 80.0, Some(160.0), 0.05);
+    let (th_pred, supra_pred) = evaluate_cqt_at_cmax(&fit, 80.0, Some(160.0), &config);
 
     assert!((th_pred.predicted_delta_qtc - 4.8).abs() < 0.2);
     assert!(th_pred.ci_upper < 10.0);
@@ -165,11 +166,12 @@ fn test_delta_delta_qtc_placebo_correction() {
     assert!((dd_obs[1].delta_qtc - 8.0).abs() < 1e-10); // 10.0 - 2.0 = 8.0
 
     let fit = fit_cqt_model(&dd_obs, &CqtModelConfig::default()).unwrap();
-    let dd_pred = predict_delta_delta_qtc(&fit, 100.0, 0.05, false);
+    let config = CqtModelConfig::default();
+    let dd_pred = predict_delta_delta_qtc(&fit, 100.0, &config, false);
     assert!(dd_pred.predicted_delta_qtc > 0.0);
     assert!(dd_pred.ci_upper > dd_pred.predicted_delta_qtc);
 
-    let (th_pred, supra_pred) = evaluate_delta_delta_cmax(&fit, 80.0, Some(160.0), 0.05, false);
+    let (th_pred, supra_pred) = evaluate_delta_delta_cmax(&fit, 80.0, Some(160.0), &config, false);
     assert!(th_pred.predicted_delta_qtc > 0.0);
     assert!(supra_pred.is_some());
 }

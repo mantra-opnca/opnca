@@ -23,7 +23,9 @@ pub mod optimization;
 pub mod readout;
 
 pub mod reconstruction;
+pub(crate) mod sim_rng;
 pub mod simulation;
+pub(crate) mod stats_shared;
 
 #[cfg(feature = "burn-flex")]
 pub mod burn_model;
@@ -41,11 +43,14 @@ pub use clean_curve::{
 pub use cqt::{
     apply_rate_correction_batch, check_baseline_rate_correction,
     compute_placebo_corrected_delta_delta, correct_qt, estimate_individual_qtc_exponent,
-    evaluate_cqt_at_cmax, evaluate_cqt_diagnostics, evaluate_delta_delta_cmax, fit_cqt_model,
-    predict_cqt, predict_delta_delta_qtc, screen_cqt_hysteresis, test_cqt_linearity,
-    BaselineCorrectionCheckResult, CqtDiagnosticsReport, CqtModelConfig, CqtModelFit,
-    CqtObservation, CqtPrediction, DeltaDeltaQtcPair, HysteresisTestResult, LinearityTestResult,
-    RateCorrectionMethod,
+    evaluate_assay_sensitivity, evaluate_cqt_at_cmax, evaluate_cqt_diagnostics,
+    evaluate_delta_delta_cmax, evaluate_rate_correction_sensitivity, fit_cqt_joint_model,
+    fit_cqt_model, predict_cqt, predict_delta_delta_qtc, screen_cqt_hysteresis, test_cqt_linearity,
+    AssaySensitivityConfig, AssaySensitivityResult, BaselineCorrectionCheckResult,
+    CqtDiagnosticsReport, CqtJointObservation, CqtModelConfig, CqtModelFit, CqtObservation,
+    CqtPrediction, DeltaDeltaQtcPair, HysteresisTestResult, LinearityTestResult,
+    PositiveControlObservation, RateCorrectionMethod, RateCorrectionSensitivityResult,
+    RawQtObservation, SubjectBaseline, TimeCovariateMode, TimepointCi,
 };
 pub use design::{rank_sampling_times, SamplingRecommendation};
 pub use differentiable::{
@@ -56,9 +61,11 @@ pub use differentiable::{
     SurrogateMetric, TerminalSensitivity,
 };
 pub use dose_proportionality::{
-    evaluate_dose_curvature, evaluate_dose_proportionality, fit_power_model, DoseCohortSummary,
-    DoseCurvatureReport, DoseObservation, DoseProportionalityDecision, HummelCriteria,
-    LocalElasticitySegment, PowerModelFit, ProportionalityClassification,
+    compile_dose_proportionality_csr_summary, evaluate_dose_curvature,
+    evaluate_dose_proportionality, fit_power_model, test_power_model_lack_of_fit,
+    DoseCohortSummary, DoseCurvatureReport, DoseObservation, DoseProportionalityCsrSummary,
+    DoseProportionalityDecision, HummelCriteria, LackOfFitResult, LocalElasticitySegment,
+    PowerModelFit, ProportionalityClassification, StandardErrorMethod,
 };
 pub use endpoints::{
     EndpointConditioningBatch, EndpointEvidenceSource, EndpointMetric, ENDPOINT_COUNT,
@@ -78,13 +85,16 @@ pub use geometry::{
     SamplingSimplexManifold,
 };
 pub use metabolite::{
-    compute_constant_unbound_exposure, compute_metabolite_ratios,
-    compute_saturable_unbound_profile, diagnose_cohort_metabolite_kinetics,
-    diagnose_metabolite_kinetics, evaluate_mpr_sensitivity, evaluate_saturable_unbound_sensitivity,
-    solve_langmuir_unbound_concentration, CohortKineticsReport, ConstantUnboundSummary,
-    FlipFlopDiagnostic, LangmuirBindingParameters, MetaboliteRatioSummary, MprSensitivity,
-    ParentMetabolitePair, RateLimitingKinetics, SaturableUnboundProfile,
-    SaturableUnboundSensitivity,
+    compute_constant_unbound_exposure, compute_constant_unbound_exposure_with_uncertainty,
+    compute_metabolite_ratios, compute_saturable_unbound_profile,
+    diagnose_cohort_metabolite_kinetics, diagnose_metabolite_kinetics,
+    evaluate_mist_disproportionate_metabolite, evaluate_mpr_sensitivity,
+    evaluate_saturable_unbound_sensitivity, propagate_saturable_unbound_uncertainty,
+    solve_langmuir_unbound_concentration, AucBasis, CohortKineticsReport, ConstantUnboundSummary,
+    ConstantUnboundSummaryWithCi, FlipFlopDiagnostic, FuAssayMethod, FuMeasurement,
+    LangmuirBindingParameters, MetaboliteRatioSummary, MistDisproportionateAssessment,
+    MprSensitivity, ParentMetabolitePair, RateLimitingKinetics, SaturableUnboundProfile,
+    SaturableUnboundSensitivity, SaturableUnboundUncertainty, DEFAULT_MIST_THRESHOLD_FRACTION,
 };
 pub use morphometry::{
     evaluate_feature_attribution, extract_morphological_features, find_optimal_warping,

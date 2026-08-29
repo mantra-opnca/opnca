@@ -1,13 +1,92 @@
 //! Integration and property tests for Metabolite and Unbound / Free-Fraction PK.
 
 use opnca_ml::metabolite::{
-    compute_constant_unbound_exposure, compute_metabolite_ratios,
-    compute_saturable_unbound_profile, diagnose_cohort_metabolite_kinetics,
-    diagnose_metabolite_kinetics, evaluate_mpr_sensitivity, evaluate_saturable_unbound_sensitivity,
-    solve_langmuir_unbound_concentration, LangmuirBindingParameters, ParentMetabolitePair,
-    RateLimitingKinetics,
+    compute_constant_unbound_exposure, compute_constant_unbound_exposure_with_uncertainty,
+    compute_metabolite_ratios, compute_saturable_unbound_profile,
+    diagnose_cohort_metabolite_kinetics, diagnose_metabolite_kinetics,
+    evaluate_mist_disproportionate_metabolite, evaluate_mpr_sensitivity,
+    evaluate_saturable_unbound_sensitivity, propagate_saturable_unbound_uncertainty,
+    solve_langmuir_unbound_concentration, AucBasis, FuAssayMethod, FuMeasurement,
+    LangmuirBindingParameters, ParentMetabolitePair, RateLimitingKinetics,
 };
 use proptest::prelude::*;
+
+#[test]
+fn mist_disproportionate_metabolite_flag_via_public_api() {
+    let below =
+        evaluate_mist_disproportionate_metabolite(90.0, 5.0, 0.10, AucBasis::SteadyStateTau)
+            .expect("evaluation succeeds");
+    assert!(!below.is_disproportionate);
+    assert!(below.basis_warning.is_none());
+
+    let above =
+        evaluate_mist_disproportionate_metabolite(70.0, 30.0, 0.10, AucBasis::SteadyStateTau)
+            .expect("evaluation succeeds");
+    assert!(above.is_disproportionate);
+
+    let non_ss = evaluate_mist_disproportionate_metabolite(70.0, 30.0, 0.10, AucBasis::Last)
+        .expect("evaluation succeeds");
+    assert!(non_ss.basis_warning.is_some());
+}
+
+#[test]
+fn unbound_exposure_with_uncertainty_via_public_api() {
+    let fu = FuMeasurement {
+        value: 0.08,
+        method: FuAssayMethod::EquilibriumDialysisBidirectional,
+        cv_percent: Some(12.0),
+        n_replicates: Some(5),
+    };
+    let summary = compute_constant_unbound_exposure_with_uncertainty(
+        250.0,
+        30.0,
+        &fu,
+        Some(100.0),
+        None,
+        0.05,
+    )
+    .expect("computation succeeds");
+
+    let point = compute_constant_unbound_exposure(250.0, 30.0, fu.value, Some(100.0), None)
+        .expect("point computation succeeds");
+    assert!((summary.unbound_auc - point.unbound_auc).abs() < 1e-10);
+    assert!(summary.unbound_auc_ci_lower < summary.unbound_auc);
+    assert!(summary.unbound_auc_ci_upper > summary.unbound_auc);
+    assert_eq!(
+        summary.fu_method,
+        FuAssayMethod::EquilibriumDialysisBidirectional
+    );
+}
+
+#[test]
+fn saturable_unbound_uncertainty_via_public_api() {
+    let times = vec![0.0, 1.0, 2.0, 4.0, 8.0, 12.0];
+    let concs = vec![0.0, 55.0, 42.0, 24.0, 9.0, 2.5];
+    let params = LangmuirBindingParameters {
+        kd: 8.0,
+        bmax: 40.0,
+    };
+    let profile = compute_saturable_unbound_profile(&times, &concs, &params)
+        .expect("profile computation succeeds");
+    let sensitivity = evaluate_saturable_unbound_sensitivity(&times, &concs, &params)
+        .expect("sensitivity computation succeeds");
+
+    let uncertainty = propagate_saturable_unbound_uncertainty(
+        profile.unbound_auc_last,
+        &sensitivity,
+        params.kd,
+        params.bmax,
+        10.0,
+        15.0,
+        0.05,
+    )
+    .expect("uncertainty propagation succeeds");
+
+    assert!((uncertainty.auc_unbound_point_estimate - profile.unbound_auc_last).abs() < 1e-10);
+    assert!(uncertainty.auc_unbound_se > 0.0);
+    assert!(uncertainty.auc_unbound_ci_lower < profile.unbound_auc_last);
+    assert!(uncertainty.auc_unbound_ci_upper > profile.unbound_auc_last);
+}
 
 #[test]
 fn metabolite_ratio_and_formation_clearance_calculation() {

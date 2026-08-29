@@ -10,6 +10,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::stats_shared::{two_sided_student_t_p_value, two_sided_t_critical_value};
+
 /// An individual subject pharmacokinetic exposure observation at a given dose.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct DoseObservation {
@@ -42,6 +44,37 @@ impl Default for HummelCriteria {
     }
 }
 
+impl HummelCriteria {
+    /// Hummel et al. (2009)'s alternative fixed equivalence bounds (0.5, 2.0) for
+    /// exploratory Phase 1 dose-proportionality assessment. Hummel et al. critique the
+    /// default dose-ratio-dependent bounds above for narrowing (and so becoming harder
+    /// to pass) as the tested dose ratio widens, and propose these wider, fixed bounds
+    /// as a deliberately more liberal alternative intended for early exploratory
+    /// screening rather than confirmatory regulatory decisions.
+    pub fn liberal_exploratory() -> Self {
+        Self {
+            lower_limit: 0.5,
+            upper_limit: 2.0,
+            alpha: 0.05,
+        }
+    }
+}
+
+/// Which standard-error estimator produced [`PowerModelFit::se_beta`] — plain OLS when
+/// each subject contributes a single dose observation (parallel-group design), or a
+/// Liang-Zeger cluster-robust sandwich estimator when subjects repeat across dose
+/// levels (crossover/replicate design), matching the branch [`fit_power_model`] already
+/// takes internally based on the observed subject/observation structure.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum StandardErrorMethod {
+    /// Plain ordinary-least-squares standard error (no repeated-subject clustering
+    /// detected).
+    Ols,
+    /// Liang-Zeger cluster-robust sandwich standard error (subjects repeat across dose
+    /// levels).
+    ClusterRobustSandwich,
+}
+
 /// Fitted parameters and statistics of the power model $\ln(Y) = \alpha + \beta \ln(D)$.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct PowerModelFit {
@@ -51,6 +84,8 @@ pub struct PowerModelFit {
     pub beta_slope: f64,
     /// Standard error of the slope estimate $\hat{\beta}$.
     pub se_beta: f64,
+    /// Which standard-error estimator produced `se_beta` — see [`StandardErrorMethod`].
+    pub se_method: StandardErrorMethod,
     /// Lower bound of the $(1 - 2\alpha)$ confidence interval of $\hat{\beta}$ (e.g. 90% CI).
     pub ci_beta_lower: f64,
     /// Upper bound of the $(1 - 2\alpha)$ confidence interval of $\hat{\beta}$ (e.g. 90% CI).
@@ -170,7 +205,7 @@ pub fn fit_power_model(
     let sigma_res = sigma_sq.sqrt();
 
     // Standard error for beta with cluster-robust adjustment if subjects repeat
-    let se_beta = if n_subjects < n_total {
+    let (se_beta, se_method) = if n_subjects < n_total {
         // Liang-Zeger cluster-robust sandwich variance for subject clusters
         let mut meat = 0.0f64;
         for indices in subject_map.values() {
@@ -184,9 +219,12 @@ pub fn fit_power_model(
         }
         let cluster_var = meat / (s_xx * s_xx);
         let naive_var = sigma_sq / s_xx;
-        cluster_var.max(naive_var).sqrt()
+        (
+            cluster_var.max(naive_var).sqrt(),
+            StandardErrorMethod::ClusterRobustSandwich,
+        )
     } else {
-        (sigma_sq / s_xx).sqrt()
+        ((sigma_sq / s_xx).sqrt(), StandardErrorMethod::Ols)
     };
 
     let t_crit = two_sided_t_critical_value(residual_df, criteria.alpha * 2.0);
@@ -208,6 +246,7 @@ pub fn fit_power_model(
         alpha_intercept: alpha,
         beta_slope: beta,
         se_beta,
+        se_method,
         ci_beta_lower,
         ci_beta_upper,
         residual_df,
@@ -266,138 +305,6 @@ pub fn evaluate_dose_proportionality(
     })
 }
 
-// ---------------------------------------------------------------------------
-// Student-t CDF and Incomplete Beta helpers
-// ---------------------------------------------------------------------------
-
-fn two_sided_student_t_p_value(t: f64, df: usize) -> f64 {
-    if df == 0 || !t.is_finite() {
-        return 1.0;
-    }
-    let d = df as f64;
-    let x = d / (d + t * t);
-    regularized_incomplete_beta(0.5 * d, 0.5, x)
-}
-
-fn two_sided_t_critical_value(df: usize, alpha: f64) -> f64 {
-    if df == 0 {
-        return 1.96;
-    }
-    let target = alpha;
-    let mut t = 1.96f64;
-    for _ in 0..100 {
-        let p = two_sided_student_t_p_value(t, df);
-        let h = 1e-4;
-        let p_hi = two_sided_student_t_p_value(t + h, df);
-        let p_lo = two_sided_student_t_p_value((t - h).max(1e-6), df);
-        let deriv = (p_hi - p_lo) / (2.0 * h);
-        if deriv.abs() < 1e-12 {
-            break;
-        }
-        let step = (p - target) / deriv;
-        let next = t - step;
-        if !next.is_finite() || next <= 0.0 {
-            break;
-        }
-        if (next - t).abs() < 1e-10 {
-            t = next;
-            break;
-        }
-        t = next;
-    }
-    t.max(0.0)
-}
-
-fn regularized_incomplete_beta(a: f64, b: f64, x: f64) -> f64 {
-    if x <= 0.0 {
-        return 0.0;
-    }
-    if x >= 1.0 {
-        return 1.0;
-    }
-    let ln_beta_prefix =
-        gamma_ln(a + b) - gamma_ln(a) - gamma_ln(b) + a * x.ln() + b * (1.0 - x).ln();
-    let bt = ln_beta_prefix.exp();
-    if x < (a + 1.0) / (a + b + 2.0) {
-        bt * incomplete_beta_cf(a, b, x) / a
-    } else {
-        1.0 - bt * incomplete_beta_cf(b, a, 1.0 - x) / b
-    }
-}
-
-fn incomplete_beta_cf(a: f64, b: f64, x: f64) -> f64 {
-    const MAX_IT: usize = 200;
-    const EPS: f64 = 3e-12;
-    const FPMIN: f64 = 1e-30;
-
-    let qab = a + b;
-    let qap = a + 1.0;
-    let qam = a - 1.0;
-    let mut c = 1.0;
-    let mut d = 1.0 - qab * x / qap;
-    if d.abs() < FPMIN {
-        d = FPMIN;
-    }
-    d = 1.0 / d;
-    let mut h = d;
-
-    for m in 1..=MAX_IT {
-        let m_f = m as f64;
-        let m2 = 2.0 * m_f;
-        let aa = m_f * (b - m_f) * x / ((qam + m2) * (a + m2));
-        d = 1.0 + aa * d;
-        if d.abs() < FPMIN {
-            d = FPMIN;
-        }
-        c = 1.0 + aa / c;
-        if c.abs() < FPMIN {
-            c = FPMIN;
-        }
-        d = 1.0 / d;
-        h *= d * c;
-        let aa_odd = -(a + m_f) * (qab + m_f) * x / ((a + m2) * (qap + m2));
-        d = 1.0 + aa_odd * d;
-        if d.abs() < FPMIN {
-            d = FPMIN;
-        }
-        c = 1.0 + aa_odd / c;
-        if c.abs() < FPMIN {
-            c = FPMIN;
-        }
-        d = 1.0 / d;
-        let del = d * c;
-        h *= del;
-        if (del - 1.0).abs() < EPS {
-            break;
-        }
-    }
-    h
-}
-
-fn gamma_ln(z: f64) -> f64 {
-    if z <= 0.0 {
-        return 0.0;
-    }
-    const COEFFS: [f64; 6] = [
-        76.18009172947146,
-        -86.50532032941677,
-        24.01409824083091,
-        -1.231739572450155,
-        0.1208650973866179e-2,
-        -0.5395239384953e-5,
-    ];
-    let mut y = z;
-    let x = z;
-    let mut tmp = x + 5.5;
-    tmp -= (x + 0.5) * tmp.ln();
-    let mut ser = 1.000000000190015;
-    for &c in &COEFFS {
-        y += 1.0;
-        ser += c / y;
-    }
-    -tmp + (2.5066282746310005 * ser / x).ln()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -429,5 +336,70 @@ mod tests {
             dec.classification,
             ProportionalityClassification::StrictlyProportional
         );
+    }
+
+    #[test]
+    fn se_method_reflects_repeated_vs_unique_subjects() {
+        let doses = [10.0, 25.0, 50.0, 100.0];
+
+        // Parallel design: one unique subject per dose -> plain OLS.
+        let mut parallel_obs = Vec::new();
+        for (s, &d) in doses.iter().enumerate() {
+            parallel_obs.push(DoseObservation {
+                subject_id: s,
+                dose: d,
+                metric_value: 2.5 * d * (1.0 + 0.01 * s as f64),
+            });
+        }
+        let parallel_fit = fit_power_model(&parallel_obs, &HummelCriteria::default())
+            .expect("parallel fit succeeds");
+        assert_eq!(parallel_fit.se_method, StandardErrorMethod::Ols);
+
+        // Repeated-subject design: every subject dosed at every level -> cluster-robust.
+        let mut repeated_obs = Vec::new();
+        for subj in 0..3usize {
+            for (i, &d) in doses.iter().enumerate() {
+                repeated_obs.push(DoseObservation {
+                    subject_id: subj,
+                    dose: d,
+                    metric_value: 2.5 * d * (1.0 + 0.01 * (subj + i) as f64),
+                });
+            }
+        }
+        let repeated_fit = fit_power_model(&repeated_obs, &HummelCriteria::default())
+            .expect("repeated-subject fit succeeds");
+        assert_eq!(
+            repeated_fit.se_method,
+            StandardErrorMethod::ClusterRobustSandwich
+        );
+    }
+
+    #[test]
+    fn liberal_exploratory_accepts_beta_that_fails_strict_bounds() {
+        // Dose ratio r=8 (doses 10..80): strict crit_upper = 1 + ln(1.25)/ln(8) ~= 1.107;
+        // liberal crit_upper = 1 + ln(2.0)/ln(8) ~= 1.333. beta=1.15 fails strict, passes liberal.
+        let doses = [10.0, 20.0, 40.0, 80.0];
+        let true_beta = 1.15;
+        let true_scale = 2.5;
+        let mut obs = Vec::new();
+        for (s, &d) in doses.iter().enumerate() {
+            obs.push(DoseObservation {
+                subject_id: s,
+                dose: d,
+                metric_value: true_scale * d.powf(true_beta),
+            });
+        }
+
+        let strict = HummelCriteria::default();
+        let liberal = HummelCriteria::liberal_exploratory();
+        let fit = fit_power_model(&obs, &strict).expect("fit succeeds");
+
+        let strict_decision =
+            evaluate_dose_proportionality(&fit, 10.0, 80.0, &strict).expect("strict eval");
+        let liberal_decision =
+            evaluate_dose_proportionality(&fit, 10.0, 80.0, &liberal).expect("liberal eval");
+
+        assert!(!strict_decision.is_dose_proportional);
+        assert!(liberal_decision.is_dose_proportional);
     }
 }

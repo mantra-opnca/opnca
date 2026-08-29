@@ -6,6 +6,39 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::stats_shared::two_sided_t_critical_value;
+
+/// The in vitro assay method used to measure fraction unbound $f_u$.
+///
+/// Standard practice is equilibrium dialysis; bidirectional equilibrium dialysis is a
+/// newer refinement improving reliability for highly-bound (low $f_u$) compounds where
+/// standard equilibrium dialysis is imprecise. Recording the method (and, where
+/// available, measurement precision — see [`FuMeasurement`]) reflects ICH M12's
+/// emphasis on preferring measured $f_u$ over conservative default assumptions "if
+/// accuracy and precision of protein binding measurement has been demonstrated."
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum FuAssayMethod {
+    EquilibriumDialysis,
+    EquilibriumDialysisBidirectional,
+    Ultrafiltration,
+    Ultracentrifugation,
+    Other(String),
+}
+
+/// A measured fraction-unbound value together with its assay provenance and, where
+/// available, measurement precision.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct FuMeasurement {
+    /// Point estimate of $f_u$ (typically the mean across replicates).
+    pub value: f64,
+    /// Assay method used to obtain `value`.
+    pub method: FuAssayMethod,
+    /// Coefficient of variation (%) across replicate measurements, if available.
+    pub cv_percent: Option<f64>,
+    /// Number of replicate measurements `value` was averaged over, if available.
+    pub n_replicates: Option<usize>,
+}
+
 /// Langmuir 1-site saturable plasma protein binding parameters.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
 pub struct LangmuirBindingParameters {
@@ -183,6 +216,98 @@ pub fn compute_constant_unbound_exposure(
     })
 }
 
+/// Linear/constant protein binding summary with $f_u$-measurement-uncertainty
+/// propagated into the unbound AUC/Cmax confidence intervals.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct ConstantUnboundSummaryWithCi {
+    /// Fraction unbound in plasma $f_u \in (0, 1]$ (the point estimate, `fu.value`).
+    pub unbound_fraction: f64,
+    /// Unbound exposure $\text{AUC}_u = f_u \cdot \text{AUC}_{\text{total}}$.
+    pub unbound_auc: f64,
+    /// Unbound maximum concentration $C_{u,\max} = f_u \cdot C_{\max}$.
+    pub unbound_cmax: f64,
+    /// Unbound systemic clearance $\text{CL}_u = \text{Dose} / \text{AUC}_u$ (if dose provided).
+    pub unbound_clearance: Option<f64>,
+    /// Unbound volume of distribution at steady state $V_{ss, u} = V_{ss} / f_u$ (if $V_{ss}$ provided).
+    pub unbound_vss: Option<f64>,
+    /// Lower bound of the $(1 - 2\alpha)$ confidence interval for $\text{AUC}_u$.
+    pub unbound_auc_ci_lower: f64,
+    /// Upper bound of the $(1 - 2\alpha)$ confidence interval for $\text{AUC}_u$.
+    pub unbound_auc_ci_upper: f64,
+    /// Lower bound of the $(1 - 2\alpha)$ confidence interval for $C_{u,\max}$.
+    pub unbound_cmax_ci_lower: f64,
+    /// Upper bound of the $(1 - 2\alpha)$ confidence interval for $C_{u,\max}$.
+    pub unbound_cmax_ci_upper: f64,
+    /// Assay method the $f_u$ point estimate was obtained by.
+    pub fu_method: FuAssayMethod,
+}
+
+/// Computes linear/constant protein binding exposure with $f_u$-measurement uncertainty
+/// propagated into the unbound AUC/Cmax confidence intervals.
+///
+/// $\text{AUC}_u = \text{AUC}_{\text{total}} \cdot f_u$ is an **exact** linear function
+/// of $f_u$ (with $\text{AUC}_{\text{total}}$ treated as fixed/known — this function
+/// propagates only $f_u$'s measurement uncertainty, not the total-exposure NCA
+/// estimate's own uncertainty), so $\text{Var}(\text{AUC}_u) = \text{AUC}_{\text{total}}^2
+/// \cdot \text{Var}(f_u)$ exactly — this is not a delta-method approximation, unlike
+/// [`crate::metabolite::gradients::propagate_saturable_unbound_uncertainty`]'s nonlinear
+/// Kd/Bmax propagation. $f_u$'s standard error is derived from its reported replicate
+/// coefficient of variation: $\text{SE}(f_u) = (\text{cv\%}/100 \cdot f_u) /
+/// \sqrt{n_{\text{replicates}}}$, i.e. `cv_percent` is interpreted as the CV of
+/// individual replicate measurements, not already a standard error.
+///
+/// Returns `Err` when `fu.cv_percent` or `fu.n_replicates` is `None` — per this
+/// project's standing principle of never fabricating precision that isn't there, a
+/// degenerate zero-width CI would misleadingly imply exact knowledge of $f_u$. Callers
+/// without replicate precision information should use [`compute_constant_unbound_exposure`]
+/// instead, which reports only the point estimate.
+pub fn compute_constant_unbound_exposure_with_uncertainty(
+    total_auc: f64,
+    total_cmax: f64,
+    fu: &FuMeasurement,
+    dose: Option<f64>,
+    total_vss: Option<f64>,
+    alpha: f64,
+) -> Result<ConstantUnboundSummaryWithCi, String> {
+    let base = compute_constant_unbound_exposure(total_auc, total_cmax, fu.value, dose, total_vss)?;
+
+    let cv_percent = fu
+        .cv_percent
+        .ok_or("fu.cv_percent is required to propagate unbound-exposure uncertainty")?;
+    let n_replicates = fu
+        .n_replicates
+        .ok_or("fu.n_replicates is required to propagate unbound-exposure uncertainty")?;
+    if !cv_percent.is_finite() || cv_percent < 0.0 {
+        return Err("fu.cv_percent must be finite and non-negative".into());
+    }
+    if n_replicates == 0 {
+        return Err("fu.n_replicates must be at least 1".into());
+    }
+    if !alpha.is_finite() || alpha <= 0.0 || alpha >= 0.5 {
+        return Err("alpha must be in (0, 0.5)".into());
+    }
+
+    let se_fu = (cv_percent / 100.0 * fu.value) / (n_replicates as f64).sqrt();
+    let df = n_replicates.saturating_sub(1);
+    let t_crit = two_sided_t_critical_value(df, alpha * 2.0);
+
+    let se_auc_u = total_auc.abs() * se_fu;
+    let se_cmax_u = total_cmax.abs() * se_fu;
+
+    Ok(ConstantUnboundSummaryWithCi {
+        unbound_fraction: base.unbound_fraction,
+        unbound_auc: base.unbound_auc,
+        unbound_cmax: base.unbound_cmax,
+        unbound_clearance: base.unbound_clearance,
+        unbound_vss: base.unbound_vss,
+        unbound_auc_ci_lower: base.unbound_auc - t_crit * se_auc_u,
+        unbound_auc_ci_upper: base.unbound_auc + t_crit * se_auc_u,
+        unbound_cmax_ci_lower: base.unbound_cmax - t_crit * se_cmax_u,
+        unbound_cmax_ci_upper: base.unbound_cmax + t_crit * se_cmax_u,
+        fu_method: fu.method.clone(),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -217,5 +342,87 @@ mod tests {
 
         assert!(profile.unbound_auc_last > profile.linear_approx_auc);
         assert!(profile.saturation_bias_pct > 20.0); // Substantial saturation increase in free AUC
+    }
+
+    #[test]
+    fn unbound_uncertainty_requires_precision_metadata() {
+        let fu_no_cv = FuMeasurement {
+            value: 0.05,
+            method: FuAssayMethod::EquilibriumDialysis,
+            cv_percent: None,
+            n_replicates: Some(3),
+        };
+        assert!(compute_constant_unbound_exposure_with_uncertainty(
+            200.0, 20.0, &fu_no_cv, None, None, 0.05
+        )
+        .is_err());
+
+        let fu_no_n = FuMeasurement {
+            value: 0.05,
+            method: FuAssayMethod::EquilibriumDialysis,
+            cv_percent: Some(10.0),
+            n_replicates: None,
+        };
+        assert!(compute_constant_unbound_exposure_with_uncertainty(
+            200.0, 20.0, &fu_no_n, None, None, 0.05
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn unbound_uncertainty_ci_width_is_monotone_in_precision() {
+        let base_point = compute_constant_unbound_exposure(200.0, 20.0, 0.05, None, None).unwrap();
+
+        let low_cv = FuMeasurement {
+            value: 0.05,
+            method: FuAssayMethod::EquilibriumDialysis,
+            cv_percent: Some(5.0),
+            n_replicates: Some(6),
+        };
+        let high_cv = FuMeasurement {
+            value: 0.05,
+            method: FuAssayMethod::EquilibriumDialysis,
+            cv_percent: Some(30.0),
+            n_replicates: Some(6),
+        };
+        let few_replicates = FuMeasurement {
+            value: 0.05,
+            method: FuAssayMethod::EquilibriumDialysis,
+            cv_percent: Some(5.0),
+            n_replicates: Some(2),
+        };
+
+        let r_low = compute_constant_unbound_exposure_with_uncertainty(
+            200.0, 20.0, &low_cv, None, None, 0.05,
+        )
+        .unwrap();
+        let r_high = compute_constant_unbound_exposure_with_uncertainty(
+            200.0, 20.0, &high_cv, None, None, 0.05,
+        )
+        .unwrap();
+        let r_few = compute_constant_unbound_exposure_with_uncertainty(
+            200.0,
+            20.0,
+            &few_replicates,
+            None,
+            None,
+            0.05,
+        )
+        .unwrap();
+
+        // Same point estimate as the non-uncertainty function, regardless of precision.
+        assert!((r_low.unbound_auc - base_point.unbound_auc).abs() < 1e-10);
+        assert!((r_high.unbound_auc - base_point.unbound_auc).abs() < 1e-10);
+
+        let width =
+            |r: &ConstantUnboundSummaryWithCi| r.unbound_auc_ci_upper - r.unbound_auc_ci_lower;
+        assert!(
+            width(&r_high) > width(&r_low),
+            "higher CV% must widen the CI"
+        );
+        assert!(
+            width(&r_few) > width(&r_low),
+            "fewer replicates must widen the CI"
+        );
     }
 }

@@ -1,0 +1,539 @@
+{
+  "schema_version": "opnca-dose-proportionality-calibration/v1",
+  "assumptions": [
+    "proportionality scenarios generate log-normal exposures from a known true power-model alpha/beta, with independent between-subject and residual log-scale noise; the 'repeated_subject' design shares one subject-level random effect across every dose that subject receives, the 'parallel' design draws an independent effect per unique subject",
+    "declared_proportional_rate under strict/liberal bounds is a power estimate when the scenario's true beta genuinely falls inside that preset's acceptance region for the tested dose ratio (true_beta_within_bounds=true), and a Type I error / false-positive-rate estimate otherwise (true_beta_within_bounds=false) — determined directly from the bounds formula against the known true beta, not hand-labeled",
+    "lack-of-fit scenarios use a fixed replicate design (n_per_dose subjects at each of 4 dose levels, no between-subject random effect) so the test's own replicate-structure requirement is always satisfiable; rejection_rate under the power-law scenario approximates the test's false-positive rate, under the Michaelis-Menten scenario it approximates the test's power to detect genuine misspecification",
+    "the group_observations_by_dose helper this module uses (shared with curvature analysis and the lack-of-fit test itself) groups by exact IEEE-754 dose bit pattern; every scenario here uses a small fixed set of literal dose values shared across all replications, so grouping is always exact",
+    "reported honestly per this project's established convention: no scenario was redesigned after the fact to make a disappointing number look better"
+  ],
+  "config": {
+    "seed": 20260829,
+    "n_replications": 1000,
+    "proportionality_scenarios": [
+      {
+        "label": "beta_exactly_one_low_variance_parallel",
+        "doses": [
+          10.0,
+          20.0,
+          40.0,
+          80.0
+        ],
+        "n_per_dose": 12,
+        "true_alpha": 3.912023005428146,
+        "true_beta": 1.0,
+        "sigma_between": 0.05,
+        "sigma_residual": 0.1,
+        "repeated_subjects": false
+      },
+      {
+        "label": "beta_exactly_one_low_variance_repeated_subject",
+        "doses": [
+          10.0,
+          20.0,
+          40.0,
+          80.0
+        ],
+        "n_per_dose": 12,
+        "true_alpha": 3.912023005428146,
+        "true_beta": 1.0,
+        "sigma_between": 0.05,
+        "sigma_residual": 0.1,
+        "repeated_subjects": true
+      },
+      {
+        "label": "beta_exactly_one_high_variance_parallel",
+        "doses": [
+          10.0,
+          20.0,
+          40.0,
+          80.0
+        ],
+        "n_per_dose": 12,
+        "true_alpha": 3.912023005428146,
+        "true_beta": 1.0,
+        "sigma_between": 0.2,
+        "sigma_residual": 0.25,
+        "repeated_subjects": false
+      },
+      {
+        "label": "beta_exactly_one_high_variance_repeated_subject",
+        "doses": [
+          10.0,
+          20.0,
+          40.0,
+          80.0
+        ],
+        "n_per_dose": 12,
+        "true_alpha": 3.912023005428146,
+        "true_beta": 1.0,
+        "sigma_between": 0.2,
+        "sigma_residual": 0.25,
+        "repeated_subjects": true
+      },
+      {
+        "label": "beta_just_outside_strict_low_variance_parallel",
+        "doses": [
+          10.0,
+          20.0,
+          40.0,
+          80.0
+        ],
+        "n_per_dose": 12,
+        "true_alpha": 3.912023005428146,
+        "true_beta": 1.15,
+        "sigma_between": 0.05,
+        "sigma_residual": 0.1,
+        "repeated_subjects": false
+      },
+      {
+        "label": "beta_just_outside_strict_low_variance_repeated_subject",
+        "doses": [
+          10.0,
+          20.0,
+          40.0,
+          80.0
+        ],
+        "n_per_dose": 12,
+        "true_alpha": 3.912023005428146,
+        "true_beta": 1.15,
+        "sigma_between": 0.05,
+        "sigma_residual": 0.1,
+        "repeated_subjects": true
+      },
+      {
+        "label": "beta_just_outside_strict_high_variance_parallel",
+        "doses": [
+          10.0,
+          20.0,
+          40.0,
+          80.0
+        ],
+        "n_per_dose": 12,
+        "true_alpha": 3.912023005428146,
+        "true_beta": 1.15,
+        "sigma_between": 0.2,
+        "sigma_residual": 0.25,
+        "repeated_subjects": false
+      },
+      {
+        "label": "beta_just_outside_strict_high_variance_repeated_subject",
+        "doses": [
+          10.0,
+          20.0,
+          40.0,
+          80.0
+        ],
+        "n_per_dose": 12,
+        "true_alpha": 3.912023005428146,
+        "true_beta": 1.15,
+        "sigma_between": 0.2,
+        "sigma_residual": 0.25,
+        "repeated_subjects": true
+      },
+      {
+        "label": "beta_clearly_outside_both_low_variance_parallel",
+        "doses": [
+          10.0,
+          20.0,
+          40.0,
+          80.0
+        ],
+        "n_per_dose": 12,
+        "true_alpha": 3.912023005428146,
+        "true_beta": 1.5,
+        "sigma_between": 0.05,
+        "sigma_residual": 0.1,
+        "repeated_subjects": false
+      },
+      {
+        "label": "beta_clearly_outside_both_low_variance_repeated_subject",
+        "doses": [
+          10.0,
+          20.0,
+          40.0,
+          80.0
+        ],
+        "n_per_dose": 12,
+        "true_alpha": 3.912023005428146,
+        "true_beta": 1.5,
+        "sigma_between": 0.05,
+        "sigma_residual": 0.1,
+        "repeated_subjects": true
+      },
+      {
+        "label": "beta_clearly_outside_both_high_variance_parallel",
+        "doses": [
+          10.0,
+          20.0,
+          40.0,
+          80.0
+        ],
+        "n_per_dose": 12,
+        "true_alpha": 3.912023005428146,
+        "true_beta": 1.5,
+        "sigma_between": 0.2,
+        "sigma_residual": 0.25,
+        "repeated_subjects": false
+      },
+      {
+        "label": "beta_clearly_outside_both_high_variance_repeated_subject",
+        "doses": [
+          10.0,
+          20.0,
+          40.0,
+          80.0
+        ],
+        "n_per_dose": 12,
+        "true_alpha": 3.912023005428146,
+        "true_beta": 1.5,
+        "sigma_between": 0.2,
+        "sigma_residual": 0.25,
+        "repeated_subjects": true
+      }
+    ],
+    "lack_of_fit_scenarios": [
+      {
+        "label": "power_law_adequate",
+        "doses": [
+          10.0,
+          25.0,
+          50.0,
+          100.0
+        ],
+        "n_per_dose": 6,
+        "shape": {
+          "PowerLaw": {
+            "true_alpha": 0.9162907318741551,
+            "true_beta": 1.0
+          }
+        },
+        "sigma_residual": 0.12
+      },
+      {
+        "label": "michaelis_menten_misspecified",
+        "doses": [
+          5.0,
+          20.0,
+          80.0,
+          320.0
+        ],
+        "n_per_dose": 6,
+        "shape": {
+          "MichaelisMenten": {
+            "vmax": 500.0,
+            "km": 40.0
+          }
+        },
+        "sigma_residual": 0.12
+      }
+    ],
+    "lack_of_fit_alpha": 0.05
+  },
+  "proportionality_scenarios": [
+    {
+      "label": "beta_exactly_one_low_variance_parallel",
+      "true_beta": 1.0,
+      "beta_coverage": {
+        "nominal_probability": 0.9,
+        "covered": 891,
+        "total": 1000,
+        "coverage_rate": 0.891
+      },
+      "strict_bounds": {
+        "bounds_label": "strict",
+        "true_beta_within_bounds": true,
+        "declared_proportional_rate": 0.999,
+        "n_replications": 1000,
+        "n_fit_failures": 0
+      },
+      "liberal_bounds": {
+        "bounds_label": "liberal",
+        "true_beta_within_bounds": true,
+        "declared_proportional_rate": 1.0,
+        "n_replications": 1000,
+        "n_fit_failures": 0
+      }
+    },
+    {
+      "label": "beta_exactly_one_low_variance_repeated_subject",
+      "true_beta": 1.0,
+      "beta_coverage": {
+        "nominal_probability": 0.9,
+        "covered": 943,
+        "total": 1000,
+        "coverage_rate": 0.943
+      },
+      "strict_bounds": {
+        "bounds_label": "strict",
+        "true_beta_within_bounds": true,
+        "declared_proportional_rate": 0.999,
+        "n_replications": 1000,
+        "n_fit_failures": 0
+      },
+      "liberal_bounds": {
+        "bounds_label": "liberal",
+        "true_beta_within_bounds": true,
+        "declared_proportional_rate": 1.0,
+        "n_replications": 1000,
+        "n_fit_failures": 0
+      }
+    },
+    {
+      "label": "beta_exactly_one_high_variance_parallel",
+      "true_beta": 1.0,
+      "beta_coverage": {
+        "nominal_probability": 0.9,
+        "covered": 902,
+        "total": 1000,
+        "coverage_rate": 0.902
+      },
+      "strict_bounds": {
+        "bounds_label": "strict",
+        "true_beta_within_bounds": true,
+        "declared_proportional_rate": 0.111,
+        "n_replications": 1000,
+        "n_fit_failures": 0
+      },
+      "liberal_bounds": {
+        "bounds_label": "liberal",
+        "true_beta_within_bounds": true,
+        "declared_proportional_rate": 1.0,
+        "n_replications": 1000,
+        "n_fit_failures": 0
+      }
+    },
+    {
+      "label": "beta_exactly_one_high_variance_repeated_subject",
+      "true_beta": 1.0,
+      "beta_coverage": {
+        "nominal_probability": 0.9,
+        "covered": 965,
+        "total": 1000,
+        "coverage_rate": 0.965
+      },
+      "strict_bounds": {
+        "bounds_label": "strict",
+        "true_beta_within_bounds": true,
+        "declared_proportional_rate": 0.178,
+        "n_replications": 1000,
+        "n_fit_failures": 0
+      },
+      "liberal_bounds": {
+        "bounds_label": "liberal",
+        "true_beta_within_bounds": true,
+        "declared_proportional_rate": 1.0,
+        "n_replications": 1000,
+        "n_fit_failures": 0
+      }
+    },
+    {
+      "label": "beta_just_outside_strict_low_variance_parallel",
+      "true_beta": 1.15,
+      "beta_coverage": {
+        "nominal_probability": 0.9,
+        "covered": 894,
+        "total": 1000,
+        "coverage_rate": 0.894
+      },
+      "strict_bounds": {
+        "bounds_label": "strict",
+        "true_beta_within_bounds": false,
+        "declared_proportional_rate": 0.0,
+        "n_replications": 1000,
+        "n_fit_failures": 0
+      },
+      "liberal_bounds": {
+        "bounds_label": "liberal",
+        "true_beta_within_bounds": true,
+        "declared_proportional_rate": 1.0,
+        "n_replications": 1000,
+        "n_fit_failures": 0
+      }
+    },
+    {
+      "label": "beta_just_outside_strict_low_variance_repeated_subject",
+      "true_beta": 1.15,
+      "beta_coverage": {
+        "nominal_probability": 0.9,
+        "covered": 948,
+        "total": 1000,
+        "coverage_rate": 0.948
+      },
+      "strict_bounds": {
+        "bounds_label": "strict",
+        "true_beta_within_bounds": false,
+        "declared_proportional_rate": 0.0,
+        "n_replications": 1000,
+        "n_fit_failures": 0
+      },
+      "liberal_bounds": {
+        "bounds_label": "liberal",
+        "true_beta_within_bounds": true,
+        "declared_proportional_rate": 1.0,
+        "n_replications": 1000,
+        "n_fit_failures": 0
+      }
+    },
+    {
+      "label": "beta_just_outside_strict_high_variance_parallel",
+      "true_beta": 1.15,
+      "beta_coverage": {
+        "nominal_probability": 0.9,
+        "covered": 896,
+        "total": 1000,
+        "coverage_rate": 0.896
+      },
+      "strict_bounds": {
+        "bounds_label": "strict",
+        "true_beta_within_bounds": false,
+        "declared_proportional_rate": 0.009,
+        "n_replications": 1000,
+        "n_fit_failures": 0
+      },
+      "liberal_bounds": {
+        "bounds_label": "liberal",
+        "true_beta_within_bounds": true,
+        "declared_proportional_rate": 0.916,
+        "n_replications": 1000,
+        "n_fit_failures": 0
+      }
+    },
+    {
+      "label": "beta_just_outside_strict_high_variance_repeated_subject",
+      "true_beta": 1.15,
+      "beta_coverage": {
+        "nominal_probability": 0.9,
+        "covered": 964,
+        "total": 1000,
+        "coverage_rate": 0.964
+      },
+      "strict_bounds": {
+        "bounds_label": "strict",
+        "true_beta_within_bounds": false,
+        "declared_proportional_rate": 0.0,
+        "n_replications": 1000,
+        "n_fit_failures": 0
+      },
+      "liberal_bounds": {
+        "bounds_label": "liberal",
+        "true_beta_within_bounds": true,
+        "declared_proportional_rate": 0.961,
+        "n_replications": 1000,
+        "n_fit_failures": 0
+      }
+    },
+    {
+      "label": "beta_clearly_outside_both_low_variance_parallel",
+      "true_beta": 1.5,
+      "beta_coverage": {
+        "nominal_probability": 0.9,
+        "covered": 928,
+        "total": 1000,
+        "coverage_rate": 0.928
+      },
+      "strict_bounds": {
+        "bounds_label": "strict",
+        "true_beta_within_bounds": false,
+        "declared_proportional_rate": 0.0,
+        "n_replications": 1000,
+        "n_fit_failures": 0
+      },
+      "liberal_bounds": {
+        "bounds_label": "liberal",
+        "true_beta_within_bounds": false,
+        "declared_proportional_rate": 0.0,
+        "n_replications": 1000,
+        "n_fit_failures": 0
+      }
+    },
+    {
+      "label": "beta_clearly_outside_both_low_variance_repeated_subject",
+      "true_beta": 1.5,
+      "beta_coverage": {
+        "nominal_probability": 0.9,
+        "covered": 932,
+        "total": 1000,
+        "coverage_rate": 0.932
+      },
+      "strict_bounds": {
+        "bounds_label": "strict",
+        "true_beta_within_bounds": false,
+        "declared_proportional_rate": 0.0,
+        "n_replications": 1000,
+        "n_fit_failures": 0
+      },
+      "liberal_bounds": {
+        "bounds_label": "liberal",
+        "true_beta_within_bounds": false,
+        "declared_proportional_rate": 0.0,
+        "n_replications": 1000,
+        "n_fit_failures": 0
+      }
+    },
+    {
+      "label": "beta_clearly_outside_both_high_variance_parallel",
+      "true_beta": 1.5,
+      "beta_coverage": {
+        "nominal_probability": 0.9,
+        "covered": 900,
+        "total": 1000,
+        "coverage_rate": 0.9
+      },
+      "strict_bounds": {
+        "bounds_label": "strict",
+        "true_beta_within_bounds": false,
+        "declared_proportional_rate": 0.0,
+        "n_replications": 1000,
+        "n_fit_failures": 0
+      },
+      "liberal_bounds": {
+        "bounds_label": "liberal",
+        "true_beta_within_bounds": false,
+        "declared_proportional_rate": 0.0,
+        "n_replications": 1000,
+        "n_fit_failures": 0
+      }
+    },
+    {
+      "label": "beta_clearly_outside_both_high_variance_repeated_subject",
+      "true_beta": 1.5,
+      "beta_coverage": {
+        "nominal_probability": 0.9,
+        "covered": 965,
+        "total": 1000,
+        "coverage_rate": 0.965
+      },
+      "strict_bounds": {
+        "bounds_label": "strict",
+        "true_beta_within_bounds": false,
+        "declared_proportional_rate": 0.0,
+        "n_replications": 1000,
+        "n_fit_failures": 0
+      },
+      "liberal_bounds": {
+        "bounds_label": "liberal",
+        "true_beta_within_bounds": false,
+        "declared_proportional_rate": 0.0,
+        "n_replications": 1000,
+        "n_fit_failures": 0
+      }
+    }
+  ],
+  "lack_of_fit_scenarios": [
+    {
+      "label": "power_law_adequate",
+      "shape_label": "power_law",
+      "rejection_rate": 0.051,
+      "n_replications": 1000,
+      "n_undefined": 0
+    },
+    {
+      "label": "michaelis_menten_misspecified",
+      "shape_label": "michaelis_menten",
+      "rejection_rate": 1.0,
+      "n_replications": 1000,
+      "n_undefined": 0
+    }
+  ]
+}

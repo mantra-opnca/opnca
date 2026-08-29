@@ -1726,6 +1726,186 @@ the data" — and, separately, whether assay CV could be the toggle to show that
   not backfilling unrelated pre-existing drift; the R plotting script has no vendored
   counterpart in `bindings/r` at all.
 
+**Issue #34 (C-QTc, dose proportionality, and metabolite/unbound PK research
+modules) brought to literature parity and thoroughly validated, 2026-08-29.** The
+original two commits implementing these three `opnca-ml` research modules
+(`4e0ebc9`/`f249166`) never received a "Current stage" write-up — this entry covers
+both that original work and the validation/literature-completeness pass requested
+afterward. All three modules remain library-only: no CLI, R, or `docs/guide/`
+wiring was added in this slice, matching their pre-existing unwired state and the
+user's explicit intent to defer that decision until the modules earn confidence.
+
+- **A real, live data-integrity bug was found and fixed while scoping this work.**
+  `CqtModelConfig`'s two fields (`alpha`, `target_threshold_ms`) were dead code:
+  `fit_cqt_model(observations, _config: &CqtModelConfig)` never read its config
+  argument, and `predict_cqt`/`predict_delta_delta_qtc` hardcoded the ICH E14 10ms
+  threshold as a literal `10.0` instead of reading `target_threshold_ms` — confirmed
+  by direct read and by grep showing that field was consumed nowhere in `src/`.
+  Fixed by threading a real `config: &CqtModelConfig` through `fit_cqt_model`,
+  `predict_cqt`, `predict_delta_delta_qtc`, `evaluate_cqt_at_cmax`, and
+  `evaluate_delta_delta_cmax`; a new regression test
+  (`ich_e14_decision_respects_configured_threshold`) fits one fixture once and calls
+  `predict_cqt` with `target_threshold_ms=3.0` vs. `15.0`, asserting
+  `ich_e14_negative` differs — structural proof the literal is really gone, not just
+  that behavior "looks right" at the default.
+- **A second, independent bug was found in the same module's own validation
+  artifacts**: `validation/research/cqt/cqt_validation_report.json` and
+  `validation/research/cqt/README.md` contradicted each other in the same commit —
+  the JSON showed 16.03% slope-recovery error and a failed (POSITIVE) supratherapeutic
+  ICH E14 result, while the README's narrative table claimed 0.19% error and NEGATIVE
+  for both exposures. Root cause, confirmed by direct read of
+  `scripts/generate_research_validation_artifacts.py`: the Python script that
+  produces this "validation" artifact ran its own independent `np.linalg.lstsq` OLS
+  fit — it never called the real Rust `fit_cqt_model` at all, so it was never actually
+  validating the crate it claimed to. Fixed at the root, not just the symptom: new
+  `crates/opnca-ml/examples/generate_cqt_validation_artifact.rs` ports the same
+  simulation design but calls the real `fit_cqt_model`/`evaluate_cqt_at_cmax`, writing
+  `cqt_validation_report.json`/`cqt_simulation_results.csv` from genuine Rust output;
+  the Python script was reduced to a plotting-only consumer of that JSON/CSV (its
+  independent fit deleted); `README.md`'s numbers were regenerated directly from the
+  new JSON. Real regenerated numbers: slope-recovery error dropped to **1.28%** (from
+  the old broken 16.03%), and both therapeutic (5.95ms) and supratherapeutic (9.43ms)
+  90%-CI upper bounds are genuinely ICH E14 negative — README and JSON now derive from
+  the same source and were verified to agree.
+- **C-QTc (`cqt/`)** — closed the module's biggest literature gaps against Garnett et
+  al. 2018 (IQ-CSRC white paper), the companion 2025 JPKPD tutorial, and
+  Vandemeulebroecke et al. 2020 (hysteresis): `CqtModelConfig` gained `random_slope`
+  (EM-fitted per-subject random intercept *and* slope, Laird-and-Ware-style, via
+  Woodbury-identity per-subject sufficient statistics) and `time_covariate`
+  (`TimeCovariateMode::Categorical` nominal-time dummy columns, the literature-
+  recommended way to absorb diurnal QTc variation without biasing the slope); the
+  closed-form 2×2 GLS solve was generalized to an arbitrary-`p`-column weighted-GLS
+  design (Gauss-Jordan with partial pivoting), verified numerically identical to the
+  old closed-form path on the base case. New `cqt/joint_model.rs::fit_cqt_joint_model`
+  implements the white paper's preferred single pooled model with an explicit
+  `treatment_active` covariate testing the non-concentration-mediated ("intercept-
+  shift") effect directly — retained alongside, not replacing, the existing placebo-
+  subtracted delta-delta approach; the two are documented as not numerically
+  equivalent in general. New `cqt/assay_sensitivity.rs::evaluate_assay_sensitivity`
+  implements the standard moxifloxacin-style positive-control convention (90% CI
+  lower bound > 5ms at ≥1 timepoint), previously entirely absent (zero
+  moxifloxacin/assay-sensitivity code anywhere, confirmed by grep). New
+  `cqt/rate_correction_sensitivity.rs` cross-checks the ICH E14 decision across
+  QTcF/QTcB/QTcI. `random_slope=true` combined with `time_covariate=Categorical` is
+  explicitly rejected with a clear error (documented v1 scope limit — the combined
+  EM-plus-multi-column case was judged too large to implement safely in this pass).
+  The Emax nonlinear model-adequacy comparison (AIC/BICc vs. a nonlinear alternative,
+  the 2025 JPKPD "Beyond the linear model" critique's main recommendation) was
+  deliberately deferred as the single largest, most cuttable item — see gaps below.
+- **Dose proportionality (`dose_proportionality/`)** — closed gaps against Smith et
+  al. 2000 and Hummel et al. 2009: `HummelCriteria::liberal_exploratory()` adds
+  Hummel's fixed {0.5, 2.0} bounds for exploratory Phase 1 use alongside the existing
+  strict dose-ratio-dependent default; `PowerModelFit` gained `se_method`
+  (`Ols`/`ClusterRobustSandwich`) recording which SE branch `fit_power_model` actually
+  took, closing the "design type inferred, not explicit" gap; new
+  `dose_proportionality/lack_of_fit.rs::test_power_model_lack_of_fit` is a classic
+  pure-error F-test flagging when the log-log linearity assumption itself doesn't
+  hold — the power model's own documented literature critique is that it gives no
+  such built-in warning. A new `dose_proportionality/grouping.rs::
+  group_observations_by_dose` was extracted from `curvature.rs`'s pre-existing
+  per-dose grouping logic and reused by the new lack-of-fit test rather than adding a
+  third copy. New `dose_proportionality/summary.rs::
+  compile_dose_proportionality_csr_summary` bundles the CSR-standard trio
+  (dose-normalized geo-mean/CV table, β+CI+PASS/FAIL, ANOVA, lack-of-fit) at the
+  presentation boundary. **A real bug was found and fixed while building this
+  module's calibration test fixtures** (not in production code — in a test-only
+  jitter helper): a non-avalanching hash collapsed within-group noise to ~0, making a
+  lack-of-fit unit test compute an infinite F-statistic instead of the correct large
+  finite one; fixed with a proper splitmix64-style finalizer.
+- **Metabolite/unbound (`metabolite/`)** — closed gaps against ICH M3(R2), FDA MIST
+  guidance (2016), and ICH M12 (2024): new `metabolite/mist.rs::
+  evaluate_mist_disproportionate_metabolite` implements the ICH M3(R2)/FDA-MIST
+  >10%-of-total-steady-state-exposure disproportionate-metabolite flag, entirely
+  absent before this work, plus an `AucBasis` tag warning when a caller isn't
+  actually passing steady-state AUC (the regulatory-relevant basis). `unbound.rs`
+  gained `FuAssayMethod`/`FuMeasurement` (recording assay method, measured CV%, and
+  replicate count — ICH M12 explicitly prefers demonstrated-precision measured fu over
+  conservative defaults) and `compute_constant_unbound_exposure_with_uncertainty`,
+  which propagates that precision into an *exact* (not approximate — linear in fu, so
+  no delta-method approximation is actually needed) unbound-AUC/Cmax CI; it returns
+  `Err` rather than a fake zero-width CI when precision metadata is missing, rather
+  than silently fabricating false precision. The crate's existing (previously
+  unconsumed) Langmuir Kd/Bmax sensitivity Jacobians were wired into a real CI via new
+  `gradients::propagate_saturable_unbound_uncertainty` (a genuine delta-method
+  approximation this time, since unbound AUC is nonlinear in Kd/Bmax through the
+  Langmuir equation — documented as such, with the Kd/Bmax-independence assumption
+  noted explicitly). Existing `compute_constant_unbound_exposure` was left untouched
+  (purely additive — no live bug forced a break here, unlike C-QTc).
+- **Cross-cutting numerics/PRNG consolidation.** Six files
+  (`cqt/model.rs`, `cqt/diagnostics.rs`, `dose_proportionality/power_model.rs`,
+  `dose_proportionality/curvature.rs`, `metabolite/ratio.rs`,
+  `metabolite/kinetics.rs`) independently duplicated the same regularized-incomplete-
+  beta/Student-t/F-distribution/gamma-ln helper — all already carrying issue #33's
+  full-range-Lentz fix (so not a live correctness bug), but a six-way manual-sync
+  burden that issue #33's own fix already had to pay once. Consolidated into a new
+  `pub(crate)` `crates/opnca-ml/src/stats_shared.rs`, confirmed byte-identical across
+  the six source copies before consolidating (with one real non-numerical discrepancy
+  found and reconciled: `two_sided_student_t_p_value` existed under a different name,
+  `two_sided_t_p_value`, in two of the six files). This is explicitly scoped to
+  `opnca-ml`'s internal helper duplication, not a departure from CLAUDE.md's
+  reference/tensor engine independence rule, which governs a different, load-bearing
+  scientific cross-check and does not apply here. Also factored the deterministic
+  `Lcg` PRNG (already written once in `morphometry/calibration.rs`) into a new
+  `pub(crate)` `crates/opnca-ml/src/sim_rng.rs`, migrated behavior-identically, since
+  all three new calibration modules below need the same generator. Landed and
+  verified as a diff-neutral commit (`cargo test -p opnca-ml` numerically unchanged)
+  before any feature work started.
+- **Calibration/coverage assessments, reported honestly per this project's own
+  established convention (Phase 8/9, issue #31) — real numbers, including
+  imperfect ones, not massaged after the fact.** All three use the shared `Lcg` PRNG,
+  seed 20260829, and are invoked via a fast reproducibility `#[test]` plus a full-run
+  Rust example binary writing a pinned JSON report and README under
+  `validation/ml/{cqt,dose_proportionality,metabolite}/`. CLI wiring
+  (`opnca validate --cqt-simulation` etc., mirroring the existing
+  `--censoring-simulation`/`--imputation-simulation`/`--morphometry-simulation`
+  pattern) is explicitly deferred, per this slice's out-of-scope CLI/R/docs boundary.
+  - **C-QTc** (16 scenarios × 1,000 replications): 90% CI coverage of predicted
+    ΔΔQTc at Cmax is 89.1-90.9% throughout; the ICH E14 decision rule is 100%
+    accurate away from the regulatory threshold and, correctly, only 33-45% accurate
+    when the true effect sits right at the 10ms boundary — irreducible decision noise
+    at a hard cutoff, not a calibration defect.
+  - **Dose proportionality** (1,000 reps/scenario): β's CI coverage is 89.1-96.5%
+    against nominal 90%. At high between/residual variance, strict-bounds power to
+    correctly declare proportionality collapses to 11-18% even when β is exactly
+    1.0 (the narrow dose-ratio-dependent band can't accommodate a wide CI), while
+    the liberal preset retains ~100% power in the same scenarios — real, measured
+    evidence for why Hummel's liberal bounds exist. The lack-of-fit test has a 5.1%
+    false-positive rate on genuine power-law data (nominal α=0.05) and 100% power
+    to detect Michaelis-Menten misspecification.
+  - **Metabolite/unbound** (1,000 reps/scenario): MPR CI coverage 88.8-91.7%,
+    near-zero MIST-flag decision error except right at the 10% boundary under high
+    between-subject CV (up to 23.9% error); linear-fu unbound-exposure coverage
+    90.3-91.7%; saturable Kd/Bmax unbound-exposure coverage 89.0% at moderate
+    (10%/10%) parameter precision, degrading to 86.9% at poor (30%/30%) precision
+    (the delta-method approximation weakening as CVs grow — reported as-is, not
+    smoothed over); and a dedicated misspecification scenario (truth from genuine
+    Langmuir saturable binding, evaluated via the naive constant-fu approximation)
+    shows a mean **+24.02%** (range 5.91-39.66%) AUC-unbound bias — concrete,
+    measured evidence for when the simpler linear correction silently misstates
+    unbound exposure.
+- `crates/opnca-ml/README.md`'s "Surface & Components" list, which omitted `cqt`,
+  `dose_proportionality`, and `metabolite` entirely before this work, now documents
+  all three plus a dedicated results section citing the calibration numbers above.
+- Verified end-to-end: `cargo test --workspace` (115 `opnca-ml` lib tests plus all
+  integration suites, all passing), `cargo clippy --workspace --all-targets`, and
+  `cargo fmt --check` are clean. `cargo build -p opnca-cli` (the one real downstream
+  dependent of `opnca-ml`) still builds clean throughout. `bindings/r` was **not**
+  touched — these three modules remain unwired to R, matching their pre-existing
+  state.
+- **Gaps left open on purpose**: CLI (`opnca validate --cqt-simulation` etc.), R, and
+  `docs/guide/*.md` wiring for all three modules (explicitly out of scope for this
+  slice, pending a separate future decision once the user is satisfied with
+  validation); the C-QTc Emax nonlinear model-adequacy comparison (AIC/BICc vs. a
+  nonlinear alternative); full per-subject/per-occasion fu population variability for
+  metabolite/unbound (only marginal-CV delta-method uncertainty was implemented, not
+  a full mixed-effects fu model); multi-metabolite MIST-panel summation (the crate
+  computes single-metabolite disproportionate-fraction flags; summing across a panel
+  of metabolites before calling `evaluate_mist_disproportionate_metabolite` is left as
+  caller responsibility, documented on the function itself); random-slope and
+  categorical-time-covariate configurations were not separately cross-calibrated in
+  the C-QTc calibration assessment (which uses the base random-intercept-only
+  configuration) — a documented follow-up if those configurations see real use.
+
 Known gaps left open on purpose:
 - ~~`MetricResult`/`QualityFlag`/`ResultStatus` output records are still not
   assembled~~ — **closed by Phase 6**'s `opnca-io::gather` module.

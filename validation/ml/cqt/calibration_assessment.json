@@ -1,0 +1,494 @@
+{
+  "schema_version": "opnca-cqt-calibration/v1",
+  "assumptions": [
+    "the generative process is exactly random-intercept-only (subject random intercepts b_i ~ N(0, sigma_between^2), independent residual noise ~ N(0, sigma_residual^2), delta_qtc = true_intercept + true_slope * concentration + b_i + noise), matching CqtModelConfig{random_slope: false, time_covariate: TimeCovariateMode::None} exactly — this isolates estimator/CI calibration from generative-model-adequacy questions, not a claim that real C-QTc data always follow this exact structure",
+    "the random-slope EM path and the categorical-time-covariate path are NOT separately calibrated by this scenario-matrix sweep (documented follow-up gap); they have their own unit-test parameter-recovery checks in cqt/model.rs instead",
+    "predictions use predict_delta_delta_qtc(.., include_intercept = false), the standard delta-delta convention: the true target is true_slope * cmax, not true_intercept + true_slope * cmax",
+    "the nominal two-sided CI level is 95% (alpha = 0.05, so the CI itself uses a 2-tailed alpha of 0.05 per predict_cqt's own convention); well-calibrated scenarios should show ci_coverage_rate near that nominal level"
+  ],
+  "coverage_definition": "empirical coverage: the fraction of replications (each an independently re-simulated cohort at the scenario's true parameters) whose ICH E14 confidence interval at Cmax covers the scenario's true mean ΔΔQTc; decision_accuracy/type_i_error_rate/power are computed from the same replications' ich_e14_negative flag against the scenario's true label",
+  "config": {
+    "seed": 20260829,
+    "n_subjects": 30,
+    "n_replications": 1000,
+    "cmax": 100.0,
+    "alpha": 0.05,
+    "target_threshold_ms": 10.0,
+    "scenarios": [
+      {
+        "label": "sparse_low_var_null",
+        "concentrations": [
+          0.0,
+          50.0,
+          100.0
+        ],
+        "sigma_between": 1.0,
+        "sigma_residual": 1.5,
+        "true_intercept": 1.0,
+        "true_slope": 0.0,
+        "regime": "Null"
+      },
+      {
+        "label": "sparse_low_var_near_threshold",
+        "concentrations": [
+          0.0,
+          50.0,
+          100.0
+        ],
+        "sigma_between": 1.0,
+        "sigma_residual": 1.5,
+        "true_intercept": 1.0,
+        "true_slope": 0.095,
+        "regime": "NearThreshold"
+      },
+      {
+        "label": "sparse_low_var_clearly_safe",
+        "concentrations": [
+          0.0,
+          50.0,
+          100.0
+        ],
+        "sigma_between": 1.0,
+        "sigma_residual": 1.5,
+        "true_intercept": 1.0,
+        "true_slope": 0.03,
+        "regime": "ClearlySafe"
+      },
+      {
+        "label": "sparse_low_var_clearly_unsafe",
+        "concentrations": [
+          0.0,
+          50.0,
+          100.0
+        ],
+        "sigma_between": 1.0,
+        "sigma_residual": 1.5,
+        "true_intercept": 1.0,
+        "true_slope": 0.2,
+        "regime": "ClearlyUnsafe"
+      },
+      {
+        "label": "sparse_high_var_null",
+        "concentrations": [
+          0.0,
+          50.0,
+          100.0
+        ],
+        "sigma_between": 4.0,
+        "sigma_residual": 1.5,
+        "true_intercept": 1.0,
+        "true_slope": 0.0,
+        "regime": "Null"
+      },
+      {
+        "label": "sparse_high_var_near_threshold",
+        "concentrations": [
+          0.0,
+          50.0,
+          100.0
+        ],
+        "sigma_between": 4.0,
+        "sigma_residual": 1.5,
+        "true_intercept": 1.0,
+        "true_slope": 0.095,
+        "regime": "NearThreshold"
+      },
+      {
+        "label": "sparse_high_var_clearly_safe",
+        "concentrations": [
+          0.0,
+          50.0,
+          100.0
+        ],
+        "sigma_between": 4.0,
+        "sigma_residual": 1.5,
+        "true_intercept": 1.0,
+        "true_slope": 0.03,
+        "regime": "ClearlySafe"
+      },
+      {
+        "label": "sparse_high_var_clearly_unsafe",
+        "concentrations": [
+          0.0,
+          50.0,
+          100.0
+        ],
+        "sigma_between": 4.0,
+        "sigma_residual": 1.5,
+        "true_intercept": 1.0,
+        "true_slope": 0.2,
+        "regime": "ClearlyUnsafe"
+      },
+      {
+        "label": "dense_low_var_null",
+        "concentrations": [
+          0.0,
+          20.0,
+          40.0,
+          60.0,
+          80.0,
+          100.0
+        ],
+        "sigma_between": 1.0,
+        "sigma_residual": 1.5,
+        "true_intercept": 1.0,
+        "true_slope": 0.0,
+        "regime": "Null"
+      },
+      {
+        "label": "dense_low_var_near_threshold",
+        "concentrations": [
+          0.0,
+          20.0,
+          40.0,
+          60.0,
+          80.0,
+          100.0
+        ],
+        "sigma_between": 1.0,
+        "sigma_residual": 1.5,
+        "true_intercept": 1.0,
+        "true_slope": 0.095,
+        "regime": "NearThreshold"
+      },
+      {
+        "label": "dense_low_var_clearly_safe",
+        "concentrations": [
+          0.0,
+          20.0,
+          40.0,
+          60.0,
+          80.0,
+          100.0
+        ],
+        "sigma_between": 1.0,
+        "sigma_residual": 1.5,
+        "true_intercept": 1.0,
+        "true_slope": 0.03,
+        "regime": "ClearlySafe"
+      },
+      {
+        "label": "dense_low_var_clearly_unsafe",
+        "concentrations": [
+          0.0,
+          20.0,
+          40.0,
+          60.0,
+          80.0,
+          100.0
+        ],
+        "sigma_between": 1.0,
+        "sigma_residual": 1.5,
+        "true_intercept": 1.0,
+        "true_slope": 0.2,
+        "regime": "ClearlyUnsafe"
+      },
+      {
+        "label": "dense_high_var_null",
+        "concentrations": [
+          0.0,
+          20.0,
+          40.0,
+          60.0,
+          80.0,
+          100.0
+        ],
+        "sigma_between": 4.0,
+        "sigma_residual": 1.5,
+        "true_intercept": 1.0,
+        "true_slope": 0.0,
+        "regime": "Null"
+      },
+      {
+        "label": "dense_high_var_near_threshold",
+        "concentrations": [
+          0.0,
+          20.0,
+          40.0,
+          60.0,
+          80.0,
+          100.0
+        ],
+        "sigma_between": 4.0,
+        "sigma_residual": 1.5,
+        "true_intercept": 1.0,
+        "true_slope": 0.095,
+        "regime": "NearThreshold"
+      },
+      {
+        "label": "dense_high_var_clearly_safe",
+        "concentrations": [
+          0.0,
+          20.0,
+          40.0,
+          60.0,
+          80.0,
+          100.0
+        ],
+        "sigma_between": 4.0,
+        "sigma_residual": 1.5,
+        "true_intercept": 1.0,
+        "true_slope": 0.03,
+        "regime": "ClearlySafe"
+      },
+      {
+        "label": "dense_high_var_clearly_unsafe",
+        "concentrations": [
+          0.0,
+          20.0,
+          40.0,
+          60.0,
+          80.0,
+          100.0
+        ],
+        "sigma_between": 4.0,
+        "sigma_residual": 1.5,
+        "true_intercept": 1.0,
+        "true_slope": 0.2,
+        "regime": "ClearlyUnsafe"
+      }
+    ]
+  },
+  "scenarios": [
+    {
+      "label": "sparse_low_var_null",
+      "sigma_between": 1.0,
+      "sigma_residual": 1.5,
+      "n_concentration_levels": 3,
+      "true_slope": 0.0,
+      "true_mean_delta_delta_qtc_at_cmax": 0.0,
+      "true_label_negative": true,
+      "n_replications": 1000,
+      "n_fit_failures": 0,
+      "ci_coverage_rate": 0.905,
+      "decision_accuracy": 1.0,
+      "type_i_error_rate": 0.0,
+      "power": null
+    },
+    {
+      "label": "sparse_low_var_near_threshold",
+      "sigma_between": 1.0,
+      "sigma_residual": 1.5,
+      "n_concentration_levels": 3,
+      "true_slope": 0.095,
+      "true_mean_delta_delta_qtc_at_cmax": 9.5,
+      "true_label_negative": true,
+      "n_replications": 1000,
+      "n_fit_failures": 0,
+      "ci_coverage_rate": 0.888,
+      "decision_accuracy": 0.356,
+      "type_i_error_rate": 0.644,
+      "power": null
+    },
+    {
+      "label": "sparse_low_var_clearly_safe",
+      "sigma_between": 1.0,
+      "sigma_residual": 1.5,
+      "n_concentration_levels": 3,
+      "true_slope": 0.03,
+      "true_mean_delta_delta_qtc_at_cmax": 3.0,
+      "true_label_negative": true,
+      "n_replications": 1000,
+      "n_fit_failures": 0,
+      "ci_coverage_rate": 0.901,
+      "decision_accuracy": 1.0,
+      "type_i_error_rate": 0.0,
+      "power": null
+    },
+    {
+      "label": "sparse_low_var_clearly_unsafe",
+      "sigma_between": 1.0,
+      "sigma_residual": 1.5,
+      "n_concentration_levels": 3,
+      "true_slope": 0.2,
+      "true_mean_delta_delta_qtc_at_cmax": 20.0,
+      "true_label_negative": false,
+      "n_replications": 1000,
+      "n_fit_failures": 0,
+      "ci_coverage_rate": 0.899,
+      "decision_accuracy": 1.0,
+      "type_i_error_rate": null,
+      "power": 1.0
+    },
+    {
+      "label": "sparse_high_var_null",
+      "sigma_between": 4.0,
+      "sigma_residual": 1.5,
+      "n_concentration_levels": 3,
+      "true_slope": 0.0,
+      "true_mean_delta_delta_qtc_at_cmax": 0.0,
+      "true_label_negative": true,
+      "n_replications": 1000,
+      "n_fit_failures": 0,
+      "ci_coverage_rate": 0.897,
+      "decision_accuracy": 1.0,
+      "type_i_error_rate": 0.0,
+      "power": null
+    },
+    {
+      "label": "sparse_high_var_near_threshold",
+      "sigma_between": 4.0,
+      "sigma_residual": 1.5,
+      "n_concentration_levels": 3,
+      "true_slope": 0.095,
+      "true_mean_delta_delta_qtc_at_cmax": 9.5,
+      "true_label_negative": true,
+      "n_replications": 1000,
+      "n_fit_failures": 0,
+      "ci_coverage_rate": 0.903,
+      "decision_accuracy": 0.333,
+      "type_i_error_rate": 0.667,
+      "power": null
+    },
+    {
+      "label": "sparse_high_var_clearly_safe",
+      "sigma_between": 4.0,
+      "sigma_residual": 1.5,
+      "n_concentration_levels": 3,
+      "true_slope": 0.03,
+      "true_mean_delta_delta_qtc_at_cmax": 3.0,
+      "true_label_negative": true,
+      "n_replications": 1000,
+      "n_fit_failures": 0,
+      "ci_coverage_rate": 0.903,
+      "decision_accuracy": 1.0,
+      "type_i_error_rate": 0.0,
+      "power": null
+    },
+    {
+      "label": "sparse_high_var_clearly_unsafe",
+      "sigma_between": 4.0,
+      "sigma_residual": 1.5,
+      "n_concentration_levels": 3,
+      "true_slope": 0.2,
+      "true_mean_delta_delta_qtc_at_cmax": 20.0,
+      "true_label_negative": false,
+      "n_replications": 1000,
+      "n_fit_failures": 0,
+      "ci_coverage_rate": 0.902,
+      "decision_accuracy": 1.0,
+      "type_i_error_rate": null,
+      "power": 1.0
+    },
+    {
+      "label": "dense_low_var_null",
+      "sigma_between": 1.0,
+      "sigma_residual": 1.5,
+      "n_concentration_levels": 6,
+      "true_slope": 0.0,
+      "true_mean_delta_delta_qtc_at_cmax": 0.0,
+      "true_label_negative": true,
+      "n_replications": 1000,
+      "n_fit_failures": 0,
+      "ci_coverage_rate": 0.891,
+      "decision_accuracy": 1.0,
+      "type_i_error_rate": 0.0,
+      "power": null
+    },
+    {
+      "label": "dense_low_var_near_threshold",
+      "sigma_between": 1.0,
+      "sigma_residual": 1.5,
+      "n_concentration_levels": 6,
+      "true_slope": 0.095,
+      "true_mean_delta_delta_qtc_at_cmax": 9.5,
+      "true_label_negative": true,
+      "n_replications": 1000,
+      "n_fit_failures": 0,
+      "ci_coverage_rate": 0.901,
+      "decision_accuracy": 0.444,
+      "type_i_error_rate": 0.556,
+      "power": null
+    },
+    {
+      "label": "dense_low_var_clearly_safe",
+      "sigma_between": 1.0,
+      "sigma_residual": 1.5,
+      "n_concentration_levels": 6,
+      "true_slope": 0.03,
+      "true_mean_delta_delta_qtc_at_cmax": 3.0,
+      "true_label_negative": true,
+      "n_replications": 1000,
+      "n_fit_failures": 0,
+      "ci_coverage_rate": 0.903,
+      "decision_accuracy": 1.0,
+      "type_i_error_rate": 0.0,
+      "power": null
+    },
+    {
+      "label": "dense_low_var_clearly_unsafe",
+      "sigma_between": 1.0,
+      "sigma_residual": 1.5,
+      "n_concentration_levels": 6,
+      "true_slope": 0.2,
+      "true_mean_delta_delta_qtc_at_cmax": 20.0,
+      "true_label_negative": false,
+      "n_replications": 1000,
+      "n_fit_failures": 0,
+      "ci_coverage_rate": 0.903,
+      "decision_accuracy": 1.0,
+      "type_i_error_rate": null,
+      "power": 1.0
+    },
+    {
+      "label": "dense_high_var_null",
+      "sigma_between": 4.0,
+      "sigma_residual": 1.5,
+      "n_concentration_levels": 6,
+      "true_slope": 0.0,
+      "true_mean_delta_delta_qtc_at_cmax": 0.0,
+      "true_label_negative": true,
+      "n_replications": 1000,
+      "n_fit_failures": 0,
+      "ci_coverage_rate": 0.909,
+      "decision_accuracy": 1.0,
+      "type_i_error_rate": 0.0,
+      "power": null
+    },
+    {
+      "label": "dense_high_var_near_threshold",
+      "sigma_between": 4.0,
+      "sigma_residual": 1.5,
+      "n_concentration_levels": 6,
+      "true_slope": 0.095,
+      "true_mean_delta_delta_qtc_at_cmax": 9.5,
+      "true_label_negative": true,
+      "n_replications": 1000,
+      "n_fit_failures": 0,
+      "ci_coverage_rate": 0.892,
+      "decision_accuracy": 0.447,
+      "type_i_error_rate": 0.5529999999999999,
+      "power": null
+    },
+    {
+      "label": "dense_high_var_clearly_safe",
+      "sigma_between": 4.0,
+      "sigma_residual": 1.5,
+      "n_concentration_levels": 6,
+      "true_slope": 0.03,
+      "true_mean_delta_delta_qtc_at_cmax": 3.0,
+      "true_label_negative": true,
+      "n_replications": 1000,
+      "n_fit_failures": 0,
+      "ci_coverage_rate": 0.905,
+      "decision_accuracy": 1.0,
+      "type_i_error_rate": 0.0,
+      "power": null
+    },
+    {
+      "label": "dense_high_var_clearly_unsafe",
+      "sigma_between": 4.0,
+      "sigma_residual": 1.5,
+      "n_concentration_levels": 6,
+      "true_slope": 0.2,
+      "true_mean_delta_delta_qtc_at_cmax": 20.0,
+      "true_label_negative": false,
+      "n_replications": 1000,
+      "n_fit_failures": 0,
+      "ci_coverage_rate": 0.907,
+      "decision_accuracy": 1.0,
+      "type_i_error_rate": null,
+      "power": 1.0
+    }
+  ]
+}

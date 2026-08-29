@@ -37,6 +37,18 @@ It is not a PopPK structural estimator or an unconstrained extrapolator.
 - **`simulation` & `optimization`**: 5D batched population PK simulation (`[sim, design, subject, period, time]`),
   whole-batch Two One-Sided Tests (TOST) bioequivalence decisions, and continuous gradient-based sampling
   design and dose titration optimizers.
+- **`cqt`**: Concentration-QTc (C-QTc) modeling — the regulatory-standard linear mixed-effects
+  ΔΔQTc-vs-concentration model (Garnett et al. 2018 IQ-CSRC white paper), with optional random
+  slope, categorical nominal-time covariate, a joint pooled treatment-effect model, moxifloxacin-
+  style assay-sensitivity evaluation, and rate-correction-method sensitivity analysis. See
+  [Model-Free Regulatory Analysis Modules](#model-free-regulatory-analysis-modules-issue-34) below.
+- **`dose_proportionality`**: Power-model dose-proportionality assessment (Smith 2000 / Hummel 2009),
+  with strict and liberal-exploratory acceptance-bound presets, a pure-error lack-of-fit test, and a
+  CSR-standard summary bundle.
+- **`metabolite`**: Metabolite-ratio (MW-corrected MPR), flip-flop kinetics, and unbound
+  (protein-binding-corrected) PK analysis, including an ICH M3(R2)/FDA-MIST disproportionate-
+  metabolite threshold flag and uncertainty-propagated unbound exposure (linear and saturable
+  Langmuir binding).
 
 ---
 
@@ -131,6 +143,72 @@ curves with labeled corruptions (spikes, drops, timing errors) and orthogonal mi
 4. **Gradient-Based Design & Dose Optimization**:
    - Continuous sampling schedule optimization using analytical time gradients $\frac{\partial L}{\partial \mathbf{t}}$ (~7.0x speedup per iteration over finite differencing).
    - Target-exposure dose titration converging in $\le 3$ Newton-Raphson iterations.
+
+---
+
+## Model-Free Regulatory Analysis Modules (Issue #34)
+
+Three research modules implementing model-free (non-NLME) regulatory-analysis
+methodology, each with a fixed-seed calibration/coverage assessment reported
+honestly in [`validation/ml/`](../../validation/ml/) — real numbers, including any
+scenario with imperfect coverage or elevated error. None of the three has CLI/R/docs-
+guide wiring yet; they are library-only pending a separate future decision to expose
+them.
+
+- **`cqt`** — concentration-QTc modeling (Garnett et al. 2018 IQ-CSRC white paper;
+  Vandemeulebroecke et al. 2020 on hysteresis; ICH E14). `fit_cqt_model` is a
+  closed-form/EM linear mixed-effects fit (random intercept, optional random slope,
+  optional categorical nominal-time covariate) generalized to an arbitrary-column
+  weighted-GLS design; `joint_model::fit_cqt_joint_model` is the white paper's
+  preferred single pooled model with an explicit treatment-effect covariate, retained
+  alongside (not replacing) the existing placebo-subtracted delta-delta approach;
+  `assay_sensitivity::evaluate_assay_sensitivity` implements the standard
+  moxifloxacin-style positive-control convention; `rate_correction_sensitivity`
+  cross-checks the ICH E14 decision across QTcF/QTcB/QTcI. Calibration
+  (`validation/ml/cqt/`, 16 scenarios × 1,000 replications, seed 20260829): 90% CI
+  coverage of predicted ΔΔQTc at Cmax is 89.1-90.9% across all scenarios; the ICH E14
+  decision rule is 100% accurate away from the regulatory threshold and, correctly,
+  only 33-45% accurate for a true effect sitting right at the 10ms boundary (irreducible
+  decision noise at a hard cutoff, not a calibration defect).
+- **`dose_proportionality`** — power-model dose-proportionality assessment (Smith et
+  al. 2000; Hummel et al. 2009). `HummelCriteria::default()` gives Smith's strict
+  dose-ratio-dependent acceptance bounds; `HummelCriteria::liberal_exploratory()`
+  gives Hummel's fixed {0.5, 2.0} bounds for exploratory Phase 1 use;
+  `lack_of_fit::test_power_model_lack_of_fit` is a pure-error F-test flagging when the
+  log-log linearity assumption itself doesn't hold. Calibration
+  (`validation/ml/dose_proportionality/`, seed 20260829, 1,000 reps/scenario): β's CI
+  coverage tracks the nominal 90% target (89.1-96.5%); at high between/residual
+  variance, strict-bounds power to correctly declare proportionality collapses to
+  11-18% even when β is exactly 1.0 (the narrow dose-ratio-dependent band can't
+  accommodate a wide CI), while the liberal preset retains ~100% power in the same
+  scenarios — real, measured evidence for why Hummel's liberal bounds exist, not just
+  a citation. The lack-of-fit test has a 5.1% false-positive rate on genuine power-law
+  data (nominal α=0.05) and 100% power to detect Michaelis-Menten misspecification.
+- **`metabolite`** — MW-corrected metabolite-ratio, flip-flop kinetics, and unbound
+  PK analysis (ICH M3(R2); FDA MIST guidance 2016; ICH M12 2024).
+  `mist::evaluate_mist_disproportionate_metabolite` implements the ICH M3(R2)/FDA-MIST
+  >10%-of-total-steady-state-exposure disproportionate-metabolite flag;
+  `unbound::compute_constant_unbound_exposure_with_uncertainty` propagates a measured
+  fu's CV%/replicate count into an exact unbound-AUC/Cmax CI (`FuAssayMethod`/
+  `FuMeasurement` record the assay method and precision, per ICH M12's preference for
+  demonstrated-precision measured fu over conservative defaults);
+  `gradients::propagate_saturable_unbound_uncertainty` wires the crate's existing
+  (previously unconsumed) Langmuir Kd/Bmax sensitivity Jacobians into a real
+  delta-method CI. Calibration (`validation/ml/metabolite/`, seed 20260829, 1,000
+  reps/scenario): MPR CI coverage 88.8-91.7%, near-zero MIST-flag decision error
+  except right at the 10% boundary under high between-subject CV (up to 23.9% error);
+  linear-fu unbound-exposure coverage 90.3-91.7%; saturable Kd/Bmax unbound-exposure
+  coverage 89.0% at moderate (10%/10%) parameter precision, degrading to 86.9% at poor
+  (30%/30%) precision (the delta-method approximation weakening as CVs grow, reported
+  honestly); and a dedicated misspecification scenario shows the naive constant-fu
+  approximation carries a mean **+24.02%** (range 5.91-39.66%) AUC-unbound bias under
+  genuine saturable binding — concrete, measured evidence for when the simpler linear
+  correction silently misstates unbound exposure.
+
+A crate-internal `stats_shared` module (regularized incomplete beta / Student-t /
+F-distribution helpers) and `sim_rng::Lcg` (deterministic PRNG) are shared across all
+three modules' statistics and calibration code, consolidating what was previously six
+independently duplicated copies.
 
 ---
 

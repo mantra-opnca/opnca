@@ -8,6 +8,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::stats_shared::two_sided_t_critical_value;
+
 /// Paired pharmacokinetic exposure values for parent drug and a metabolite.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct ParentMetabolitePair {
@@ -152,138 +154,6 @@ pub fn compute_metabolite_ratios(
         apparent_formation_clearance: mean_form_cl,
         n_pairs: n,
     })
-}
-
-// ---------------------------------------------------------------------------
-// Distribution helpers
-// ---------------------------------------------------------------------------
-
-fn two_sided_student_t_p_value(t: f64, df: usize) -> f64 {
-    if df == 0 || !t.is_finite() {
-        return 1.0;
-    }
-    let d = df as f64;
-    let x = d / (d + t * t);
-    regularized_incomplete_beta(0.5 * d, 0.5, x)
-}
-
-fn two_sided_t_critical_value(df: usize, alpha: f64) -> f64 {
-    if df == 0 {
-        return 1.96;
-    }
-    let target = alpha;
-    let mut t = 1.96f64;
-    for _ in 0..100 {
-        let p = two_sided_student_t_p_value(t, df);
-        let h = 1e-4;
-        let p_hi = two_sided_student_t_p_value(t + h, df);
-        let p_lo = two_sided_student_t_p_value((t - h).max(1e-6), df);
-        let deriv = (p_hi - p_lo) / (2.0 * h);
-        if deriv.abs() < 1e-12 {
-            break;
-        }
-        let step = (p - target) / deriv;
-        let next = t - step;
-        if !next.is_finite() || next <= 0.0 {
-            break;
-        }
-        if (next - t).abs() < 1e-10 {
-            t = next;
-            break;
-        }
-        t = next;
-    }
-    t.max(0.0)
-}
-
-fn regularized_incomplete_beta(a: f64, b: f64, x: f64) -> f64 {
-    if x <= 0.0 {
-        return 0.0;
-    }
-    if x >= 1.0 {
-        return 1.0;
-    }
-    let ln_beta_prefix =
-        gamma_ln(a + b) - gamma_ln(a) - gamma_ln(b) + a * x.ln() + b * (1.0 - x).ln();
-    let bt = ln_beta_prefix.exp();
-    if x < (a + 1.0) / (a + b + 2.0) {
-        bt * incomplete_beta_cf(a, b, x) / a
-    } else {
-        1.0 - bt * incomplete_beta_cf(b, a, 1.0 - x) / b
-    }
-}
-
-fn incomplete_beta_cf(a: f64, b: f64, x: f64) -> f64 {
-    const MAX_IT: usize = 200;
-    const EPS: f64 = 3e-12;
-    const FPMIN: f64 = 1e-30;
-
-    let qab = a + b;
-    let qap = a + 1.0;
-    let qam = a - 1.0;
-    let mut c = 1.0;
-    let mut d = 1.0 - qab * x / qap;
-    if d.abs() < FPMIN {
-        d = FPMIN;
-    }
-    d = 1.0 / d;
-    let mut h = d;
-
-    for m in 1..=MAX_IT {
-        let m_f = m as f64;
-        let m2 = 2.0 * m_f;
-        let aa = m_f * (b - m_f) * x / ((qam + m2) * (a + m2));
-        d = 1.0 + aa * d;
-        if d.abs() < FPMIN {
-            d = FPMIN;
-        }
-        c = 1.0 + aa / c;
-        if c.abs() < FPMIN {
-            c = FPMIN;
-        }
-        d = 1.0 / d;
-        h *= d * c;
-        let aa_odd = -(a + m_f) * (qab + m_f) * x / ((a + m2) * (qap + m2));
-        d = 1.0 + aa_odd * d;
-        if d.abs() < FPMIN {
-            d = FPMIN;
-        }
-        c = 1.0 + aa_odd / c;
-        if c.abs() < FPMIN {
-            c = FPMIN;
-        }
-        d = 1.0 / d;
-        let del = d * c;
-        h *= del;
-        if (del - 1.0).abs() < EPS {
-            break;
-        }
-    }
-    h
-}
-
-fn gamma_ln(z: f64) -> f64 {
-    if z <= 0.0 {
-        return 0.0;
-    }
-    const COEFFS: [f64; 6] = [
-        76.18009172947146,
-        -86.50532032941677,
-        24.01409824083091,
-        -1.231739572450155,
-        0.1208650973866179e-2,
-        -0.5395239384953e-5,
-    ];
-    let mut y = z;
-    let x = z;
-    let mut tmp = x + 5.5;
-    tmp -= (x + 0.5) * tmp.ln();
-    let mut ser = 1.000000000190015;
-    for &c in &COEFFS {
-        y += 1.0;
-        ser += c / y;
-    }
-    -tmp + (2.5066282746310005 * ser / x).ln()
 }
 
 #[cfg(test)]
