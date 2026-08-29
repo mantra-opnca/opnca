@@ -166,44 +166,44 @@
       "point_coverage": [
         {
           "interval_probability": 0.8,
-          "covered": 553,
+          "covered": 585,
           "total": 624,
-          "coverage_rate": 0.8862179487179487
+          "coverage_rate": 0.9375
         },
         {
           "interval_probability": 0.9,
-          "covered": 588,
+          "covered": 606,
           "total": 624,
-          "coverage_rate": 0.9423076923076923
+          "coverage_rate": 0.9711538461538461
         },
         {
           "interval_probability": 0.95,
-          "covered": 611,
+          "covered": 620,
           "total": 624,
-          "coverage_rate": 0.9791666666666666
+          "coverage_rate": 0.9935897435897436
         }
       ],
       "exposure_coverage": [
         {
           "metric": "Cmax",
           "interval_probability": 0.95,
-          "covered": 42,
+          "covered": 46,
           "total": 48,
-          "coverage_rate": 0.875
+          "coverage_rate": 0.9583333333333334
         },
         {
           "metric": "Tmax",
           "interval_probability": 0.95,
-          "covered": 31,
+          "covered": 33,
           "total": 48,
-          "coverage_rate": 0.6458333333333334
+          "coverage_rate": 0.6875
         },
         {
           "metric": "AucLast",
           "interval_probability": 0.95,
-          "covered": 35,
+          "covered": 40,
           "total": 48,
-          "coverage_rate": 0.7291666666666666
+          "coverage_rate": 0.8333333333333334
         }
       ]
     },
@@ -215,44 +215,44 @@
       "point_coverage": [
         {
           "interval_probability": 0.8,
-          "covered": 433,
+          "covered": 435,
           "total": 624,
-          "coverage_rate": 0.6939102564102564
+          "coverage_rate": 0.6971153846153846
         },
         {
           "interval_probability": 0.9,
-          "covered": 487,
+          "covered": 496,
           "total": 624,
-          "coverage_rate": 0.780448717948718
+          "coverage_rate": 0.7948717948717948
         },
         {
           "interval_probability": 0.95,
-          "covered": 518,
+          "covered": 531,
           "total": 624,
-          "coverage_rate": 0.8301282051282052
+          "coverage_rate": 0.8509615384615384
         }
       ],
       "exposure_coverage": [
         {
           "metric": "Cmax",
           "interval_probability": 0.95,
-          "covered": 36,
+          "covered": 41,
           "total": 48,
-          "coverage_rate": 0.75
+          "coverage_rate": 0.8541666666666666
         },
         {
           "metric": "Tmax",
           "interval_probability": 0.95,
-          "covered": 23,
+          "covered": 26,
           "total": 48,
-          "coverage_rate": 0.4791666666666667
+          "coverage_rate": 0.5416666666666666
         },
         {
           "metric": "AucLast",
           "interval_probability": 0.95,
-          "covered": 32,
+          "covered": 40,
           "total": 48,
-          "coverage_rate": 0.6666666666666666
+          "coverage_rate": 0.8333333333333334
         }
       ]
     },
@@ -264,21 +264,21 @@
       "point_coverage": [
         {
           "interval_probability": 0.8,
-          "covered": 274,
+          "covered": 280,
           "total": 624,
-          "coverage_rate": 0.4391025641025641
+          "coverage_rate": 0.44871794871794873
         },
         {
           "interval_probability": 0.9,
-          "covered": 325,
+          "covered": 338,
           "total": 624,
-          "coverage_rate": 0.5208333333333334
+          "coverage_rate": 0.5416666666666666
         },
         {
           "interval_probability": 0.95,
-          "covered": 360,
+          "covered": 378,
           "total": 624,
-          "coverage_rate": 0.5769230769230769
+          "coverage_rate": 0.6057692307692307
         }
       ],
       "exposure_coverage": [
@@ -292,9 +292,9 @@
         {
           "metric": "Tmax",
           "interval_probability": 0.95,
-          "covered": 13,
+          "covered": 17,
           "total": 48,
-          "coverage_rate": 0.2708333333333333
+          "coverage_rate": 0.3541666666666667
         },
         {
           "metric": "AucLast",
@@ -313,30 +313,30 @@
       "point_coverage": [
         {
           "interval_probability": 0.8,
-          "covered": 259,
+          "covered": 271,
           "total": 624,
-          "coverage_rate": 0.4150641025641026
+          "coverage_rate": 0.4342948717948718
         },
         {
           "interval_probability": 0.9,
-          "covered": 315,
+          "covered": 329,
           "total": 624,
-          "coverage_rate": 0.5048076923076923
+          "coverage_rate": 0.5272435897435898
         },
         {
           "interval_probability": 0.95,
-          "covered": 359,
+          "covered": 381,
           "total": 624,
-          "coverage_rate": 0.5753205128205128
+          "coverage_rate": 0.6105769230769231
         }
       ],
       "exposure_coverage": [
         {
           "metric": "Cmax",
           "interval_probability": 0.95,
-          "covered": 20,
+          "covered": 21,
           "total": 48,
-          "coverage_rate": 0.4166666666666667
+          "coverage_rate": 0.4375
         },
         {
           "metric": "Tmax",
@@ -348,9 +348,9 @@
         {
           "metric": "AucLast",
           "interval_probability": 0.95,
-          "covered": 13,
+          "covered": 19,
           "total": 48,
-          "coverage_rate": 0.2708333333333333
+          "coverage_rate": 0.3958333333333333
         }
       ]
     },
@@ -362,44 +362,44 @@
       "point_coverage": [
         {
           "interval_probability": 0.8,
-          "covered": 562,
+          "covered": 595,
           "total": 624,
-          "coverage_rate": 0.9006410256410257
+          "coverage_rate": 0.9535256410256411
         },
         {
           "interval_probability": 0.9,
-          "covered": 600,
+          "covered": 616,
           "total": 624,
-          "coverage_rate": 0.9615384615384616
+          "coverage_rate": 0.9871794871794872
         },
         {
           "interval_probability": 0.95,
-          "covered": 612,
+          "covered": 621,
           "total": 624,
-          "coverage_rate": 0.9807692307692307
+          "coverage_rate": 0.9951923076923077
         }
       ],
       "exposure_coverage": [
         {
           "metric": "Cmax",
           "interval_probability": 0.95,
-          "covered": 45,
+          "covered": 48,
           "total": 48,
-          "coverage_rate": 0.9375
+          "coverage_rate": 1.0
         },
         {
           "metric": "Tmax",
           "interval_probability": 0.95,
-          "covered": 18,
+          "covered": 23,
           "total": 48,
-          "coverage_rate": 0.375
+          "coverage_rate": 0.4791666666666667
         },
         {
           "metric": "AucLast",
           "interval_probability": 0.95,
-          "covered": 34,
+          "covered": 38,
           "total": 48,
-          "coverage_rate": 0.7083333333333334
+          "coverage_rate": 0.7916666666666666
         }
       ]
     },
@@ -411,44 +411,44 @@
       "point_coverage": [
         {
           "interval_probability": 0.8,
-          "covered": 552,
+          "covered": 593,
           "total": 624,
-          "coverage_rate": 0.8846153846153846
+          "coverage_rate": 0.9503205128205128
         },
         {
           "interval_probability": 0.9,
-          "covered": 591,
+          "covered": 612,
           "total": 624,
-          "coverage_rate": 0.9471153846153846
+          "coverage_rate": 0.9807692307692307
         },
         {
           "interval_probability": 0.95,
-          "covered": 605,
+          "covered": 619,
           "total": 624,
-          "coverage_rate": 0.969551282051282
+          "coverage_rate": 0.9919871794871795
         }
       ],
       "exposure_coverage": [
         {
           "metric": "Cmax",
           "interval_probability": 0.95,
-          "covered": 45,
+          "covered": 46,
           "total": 48,
-          "coverage_rate": 0.9375
+          "coverage_rate": 0.9583333333333334
         },
         {
           "metric": "Tmax",
           "interval_probability": 0.95,
-          "covered": 25,
+          "covered": 30,
           "total": 48,
-          "coverage_rate": 0.5208333333333334
+          "coverage_rate": 0.625
         },
         {
           "metric": "AucLast",
           "interval_probability": 0.95,
-          "covered": 35,
+          "covered": 38,
           "total": 48,
-          "coverage_rate": 0.7291666666666666
+          "coverage_rate": 0.7916666666666666
         }
       ]
     },
@@ -460,37 +460,37 @@
       "point_coverage": [
         {
           "interval_probability": 0.8,
-          "covered": 299,
+          "covered": 328,
           "total": 624,
-          "coverage_rate": 0.4791666666666667
+          "coverage_rate": 0.5256410256410257
         },
         {
           "interval_probability": 0.9,
-          "covered": 364,
+          "covered": 387,
           "total": 624,
-          "coverage_rate": 0.5833333333333334
+          "coverage_rate": 0.6201923076923077
         },
         {
           "interval_probability": 0.95,
-          "covered": 398,
+          "covered": 434,
           "total": 624,
-          "coverage_rate": 0.6378205128205128
+          "coverage_rate": 0.6955128205128205
         }
       ],
       "exposure_coverage": [
         {
           "metric": "Cmax",
           "interval_probability": 0.95,
-          "covered": 24,
+          "covered": 28,
           "total": 48,
-          "coverage_rate": 0.5
+          "coverage_rate": 0.5833333333333334
         },
         {
           "metric": "Tmax",
           "interval_probability": 0.95,
-          "covered": 12,
+          "covered": 19,
           "total": 48,
-          "coverage_rate": 0.25
+          "coverage_rate": 0.3958333333333333
         },
         {
           "metric": "AucLast",
@@ -509,44 +509,44 @@
       "point_coverage": [
         {
           "interval_probability": 0.8,
-          "covered": 259,
+          "covered": 277,
           "total": 624,
-          "coverage_rate": 0.4150641025641026
+          "coverage_rate": 0.4439102564102564
         },
         {
           "interval_probability": 0.9,
-          "covered": 300,
+          "covered": 327,
           "total": 624,
-          "coverage_rate": 0.4807692307692308
+          "coverage_rate": 0.5240384615384616
         },
         {
           "interval_probability": 0.95,
-          "covered": 338,
+          "covered": 374,
           "total": 624,
-          "coverage_rate": 0.5416666666666666
+          "coverage_rate": 0.5993589743589743
         }
       ],
       "exposure_coverage": [
         {
           "metric": "Cmax",
           "interval_probability": 0.95,
-          "covered": 27,
+          "covered": 28,
           "total": 48,
-          "coverage_rate": 0.5625
+          "coverage_rate": 0.5833333333333334
         },
         {
           "metric": "Tmax",
           "interval_probability": 0.95,
-          "covered": 18,
+          "covered": 22,
           "total": 48,
-          "coverage_rate": 0.375
+          "coverage_rate": 0.4583333333333333
         },
         {
           "metric": "AucLast",
           "interval_probability": 0.95,
-          "covered": 30,
+          "covered": 31,
           "total": 48,
-          "coverage_rate": 0.625
+          "coverage_rate": 0.6458333333333334
         }
       ]
     }

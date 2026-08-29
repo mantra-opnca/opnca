@@ -596,42 +596,42 @@ $ opnca morphometry --input docs/assets/data/cohort_sample.csv --dense-points 20
 $ opnca morphometry --input docs/assets/data/cohort_sample.csv --dense-points 20 --mcmc-draws 5 --format table
 # Cohort Morphometry & Geodesic Manifold Report
 Profiles: 6
-Cohort Cmax Ratio: 0.9688
-Cohort AUC_last Ratio: 1.0033
-Denoised Log-RMSE: 0.0611
+Cohort Cmax Ratio: 0.9692
+Cohort AUC_last Ratio: 0.9695
+Denoised Log-RMSE: 0.0645
 
 Subject      Metric       Observed       Recon Mean       90% Low        90% High       Ratio
 ------------------------------------------------------------------------------------------
-cohort-01    Cmax         80.3670        72.2625          70.3680        75.9195        0.8992
+cohort-01    Cmax         80.3670        79.6688          74.4948        83.7867        0.9913
 cohort-01    Tmax         2.0000         2.0000           2.0000         2.0000         1.0000
-cohort-01    AucLast      726.2230       706.8110         693.0244       726.4987       0.9733
-cohort-01    HalfLife     5.3331         5.2126           5.1406         5.2863         0.9774
-cohort-01    AucInfObs    762.6929       742.1247         728.5132       762.2823       0.9730
-cohort-02    Cmax         79.7730        81.6166          80.6113        83.1211        1.0231
+cohort-01    AucLast      726.2230       710.1134         681.7415       723.2132       0.9778
+cohort-01    HalfLife     5.3331         5.4210           5.2633         5.5605         1.0165
+cohort-01    AucInfObs    762.6929       747.8209         721.2131       760.4973       0.9805
+cohort-02    Cmax         79.7730        77.0747          73.7533        79.9105        0.9662
 cohort-02    Tmax         2.0000         2.0000           2.0000         2.0000         1.0000
-cohort-02    AucLast      685.1695       709.4083         700.1326       715.3626       1.0354
-cohort-02    HalfLife     4.9516         5.0469           4.9794         5.1029         1.0192
-cohort-02    AucInfObs    712.0082       739.0501         729.7193       745.9469       1.0380
-cohort-03    Cmax         265.0560       240.8891         237.1586       244.0608       0.9088
+cohort-02    AucLast      685.1695       674.2276         656.7507       695.6103       0.9840
+cohort-02    HalfLife     4.9516         4.6437           4.4811         4.8204         0.9378
+cohort-02    AucInfObs    712.0082       695.9583         676.5596       716.3945       0.9775
+cohort-03    Cmax         265.0560       229.4843         215.3164       235.0319       0.8658
 cohort-03    Tmax         4.0000         4.0000           4.0000         4.0000         1.0000
-cohort-03    AucLast      1110.9557      1082.5509        1075.5820      1090.5720      0.9744
-cohort-03    HalfLife     4.6212         4.4271           4.3934         4.4906         0.9580
-cohort-03    AucInfObs    1130.5165      1101.2729        1094.6022      1108.8702      0.9741
-cohort-04    Cmax         80.1880        77.9496          75.7962        80.1051        0.9721
+cohort-03    AucLast      1110.9557      1010.4364        964.5700       1047.9182      0.9095
+cohort-03    HalfLife     4.6212         4.9577           4.5666         5.1883         1.0728
+cohort-03    AucInfObs    1130.5165      1032.4287        985.6644       1067.0589      0.9132
+cohort-04    Cmax         80.1880        78.0330          75.9247        80.4552        0.9731
 cohort-04    Tmax         1.0000         1.0000           1.0000         1.0000         1.0000
-cohort-04    AucLast      605.7935       615.2464         605.8040       629.4513       1.0156
-cohort-04    HalfLife     4.3446         4.2685           4.2377         4.3244         0.9825
-cohort-04    AucInfObs    620.3664       629.7872         620.0120       644.3178       1.0152
-cohort-05    Cmax         79.7920        82.3911          79.7541        84.8472        1.0326
+cohort-04    AucLast      605.7935       573.9095         563.6427       589.3339       0.9474
+cohort-04    HalfLife     4.3446         4.1883           4.0137         4.3365         0.9640
+cohort-04    AucInfObs    620.3664       586.2468         577.2862       601.0614       0.9450
+cohort-05    Cmax         79.7920        82.5789          79.8399        85.7683        1.0349
 cohort-05    Tmax         1.0000         1.0000           1.0000         1.0000         1.0000
-cohort-05    AucLast      567.5013       565.4738         554.9013       582.5594       0.9964
-cohort-05    HalfLife     4.0866         3.9084           3.8274         3.9540         0.9564
-cohort-05    AucInfObs    578.2020       574.7885         564.2011       591.4318       0.9941
-cohort-06    Cmax         80.4920        78.6237          76.3428        80.8800        0.9768
+cohort-05    AucLast      567.5013       565.1637         527.1590       597.0373       0.9959
+cohort-05    HalfLife     4.0866         4.1201           3.9838         4.2807         1.0082
+cohort-05    AucInfObs    578.2020       575.7219         537.6667       606.5801       0.9957
+cohort-06    Cmax         80.4920        79.1785          76.5182        81.4684        0.9837
 cohort-06    Tmax         1.0000         1.0000           1.0000         1.0000         1.0000
-cohort-06    AucLast      540.9501       554.2653         544.1260       566.1595       1.0246
-cohort-06    HalfLife     3.8577         3.9222           3.8644         3.9528         1.0167
-cohort-06    AucInfObs    548.9532       563.1907         553.2537       574.7900       1.0259
+cohort-06    AucLast      540.9501       542.0970         523.2605       553.9675       1.0021
+cohort-06    HalfLife     3.8577         3.6586           3.5553         3.7672         0.9484
+cohort-06    AucInfObs    548.9532       548.8714         529.7909       561.0139       0.9999
 $
 
 
