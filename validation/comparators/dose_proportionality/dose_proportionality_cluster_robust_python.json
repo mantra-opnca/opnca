@@ -1,0 +1,13 @@
+{
+  "comparator": {
+    "package": "independent NumPy/pure-Python re-derivation (no statsmodels)",
+    "role": "secondary independent cross-check of the CR0 Liang-Zeger sandwich formula and the naive-variance floor",
+    "formula": "meat = sum_cluster (sum_i (x_i - mean_x) * resid_i)^2; var = meat / s_xx^2, floored at naive OLS variance sigma_sq / s_xx"
+  },
+  "alpha_intercept": 1.99986645123394,
+  "beta_slope": 0.9509878100161012,
+  "se_beta_cr0_python": 0.004128126860202355,
+  "se_beta_naive_python": 0.01072858158861636,
+  "se_beta_floored_python": 0.01072858158861636,
+  "residual_df": 22
+}

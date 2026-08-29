@@ -1906,6 +1906,237 @@ user's explicit intent to defer that decision until the modules earn confidence.
   the C-QTc calibration assessment (which uses the base random-intercept-only
   configuration) — a documented follow-up if those configurations see real use.
 
+**Issue #34 validation reframed: implementation-equivalence comparators added,
+methodology-research language corrected, 2026-08-29 (issue #34, external-review
+follow-up).** An external reviewer commented directly on issue #34, quoted in full
+because paraphrasing would understate it:
+
+> The calibration details are written from the perspective that this tool invented
+> these methods, so it's hard to interpret. Validation is intended to ensure that
+> estimates and decisions resulting from these methods as they are implemented here
+> are equivalent to those from equivalent, standard implementations in R or python.
+> Existing results are interesting and notable, but are research into the
+> methodology not the implementation.
+
+Correct and actionable: the prior slice's "calibration assessments" are
+self-consistency Monte Carlo studies (does the estimator recover known-simulated
+truth) — real, valuable statistical-property research, but they never run an
+independent codebase, so they cannot catch an implementation bug that is internally
+self-consistent (a transposed matrix index, a wrong small-sample correction, a sign
+error that still integrates to a plausible-looking number). This project's own
+established Layer-3 pattern (`validation/pknca-fixtures/`) is what actually catches
+that class of bug — a fixed input, an independently generated expected output from a
+real standard tool, checked with a tolerance-documented differential test — and it
+had never been applied to any of the three issue #34 modules.
+
+- **A real mid-investigation correction, worth recording**: asked whether this
+  conflation applies elsewhere in the repo, the first pass wrongly concluded no
+  other model-assisted feature has a standard comparator available. The user
+  corrected this directly: **PKNCA itself supports Tobit (censored-likelihood)
+  terminal regression** (`pk.calc.half.life(..., hl_method = "tobit", lloq = ...)`,
+  "equivalent to using Beal's M3 method" per PKNCA's own vignette) — a feature that
+  exists only on PKNCA's GitHub dev branch as of this writing (`0.12.1.9000`, commit
+  `e11248199f52b52c2977ed873b95a12266176233`; confirmed absent from the installed
+  CRAN 0.12.1 by checking the real namespace, not assumed), directly comparable to
+  **Phase 8**'s censored-lognormal local terminal regression
+  (`opnca-likelihood::fit_local_censored`). A `WebFetch` summary of PKNCA's own
+  `NEWS.md` initially overstated what was confirmed (invented specific function
+  names/argument details for the dev-branch feature before the installed package was
+  actually checked) — a reminder that any comparator claim needs confirming against
+  the real installed package/namespace, not a single web summary. CRAN's `BLOQ`
+  package was also found in the same corrected search but turned out to target a
+  different estimand (whole-profile mean-vector/AUC censored-ML estimation, not
+  terminal-slope regression) — read directly rather than assumed to fit, and not
+  used as this comparator. Phase 9's multiple-imputation calibration and issue #31's
+  morphometry MCMC calibration were re-checked (not re-assumed) the same way and
+  still have no standard external comparator — no package implements Phase 9's
+  common-nominal-occasion lognormal MI with MNAR delta-shift sensitivity scenarios or
+  issue #31's cohort-evidence-weighted MCMC morphometry — so their existing
+  self-simulation-only framing is accurate and was left unchanged.
+- **New `validation/comparators/{cqt,dose_proportionality,metabolite}/`** (mirroring
+  `validation/pknca-fixtures/`'s shape: an R/Python generation script + committed
+  JSON fixture with `schema_version`/`comparator{package,version,generated_by,role}`
+  provenance + a tolerance-checked Rust test), plus a fourth comparator extending
+  `validation/pknca-fixtures/` itself for Phase 8. All tolerances were stated and
+  justified *before* the numbers were seen, per this file's own established
+  convention, and every actually-achieved number is reported honestly below,
+  including where it came out tighter or looser than the a-priori guess.
+  - **C-QTc** (`validation/comparators/cqt/`, vs. R `nlme::lme` REML on a fixed
+    10-subject/4-concentration-level dataset): fixed-effect point estimates agree to
+    better than 1e-7 relative for both the base random-intercept and random-slope
+    (EM) models. SEs, which genuinely depend on the variance-component estimation
+    method (opnca: closed-form Henderson Method I / EM; R: full REML), were expected
+    a priori to need a double-digit-percent tolerance band; actually achieved 4.9-5.8%
+    agreement — tighter than expected, not tuned after the fact.
+  - **Dose proportionality** (`validation/comparators/dose_proportionality/`, vs. R
+    `lm()` and `sandwich::vcovCL`): OLS point estimates and SEs agree to 1e-6 on a
+    24-subject parallel-group fixture. The repeated-subject (cluster-robust)
+    scenario surfaced a genuine, investigated finding, not a bug: on that fixed
+    6-subject/4-dose dataset, opnca's own documented naive-OLS floor
+    (`cluster_var.max(naive_var)` in `power_model.rs`) actually binds — the raw
+    Liang-Zeger sandwich SE (0.004128) came in *smaller* than the naive homoskedastic
+    OLS SE (0.010729), a real property of balanced repeated-measures designs (a
+    per-subject effect roughly constant across that subject's own fixed dose set is
+    nearly orthogonal to the slope score, so clustering can shrink rather than
+    inflate the slope's SE). Confirmed via **two independent sources** — R's
+    `sandwich::vcovCL(type="HC0", cadjust=FALSE)` (the package's own documented
+    uncorrected-sandwich combination, hand-verified against the raw
+    Cameron-Gelbach-Miller matrix formula) and a from-scratch Python re-derivation of
+    the identical formula (`sandwich` was not originally planned to be available —
+    it arrived as a side-effect dependency of installing `BLOQ` for the Phase 8
+    investigation below, so the Python re-derivation was kept as a genuinely
+    separate secondary source rather than dropped) — which agree with each other and
+    with opnca's floored `se_beta` to 1e-6.
+  - **Metabolite/unbound** (`validation/comparators/metabolite/`, vs. R base
+    arithmetic and `numDeriv`): MPR and linear-fu unbound exposure are exact
+    closed-form arithmetic on both sides, agreeing to 1e-9. The saturable Kd/Bmax
+    delta-method SE, cross-checked against `numDeriv`'s independent numerical
+    Jacobian (Richardson extrapolation, sharing no code with the Rust analytic
+    Jacobian), agreed to ~1e-9 — a looser 1e-6 tolerance was kept in the committed
+    test as a deliberate safety margin, not because looser agreement was actually
+    observed.
+  - **Phase 8 (censored terminal regression, `opnca-likelihood`, not an `opnca-ml`
+    module but the same gap)**: `validation/pknca-fixtures/censored_terminal/
+    tobit_censored_terminal.json` (deliberately in its own subdirectory, not the flat
+    top level — `opnca validate --fixtures`'s `run_fixture_dir` scans every top-level
+    `.json` in `validation/pknca-fixtures/` non-recursively against the
+    conventional-metric `Fixture` schema, which this fixture's shape doesn't match;
+    confirmed the flat placement would have broken that scan, and that the
+    subdirectory placement leaves `opnca validate --fixtures validation/pknca-fixtures`
+    passing cleanly, 13/13 cases) + `crates/opnca-likelihood/tests/
+    pknca_tobit_equivalence.rs` compare
+    `fit_local_censored` against PKNCA's dev-branch Tobit half-life on an identical
+    manually-selected six-point terminal window (4 quantifiable + 2 genuine BLQ
+    points below the LLOQ) — isolating "does the optimizer converge to the same MLE"
+    from any difference in the two engines' automatic terminal-window-selection
+    heuristics, which are different algorithms and were deliberately not compared
+    here. Intercept, slope, sigma, and half-life all agree to well under 0.1%
+    relative, tighter than the single-digit-percent band expected a priori from two
+    different optimizers/parameterizations fitting the same model. This fixture is
+    explicitly **not** wired into `opnca validate --fixtures` — that runner's
+    `Fixture`/`FixtureProfile` schema targets plain conventional-metric expected
+    values via `gather_tensor`/`gather_reference`, not a censored-regression fit
+    output, so a standalone Rust test checks it instead, documented in
+    `validation/pknca-fixtures/README.md`.
+- **Documentation reframed, not just added to.** Every `validation/ml/*/README.md`
+  file's header now states plainly it is statistical-property research (self-
+  simulation calibration), not implementation-equivalence validation, and links to
+  the corresponding `validation/comparators/*/` directory for the latter — no
+  calibration numbers were changed, only the framing. `validation/research/cqt/
+  README.md`'s single-simulated-dataset recovery table (previously titled
+  "Benchmark Validation Results," which read as if it validated the implementation)
+  is retitled "Illustrative Single-Simulated-Dataset Recovery Demo" with an explicit
+  note that it is not implementation-equivalence validation, and gained a genuine
+  Section 5 with the new R `nlme` comparator's real results.
+  `crates/opnca-ml/README.md`'s issue #34 section states the two-category
+  distinction up front and stopped using unqualified "validated"/"calibrated"
+  language — every claim now says "implementation-validated against R" or
+  "calibration-simulated" precisely.
+- Verified end-to-end: `cargo test --workspace`, `cargo clippy --workspace
+  --all-targets`, and `cargo fmt --check` are clean; every new comparator generation
+  script (`.R` and one `.py`) is deterministic on rerun (fixed literal inputs, no
+  RNG, no seed needed — confirmed by diffing repeated runs byte-for-byte). `R` in
+  this environment has `nlme`, `lme4`, and `numDeriv` installed; `sandwich` arrived
+  as a side-effect dependency of installing CRAN's `BLOQ` package while
+  investigating the Phase 8 comparator. `bindings/r` was **not** touched.
+- **Gaps left open on purpose**: still no CLI/R/`docs/guide/*.md` wiring for any of
+  the three `opnca-ml` modules (unchanged scope boundary from the prior slice); the
+  PKNCA Tobit comparator depends on an unreleased dev-branch commit (pinned by SHA
+  in the fixture and regeneration script, not a tagged release) and will need
+  re-pinning once/if the feature reaches a tagged CRAN version; `BLOQ`'s own
+  whole-profile censored-ML estimators were investigated but not used as a
+  comparator for any surface in this repo (documented as a real, considered, and
+  rejected candidate rather than silently unmentioned).
+
+**A second, independent instance of the same disconnected-"validation" pattern
+found and fixed in `validation/research/dose_proportionality/` and `validation/
+research/metabolite/`, same day, 2026-08-29 (issue #34, same review follow-up).**
+Prompted by the user asking whether the `validation/research/cqt/` figures were
+still accurate after the estimator-bug fix above (they were — verified via `git
+diff` that the two figures actually downstream of `fit_cqt_model` were regenerated
+in that fix, and the other two never depended on it), then asking for new figures
+and removal of outdated ones. Checking the sibling `dose_proportionality`/
+`metabolite` research directories for the same class of issue (rather than
+assuming they were fine because they hadn't been flagged) found they had the exact
+same problem the C-QTc artifact was already fixed for, only worse: `scripts/
+generate_research_validation_artifacts.py`'s dose-proportionality and metabolite
+sections ran their own independent `np.polyfit`/hand-derived-Python fits (never
+calling `fit_power_model`/`compute_metabolite_ratios`/etc. at all) and then wrote a
+JSON "benchmarks" block of **hand-typed literal numbers** next to a blanket
+`"status": "passed"` for each — e.g. dose-proportionality's 90% CI was built as
+`estimated_slope ± 0.015` with no standard-error computation behind it at all, its
+`p_value_slope_one: 0.992` and `anova_p_value: 0.0001` were bare literals; metabolite's
+`"inversion_exact_roundtrip_relative_error": 8.4e-11`, `"d_mpr_d_conc_max_fd_error":
+4.2e-9`, and a `"100% concordance (p < 0.001)"` flip-flop-detection claim were typed
+constants with no corresponding computation anywhere in the script. These were not
+disconnected-but-real computations (as the original C-QTc bug was) — they were
+never computed at all.
+
+- Fixed the same way as C-QTc: two new Rust-native example binaries
+  (`crates/opnca-ml/examples/generate_dose_proportionality_validation_artifact.rs`,
+  `generate_metabolite_validation_artifact.rs`) call the real production
+  `fit_power_model`/`evaluate_dose_proportionality`/`evaluate_dose_curvature`/
+  `test_power_model_lack_of_fit` (via `compile_dose_proportionality_csr_summary`)
+  and `compute_metabolite_ratios`/`compute_saturable_unbound_profile`/
+  `evaluate_saturable_unbound_sensitivity`/`propagate_saturable_unbound_uncertainty`/
+  `diagnose_metabolite_kinetics` paths on literal, deterministic (no RNG) synthetic
+  cohorts/profiles, writing the JSON/CSV those directories' figures now read.
+  `scripts/generate_research_validation_artifacts.py`'s two functions are reduced to
+  plotting-only consumers of that output (raising `FileNotFoundError` if run before
+  the Rust examples), matching the C-QTc precedent exactly — they must never write
+  those JSON/CSV files themselves again.
+- **A real bug was found and fixed while building the metabolite artifact**: the
+  flip-flop-metabolite Bateman curve's `bateman(times, dose_scale, ka, kel)` call had
+  its `ka`/`kel` arguments swapped, producing negative concentrations (the standard
+  Bateman form `exp(-kel·t) - exp(-ka·t)` requires `kel < ka` to stay positive; the
+  formation-rate-limited case needs the *larger* generative rate constant, `kel_m_ff`,
+  in the `ka` position). Caught immediately because the program errored instead of
+  silently plotting nonsense — the deliberate result of computing a real classification
+  (`diagnose_metabolite_kinetics` rejects non-positive rate constants) rather than
+  just drawing a curve.
+- **A design correction made for scientific correctness, not just to fix the crash**:
+  the metabolite artifact's apparent (observed, regression-fit) $\lambda_z$ values are
+  now computed via OLS on each curve's own points *strictly after its own peak*, not a
+  fixed trailing window — an early version used a fixed last-4-points window that, for
+  the slow true-metabolite curve, included still-rising pre-Tmax points and returned a
+  badly biased apparent rate constant (0.0048 vs. the intended ~0.05). Post-peak-only
+  selection is the same terminal-point-eligibility principle spec §7.1 already applies
+  in the production terminal-slope code, applied here by hand for one small
+  illustrative fit. The time grid was also extended (24h → 72h) so the slow
+  true-metabolite curve has enough genuinely-terminal-phase points to fit against.
+- Regenerated all six affected figures (`dose_proportionality_power_model_fits.png`,
+  `dose_elasticity_and_saturation_onset.png`, `metabolite_flip_flop_kinetics_
+  comparison.png`, `langmuir_saturable_protein_binding.png`, `metabolite_ratio_and_
+  sensitivities.png`, plus the untouched-and-correctly-so `hummel_acceptance_
+  region_vs_dose_ratio.png` and `metabolite_flip_flop...` closed-form panels) and
+  fixed two cosmetic title/legend collisions introduced by the longer real-number
+  labels along the way. Real regenerated numbers, honestly reported (not massaged):
+  strictly-proportional cohort β=0.999 (p=0.61, correctly non-significant),
+  sub-proportional β=0.699 (p=3.6e-44), saturable-onset cohort β=2.011 with
+  lack-of-fit correctly flagged (F=7860.3, p<1e-16) and the strictly-proportional
+  cohort's lack-of-fit test correctly clean (F=1.05, p=0.40); metabolite MPR
+  geometric mean 0.2855, true-metabolite apparent λz=0.048 h⁻¹ vs. parent's 0.150 h⁻¹
+  (correctly classified `EliminationRateLimited`), flip-flop metabolite apparent
+  λz=0.150 h⁻¹ despite a true generative rate 4x the parent's (correctly classified
+  `FormationRateLimited`), saturable-binding exposure bias +46.5% on the parent
+  profile (a different, real number from the old fabricated 24.6% — not expected to
+  match, since it's now measured on a different, genuinely-computed profile).
+- `validation/research/dose_proportionality/README.md` and `validation/research/
+  metabolite/README.md` gained the same "what this file is / isn't" framing note as
+  `validation/research/cqt/README.md`, and their results sections were rewritten from
+  the real JSON rather than hand-narrated.
+- Verified end-to-end: both new example binaries run deterministically (byte-
+  identical JSON/CSV across reruns), the full Python script runs end-to-end and
+  produces all figures, and `cargo test --workspace`/`cargo clippy --workspace
+  --all-targets`/`cargo fmt --check` are clean.
+- **Worth flagging as a pattern, not just two isolated bugs**: this is now the third
+  time a "validation" artifact in this project turned out to never actually run the
+  code it claimed to validate (C-QTc twice — the config bug and the disconnected
+  Python fit — and now dose-proportionality/metabolite). Any future addition of a
+  `validation/research/*` figure-and-JSON pair should generate its numbers from a
+  Rust example calling the real production code from the first commit, not
+  Python-side math added "for now" and never connected up.
+
 Known gaps left open on purpose:
 - ~~`MetricResult`/`QualityFlag`/`ResultStatus` output records are still not
   assembled~~ — **closed by Phase 6**'s `opnca-io::gather` module.

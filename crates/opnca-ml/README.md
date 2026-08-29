@@ -149,11 +149,28 @@ curves with labeled corruptions (spikes, drops, timing errors) and orthogonal mi
 ## Model-Free Regulatory Analysis Modules (Issue #34)
 
 Three research modules implementing model-free (non-NLME) regulatory-analysis
-methodology, each with a fixed-seed calibration/coverage assessment reported
-honestly in [`validation/ml/`](../../validation/ml/) — real numbers, including any
-scenario with imperfect coverage or elevated error. None of the three has CLI/R/docs-
-guide wiring yet; they are library-only pending a separate future decision to expose
-them.
+methodology. None of the three has CLI/R/docs-guide wiring yet; they are library-only
+pending a separate future decision to expose them.
+
+**Two distinct kinds of check exist for these modules, and the two must not be
+conflated** (an external reviewer on issue #34 caught an earlier slice writing this
+up as if the second implied the first):
+
+- **Implementation-equivalence validation** — a fixed input plus an independently
+  generated expected output from a standard external tool (R's `nlme`, `lm()`,
+  `sandwich`, or `numDeriv`), checked with a tolerance-documented differential test
+  in [`validation/comparators/`](../../validation/comparators/). This is what confirms
+  opnca's *code* agrees with a standard implementation, and is the only check that can
+  catch an implementation bug that is internally self-consistent.
+- **Statistical-property research (calibration/coverage simulation)** — a fixed-seed
+  self-generated known-truth Monte Carlo study in [`validation/ml/`](../../validation/ml/),
+  reported honestly, checking whether *the method* is a well-calibrated estimator.
+  Valuable, but running opnca against opnca-generated data can never substitute for
+  implementation-equivalence validation.
+
+All three modules now have both. Implementation-equivalence results (all tolerances
+stated a priori, before the numbers were seen — see each `validation/comparators/*/README.md`
+for the full reasoning):
 
 - **`cqt`** — concentration-QTc modeling (Garnett et al. 2018 IQ-CSRC white paper;
   Vandemeulebroecke et al. 2020 on hysteresis; ICH E14). `fit_cqt_model` is a
@@ -169,7 +186,11 @@ them.
   coverage of predicted ΔΔQTc at Cmax is 89.1-90.9% across all scenarios; the ICH E14
   decision rule is 100% accurate away from the regulatory threshold and, correctly,
   only 33-45% accurate for a true effect sitting right at the 10ms boundary (irreducible
-  decision noise at a hard cutoff, not a calibration defect).
+  decision noise at a hard cutoff, not a calibration defect). **Implementation-equivalence**
+  (`validation/comparators/cqt/`, vs. R `nlme::lme` REML): fixed-effect point estimates
+  agree to better than 1e-7 relative; SEs (which depend on the variance-component
+  estimation method — opnca: closed-form Henderson Method I / EM, R: full REML) agree
+  to 4.9-5.8% — tighter than the double-digit-percent band expected a priori.
 - **`dose_proportionality`** — power-model dose-proportionality assessment (Smith et
   al. 2000; Hummel et al. 2009). `HummelCriteria::default()` gives Smith's strict
   dose-ratio-dependent acceptance bounds; `HummelCriteria::liberal_exploratory()`
@@ -184,6 +205,14 @@ them.
   scenarios — real, measured evidence for why Hummel's liberal bounds exist, not just
   a citation. The lack-of-fit test has a 5.1% false-positive rate on genuine power-law
   data (nominal α=0.05) and 100% power to detect Michaelis-Menten misspecification.
+  **Implementation-equivalence** (`validation/comparators/dose_proportionality/`, vs.
+  R `lm()`/`sandwich::vcovCL`): OLS point estimates and SEs agree to 1e-6. The
+  cluster-robust scenario surfaced a real, honest finding: on that fixed dataset,
+  opnca's own naive-OLS floor (`cluster_var.max(naive_var)`) actually binds — the raw
+  sandwich SE (0.004128) is *smaller* than naive OLS SE (0.010729), a genuine property
+  of balanced repeated-measures designs, not a bug — confirmed against **two**
+  independent sources (R's `sandwich` package and a from-scratch Python
+  re-derivation), which agree with each other and with opnca to 1e-6.
 - **`metabolite`** — MW-corrected metabolite-ratio, flip-flop kinetics, and unbound
   PK analysis (ICH M3(R2); FDA MIST guidance 2016; ICH M12 2024).
   `mist::evaluate_mist_disproportionate_metabolite` implements the ICH M3(R2)/FDA-MIST
@@ -203,7 +232,26 @@ them.
   honestly); and a dedicated misspecification scenario shows the naive constant-fu
   approximation carries a mean **+24.02%** (range 5.91-39.66%) AUC-unbound bias under
   genuine saturable binding — concrete, measured evidence for when the simpler linear
-  correction silently misstates unbound exposure.
+  correction silently misstates unbound exposure. **Implementation-equivalence**
+  (`validation/comparators/metabolite/`, vs. R base arithmetic and `numDeriv`): MPR and
+  linear-fu unbound exposure are exact closed-form arithmetic on both sides, agreeing
+  to 1e-9; the saturable Kd/Bmax delta-method SE, cross-checked against `numDeriv`'s
+  independent numerical Jacobian (no code shared with the Rust analytic Jacobian),
+  agrees to ~1e-9 (a documented 1e-6 tolerance is kept as a safety margin, not because
+  looser agreement was observed).
+
+Phase 8's censored-lognormal local terminal regression (`opnca-likelihood`, not one of
+the three `opnca-ml` modules above, but the same reviewer-caught gap applies) also now
+has an implementation-equivalence comparator:
+[`validation/pknca-fixtures/censored_terminal/tobit_censored_terminal.json`](../../validation/pknca-fixtures/censored_terminal/)
+checks `fit_local_censored` against PKNCA's Tobit half-life method (`hl_method =
+"tobit"`, "equivalent to using Beal's M3 method" per PKNCA's own vignette — a feature
+that exists only on PKNCA's GitHub dev branch as of this writing, not yet in a tagged
+CRAN release; the fixture pins the exact commit). Both engines fit the identical
+censored log-linear model to an identical manually-selected terminal window (isolating
+optimizer/MLE agreement from any difference in the two engines' automatic
+window-selection heuristics); intercept, slope, sigma, and half-life all agree to well
+under 0.1% relative.
 
 A crate-internal `stats_shared` module (regularized incomplete beta / Student-t /
 F-distribution helpers) and `sim_rng::Lcg` (deterministic PRNG) are shared across all

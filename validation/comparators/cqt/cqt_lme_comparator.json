@@ -1,0 +1,245 @@
+{
+  "schema_version": 1,
+  "description": "nlme comparator: literal (non-random) 10-subject/4-concentration concentration-QTc dataset, fit via REML random-intercept and random-intercept-and-slope LME plus plain OLS.",
+  "comparator": {
+    "package": "nlme",
+    "version": "3.1.169",
+    "generated_by": "generate_cqt_lme_comparator.R",
+    "role": "scientific correctness comparator, never a speed baseline"
+  },
+  "true_parameters": {
+    "beta0": 1,
+    "beta1": 0.050000000000000003
+  },
+  "observations": [
+    {
+      "subject_id": 1,
+      "concentration": 0,
+      "delta_qtc": 0.53000000000000003
+    },
+    {
+      "subject_id": 1,
+      "concentration": 20,
+      "delta_qtc": 0.78000000000000003
+    },
+    {
+      "subject_id": 1,
+      "concentration": 60,
+      "delta_qtc": 2.7649999999999997
+    },
+    {
+      "subject_id": 1,
+      "concentration": 120,
+      "delta_qtc": 4.8899999999999997
+    },
+    {
+      "subject_id": 2,
+      "concentration": 0,
+      "delta_qtc": 1.8599999999999999
+    },
+    {
+      "subject_id": 2,
+      "concentration": 20,
+      "delta_qtc": 2.4199999999999999
+    },
+    {
+      "subject_id": 2,
+      "concentration": 60,
+      "delta_qtc": 5.1600000000000001
+    },
+    {
+      "subject_id": 2,
+      "concentration": 120,
+      "delta_qtc": 8.3400000000000016
+    },
+    {
+      "subject_id": 3,
+      "concentration": 0,
+      "delta_qtc": 2.5
+    },
+    {
+      "subject_id": 3,
+      "concentration": 20,
+      "delta_qtc": 3.2999999999999998
+    },
+    {
+      "subject_id": 3,
+      "concentration": 60,
+      "delta_qtc": 6.2500000000000009
+    },
+    {
+      "subject_id": 3,
+      "concentration": 120,
+      "delta_qtc": 9.9000000000000004
+    },
+    {
+      "subject_id": 4,
+      "concentration": 0,
+      "delta_qtc": 1.03
+    },
+    {
+      "subject_id": 4,
+      "concentration": 20,
+      "delta_qtc": 1.3800000000000001
+    },
+    {
+      "subject_id": 4,
+      "concentration": 60,
+      "delta_qtc": 3.5650000000000004
+    },
+    {
+      "subject_id": 4,
+      "concentration": 120,
+      "delta_qtc": 5.9900000000000002
+    },
+    {
+      "subject_id": 5,
+      "concentration": 0,
+      "delta_qtc": 2.2599999999999998
+    },
+    {
+      "subject_id": 5,
+      "concentration": 20,
+      "delta_qtc": 3.0599999999999996
+    },
+    {
+      "subject_id": 5,
+      "concentration": 60,
+      "delta_qtc": 6.2799999999999994
+    },
+    {
+      "subject_id": 5,
+      "concentration": 120,
+      "delta_qtc": 10.180000000000001
+    },
+    {
+      "subject_id": 6,
+      "concentration": 0,
+      "delta_qtc": -0.20000000000000001
+    },
+    {
+      "subject_id": 6,
+      "concentration": 20,
+      "delta_qtc": -0.059999999999999998
+    },
+    {
+      "subject_id": 6,
+      "concentration": 60,
+      "delta_qtc": 1.5699999999999998
+    },
+    {
+      "subject_id": 6,
+      "concentration": 120,
+      "delta_qtc": 3.2399999999999998
+    },
+    {
+      "subject_id": 7,
+      "concentration": 0,
+      "delta_qtc": 1.53
+    },
+    {
+      "subject_id": 7,
+      "concentration": 20,
+      "delta_qtc": 2.0399999999999996
+    },
+    {
+      "subject_id": 7,
+      "concentration": 60,
+      "delta_qtc": 4.5449999999999999
+    },
+    {
+      "subject_id": 7,
+      "concentration": 120,
+      "delta_qtc": 7.4500000000000002
+    },
+    {
+      "subject_id": 8,
+      "concentration": 0,
+      "delta_qtc": 3.1599999999999997
+    },
+    {
+      "subject_id": 8,
+      "concentration": 20,
+      "delta_qtc": 3.7999999999999998
+    },
+    {
+      "subject_id": 8,
+      "concentration": 60,
+      "delta_qtc": 6.6999999999999993
+    },
+    {
+      "subject_id": 8,
+      "concentration": 120,
+      "delta_qtc": 10.119999999999999
+    },
+    {
+      "subject_id": 9,
+      "concentration": 0,
+      "delta_qtc": 0.69999999999999996
+    },
+    {
+      "subject_id": 9,
+      "concentration": 20,
+      "delta_qtc": 1.0400000000000003
+    },
+    {
+      "subject_id": 9,
+      "concentration": 60,
+      "delta_qtc": 3.0699999999999998
+    },
+    {
+      "subject_id": 9,
+      "concentration": 120,
+      "delta_qtc": 5.3400000000000007
+    },
+    {
+      "subject_id": 10,
+      "concentration": 0,
+      "delta_qtc": 1.73
+    },
+    {
+      "subject_id": 10,
+      "concentration": 20,
+      "delta_qtc": 2.2999999999999998
+    },
+    {
+      "subject_id": 10,
+      "concentration": 60,
+      "delta_qtc": 4.9249999999999998
+    },
+    {
+      "subject_id": 10,
+      "concentration": 120,
+      "delta_qtc": 8.0099999999999998
+    }
+  ],
+  "random_intercept_fit": {
+    "method": "REML",
+    "intercept": 1.3161904761904752,
+    "slope": 0.050401190476190481,
+    "se_intercept": 0.51315961067755156,
+    "se_slope": 0.0022830207750294072,
+    "sigma_between": 1.5471158,
+    "sigma_residual": 0.66168228340657065,
+    "residual_df": 29
+  },
+  "random_slope_fit": {
+    "method": "REML",
+    "intercept": 1.3161904761904732,
+    "slope": 0.050401190476190481,
+    "se_intercept": 0.31830716520199731,
+    "se_slope": 0.0038517159744511087,
+    "sigma_between_intercept": 0.98636685999999996,
+    "sigma_between_slope": 0.011815320000000001,
+    "random_effect_correlation": 0.998,
+    "sigma_residual": 0.27119280456171818,
+    "residual_df": 29
+  },
+  "ols_fit": {
+    "intercept": 1.3161904761904741,
+    "slope": 0.050401190476190488,
+    "se_intercept": 0.38490726511976114,
+    "se_slope": 0.0056751480107489179,
+    "residual_df": 38
+  }
+}

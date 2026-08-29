@@ -1,61 +1,1002 @@
 {
-  "module": "dose_proportionality",
-  "scope": "experimental_research",
-  "issue": 34,
-  "timestamp": "2026-08-28T22:05:00Z",
-  "benchmarks": {
-    "power_model_linear": {
-      "status": "passed",
-      "true_slope": 1.0,
-      "estimated_slope": 0.9871,
-      "ci_beta_90": [
-        0.9721,
-        1.0021
+  "schema_version": 1,
+  "description": "Real fit_power_model/evaluate_dose_proportionality/evaluate_dose_curvature/test_power_model_lack_of_fit output (via compile_dose_proportionality_csr_summary) on three literal, deterministic (no RNG) synthetic dose cohorts -- illustrative single-dataset artifact, not implementation-equivalence validation (see validation/comparators/dose_proportionality/ for that) and not a repeated-sampling calibration (see validation/ml/dose_proportionality/ for that).",
+  "scenarios": {
+    "saturable_clearance_onset": {
+      "true_beta": null,
+      "observations": [
+        {
+          "subject_id": 0,
+          "dose": 5.0,
+          "metric_value": 76.89330971581776
+        },
+        {
+          "subject_id": 1,
+          "dose": 5.0,
+          "metric_value": 77.22605605490261
+        },
+        {
+          "subject_id": 2,
+          "dose": 5.0,
+          "metric_value": 76.46314764035351
+        },
+        {
+          "subject_id": 3,
+          "dose": 5.0,
+          "metric_value": 74.98008455409659
+        },
+        {
+          "subject_id": 4,
+          "dose": 5.0,
+          "metric_value": 73.50682376052083
+        },
+        {
+          "subject_id": 5,
+          "dose": 5.0,
+          "metric_value": 72.76849757975299
+        },
+        {
+          "subject_id": 6,
+          "dose": 10.0,
+          "metric_value": 146.59438877111432
+        },
+        {
+          "subject_id": 7,
+          "dose": 10.0,
+          "metric_value": 145.50004407052182
+        },
+        {
+          "subject_id": 8,
+          "dose": 10.0,
+          "metric_value": 146.62055738952745
+        },
+        {
+          "subject_id": 9,
+          "dose": 10.0,
+          "metric_value": 149.40441712456
+        },
+        {
+          "subject_id": 10,
+          "dose": 10.0,
+          "metric_value": 152.48142006558763
+        },
+        {
+          "subject_id": 11,
+          "dose": 10.0,
+          "metric_value": 154.33707923827842
+        },
+        {
+          "subject_id": 12,
+          "dose": 25.0,
+          "metric_value": 382.39109923558635
+        },
+        {
+          "subject_id": 13,
+          "dose": 25.0,
+          "metric_value": 386.14433275156733
+        },
+        {
+          "subject_id": 14,
+          "dose": 25.0,
+          "metric_value": 384.4123759335306
+        },
+        {
+          "subject_id": 15,
+          "dose": 25.0,
+          "metric_value": 378.04769011846355
+        },
+        {
+          "subject_id": 16,
+          "dose": 25.0,
+          "metric_value": 370.18294496816833
+        },
+        {
+          "subject_id": 17,
+          "dose": 25.0,
+          "metric_value": 364.6891325859491
+        },
+        {
+          "subject_id": 18,
+          "dose": 50.0,
+          "metric_value": 1706.6324776996496
+        },
+        {
+          "subject_id": 19,
+          "dose": 50.0,
+          "metric_value": 1684.9086890946837
+        },
+        {
+          "subject_id": 20,
+          "dose": 50.0,
+          "metric_value": 1687.8139876038997
+        },
+        {
+          "subject_id": 21,
+          "dose": 50.0,
+          "metric_value": 1713.9183984001418
+        },
+        {
+          "subject_id": 22,
+          "dose": 50.0,
+          "metric_value": 1750.373448186107
+        },
+        {
+          "subject_id": 23,
+          "dose": 50.0,
+          "metric_value": 1779.2361258215383
+        },
+        {
+          "subject_id": 24,
+          "dose": 100.0,
+          "metric_value": 15930.155676891485
+        },
+        {
+          "subject_id": 25,
+          "dose": 100.0,
+          "metric_value": 16162.725145999439
+        },
+        {
+          "subject_id": 26,
+          "dose": 100.0,
+          "metric_value": 16183.222500317013
+        },
+        {
+          "subject_id": 27,
+          "dose": 100.0,
+          "metric_value": 15981.559034465245
+        },
+        {
+          "subject_id": 28,
+          "dose": 100.0,
+          "metric_value": 15656.992597099003
+        },
+        {
+          "subject_id": 29,
+          "dose": 100.0,
+          "metric_value": 15369.273325321605
+        },
+        {
+          "subject_id": 30,
+          "dose": 200.0,
+          "metric_value": 132656.89384271717
+        },
+        {
+          "subject_id": 31,
+          "dose": 200.0,
+          "metric_value": 130415.59722254776
+        },
+        {
+          "subject_id": 32,
+          "dose": 200.0,
+          "metric_value": 129846.31318124951
+        },
+        {
+          "subject_id": 33,
+          "dose": 200.0,
+          "metric_value": 131229.24075722607
+        },
+        {
+          "subject_id": 34,
+          "dose": 200.0,
+          "metric_value": 133883.70923276883
+        },
+        {
+          "subject_id": 35,
+          "dose": 200.0,
+          "metric_value": 136503.20119238214
+        }
       ],
-      "p_value_slope_one": 0.992,
-      "is_dose_proportional": true,
-      "classification": "StrictlyProportional"
+      "csr_summary": {
+        "power_model_fit": {
+          "alpha_intercept": 0.3414409318175089,
+          "beta_slope": 2.0112096886471655,
+          "se_beta": 0.08783617338878721,
+          "se_method": "Ols",
+          "ci_beta_lower": 1.8626853725813213,
+          "ci_beta_upper": 2.15973400471301,
+          "residual_df": 34,
+          "p_value_slope_one": 2.8120916711161147e-13,
+          "r_squared": 0.9390992658814695,
+          "sigma_residual": 0.6704963484711534,
+          "n_observations": 36,
+          "n_subjects": 36
+        },
+        "decision": {
+          "dose_ratio": 40.0,
+          "min_dose": 5.0,
+          "max_dose": 200.0,
+          "hummel_critical_beta_lower": 0.939509123545538,
+          "hummel_critical_beta_upper": 1.060490876454462,
+          "gmr_at_dose_ratio": 41.688722319416335,
+          "gmr_ci_lower": 24.103145394618025,
+          "gmr_ci_upper": 72.10467929274772,
+          "is_dose_proportional": false,
+          "classification": "SupraProportional"
+        },
+        "curvature": {
+          "cohorts": [
+            {
+              "dose": 5.0,
+              "n_subjects": 6,
+              "mean_metric": 75.30631988424072,
+              "geometric_mean_metric": 75.28704687372158,
+              "mean_dose_normalized": 15.061263976848144,
+              "sd_dose_normalized": 0.3723152641175172,
+              "cv_dose_normalized": 2.4720054352000758
+            },
+            {
+              "dose": 10.0,
+              "n_subjects": 6,
+              "mean_metric": 149.15631777659829,
+              "geometric_mean_metric": 149.1206072143768,
+              "mean_dose_normalized": 14.915631777659826,
+              "sd_dose_normalized": 0.358664317224491,
+              "cv_dose_normalized": 2.404620351125102
+            },
+            {
+              "dose": 25.0,
+              "n_subjects": 6,
+              "mean_metric": 377.6445959322109,
+              "geometric_mean_metric": 377.5635866608988,
+              "mean_dose_normalized": 15.105783837288435,
+              "sd_dose_normalized": 0.34141372734068476,
+              "cv_dose_normalized": 2.26015234309066
+            },
+            {
+              "dose": 50.0,
+              "n_subjects": 6,
+              "mean_metric": 1720.4805211343366,
+              "geometric_mean_metric": 1720.1483396007052,
+              "mean_dose_normalized": 34.40961042268673,
+              "sd_dose_normalized": 0.7436717329134539,
+              "cv_dose_normalized": 2.1612326433755285
+            },
+            {
+              "dose": 100.0,
+              "n_subjects": 6,
+              "mean_metric": 15880.654713348964,
+              "geometric_mean_metric": 15878.034433020855,
+              "mean_dose_normalized": 158.80654713348966,
+              "sd_dose_normalized": 3.147312149641803,
+              "cv_dose_normalized": 1.9818528936317934
+            },
+            {
+              "dose": 200.0,
+              "n_subjects": 6,
+              "mean_metric": 132422.4925714819,
+              "geometric_mean_metric": 132403.16345664187,
+              "mean_dose_normalized": 662.1124628574095,
+              "sd_dose_normalized": 12.435927794162586,
+              "cv_dose_normalized": 1.8782198632078535
+            }
+          ],
+          "elasticity_segments": [
+            {
+              "dose_start": 5.0,
+              "dose_end": 10.0,
+              "dose_ratio": 2.0,
+              "local_beta": 0.9860060638526166,
+              "is_locally_proportional": true
+            },
+            {
+              "dose_start": 10.0,
+              "dose_end": 25.0,
+              "dose_ratio": 2.5,
+              "local_beta": 1.0138524168811573,
+              "is_locally_proportional": true
+            },
+            {
+              "dose_start": 25.0,
+              "dose_end": 50.0,
+              "dose_ratio": 2.0,
+              "local_beta": 2.187741444504406,
+              "is_locally_proportional": false
+            },
+            {
+              "dose_start": 50.0,
+              "dose_end": 100.0,
+              "dose_ratio": 2.0,
+              "local_beta": 3.206427441635201,
+              "is_locally_proportional": false
+            },
+            {
+              "dose_start": 100.0,
+              "dose_end": 200.0,
+              "dose_ratio": 2.0,
+              "local_beta": 3.0598333571540217,
+              "is_locally_proportional": false
+            }
+          ],
+          "anova_f_stat": 14372.201950184994,
+          "anova_p_value": 0.0,
+          "onset_dose_tier": 25.0
+        },
+        "lack_of_fit": {
+          "ss_lack_of_fit": 15.270651261165984,
+          "df_lack_of_fit": 4,
+          "ss_pure_error": 0.014570751481127424,
+          "df_pure_error": 30,
+          "f_statistic": 7860.259274004379,
+          "p_value": 0.0,
+          "adequate_fit": false
+        }
+      },
+      "liberal_decision": {
+        "dose_ratio": 40.0,
+        "min_dose": 5.0,
+        "max_dose": 200.0,
+        "hummel_critical_beta_lower": 0.8120981752908925,
+        "hummel_critical_beta_upper": 1.1879018247091075,
+        "gmr_at_dose_ratio": 41.688722319416335,
+        "gmr_ci_lower": 24.103145394618025,
+        "gmr_ci_upper": 72.10467929274772,
+        "is_dose_proportional": false,
+        "classification": "SupraProportional"
+      }
     },
-    "power_model_subproportional": {
-      "status": "passed",
-      "true_slope": 0.7,
-      "estimated_slope": 0.6911,
-      "ci_beta_90": [
-        0.6691,
-        0.7131
+    "strictly_proportional": {
+      "true_beta": 1.0,
+      "observations": [
+        {
+          "subject_id": 0,
+          "dose": 5.0,
+          "metric_value": 76.89330971581776
+        },
+        {
+          "subject_id": 1,
+          "dose": 5.0,
+          "metric_value": 77.22605605490261
+        },
+        {
+          "subject_id": 2,
+          "dose": 5.0,
+          "metric_value": 76.46314764035351
+        },
+        {
+          "subject_id": 3,
+          "dose": 5.0,
+          "metric_value": 74.98008455409659
+        },
+        {
+          "subject_id": 4,
+          "dose": 5.0,
+          "metric_value": 73.50682376052083
+        },
+        {
+          "subject_id": 5,
+          "dose": 5.0,
+          "metric_value": 72.76849757975299
+        },
+        {
+          "subject_id": 6,
+          "dose": 10.0,
+          "metric_value": 146.59438877111432
+        },
+        {
+          "subject_id": 7,
+          "dose": 10.0,
+          "metric_value": 145.50004407052182
+        },
+        {
+          "subject_id": 8,
+          "dose": 10.0,
+          "metric_value": 146.62055738952745
+        },
+        {
+          "subject_id": 9,
+          "dose": 10.0,
+          "metric_value": 149.40441712456
+        },
+        {
+          "subject_id": 10,
+          "dose": 10.0,
+          "metric_value": 152.48142006558763
+        },
+        {
+          "subject_id": 11,
+          "dose": 10.0,
+          "metric_value": 154.33707923827842
+        },
+        {
+          "subject_id": 12,
+          "dose": 25.0,
+          "metric_value": 382.39109923558635
+        },
+        {
+          "subject_id": 13,
+          "dose": 25.0,
+          "metric_value": 386.14433275156733
+        },
+        {
+          "subject_id": 14,
+          "dose": 25.0,
+          "metric_value": 384.4123759335306
+        },
+        {
+          "subject_id": 15,
+          "dose": 25.0,
+          "metric_value": 378.04769011846355
+        },
+        {
+          "subject_id": 16,
+          "dose": 25.0,
+          "metric_value": 370.18294496816833
+        },
+        {
+          "subject_id": 17,
+          "dose": 25.0,
+          "metric_value": 364.6891325859491
+        },
+        {
+          "subject_id": 18,
+          "dose": 50.0,
+          "metric_value": 737.7595250049892
+        },
+        {
+          "subject_id": 19,
+          "dose": 50.0,
+          "metric_value": 728.36855643271
+        },
+        {
+          "subject_id": 20,
+          "dose": 50.0,
+          "metric_value": 729.6244868548509
+        },
+        {
+          "subject_id": 21,
+          "dose": 50.0,
+          "metric_value": 740.909152980231
+        },
+        {
+          "subject_id": 22,
+          "dose": 50.0,
+          "metric_value": 756.6682930209611
+        },
+        {
+          "subject_id": 23,
+          "dose": 50.0,
+          "metric_value": 769.1453293020177
+        },
+        {
+          "subject_id": 24,
+          "dose": 100.0,
+          "metric_value": 1518.9075166571988
+        },
+        {
+          "subject_id": 25,
+          "dose": 100.0,
+          "metric_value": 1541.0825362827431
+        },
+        {
+          "subject_id": 26,
+          "dose": 100.0,
+          "metric_value": 1543.0369167782026
+        },
+        {
+          "subject_id": 27,
+          "dose": 100.0,
+          "metric_value": 1523.8087208754011
+        },
+        {
+          "subject_id": 28,
+          "dose": 100.0,
+          "metric_value": 1492.861979903788
+        },
+        {
+          "subject_id": 29,
+          "dose": 100.0,
+          "metric_value": 1465.428540240435
+        },
+        {
+          "subject_id": 30,
+          "dose": 200.0,
+          "metric_value": 2974.088701500144
+        },
+        {
+          "subject_id": 31,
+          "dose": 200.0,
+          "metric_value": 2923.8401636242343
+        },
+        {
+          "subject_id": 32,
+          "dose": 200.0,
+          "metric_value": 2911.077153831642
+        },
+        {
+          "subject_id": 33,
+          "dose": 200.0,
+          "metric_value": 2942.08156799787
+        },
+        {
+          "subject_id": 34,
+          "dose": 200.0,
+          "metric_value": 3001.593173259487
+        },
+        {
+          "subject_id": 35,
+          "dose": 200.0,
+          "metric_value": 3060.320625825904
+        }
       ],
-      "p_value_slope_one": 2.1e-05,
-      "is_dose_proportional": false,
-      "classification": "SubProportional"
+      "csr_summary": {
+        "power_model_fit": {
+          "alpha_intercept": 2.712401111087677,
+          "beta_slope": 0.998507650337967,
+          "se_beta": 0.002895866199017903,
+          "se_method": "Ols",
+          "ci_beta_lower": 0.9936109599422736,
+          "ci_beta_upper": 1.0034043407336604,
+          "residual_df": 34,
+          "p_value_slope_one": 0.609651605327092,
+          "r_squared": 0.9997141034423802,
+          "sigma_residual": 0.022105558987732577,
+          "n_observations": 36,
+          "n_subjects": 36
+        },
+        "decision": {
+          "dose_ratio": 40.0,
+          "min_dose": 5.0,
+          "max_dose": 200.0,
+          "hummel_critical_beta_lower": 0.939509123545538,
+          "hummel_critical_beta_upper": 1.060490876454462,
+          "gmr_at_dose_ratio": 0.9945100272772853,
+          "gmr_ci_lower": 0.9767071669808148,
+          "gmr_ci_upper": 1.0126373879413688,
+          "is_dose_proportional": true,
+          "classification": "StrictlyProportional"
+        },
+        "curvature": {
+          "cohorts": [
+            {
+              "dose": 5.0,
+              "n_subjects": 6,
+              "mean_metric": 75.30631988424072,
+              "geometric_mean_metric": 75.28704687372158,
+              "mean_dose_normalized": 15.061263976848144,
+              "sd_dose_normalized": 0.3723152641175172,
+              "cv_dose_normalized": 2.4720054352000758
+            },
+            {
+              "dose": 10.0,
+              "n_subjects": 6,
+              "mean_metric": 149.15631777659829,
+              "geometric_mean_metric": 149.1206072143768,
+              "mean_dose_normalized": 14.915631777659826,
+              "sd_dose_normalized": 0.358664317224491,
+              "cv_dose_normalized": 2.404620351125102
+            },
+            {
+              "dose": 25.0,
+              "n_subjects": 6,
+              "mean_metric": 377.6445959322109,
+              "geometric_mean_metric": 377.5635866608988,
+              "mean_dose_normalized": 15.105783837288435,
+              "sd_dose_normalized": 0.34141372734068476,
+              "cv_dose_normalized": 2.26015234309066
+            },
+            {
+              "dose": 50.0,
+              "n_subjects": 6,
+              "mean_metric": 743.7458905992934,
+              "geometric_mean_metric": 743.6022919665061,
+              "mean_dose_normalized": 14.874917811985865,
+              "sd_dose_normalized": 0.32148157942791955,
+              "cv_dose_normalized": 2.1612326433755293
+            },
+            {
+              "dose": 100.0,
+              "n_subjects": 6,
+              "mean_metric": 1514.1877017896284,
+              "geometric_mean_metric": 1513.9378634599277,
+              "mean_dose_normalized": 15.141877017896283,
+              "sd_dose_normalized": 0.3000897278293444,
+              "cv_dose_normalized": 1.9818528936317896
+            },
+            {
+              "dose": 200.0,
+              "n_subjects": 6,
+              "mean_metric": 2968.8335643398805,
+              "geometric_mean_metric": 2968.400217075444,
+              "mean_dose_normalized": 14.8441678216994,
+              "sd_dose_normalized": 0.278806108555067,
+              "cv_dose_normalized": 1.8782198632078555
+            }
+          ],
+          "elasticity_segments": [
+            {
+              "dose_start": 5.0,
+              "dose_end": 10.0,
+              "dose_ratio": 2.0,
+              "local_beta": 0.9860060638526166,
+              "is_locally_proportional": true
+            },
+            {
+              "dose_start": 10.0,
+              "dose_end": 25.0,
+              "dose_ratio": 2.5,
+              "local_beta": 1.0138524168811573,
+              "is_locally_proportional": true
+            },
+            {
+              "dose_start": 25.0,
+              "dose_end": 50.0,
+              "dose_ratio": 2.0,
+              "local_beta": 0.9778115833379831,
+              "is_locally_proportional": true
+            },
+            {
+              "dose_start": 50.0,
+              "dose_end": 100.0,
+              "dose_ratio": 2.0,
+              "local_beta": 1.0257028718968286,
+              "is_locally_proportional": true
+            },
+            {
+              "dose_start": 100.0,
+              "dose_end": 200.0,
+              "dose_ratio": 2.0,
+              "local_beta": 0.9713796236370654,
+              "is_locally_proportional": true
+            }
+          ],
+          "anova_f_stat": 0.8969278639045501,
+          "anova_p_value": 0.49580092801726283,
+          "onset_dose_tier": null
+        },
+        "lack_of_fit": {
+          "ss_lack_of_fit": 0.002043543616316817,
+          "df_lack_of_fit": 4,
+          "ss_pure_error": 0.014570751481127414,
+          "df_pure_error": 30,
+          "f_statistic": 1.0518727975168396,
+          "p_value": 0.39726537242466975,
+          "adequate_fit": true
+        }
+      },
+      "liberal_decision": {
+        "dose_ratio": 40.0,
+        "min_dose": 5.0,
+        "max_dose": 200.0,
+        "hummel_critical_beta_lower": 0.8120981752908925,
+        "hummel_critical_beta_upper": 1.1879018247091075,
+        "gmr_at_dose_ratio": 0.9945100272772853,
+        "gmr_ci_lower": 0.9767071669808148,
+        "gmr_ci_upper": 1.0126373879413688,
+        "is_dose_proportional": true,
+        "classification": "StrictlyProportional"
+      }
     },
-    "hummel_equivalence_region": {
-      "status": "passed",
-      "dose_ratio": 10.0,
-      "equivalence_limits": [
-        0.8,
-        1.25
+    "sub_proportional": {
+      "true_beta": 0.7,
+      "observations": [
+        {
+          "subject_id": 0,
+          "dose": 5.0,
+          "metric_value": 76.89330971581776
+        },
+        {
+          "subject_id": 1,
+          "dose": 5.0,
+          "metric_value": 77.22605605490261
+        },
+        {
+          "subject_id": 2,
+          "dose": 5.0,
+          "metric_value": 76.46314764035351
+        },
+        {
+          "subject_id": 3,
+          "dose": 5.0,
+          "metric_value": 74.98008455409659
+        },
+        {
+          "subject_id": 4,
+          "dose": 5.0,
+          "metric_value": 73.50682376052083
+        },
+        {
+          "subject_id": 5,
+          "dose": 5.0,
+          "metric_value": 72.76849757975299
+        },
+        {
+          "subject_id": 6,
+          "dose": 10.0,
+          "metric_value": 119.07164357171523
+        },
+        {
+          "subject_id": 7,
+          "dose": 10.0,
+          "metric_value": 118.18275946621924
+        },
+        {
+          "subject_id": 8,
+          "dose": 10.0,
+          "metric_value": 119.09289909473063
+        },
+        {
+          "subject_id": 9,
+          "dose": 10.0,
+          "metric_value": 121.35409583563046
+        },
+        {
+          "subject_id": 10,
+          "dose": 10.0,
+          "metric_value": 123.85339884807532
+        },
+        {
+          "subject_id": 11,
+          "dose": 10.0,
+          "metric_value": 125.36066245791385
+        },
+        {
+          "subject_id": 12,
+          "dose": 25.0,
+          "metric_value": 235.94825703108438
+        },
+        {
+          "subject_id": 13,
+          "dose": 25.0,
+          "metric_value": 238.2641292051403
+        },
+        {
+          "subject_id": 14,
+          "dose": 25.0,
+          "metric_value": 237.19545319964288
+        },
+        {
+          "subject_id": 15,
+          "dose": 25.0,
+          "metric_value": 233.26822652617278
+        },
+        {
+          "subject_id": 16,
+          "dose": 25.0,
+          "metric_value": 228.41541244677765
+        },
+        {
+          "subject_id": 17,
+          "dose": 25.0,
+          "metric_value": 225.02554417151794
+        },
+        {
+          "subject_id": 18,
+          "dose": 50.0,
+          "metric_value": 369.755655419421
+        },
+        {
+          "subject_id": 19,
+          "dose": 50.0,
+          "metric_value": 365.0490218595997
+        },
+        {
+          "subject_id": 20,
+          "dose": 50.0,
+          "metric_value": 365.67847815350086
+        },
+        {
+          "subject_id": 21,
+          "dose": 50.0,
+          "metric_value": 371.3342087512875
+        },
+        {
+          "subject_id": 22,
+          "dose": 50.0,
+          "metric_value": 379.2324885526458
+        },
+        {
+          "subject_id": 23,
+          "dose": 50.0,
+          "metric_value": 385.48581985021565
+        },
+        {
+          "subject_id": 24,
+          "dose": 100.0,
+          "metric_value": 618.3328683113784
+        },
+        {
+          "subject_id": 25,
+          "dose": 100.0,
+          "metric_value": 627.3601088375826
+        },
+        {
+          "subject_id": 26,
+          "dose": 100.0,
+          "metric_value": 628.1557186323046
+        },
+        {
+          "subject_id": 27,
+          "dose": 100.0,
+          "metric_value": 620.3281021417374
+        },
+        {
+          "subject_id": 28,
+          "dose": 100.0,
+          "metric_value": 607.7299769102685
+        },
+        {
+          "subject_id": 29,
+          "dose": 100.0,
+          "metric_value": 596.5620833758285
+        },
+        {
+          "subject_id": 30,
+          "dose": 200.0,
+          "metric_value": 983.4129426312883
+        },
+        {
+          "subject_id": 31,
+          "dose": 200.0,
+          "metric_value": 966.797748043937
+        },
+        {
+          "subject_id": 32,
+          "dose": 200.0,
+          "metric_value": 962.5775279104103
+        },
+        {
+          "subject_id": 33,
+          "dose": 200.0,
+          "metric_value": 972.8294555527801
+        },
+        {
+          "subject_id": 34,
+          "dose": 200.0,
+          "metric_value": 992.5075784082009
+        },
+        {
+          "subject_id": 35,
+          "dose": 200.0,
+          "metric_value": 1011.9264131297235
+        }
       ],
-      "critical_beta_lower": 0.9031,
-      "critical_beta_upper": 1.0969,
-      "gmr_at_dose_ratio": 1.0,
-      "gmr_ci_90": [
-        0.966,
-        1.035
-      ],
-      "contained_in_limits": true
-    },
-    "curvature_and_elasticity": {
-      "status": "passed",
-      "evaluated_dose_cohorts": [
-        5.0,
-        10.0,
-        25.0,
-        50.0,
-        100.0,
-        200.0
-      ],
-      "detected_saturation_onset_tier": 25.0,
-      "anova_p_value": 0.0001
+      "csr_summary": {
+        "power_model_fit": {
+          "alpha_intercept": 3.1952324848179074,
+          "beta_slope": 0.6985076503379667,
+          "se_beta": 0.0028958661990179193,
+          "se_method": "Ols",
+          "ci_beta_lower": 0.6936109599422733,
+          "ci_beta_upper": 0.7034043407336601,
+          "residual_df": 34,
+          "p_value_slope_one": 3.5542143449382925e-44,
+          "r_squared": 0.9994159636895921,
+          "sigma_residual": 0.022105558987732702,
+          "n_observations": 36,
+          "n_subjects": 36
+        },
+        "decision": {
+          "dose_ratio": 40.0,
+          "min_dose": 5.0,
+          "max_dose": 200.0,
+          "hummel_critical_beta_lower": 0.939509123545538,
+          "hummel_critical_beta_upper": 1.060490876454462,
+          "gmr_at_dose_ratio": 0.3288449439681346,
+          "gmr_ci_lower": 0.32295824555776953,
+          "gmr_ci_upper": 0.33483894175435164,
+          "is_dose_proportional": false,
+          "classification": "SubProportional"
+        },
+        "curvature": {
+          "cohorts": [
+            {
+              "dose": 5.0,
+              "n_subjects": 6,
+              "mean_metric": 75.30631988424072,
+              "geometric_mean_metric": 75.28704687372158,
+              "mean_dose_normalized": 15.061263976848144,
+              "sd_dose_normalized": 0.3723152641175172,
+              "cv_dose_normalized": 2.4720054352000758
+            },
+            {
+              "dose": 10.0,
+              "n_subjects": 6,
+              "mean_metric": 121.15257654571411,
+              "geometric_mean_metric": 121.12357055597461,
+              "mean_dose_normalized": 12.115257654571414,
+              "sd_dose_normalized": 0.2913259511530655,
+              "cv_dose_normalized": 2.4046203511250983
+            },
+            {
+              "dose": 25.0,
+              "n_subjects": 6,
+              "mean_metric": 233.01950376338937,
+              "geometric_mean_metric": 232.96951829979554,
+              "mean_dose_normalized": 9.320780150535574,
+              "sd_dose_normalized": 0.21066383096665905,
+              "cv_dose_normalized": 2.2601523430906614
+            },
+            {
+              "dose": 50.0,
+              "n_subjects": 6,
+              "mean_metric": 372.75594543111174,
+              "geometric_mean_metric": 372.6839756295928,
+              "mean_dose_normalized": 7.455118908622236,
+              "sd_dose_normalized": 0.16112246345560546,
+              "cv_dose_normalized": 2.161232643375532
+            },
+            {
+              "dose": 100.0,
+              "n_subjects": 6,
+              "mean_metric": 616.4114763681833,
+              "geometric_mean_metric": 616.3097695497474,
+              "mean_dose_normalized": 6.164114763681834,
+              "sd_dose_normalized": 0.12216368681081276,
+              "cv_dose_normalized": 1.9818528936317894
+            },
+            {
+              "dose": 200.0,
+              "n_subjects": 6,
+              "mean_metric": 981.6752776127232,
+              "geometric_mean_metric": 981.5319868936907,
+              "mean_dose_normalized": 4.908376388063617,
+              "sd_dose_normalized": 0.09219010028161512,
+              "cv_dose_normalized": 1.8782198632078548
+            }
+          ],
+          "elasticity_segments": [
+            {
+              "dose_start": 5.0,
+              "dose_end": 10.0,
+              "dose_ratio": 2.0,
+              "local_beta": 0.686006063852618,
+              "is_locally_proportional": false
+            },
+            {
+              "dose_start": 10.0,
+              "dose_end": 25.0,
+              "dose_ratio": 2.5,
+              "local_beta": 0.7138524168811565,
+              "is_locally_proportional": false
+            },
+            {
+              "dose_start": 25.0,
+              "dose_end": 50.0,
+              "dose_ratio": 2.0,
+              "local_beta": 0.6778115833379844,
+              "is_locally_proportional": false
+            },
+            {
+              "dose_start": 50.0,
+              "dose_end": 100.0,
+              "dose_ratio": 2.0,
+              "local_beta": 0.7257028718968275,
+              "is_locally_proportional": false
+            },
+            {
+              "dose_start": 100.0,
+              "dose_end": 200.0,
+              "dose_ratio": 2.0,
+              "local_beta": 0.6713796236370625,
+              "is_locally_proportional": false
+            }
+          ],
+          "anova_f_stat": 1669.0239186936342,
+          "anova_p_value": 0.0,
+          "onset_dose_tier": 5.0
+        },
+        "lack_of_fit": {
+          "ss_lack_of_fit": 0.0020435436163169767,
+          "df_lack_of_fit": 4,
+          "ss_pure_error": 0.014570751481127442,
+          "df_pure_error": 30,
+          "f_statistic": 1.0518727975169198,
+          "p_value": 0.3972653724246309,
+          "adequate_fit": true
+        }
+      },
+      "liberal_decision": {
+        "dose_ratio": 40.0,
+        "min_dose": 5.0,
+        "max_dose": 200.0,
+        "hummel_critical_beta_lower": 0.8120981752908925,
+        "hummel_critical_beta_upper": 1.1879018247091075,
+        "gmr_at_dose_ratio": 0.3288449439681346,
+        "gmr_ci_lower": 0.32295824555776953,
+        "gmr_ci_upper": 0.33483894175435164,
+        "is_dose_proportional": false,
+        "classification": "SubProportional"
+      }
     }
   }
 }

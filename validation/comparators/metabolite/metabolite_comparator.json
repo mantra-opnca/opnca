@@ -1,0 +1,93 @@
+{
+  "schema_version": 1,
+  "description": "Independent implementation-equivalence comparator for opnca-ml::metabolite: (a) MPR via base R arithmetic on fixed literal parent/metabolite pairs; (b) linear-fu unbound exposure + delta-method SE via numDeriv::grad; (c) saturable Langmuir Kd/Bmax unbound exposure SE via numDeriv::grad.",
+  "comparator": {
+    "mpr": {
+      "package": "base R arithmetic",
+      "version": "4.6.1",
+      "generated_by": "generate_metabolite_comparator.R",
+      "role": "scientific correctness comparator, never a speed baseline"
+    },
+    "linear_fu": {
+      "package": "numDeriv",
+      "version": "2016.8.1.1",
+      "generated_by": "generate_metabolite_comparator.R",
+      "role": "scientific correctness comparator, never a speed baseline"
+    },
+    "saturable": {
+      "package": "numDeriv",
+      "version": "2016.8.1.1",
+      "generated_by": "generate_metabolite_comparator.R",
+      "role": "scientific correctness comparator, never a speed baseline"
+    }
+  },
+  "mpr_case": {
+    "parent_mw": 300,
+    "metabolite_mw": 316,
+    "alpha": 0.050000000000000003,
+    "pairs": [
+      {
+        "parent_auc": 100,
+        "metabolite_auc": 25,
+        "parent_cmax": 10,
+        "metabolite_cmax": 3
+      },
+      {
+        "parent_auc": 150,
+        "metabolite_auc": 45,
+        "parent_cmax": 15,
+        "metabolite_cmax": 3.75
+      },
+      {
+        "parent_auc": 80,
+        "metabolite_auc": 16,
+        "parent_cmax": 8,
+        "metabolite_cmax": 2.7999999999999998
+      }
+    ],
+    "expected": {
+      "geometric_mean_mpr_auc": 0.23413405768960158,
+      "mpr_auc_ci_lower": 0.16625776042508755,
+      "mpr_auc_ci_upper": 0.32972149287971386,
+      "geometric_mean_mpr_cmax": 0.28214819396027513,
+      "mpr_cmax_ci_lower": 0.21240178082785985,
+      "mpr_cmax_ci_upper": 0.37479725002664965
+    }
+  },
+  "linear_fu_case": {
+    "total_auc": 500,
+    "total_cmax": 50,
+    "fu_value": 0.080000000000000002,
+    "fu_cv_percent": 12,
+    "fu_n_replicates": 4,
+    "alpha": 0.050000000000000003,
+    "expected": {
+      "unbound_auc": 40,
+      "unbound_cmax": 4,
+      "se_fu": 0.0047999999999999996,
+      "grad_auc_u_d_fu": 500.00000000317783,
+      "grad_cmax_u_d_fu": 49.999999999835737,
+      "unbound_auc_ci_lower": 34.351927756439721,
+      "unbound_auc_ci_upper": 45.648072243560279,
+      "unbound_cmax_ci_lower": 3.4351927756494178,
+      "unbound_cmax_ci_upper": 4.5648072243505826
+    }
+  },
+  "saturable_case": {
+    "times": [0, 1, 2, 4, 8, 12],
+    "total_concentrations": [0, 60, 45, 25, 10, 3],
+    "kd": 8,
+    "bmax": 40,
+    "kd_cv_percent": 10,
+    "bmax_cv_percent": 15,
+    "alpha": 0.050000000000000003,
+    "expected": {
+      "unbound_auc_point_estimate": 84.252427008564879,
+      "d_auc_u_d_kd": 4.1439241850315938,
+      "d_auc_u_d_bmax": -2.0899679233764181,
+      "se_auc_u": 12.970617643102027,
+      "auc_unbound_ci_lower": 62.917461890395764,
+      "auc_unbound_ci_upper": 105.58739212673399
+    }
+  }
+}

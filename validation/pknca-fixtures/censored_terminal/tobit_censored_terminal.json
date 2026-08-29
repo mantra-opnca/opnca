@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "description": "PKNCA (dev, 0.12.1.9000) Tobit censored-terminal half-life comparator: one profile, 4 quantifiable points + 2 genuine BLQ points, manually selected (no automatic window search on either side), for direct comparison against opnca's fit_local_censored on the identical points (crates/opnca-likelihood/tests/pknca_tobit_equivalence.rs).",
+  "comparator": {
+    "package": "PKNCA",
+    "version": "0.12.1.9000",
+    "commit": "e11248199f52b52c2977ed873b95a12266176233",
+    "generated_by": "generate_tobit_censored_terminal.R",
+    "role": "scientific correctness comparator, never a speed baseline",
+    "note": "Tobit half-life (hl_method='tobit') is pre-release, dev-branch-only in PKNCA as of generation time -- not yet in a tagged CRAN release."
+  },
+  "model": {
+    "form": "log(C) = intercept - lambda_z * time, raw actual time (no centering)",
+    "censoring": "left-censored normal likelihood below log(lloq) for BLQ cells",
+    "equivalent_to": "Beal's M3 method"
+  },
+  "tolerance_note": "opnca fits the same censored log-linear model via a different optimizer (projected batched BFGS vs. PKNCA's stats::optim BFGS with a different parameterization/init) -- close but not bit-identical agreement is expected.",
+  "profile": {
+    "id": "S1",
+    "times": [4, 6, 8, 10, 12, 14],
+    "concentrations": [8, 4.7999999999999998, 2.8999999999999999, 1.75, 0.40000000000000002, 0.14999999999999999],
+    "blq": [false, false, false, false, true, true],
+    "lloq": [0.5, 0.5, 0.5, 0.5, 0.5, 0.5],
+    "tlast": 10,
+    "expected": {
+      "intercept": 3.641912279003451,
+      "lambda_z": 0.34481980302887005,
+      "slope": -0.34481980302887005,
+      "sigma": 0.25480940565671722,
+      "half_life": 2.010172195655223,
+      "clast_pred": 1.2137494029460265
+    }
+  }
+}

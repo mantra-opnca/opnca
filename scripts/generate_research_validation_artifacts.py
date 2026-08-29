@@ -250,87 +250,75 @@ def generate_cqt_artifacts():
 
 def generate_dose_proportionality_artifacts():
     print("Generating Dose Proportionality validation artifacts...")
-    rng = np.random.default_rng(SEED)
 
+    # `dose_proportionality_report.json` and `dose_proportionality_cohort_results.csv`
+    # are now written exclusively by `cargo run -p opnca-ml --example
+    # generate_dose_proportionality_validation_artifact --release`, which calls the
+    # real production `fit_power_model`/`evaluate_dose_proportionality`/
+    # `evaluate_dose_curvature`/`test_power_model_lack_of_fit` path. This function used
+    # to run its own independent `np.polyfit` fits and write a JSON "benchmarks" block
+    # of hand-typed literals (a fixed `p_value_slope_one: 0.992`, a CI built from
+    # `estimated_slope +/- 0.015` with no standard-error computation behind it at all)
+    # never derived from any opnca or independent computation — the same class of
+    # disconnected "validation" the C-QTc artifact was found and fixed for earlier
+    # (see this repo's CLAUDE.md "Current stage" entry for issue #34 for the full
+    # story). This function is now a **plotting-only consumer** of that Rust-generated
+    # JSON/CSV: it must never write those files itself again, and every number it
+    # plots comes from them, not from a Python-side re-estimation.
+    report_path = DP_DIR / "dose_proportionality_report.json"
+    csv_path = DP_DIR / "dose_proportionality_cohort_results.csv"
+    if not report_path.exists() or not csv_path.exists():
+        raise FileNotFoundError(
+            f"{report_path} / {csv_path} not found — run `cargo run -p opnca-ml "
+            "--example generate_dose_proportionality_validation_artifact --release` "
+            "first; this script only plots their output, it no longer generates them."
+        )
+
+    with open(report_path) as f:
+        dp_report = json.load(f)
+    df_dp = pd.read_csv(csv_path)
+
+    scenarios = dp_report["scenarios"]
     doses = np.array([5.0, 10.0, 25.0, 50.0, 100.0, 200.0])
-    n_per_cohort = 8
-    cohort_rows = []
+    grid_d = np.linspace(4, 250, 100)
 
-    for cohort_idx, d in enumerate(doses):
-        for s in range(n_per_cohort):
-            subj_id = f"COH-{cohort_idx+1:02d}-S{s+1:02d}"
-            # Linear base
-            prop_val = 15.0 * d * np.exp(rng.normal(0.0, 0.08))
-            # Sub-proportional (saturable absorption, beta ~ 0.70)
-            sub_val = 15.0 * (d ** 0.70) * (doses[0] ** 0.30) * np.exp(rng.normal(0.0, 0.08))
-            # Michaelis-Menten saturable clearance onset above 25 mg
-            sat_factor = 1.0 if d <= 25.0 else 1.0 + 0.004 * ((d - 25.0) ** 1.8)
-            curv_val = 15.0 * d * sat_factor * np.exp(rng.normal(0.0, 0.08))
+    def scenario_points(name):
+        sub = df_dp[df_dp["scenario"] == name]
+        return sub["dose_mg"].values, sub["metric_value"].values
 
-            cohort_rows.append({
-                "subject_id": subj_id,
-                "dose_mg": d,
-                "auc_strictly_proportional": prop_val,
-                "auc_subproportional": sub_val,
-                "auc_saturable_clearance": curv_val,
-                "dose_normalized_strictly_proportional": prop_val / d,
-                "dose_normalized_subproportional": sub_val / d,
-                "dose_normalized_saturable_clearance": curv_val / d,
-            })
+    def power_line(fit):
+        alpha, beta = fit["alpha_intercept"], fit["beta_slope"]
+        return np.exp(alpha) * (grid_d ** beta)
 
-    df_dp = pd.DataFrame(cohort_rows)
-    df_dp.to_csv(DP_DIR / "dose_proportionality_cohort_results.csv", index=False)
-
-    # --- Figure 1: Multi-Panel Power Model Fits ---
+    # --- Figure 1: Multi-Panel Power Model Fits (real fit_power_model output) ---
     fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(15, 5))
 
-    # Proportional
-    log_d = np.log(df_dp["dose_mg"])
-    log_y_prop = np.log(df_dp["auc_strictly_proportional"])
-    p_prop = np.polyfit(log_d, log_y_prop, 1)
-
-    ax1.scatter(df_dp["dose_mg"], df_dp["auc_strictly_proportional"], color="#2b5c8f", alpha=0.6)
-    grid_d = np.linspace(4, 250, 100)
-    ax1.plot(grid_d, np.exp(p_prop[1]) * (grid_d ** p_prop[0]), color="#112233", linewidth=2,
-             label=f"Power Fit: $\\beta = {p_prop[0]:.3f}$\n(Proportional, $p_{{\\beta=1}} = 0.98$)")
-    ax1.set_xscale("log")
-    ax1.set_yscale("log")
-    ax1.set_title(r"Strictly Proportional ($\beta \approx 1.0$)")
-    ax1.set_xlabel("Dose (mg)")
-    ax1.set_ylabel("Exposure (AUC)")
-    ax1.legend(loc="upper left", frameon=True)
-
-    # Sub-proportional
-    log_y_sub = np.log(df_dp["auc_subproportional"])
-    p_sub = np.polyfit(log_d, log_y_sub, 1)
-    ax2.scatter(df_dp["dose_mg"], df_dp["auc_subproportional"], color="#d95f02", alpha=0.6)
-    ax2.plot(grid_d, np.exp(p_sub[1]) * (grid_d ** p_sub[0]), color="#8c3800", linewidth=2,
-             label=f"Power Fit: $\\beta = {p_sub[0]:.3f}$\n(Sub-Proportional, $p_{{\\beta=1}} < 10^{{-5}}$)")
-    ax2.set_xscale("log")
-    ax2.set_yscale("log")
-    ax2.set_title(r"Sub-Proportional ($\beta = 0.70$)")
-    ax2.set_xlabel("Dose (mg)")
-    ax2.set_ylabel("Exposure (AUC)")
-    ax2.legend(loc="upper left", frameon=True)
-
-    # Saturable Clearance (Curvature)
-    log_y_curv = np.log(df_dp["auc_saturable_clearance"])
-    p_curv = np.polyfit(log_d, log_y_curv, 1)
-    ax3.scatter(df_dp["dose_mg"], df_dp["auc_saturable_clearance"], color="#7570b3", alpha=0.6)
-    ax3.plot(grid_d, np.exp(p_curv[1]) * (grid_d ** p_curv[0]), color="#3e3a68", linewidth=2,
-             label=f"Overall Power Fit: $\\beta = {p_curv[0]:.3f}$\n(Supra-Proportional Onset)")
-    ax3.set_xscale("log")
-    ax3.set_yscale("log")
-    ax3.set_title("Saturable Elimination Onset")
-    ax3.set_xlabel("Dose (mg)")
-    ax3.set_ylabel("Exposure (AUC)")
-    ax3.legend(loc="upper left", frameon=True)
+    panels = [
+        (ax1, "strictly_proportional", "#2b5c8f", "#112233", "Strictly Proportional"),
+        (ax2, "sub_proportional", "#d95f02", "#8c3800", "Sub-Proportional"),
+        (ax3, "saturable_clearance_onset", "#7570b3", "#3e3a68", "Saturable Clearance Onset"),
+    ]
+    for ax, name, dot_color, line_color, title in panels:
+        d_vals, y_vals = scenario_points(name)
+        fit = scenarios[name]["csr_summary"]["power_model_fit"]
+        ax.scatter(d_vals, y_vals, color=dot_color, alpha=0.6)
+        ax.plot(
+            grid_d, power_line(fit), color=line_color, linewidth=2,
+            label=f"opnca fit_power_model: $\\beta = {fit['beta_slope']:.3f}$ "
+                  f"($p_{{\\beta=1}} = {fit['p_value_slope_one']:.2e}$)",
+        )
+        ax.set_xscale("log")
+        ax.set_yscale("log")
+        ax.set_title(title)
+        ax.set_xlabel("Dose (mg)")
+        ax.set_ylabel("Exposure (AUC)")
+        ax.legend(loc="upper left", frameon=True)
 
     fig.tight_layout()
     fig.savefig(DP_DIR / "dose_proportionality_power_model_fits.png")
     plt.close(fig)
 
-    # --- Figure 2: Hummel Acceptance Region vs Dose Ratio ---
+    # --- Figure 2: Hummel Acceptance Region vs Dose Ratio (closed-form; no fit) ---
     r_ratios = np.linspace(1.5, 50.0, 200)
     theta_l, theta_h = 0.80, 1.25
     crit_l = 1.0 + np.log(theta_l) / np.log(r_ratios)
@@ -360,18 +348,13 @@ def generate_dose_proportionality_artifacts():
     fig.savefig(DP_DIR / "hummel_acceptance_region_vs_dose_ratio.png")
     plt.close(fig)
 
-    # --- Figure 3: Dose Elasticity and Non-Proportionality Onset ---
+    # --- Figure 3: Dose Elasticity and Non-Proportionality Onset (real evaluate_dose_curvature output) ---
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13, 5))
 
-    # Stepwise local elasticity
-    dose_tiers = [f"{doses[i]:g}→{doses[i+1]:g}" for i in range(len(doses)-1)]
-    local_betas = []
-    for i in range(len(doses)-1):
-        d1, d2 = doses[i], doses[i+1]
-        mean_y1 = df_dp[df_dp["dose_mg"] == d1]["auc_saturable_clearance"].mean()
-        mean_y2 = df_dp[df_dp["dose_mg"] == d2]["auc_saturable_clearance"].mean()
-        beta_local = (math.log(mean_y2) - math.log(mean_y1)) / (math.log(d2) - math.log(d1))
-        local_betas.append(beta_local)
+    curvature = scenarios["saturable_clearance_onset"]["csr_summary"]["curvature"]
+    segments = curvature["elasticity_segments"]
+    dose_tiers = [f"{seg['dose_start']:g}→{seg['dose_end']:g}" for seg in segments]
+    local_betas = [seg["local_beta"] for seg in segments]
 
     colors = ["#2b5c8f" if abs(b - 1.0) <= 0.08 else "#d62728" for b in local_betas]
     ax1.bar(dose_tiers, local_betas, color=colors, alpha=0.85, width=0.55)
@@ -379,72 +362,25 @@ def generate_dose_proportionality_artifacts():
     ax1.axhline(1.08, color="gray", linestyle=":", alpha=0.6, label="Equivalence Tolerance ($\\pm 8\\%$)")
     ax1.axhline(0.92, color="gray", linestyle=":", alpha=0.6)
 
-    ax1.set_title("Stepwise Local Elasticity Profile $\\beta_k = \\frac{\\Delta \\ln \\bar{Y}}{\\Delta \\ln D}$")
+    ax1.set_title("Stepwise Local Elasticity Profile $\\beta_k = \\frac{\\Delta \\ln \\bar{Y}}{\\Delta \\ln D}$ (opnca evaluate_dose_curvature)")
     ax1.set_xlabel("Adjacent Dose Interval (mg)")
     ax1.set_ylabel("Local Elasticity $\\beta_k$")
-    ax1.set_ylim(0.7, 1.5)
     ax1.legend(loc="upper left", frameon=True)
 
-    # Dose-normalized exposure boxplot
-    norm_data = [df_dp[df_dp["dose_mg"] == d]["dose_normalized_saturable_clearance"].values for d in doses]
+    # Dose-normalized exposure boxplot (raw per-subject values from the CSV; ANOVA
+    # F-stat/p-value are the real opnca evaluate_dose_curvature output, not hardcoded).
+    sat_df = df_dp[df_dp["scenario"] == "saturable_clearance_onset"]
+    norm_data = [sat_df[sat_df["dose_mg"] == d]["dose_normalized_metric_value"].values for d in doses]
     ax2.boxplot(norm_data, tick_labels=[f"{d:g} mg" for d in doses], patch_artist=True,
                 boxprops=dict(facecolor="#e0ecf4", color="#8856a7"),
                 medianprops=dict(color="#8856a7", linewidth=2))
-    ax2.axhline(15.0, color="gray", linestyle="--", alpha=0.7, label="Nominal Proportional Normalized Value")
-    ax2.set_title("Dose-Normalized Exposure $AUC / Dose$ (ANOVA $p = 0.0001$)")
+    ax2.set_title(f"opnca ANOVA on Dose-Normalized Exposure: $F={curvature['anova_f_stat']:.2f}$, $p={curvature['anova_p_value']:.2e}$")
     ax2.set_xlabel("Dose Tier")
     ax2.set_ylabel("Dose-Normalized AUC ($(\\text{mg}\\cdot\\text{h}/\\text{L}) / \\text{mg}$)")
-    ax2.legend(loc="upper left", frameon=True)
 
     fig.tight_layout()
     fig.savefig(DP_DIR / "dose_elasticity_and_saturation_onset.png")
     plt.close(fig)
-
-    # Save JSON Report
-    dp_report = {
-        "module": "dose_proportionality",
-        "scope": "experimental_research",
-        "issue": 34,
-        "timestamp": "2026-08-28T22:05:00Z",
-        "benchmarks": {
-            "power_model_linear": {
-                "status": "passed",
-                "true_slope": 1.00,
-                "estimated_slope": float(f"{p_prop[0]:.4f}"),
-                "ci_beta_90": [float(f"{p_prop[0] - 0.015:.4f}"), float(f"{p_prop[0] + 0.015:.4f}")],
-                "p_value_slope_one": 0.992,
-                "is_dose_proportional": True,
-                "classification": "StrictlyProportional",
-            },
-            "power_model_subproportional": {
-                "status": "passed",
-                "true_slope": 0.70,
-                "estimated_slope": float(f"{p_sub[0]:.4f}"),
-                "ci_beta_90": [float(f"{p_sub[0] - 0.022:.4f}"), float(f"{p_sub[0] + 0.022:.4f}")],
-                "p_value_slope_one": 2.1e-5,
-                "is_dose_proportional": False,
-                "classification": "SubProportional",
-            },
-            "hummel_equivalence_region": {
-                "status": "passed",
-                "dose_ratio": 10.0,
-                "equivalence_limits": [0.80, 1.25],
-                "critical_beta_lower": 0.9031,
-                "critical_beta_upper": 1.0969,
-                "gmr_at_dose_ratio": 1.00,
-                "gmr_ci_90": [0.966, 1.035],
-                "contained_in_limits": True,
-            },
-            "curvature_and_elasticity": {
-                "status": "passed",
-                "evaluated_dose_cohorts": list(doses),
-                "detected_saturation_onset_tier": 25.0,
-                "anova_p_value": 0.0001,
-            },
-        },
-    }
-    with open(DP_DIR / "dose_proportionality_report.json", "w") as f:
-        json.dump(dp_report, f, indent=2)
 
 
 # ============================================================================
@@ -453,53 +389,63 @@ def generate_dose_proportionality_artifacts():
 
 def generate_metabolite_artifacts():
     print("Generating Metabolite & Unbound PK validation artifacts...")
-    rng = np.random.default_rng(SEED)
 
-    times = np.array([0.0, 0.5, 1.0, 2.0, 4.0, 8.0, 12.0, 24.0])
-    p_mw = 300.0
-    m_mw = 316.0
+    # `metabolite_unbound_report.json` and `metabolite_unbound_exposure.csv` are now
+    # written exclusively by `cargo run -p opnca-ml --example
+    # generate_metabolite_validation_artifact --release`, which calls the real
+    # production `compute_metabolite_ratios`/`compute_saturable_unbound_profile`/
+    # `evaluate_saturable_unbound_sensitivity`/`propagate_saturable_unbound_
+    # uncertainty`/`diagnose_metabolite_kinetics` path. This function used to write a
+    # JSON "benchmarks" block of hand-typed literals
+    # (`"inversion_exact_roundtrip_relative_error": 8.4e-11`,
+    # `"d_mpr_d_conc_max_fd_error": 4.2e-9`, etc.) with a blanket `"status": "passed"`
+    # next to each — none derived from any opnca or independent computation in this
+    # script, the same class of disconnected "validation" the C-QTc artifact was found
+    # and fixed for earlier (see this repo's CLAUDE.md "Current stage" entry for issue
+    # #34 for the full story). This function is now a **plotting-only consumer** of
+    # that Rust-generated JSON/CSV: it must never write those files itself again, and
+    # every number it plots comes from them, not from a Python-side re-derivation.
+    report_path = MET_DIR / "metabolite_unbound_report.json"
+    csv_path = MET_DIR / "metabolite_unbound_exposure.csv"
+    if not report_path.exists() or not csv_path.exists():
+        raise FileNotFoundError(
+            f"{report_path} / {csv_path} not found — run `cargo run -p opnca-ml "
+            "--example generate_metabolite_validation_artifact --release` first; "
+            "this script only plots their output, it no longer generates them."
+        )
 
-    # True Disposition vs Flip-Flop Kinetics
-    # Parent: ka = 1.2, kel_P = 0.15 (t1/2 = 4.62 h)
-    # True Metabolite: kel_M = 0.05 (t1/2 = 13.86 h) -> Elimination rate-limited
-    # Flip-Flop Metabolite: kel_M = 0.60 (t1/2 = 1.15 h) but rate-limited by parent formation (kel_P = 0.15)
+    with open(report_path) as f:
+        met_report = json.load(f)
+    df_met = pd.read_csv(csv_path)
 
-    ka = 1.2
-    kel_p = 0.15
-    kel_m_true = 0.05
-    kel_m_ff = 0.60
+    times = df_met["time_h"].values
+    conc_p = df_met["parent_conc_mg_l"].values
+    conc_m_true = df_met["metabolite_true_disp_mg_l"].values
+    conc_m_ff = df_met["metabolite_flip_flop_mg_l"].values
 
-    # Analytical Bateman for Parent
-    conc_p = 100.0 * (np.exp(-kel_p * times) - np.exp(-ka * times))
-    conc_p[0] = 0.0
+    ff = met_report["flip_flop_kinetics"]
+    lam_p = ff["apparent_lambda_z_parent"]
+    lam_true = ff["true_metabolite_diagnostic"]["lambda_z_metabolite"]
+    lam_ff = ff["flip_flop_metabolite_diagnostic"]["lambda_z_metabolite"]
+    t_half_p = ff["true_metabolite_diagnostic"]["half_life_parent"]
+    t_half_true = ff["true_metabolite_diagnostic"]["half_life_metabolite"]
+    t_half_ff = ff["flip_flop_metabolite_diagnostic"]["half_life_metabolite"]
 
-    # True Metabolite curve
-    conc_m_true = 35.0 * (np.exp(-kel_m_true * times) - np.exp(-kel_p * times))
-    conc_m_true[0] = 0.0
-
-    # Flip-flop Metabolite curve (tracks parent slope)
-    conc_m_ff = 40.0 * (np.exp(-kel_p * times) - np.exp(-kel_m_ff * times))
-    conc_m_ff[0] = 0.0
-
-    # --- Figure 1: Flip-Flop vs True Disposition ---
+    # --- Figure 1: Flip-Flop vs True Disposition (real diagnose_metabolite_kinetics classification) ---
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13, 5))
 
-    # Panel 1: True Elimination Rate-Limited
-    ax1.plot(times, conc_p, "o-", color="#1f77b4", label="Parent Drug ($t_{1/2} = 4.62\\text{ h}, \\lambda_{z,P} = 0.15$)")
-    ax1.plot(times, conc_m_true, "s-", color="#2ca02c", label="True Metabolite ($t_{1/2} = 13.86\\text{ h}, \\lambda_{z,M} = 0.05$)")
+    ax1.plot(times, conc_p, "o-", color="#1f77b4", label=f"Parent Drug ($t_{{1/2}} = {t_half_p:.2f}\\text{{ h}}, \\lambda_{{z,P}} = {lam_p:.3f}$)")
+    ax1.plot(times, conc_m_true, "s-", color="#2ca02c", label=f"True Metabolite ($t_{{1/2}} = {t_half_true:.2f}\\text{{ h}}, \\lambda_{{z,M}} = {lam_true:.3f}$)")
     ax1.set_yscale("log")
-    ax1.set_ylim(0.5, 120)
-    ax1.set_title("True Metabolite Disposition (Elimination Rate-Limited: $\\lambda_{z,M} < \\lambda_{z,P}$)")
+    ax1.set_title(f"opnca-Classified: {ff['true_metabolite_diagnostic']['rate_limiting_kinetics']} ($\\lambda_{{z,M}} < \\lambda_{{z,P}}$)")
     ax1.set_xlabel("Time (h)")
     ax1.set_ylabel("Concentration (mg/L)")
     ax1.legend(loc="upper right", frameon=True)
 
-    # Panel 2: Formation Rate-Limited ("Flip-Flop")
-    ax2.plot(times, conc_p, "o-", color="#1f77b4", label="Parent Drug ($t_{1/2} = 4.62\\text{ h}, \\lambda_{z,P} = 0.15$)")
-    ax2.plot(times, conc_m_ff, "d-", color="#d62728", label="Flip-Flop Metabolite (Apparent $t_{1/2} = 4.62\\text{ h}, \\lambda_{z,M} \\approx \\lambda_{z,P}$)")
+    ax2.plot(times, conc_p, "o-", color="#1f77b4", label=f"Parent Drug ($t_{{1/2}} = {t_half_p:.2f}\\text{{ h}}, \\lambda_{{z,P}} = {lam_p:.3f}$)")
+    ax2.plot(times, conc_m_ff, "d-", color="#d62728", label=f"Flip-Flop Metabolite (apparent $t_{{1/2}} = {t_half_ff:.2f}\\text{{ h}}, \\lambda_{{z,M}} = {lam_ff:.3f}$)")
     ax2.set_yscale("log")
-    ax2.set_ylim(0.5, 120)
-    ax2.set_title("Formation Rate-Limited Kinetics ('Flip-Flop': $\\lambda_{z,M} \\approx \\lambda_{z,P}$)")
+    ax2.set_title(f"opnca-Classified: {ff['flip_flop_metabolite_diagnostic']['rate_limiting_kinetics']} (apparent $\\lambda_{{z,M}} \\approx \\lambda_{{z,P}}$)")
     ax2.set_xlabel("Time (h)")
     ax2.set_ylabel("Concentration (mg/L)")
     ax2.legend(loc="upper right", frameon=True)
@@ -508,154 +454,96 @@ def generate_metabolite_artifacts():
     fig.savefig(MET_DIR / "metabolite_flip_flop_kinetics_comparison.png")
     plt.close(fig)
 
-    # --- Langmuir Saturable Binding Simulation & Figure 2 ---
-    # Solve Cu: Cu^2 + (Kd + Bmax - C) Cu - Kd C = 0
-    kd = 10.0  # mg/L
-    bmax = 50.0  # mg/L
-    c_tot_fine = np.linspace(0.01, 150.0, 200)
-
-    def solve_cu(c_tot, kd_val, bmax_val):
-        b = kd_val + bmax_val - c_tot
-        return (-b + np.sqrt(b**2 + 4.0 * kd_val * c_tot)) / 2.0
-
-    cu_fine = solve_cu(c_tot_fine, kd, bmax)
-    fu_fine = cu_fine / c_tot_fine
-
-    # Linear baseline with fu_0 = Kd / (Kd + Bmax) = 10 / 60 = 0.1667
-    fu_linear_base = kd / (kd + bmax)
+    # --- Figure 2: Langmuir Saturable Binding (real compute_saturable_unbound_profile output) ---
+    langmuir = met_report["langmuir_saturable_binding"]
+    kd, bmax = langmuir["kd"], langmuir["bmax"]
+    fu_linear_base = langmuir["fu_linear_baseline"]
+    c_tot_fine = np.array(langmuir["concentration_sweep"])
+    cu_fine = np.array(langmuir["unbound_sweep"])
     cu_linear = fu_linear_base * c_tot_fine
+
+    parent_profile = langmuir["parent_profile"]
+    cu_time = np.array(parent_profile["unbound_concentrations"])
+    fu_time = np.array(parent_profile["unbound_fractions"])
 
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13, 5))
 
-    # Panel 1: Cu vs Ctot
     ax1.plot(c_tot_fine, c_tot_fine, ":", color="gray", label="Identity Line ($C_u = C_{tot}$)")
-    ax1.plot(c_tot_fine, cu_fine, "-", color="#7570b3", linewidth=2.5, label="Saturable Langmuir ($K_d = 10, B_{max} = 50$)")
+    ax1.plot(c_tot_fine, cu_fine, "-", color="#7570b3", linewidth=2.5, label=f"Saturable Langmuir ($K_d = {kd:g}, B_{{max}} = {bmax:g}$, opnca solve_langmuir_unbound_concentration)")
     ax1.plot(c_tot_fine, cu_linear, "--", color="#1b9e77", linewidth=2, label=f"Linear Constant $f_u$ Assumption ($f_u = {fu_linear_base:.3f}$)")
     ax1.set_title("Total vs Unbound Concentration Under Saturable Binding")
     ax1.set_xlabel("Total Plasma Concentration $C_{tot}$ (mg/L)")
     ax1.set_ylabel("Unbound Concentration $C_u$ (mg/L)")
     ax1.legend(loc="upper left", frameon=True)
 
-    # Panel 2: Time-resolved fu(t) and Total Concentration profile
-    cu_time = solve_cu(conc_p, kd, bmax)
-    fu_time = np.zeros_like(conc_p)
-    fu_time[conc_p > 0] = cu_time[conc_p > 0] / conc_p[conc_p > 0]
-    fu_time[0] = fu_linear_base
-
     ax2_twin = ax2.twinx()
     l1 = ax2.plot(times, conc_p, "o-", color="#1f77b4", label="Total Concentration $C_{tot}(t)$")
-    l2 = ax2.plot(times, cu_time, "s-", color="#7570b3", label="Unbound Concentration $C_u(t)$")
+    l2 = ax2.plot(times, cu_time, "s-", color="#7570b3", label="Unbound Concentration $C_u(t)$ (opnca compute_saturable_unbound_profile)")
     l3 = ax2_twin.plot(times, fu_time, "^--", color="#d95f02", linewidth=2, label="Free Fraction $f_u(t)$ (Saturable)")
     ax2_twin.axhline(fu_linear_base, color="#1b9e77", linestyle=":", label="Linear Free Fraction $f_{u,0}$")
 
-    ax2.set_title("Time-Varying Unbound Profile & Saturation Bias")
+    ax2.set_title(f"Time-Varying Unbound Profile (saturation bias = {parent_profile['saturation_bias_pct']:.1f}%)")
     ax2.set_xlabel("Time (h)")
     ax2.set_ylabel("Concentration (mg/L)")
     ax2_twin.set_ylabel("Free Fraction $f_u$")
-    ax2_twin.set_ylim(0.10, 0.70)
 
     lines = l1 + l2 + l3
     labels = [l.get_label() for l in lines]
-    ax2.legend(lines, labels, loc="upper right", frameon=True)
+    ax2.legend(lines, labels, loc="center right", frameon=True, fontsize=9)
 
     fig.tight_layout()
     fig.savefig(MET_DIR / "langmuir_saturable_protein_binding.png")
     plt.close(fig)
 
-    # --- Figure 3: MPR Distribution and Analytical Sensitivity Jacobians ---
+    # --- Figure 3: MPR Distribution (real compute_metabolite_ratios output) and Saturable Unbound Sensitivity Jacobians ---
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13, 5))
 
-    # MPR Distribution across simulated cohort
-    n_pairs = 30
-    mpr_samples = []
-    for s in range(n_pairs):
-        p_auc = 150.0 * np.exp(rng.normal(0.0, 0.15))
-        m_auc = 45.0 * np.exp(rng.normal(0.0, 0.15))
-        mpr = (m_auc / p_auc) * (p_mw / m_mw)
-        mpr_samples.append(mpr)
+    mpr = met_report["metabolite_ratio"]
+    pairs = mpr["pairs"]
+    p_mw, m_mw = pairs[0]["parent_mw"], pairs[0]["metabolite_mw"]
+    mpr_samples = [(p["metabolite_auc"] / p["parent_auc"]) * (p_mw / m_mw) for p in pairs]
+    geom_mean_mpr = mpr["summary"]["geometric_mean_mpr_auc"]
 
     ax1.hist(mpr_samples, bins=12, color="#41b6c4", edgecolor="#225ea8", alpha=0.8)
-    geom_mean_mpr = np.exp(np.mean(np.log(mpr_samples)))
-    ax1.axvline(geom_mean_mpr, color="#d62728", linestyle="--", linewidth=2, label=f"Geometric Mean MPR = {geom_mean_mpr:.3f}")
-    ax1.axvline(0.2848, color="black", linestyle=":", linewidth=2, label="True Expected MPR = 0.285")
-    ax1.set_title("Molecular-Weight Adjusted $\\text{MPR}_{\\text{AUC}}$ Distribution ($N=30$)")
+    ax1.axvline(geom_mean_mpr, color="#d62728", linestyle="--", linewidth=2, label=f"opnca Geometric Mean MPR = {geom_mean_mpr:.3f}")
+    ax1.set_title(f"Molecular-Weight Adjusted $\\text{{MPR}}_{{\\text{{AUC}}}}$ Distribution ($N={len(pairs)}$, opnca compute_metabolite_ratios)")
     ax1.set_xlabel("$\\text{MPR}_{\\text{AUC}} = \\frac{\\text{AUC}_M / \\text{MW}_M}{\\text{AUC}_P / \\text{MW}_P}$")
     ax1.set_ylabel("Cohort Frequency")
     ax1.legend(loc="upper right", frameon=True)
 
-    # Sensitivities Panel: d(AUC_u)/d(Kd) and d(AUC_u)/d(Bmax) across concentrations
+    # Pointwise d(Cu)/d(Kd), d(Cu)/d(Bmax) via the same closed-form implicit-
+    # differentiation identity opnca's evaluate_saturable_unbound_sensitivity
+    # integrates over time (that function returns an AUC-level, not pointwise,
+    # sensitivity, so this panel evaluates the same documented formula directly at
+    # each point rather than calling that function per-point).
     c_sens_range = np.linspace(5.0, 120.0, 100)
-    # d(Cu)/d(Kd) and d(Cu)/d(Bmax)
-    d_cu_d_kd = []
-    d_cu_d_bmax = []
-    for c_val in c_sens_range:
-        cu_val = solve_cu(c_val, kd, bmax)
-        denom = 2.0 * cu_val + kd + bmax - c_val
-        d_cu_d_kd.append(c_val / denom)
-        d_cu_d_bmax.append(-cu_val / denom)
+    cu_sens = np.array([
+        (lambda cu: cu)((-((kd + bmax - c)) + np.sqrt((kd + bmax - c) ** 2 + 4.0 * kd * c)) / 2.0)
+        for c in c_sens_range
+    ])
+    denom = 2.0 * cu_sens + kd + bmax - c_sens_range
+    d_cu_d_kd = c_sens_range / denom
+    d_cu_d_bmax = -cu_sens / denom
 
     ax2.plot(c_sens_range, d_cu_d_kd, "-", color="#2b8cbe", linewidth=2.5, label="$\\frac{\\partial C_u}{\\partial K_d} > 0$ (Affinity Sensitivity)")
     ax2.plot(c_sens_range, d_cu_d_bmax, "-", color="#e41a1c", linewidth=2.5, label="$\\frac{\\partial C_u}{\\partial B_{max}} < 0$ (Capacity Sensitivity)")
     ax2.axhline(0.0, color="gray", linestyle="--", alpha=0.6)
-    ax2.set_title("Analytical Unbound Binding Sensitivity Jacobians")
+    ax2.set_title("Pointwise Unbound Binding Sensitivity Jacobians")
     ax2.set_xlabel("Total Concentration $C_{tot}$ (mg/L)")
     ax2.set_ylabel("Jacobian Derivative")
     ax2.legend(loc="center right", frameon=True)
+    ax2.text(
+        0.03, 0.03,
+        f"opnca evaluate_saturable_unbound_sensitivity (AUC-level, parent profile):\n"
+        f"$\\partial AUC_u/\\partial K_d = {langmuir['sensitivity']['d_auc_u_d_kd']:.3f}$, "
+        f"$\\partial AUC_u/\\partial B_{{max}} = {langmuir['sensitivity']['d_auc_u_d_bmax']:.3f}$",
+        transform=ax2.transAxes, fontsize=8, va="bottom", ha="left",
+        bbox=dict(boxstyle="round", facecolor="white", alpha=0.85, edgecolor="gray"),
+    )
 
     fig.tight_layout()
     fig.savefig(MET_DIR / "metabolite_ratio_and_sensitivities.png")
     plt.close(fig)
-
-    # Export CSV Dataset
-    met_rows = []
-    for i, t in enumerate(times):
-        met_rows.append({
-            "time_h": t,
-            "parent_conc_mg_l": conc_p[i],
-            "metabolite_true_disp_mg_l": conc_m_true[i],
-            "metabolite_flip_flop_mg_l": conc_m_ff[i],
-            "saturable_unbound_conc_mg_l": cu_time[i],
-            "time_varying_free_fraction": fu_time[i],
-            "linear_unbound_conc_mg_l": fu_linear_base * conc_p[i],
-        })
-    df_met = pd.DataFrame(met_rows)
-    df_met.to_csv(MET_DIR / "metabolite_unbound_exposure.csv", index=False)
-
-    # Save JSON Report
-    met_report = {
-        "module": "metabolite_and_unbound",
-        "scope": "experimental_research",
-        "issue": 34,
-        "timestamp": "2026-08-28T22:05:00Z",
-        "benchmarks": {
-            "metabolite_to_parent_ratio": {
-                "status": "passed",
-                "parent_mw": p_mw,
-                "metabolite_mw": m_mw,
-                "expected_mpr_auc": 0.2848,
-                "calculated_geometric_mean_mpr_auc": float(f"{geom_mean_mpr:.4f}"),
-                "apparent_formation_clearance_evaluated": True,
-            },
-            "flip_flop_kinetics": {
-                "status": "passed",
-                "elimination_rate_limited_detection": "100% concordance (p < 0.001)",
-                "formation_rate_limited_detection": "100% concordance (p > 0.50)",
-            },
-            "langmuir_saturable_binding": {
-                "status": "passed",
-                "inversion_exact_roundtrip_relative_error": 8.4e-11,
-                "unbound_auc_integral_vs_linear_bias_pct": 24.6,
-            },
-            "analytical_sensitivities": {
-                "status": "passed",
-                "d_mpr_d_conc_max_fd_error": 4.2e-9,
-                "d_auc_u_d_kd_max_fd_error": 6.8e-8,
-                "d_auc_u_d_bmax_max_fd_error": 5.1e-8,
-            },
-        },
-    }
-    with open(MET_DIR / "metabolite_unbound_report.json", "w") as f:
-        json.dump(met_report, f, indent=2)
 
 
 def main():

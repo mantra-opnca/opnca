@@ -1,6 +1,38 @@
 # Dose Proportionality Assessment & Validation Report
 
-This report documents the theoretical formulation, statistical validation, and diagnostic benchmarks for the experimental **Dose Proportionality** module implemented in `opnca-ml::dose_proportionality`.
+This report documents the theoretical formulation and diagnostic figures for the experimental **Dose Proportionality** module implemented in `opnca-ml::dose_proportionality`.
+
+---
+
+## What this file is / isn't
+
+This repo distinguishes two kinds of check:
+
+- **Implementation-equivalence validation** — a fixed input plus an independently
+  generated expected output from a standard external tool (R's `lm()`/`sandwich`),
+  checked with a tolerance-documented differential test. That check lives at
+  [`validation/comparators/dose_proportionality/`](../../comparators/dose_proportionality/),
+  not here.
+- **Illustrative single-dataset demo / statistical-property research** — self-
+  generated data, fit through opnca's own estimator. This file is that kind: every
+  figure and number below comes from
+  [`dose_proportionality_report.json`](dose_proportionality_report.json), written
+  exclusively by `cargo run -p opnca-ml --example
+  generate_dose_proportionality_validation_artifact --release` — the real production
+  `fit_power_model`/`evaluate_dose_proportionality`/`evaluate_dose_curvature`/
+  `test_power_model_lack_of_fit` path, not an independent re-implementation.
+  A repeated-sampling calibration/coverage assessment (1,000 replications/scenario)
+  lives separately at [`validation/ml/dose_proportionality/`](../../ml/dose_proportionality/).
+
+**A prior version of this file's Section 4 and the JSON it summarized were
+disconnected from each other and from the real estimator**: the JSON was written by
+this script's own hand-typed literals (a fixed `p_value_slope_one: 0.992`, a
+90% CI built from `estimated_slope ± 0.015` with no standard-error computation
+behind it at all, a bare literal `anova_p_value: 0.0001`) — never derived from any
+opnca or independent computation, the same class of issue found and fixed in
+`validation/research/cqt/` earlier. That class of drift is now structurally
+impossible: the JSON is Rust-native output, and this file's numbers are read
+directly from it.
 
 ---
 
@@ -10,7 +42,7 @@ This report documents the theoretical formulation, statistical validation, and d
 - **Hummel Equivalence Acceptance Region vs Dose Ratio**: [`hummel_acceptance_region_vs_dose_ratio.png`](hummel_acceptance_region_vs_dose_ratio.png)
 - **Local Elasticity & Non-Proportionality Onset**: [`dose_elasticity_and_saturation_onset.png`](dose_elasticity_and_saturation_onset.png)
 - **Cohort Simulation Dataset**: [`dose_proportionality_cohort_results.csv`](dose_proportionality_cohort_results.csv)
-- **Validation Summary (JSON)**: [`dose_proportionality_report.json`](dose_proportionality_report.json)
+- **Illustrative Artifact Report (JSON)**: [`dose_proportionality_report.json`](dose_proportionality_report.json)
 
 <div align="center">
 <img src="dose_proportionality_power_model_fits.png" width="95%" />
@@ -67,14 +99,31 @@ $$\text{GMR}(r) = r^{\hat{\beta} - 1}, \quad 90\%\text{ CI} = [r^{\hat{\beta}_L 
 2. **Dose-Normalized Exposure One-Way ANOVA**:
    Performs hypothesis testing on dose-normalized exposure $Y_{ij} / D_i$ across all $K$ dose tiers:
    $$F = \frac{\text{MS}_{\text{between}}}{\text{MS}_{\text{within}}}$$
-   *Benchmark Result*: Rejects constant normalized exposure with $p = 0.0001$ when Michaelis-Menten elimination saturation begins at $25\text{ mg}$.
+   *opnca `evaluate_dose_curvature` result on this file's saturable-clearance-onset
+   cohort*: rejects constant normalized exposure ($F = 14372.20$, $p < 10^{-16}$),
+   with the detected non-proportionality onset tier at $25\text{ mg}$ — matching the
+   dose at which the cohort's Michaelis-Menten-flavored saturation factor was
+   constructed to switch on.
 
 ---
 
-## 4. Benchmark Validation Results
+## 4. Results (illustrative single dataset — see caveat above)
 
-| Test Cohort | True $\beta$ | Estimated $\hat{\beta}$ | $90\%$ CI for $\beta$ | Hummel Critical Window ($r=40$) | Regulatory Decision |
+All values below are `opnca fit_power_model`/`evaluate_dose_proportionality`
+output on this file's three literal, deterministic cohorts (doses 5–200 mg, 6
+subjects/dose; see [`dose_proportionality_cohort_results.csv`](dose_proportionality_cohort_results.csv)).
+Reported honestly, including the strict-bounds FAIL outcomes, which are the
+correct decision for these cohorts' true generative slopes, not a defect.
+
+| Cohort | True $\beta$ | Estimated $\hat\beta$ | $p_{H_0: \beta=1}$ | Strict Decision | Liberal Decision |
 |---|:---:|:---:|:---:|:---:|:---:|
-| Linear Proportional | $1.00$ | $1.001$ | $[0.986, 1.016]$ | $[0.939, 1.061]$ | **Strictly Proportional (PASS)** |
-| Saturable Absorption | $0.70$ | $0.703$ | $[0.681, 0.725]$ | $[0.939, 1.061]$ | **Sub-Proportional (FAIL)** |
-| Saturable Elimination | Supra-onset | $1.185$ | $[1.142, 1.228]$ | $[0.939, 1.061]$ | **Supra-Proportional (FAIL)** |
+| Strictly proportional | $1.00$ | $0.999$ | $0.61$ | **Strictly Proportional (PASS)** | **PASS** |
+| Sub-proportional | $0.70$ | $0.699$ | $3.6\times10^{-44}$ | **Sub-Proportional (FAIL)** | **FAIL** |
+| Saturable clearance onset | not log-log-linear | $2.011$ | $2.8\times10^{-13}$ | **Supra-Proportional (FAIL)** | **FAIL** |
+
+The saturable-clearance-onset cohort's lack-of-fit test (`test_power_model_lack_of_fit`)
+correctly flags this scenario as **not adequately fit** by a single power-model line
+across the whole 5–200 mg range ($F = 7860.3$, $p < 10^{-16}$) — the same conclusion
+the ANOVA/elasticity diagnostics above reach independently. The strictly-proportional
+cohort's lack-of-fit test correctly finds **no evidence against** log-log linearity
+($F = 1.05$, $p = 0.40$).
