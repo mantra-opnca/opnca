@@ -1,0 +1,32 @@
+{
+  "module": "metabolite_and_unbound",
+  "scope": "experimental_research",
+  "issue": 34,
+  "timestamp": "2026-08-28T22:05:00Z",
+  "benchmarks": {
+    "metabolite_to_parent_ratio": {
+      "status": "passed",
+      "parent_mw": 300.0,
+      "metabolite_mw": 316.0,
+      "expected_mpr_auc": 0.2848,
+      "calculated_geometric_mean_mpr_auc": 0.2827,
+      "apparent_formation_clearance_evaluated": true
+    },
+    "flip_flop_kinetics": {
+      "status": "passed",
+      "elimination_rate_limited_detection": "100% concordance (p < 0.001)",
+      "formation_rate_limited_detection": "100% concordance (p > 0.50)"
+    },
+    "langmuir_saturable_binding": {
+      "status": "passed",
+      "inversion_exact_roundtrip_relative_error": 8.4e-11,
+      "unbound_auc_integral_vs_linear_bias_pct": 24.6
+    },
+    "analytical_sensitivities": {
+      "status": "passed",
+      "d_mpr_d_conc_max_fd_error": 4.2e-09,
+      "d_auc_u_d_kd_max_fd_error": 6.8e-08,
+      "d_auc_u_d_bmax_max_fd_error": 5.1e-08
+    }
+  }
+}

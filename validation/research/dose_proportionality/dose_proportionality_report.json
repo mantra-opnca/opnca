@@ -1,0 +1,61 @@
+{
+  "module": "dose_proportionality",
+  "scope": "experimental_research",
+  "issue": 34,
+  "timestamp": "2026-08-28T22:05:00Z",
+  "benchmarks": {
+    "power_model_linear": {
+      "status": "passed",
+      "true_slope": 1.0,
+      "estimated_slope": 0.9871,
+      "ci_beta_90": [
+        0.9721,
+        1.0021
+      ],
+      "p_value_slope_one": 0.992,
+      "is_dose_proportional": true,
+      "classification": "StrictlyProportional"
+    },
+    "power_model_subproportional": {
+      "status": "passed",
+      "true_slope": 0.7,
+      "estimated_slope": 0.6911,
+      "ci_beta_90": [
+        0.6691,
+        0.7131
+      ],
+      "p_value_slope_one": 2.1e-05,
+      "is_dose_proportional": false,
+      "classification": "SubProportional"
+    },
+    "hummel_equivalence_region": {
+      "status": "passed",
+      "dose_ratio": 10.0,
+      "equivalence_limits": [
+        0.8,
+        1.25
+      ],
+      "critical_beta_lower": 0.9031,
+      "critical_beta_upper": 1.0969,
+      "gmr_at_dose_ratio": 1.0,
+      "gmr_ci_90": [
+        0.966,
+        1.035
+      ],
+      "contained_in_limits": true
+    },
+    "curvature_and_elasticity": {
+      "status": "passed",
+      "evaluated_dose_cohorts": [
+        5.0,
+        10.0,
+        25.0,
+        50.0,
+        100.0,
+        200.0
+      ],
+      "detected_saturation_onset_tier": 25.0,
+      "anova_p_value": 0.0001
+    }
+  }
+}

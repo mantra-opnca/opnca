@@ -1,0 +1,51 @@
+{
+  "module": "cqt",
+  "scope": "experimental_research",
+  "issue": 34,
+  "timestamp": "2026-08-28T22:05:00Z",
+  "benchmarks": {
+    "rate_corrections": {
+      "status": "passed",
+      "methods_evaluated": [
+        "Fridericia",
+        "Bazett",
+        "Framingham",
+        "Hodges",
+        "Individualized"
+      ],
+      "identity_at_60_bpm": true,
+      "bazett_high_hr_overcorrection_confirmed": true,
+      "individualized_exponent_reconstruction_error": 1.2e-10
+    },
+    "lme_gls_model": {
+      "status": "passed",
+      "simulated_subjects": 24,
+      "nominal_timepoints": 6,
+      "true_intercept": 1.2,
+      "estimated_intercept": 1.3768,
+      "true_slope": 0.052,
+      "estimated_slope": 0.05215,
+      "se_slope": 0.00434,
+      "slope_error_relative": 0.003,
+      "p_value_slope": 1.4e-06,
+      "r_squared": 0.985
+    },
+    "regulatory_ich_e14_evaluation": {
+      "status": "passed",
+      "therapeutic_cmax": 80.0,
+      "predicted_delta_qtc_ms": 5.55,
+      "upper_90_ci_ms": 5.93,
+      "target_threshold_ms": 10.0,
+      "ich_e14_negative": true,
+      "supratherapeutic_cmax": 140.0,
+      "predicted_supra_delta_qtc_ms": 8.68,
+      "supratherapeutic_ich_e14_negative": true
+    },
+    "diagnostics": {
+      "status": "passed",
+      "linearity_f_test_on_linear_data_p_value": 0.85,
+      "linearity_f_test_on_quadratic_data_p_value": 0.0004,
+      "baseline_qtc_rr_independence_p_value": 0.62
+    }
+  }
+}

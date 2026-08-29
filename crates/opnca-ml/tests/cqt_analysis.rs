@@ -1,0 +1,144 @@
+//! Integration and property tests for Concentration-QTc (C-QT) modeling.
+
+use opnca_ml::cqt::{
+    apply_rate_correction_batch, check_baseline_rate_correction, correct_qt,
+    estimate_individual_qtc_exponent, evaluate_cqt_at_cmax, evaluate_cqt_diagnostics,
+    fit_cqt_model, CqtModelConfig, CqtObservation, RateCorrectionMethod,
+};
+use proptest::prelude::*;
+
+#[test]
+fn rate_correction_monotonicity_and_identities() {
+    let qt = 420.0;
+    // At 60 bpm, RR = 1000 ms; all correction formulas yield raw QT
+    let rr_60 = 1000.0;
+    assert!((correct_qt(qt, rr_60, RateCorrectionMethod::Fridericia) - qt).abs() < 1e-10);
+    assert!((correct_qt(qt, rr_60, RateCorrectionMethod::Bazett) - qt).abs() < 1e-10);
+    assert!((correct_qt(qt, rr_60, RateCorrectionMethod::Framingham) - qt).abs() < 1e-10);
+    assert!((correct_qt(qt, rr_60, RateCorrectionMethod::Hodges) - qt).abs() < 1e-10);
+
+    // At 100 bpm (RR = 600 ms), Bazett > Fridericia (known mathematical overcorrection of Bazett)
+    let rr_100 = 600.0;
+    let qtc_b = correct_qt(qt, rr_100, RateCorrectionMethod::Bazett);
+    let qtc_f = correct_qt(qt, rr_100, RateCorrectionMethod::Fridericia);
+    assert!(qtc_b > qtc_f);
+}
+
+#[test]
+fn batch_rate_correction_matches_scalar() {
+    use ndarray::array;
+    let qt = array![[380.0, 400.0], [420.0, 440.0]];
+    let rr = array![[800.0, 1000.0], [750.0, 1200.0]];
+
+    let qtc = apply_rate_correction_batch(&qt, &rr, RateCorrectionMethod::Fridericia);
+
+    for r in 0..2 {
+        for c in 0..2 {
+            let expected = correct_qt(qt[[r, c]], rr[[r, c]], RateCorrectionMethod::Fridericia);
+            assert!((qtc[[r, c]] - expected).abs() < 1e-10);
+        }
+    }
+}
+
+#[test]
+fn cqt_lme_recovers_synthetic_parameters_and_assesses_ich_e14() {
+    // 20 subjects, 6 nominal timepoints
+    let true_beta0 = 1.2;
+    let true_beta1 = 0.045; // ms per ng/mL
+    let n_subjects = 20;
+    let conc_levels = [0.0, 15.0, 30.0, 60.0, 120.0, 200.0];
+    let times = [0.0, 0.5, 1.0, 2.0, 4.0, 8.0];
+
+    let mut observations = Vec::new();
+    for s in 0..n_subjects {
+        // Random intercept ~ N(0, 1.5)
+        let b_i = ((s as f64) - 9.5) * 0.15;
+        for (&c, &t) in conc_levels.iter().zip(times.iter()) {
+            let delta = true_beta0 + true_beta1 * c + b_i;
+            observations.push(CqtObservation {
+                subject_id: s,
+                concentration: c,
+                delta_qtc: delta,
+                time: Some(t),
+            });
+        }
+    }
+
+    let config = CqtModelConfig {
+        alpha: 0.05,
+        target_threshold_ms: 10.0,
+    };
+
+    let fit = fit_cqt_model(&observations, &config).expect("fit succeeds");
+
+    assert!((fit.intercept - true_beta0).abs() < 0.05);
+    assert!((fit.slope - true_beta1).abs() < 0.005);
+    assert!(fit.p_value_slope < 1e-4);
+
+    // Predict at therapeutic Cmax = 80 ng/mL -> Expected ~ 1.2 + 0.045 * 80 = 4.8 ms
+    let (th_pred, supra_pred) = evaluate_cqt_at_cmax(&fit, 80.0, Some(160.0), 0.05);
+
+    assert!((th_pred.predicted_delta_qtc - 4.8).abs() < 0.2);
+    assert!(th_pred.ci_upper < 10.0);
+    assert!(th_pred.ich_e14_negative);
+
+    // Supratherapeutic Cmax = 160 ng/mL -> Expected ~ 1.2 + 0.045 * 160 = 8.4 ms
+    let supra = supra_pred.unwrap();
+    assert!((supra.predicted_delta_qtc - 8.4).abs() < 0.3);
+    assert!(supra.ci_upper < 10.0);
+    assert!(supra.ich_e14_negative);
+}
+
+#[test]
+fn cqt_diagnostics_detects_curvature_and_checks_baseline() {
+    // 1. Non-linear dataset with strong quadratic saturation
+    let mut quad_obs = Vec::new();
+    for s in 0..8 {
+        for i in 0..6 {
+            let c = (i as f64) * 20.0;
+            let y = 1.0 + 0.12 * c - 0.0008 * c * c + ((s as f64) - 3.5) * 0.1;
+            quad_obs.push(CqtObservation {
+                subject_id: s,
+                concentration: c,
+                delta_qtc: y,
+                time: Some(i as f64),
+            });
+        }
+    }
+
+    let fit_quad = fit_cqt_model(&quad_obs, &CqtModelConfig::default()).unwrap();
+    let diag = evaluate_cqt_diagnostics(&quad_obs, &fit_quad, None, None).unwrap();
+
+    assert!(!diag.linearity.is_linear);
+    assert!(diag.linearity.p_value_curvature < 0.05);
+
+    // 2. Baseline QTc-RR check on adequately corrected data
+    let base_rr = vec![700.0, 800.0, 900.0, 1000.0, 1100.0, 1200.0];
+    let base_qtc = vec![410.0, 412.0, 409.0, 411.0, 410.0, 411.5]; // Slope ~ 0
+
+    let base_check = check_baseline_rate_correction(&base_qtc, &base_rr).unwrap();
+    assert!(base_check.adequate_rate_correction);
+    assert!(base_check.p_value > 0.05);
+}
+
+proptest! {
+    #[test]
+    fn proptest_individualized_exponent_inversion(
+        true_exponent in 0.20f64..0.50f64,
+        scale in 350.0f64..450.0f64,
+    ) {
+        let rr_values = [600.0, 750.0, 900.0, 1050.0, 1200.0];
+        let qt_values: Vec<f64> = rr_values
+            .iter()
+            .map(|&rr| scale * (rr / 1000.0f64).powf(true_exponent))
+            .collect();
+
+        let est_exp = estimate_individual_qtc_exponent(&qt_values, &rr_values).unwrap();
+        prop_assert!((est_exp - true_exponent).abs() < 1e-9);
+
+        for (&qt, &rr) in qt_values.iter().zip(rr_values.iter()) {
+            let qtc = correct_qt(qt, rr, RateCorrectionMethod::Individualized { exponent: est_exp });
+            prop_assert!((qtc - scale).abs() < 1e-6);
+        }
+    }
+}
