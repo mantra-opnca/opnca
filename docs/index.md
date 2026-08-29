@@ -60,6 +60,7 @@ We call this methodology **Tensor-Native Operator Noncompartmental Analysis (TNO
 | **[12. Bioequivalence & Statistical Engine]({{ '/guide/12_bioequivalence_and_statistical_engine.html' | relative_url }})** | Tensor-native TOST, proof of Mixed-Effects ANOVA equivalence, Joint Bivariate TOST, RSABE, and Studentized Bootstrap-t. |
 | **[13. Cohort Morphometry & Manifolds]({{ '/guide/13_cohort_morphometry_and_manifolds.html' | relative_url }})** | Continuous Riemannian geodesic flows on $\mathcal{M}$, Matérn-5/2 spatial covariance, functional MCMC, and feature attribution. |
 | **[14. Associative Operators (APSO)]({{ '/guide/14_associative_operators.html' | relative_url }})** | Ordered associative merge, O(1) streaming ingestion, O(log T) segment-tree corrections, and multi-dose reset scans. |
+| **[15. Regulatory Research Modules]({{ '/guide/15_regulatory_research_modules.html' | relative_url }})** | Concentration-QTc (C-QT) modeling, dose proportionality, and metabolite/unbound ($f_u$) exposure — CLI and R. |
 
 ---
 

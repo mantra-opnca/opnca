@@ -6,19 +6,23 @@ description: "Comprehensive command-line interface documentation for calculate, 
 
 ## Command Overview
 
-The `opnca` CLI provides seven subcommands:
+The `opnca` CLI provides eleven subcommands:
 
 ```
 opnca <COMMAND> [OPTIONS]
 
 Commands:
-  calculate       Compute whole-batch NCA metrics from tabular data
-  bioequivalence  Clinical bioequivalence and comparative bioavailability decision analysis
-  outliers        Multi-tiered point, trajectory, metric, and crossover outlier screening
-  explain         Inspect candidate frontiers and rule rejection reasons for a profile
-  validate        Execute differential testing against analytical and reference engines
-  benchmark       Run multi-condition performance and scaling benchmarks
-  bundle          Generate complete self-contained reproducibility bundles
+  calculate             Compute whole-batch NCA metrics from tabular data
+  bioequivalence        Clinical bioequivalence and comparative bioavailability decision analysis
+  outliers              Multi-tiered point, trajectory, metric, and crossover outlier screening
+  explain               Inspect candidate frontiers and rule rejection reasons for a profile
+  validate              Execute differential testing against analytical and reference engines
+  benchmark             Run multi-condition performance and scaling benchmarks
+  bundle                Generate complete self-contained reproducibility bundles
+  morphometry           Bayesian cohort morphometry, geodesic flows, and shape manifolds
+  cqt                   Concentration-QTc (C-QT) modeling and ICH E14 evaluation
+  dose-proportionality  Gough/Smith/Hummel power-model dose proportionality analysis
+  metabolite            Metabolite-to-parent ratio, MIST screening, kinetics, unbound (fu) exposure
 ```
 
 ---
@@ -433,5 +437,121 @@ opnca morph --input <FILE> --output-dir <DIR> [OPTIONS]
 <details>
 <summary>🎬 Watch a live run</summary>
 <img src="{{ '/assets/img/morphometry.gif' | relative_url }}" alt="Terminal recording of opnca morphometry running Bayesian cohort morphometry on a small synthetic cohort." width="700" loading="lazy">
+</details>
+
+## 9. `opnca cqt`
+
+Concentration-QTc (C-QT) modeling: the Garnett et al. (2018) white-paper linear
+mixed-effects model, joint pooled active/placebo model, rate-correction-method
+sensitivity, diagnostics, and positive-control assay sensitivity. See
+[Chapter 15]({{ '/guide/15_regulatory_research_modules.html' | relative_url }}) for
+the full walkthrough and R equivalent.
+
+### Syntax
+```bash
+opnca cqt --input <FILE> --therapeutic-cmax <F64> [OPTIONS]
+```
+
+### Options
+
+| Flag | Default | Description |
+|---|:---:|---|
+| `--mode <MODE>` | `observations` | `observations`, `joint`, `raw-qt`, or `assay-sensitivity`. |
+| `--input <PATH>` | required | Input CSV; row schema depends on `--mode` (see Chapter 15). |
+| `--id-col` / `--concentration-col` / `--delta-qtc-col` / `--time-col` | `SUBJECT_ID` / `CONCENTRATION` / `DELTA_QTC` / `TIME` | Column names for `observations` mode. |
+| `--treatment-active-col` | `TREATMENT_ACTIVE` | Column name for `joint` mode. |
+| `--from-placebo-pair` | `false` | Read `--active-delta-qtc-col`/`--placebo-delta-qtc-col` and subtract before fitting `observations` mode. |
+| `--baseline-input <PATH>` | `None` | Baseline QT/RR CSV; optional diagnostic input for `observations`/`joint`, required for `raw-qt`. |
+| `--alpha <F64>` | `0.05` | Significance level (90% 2-sided CI / 95% 1-sided upper bound). |
+| `--target-threshold-ms <F64>` | `10.0` | ICH E14 regulatory threshold. |
+| `--random-slope` | `false` | Fit a random-intercept-and-slope model via EM. Not combinable with `--categorical-time`. |
+| `--categorical-time` | `false` | Add categorical nominal-time dummy fixed effects. |
+| `--time-bin-tolerance-hours <F64>` | `0.5` | Nominal-time bin tolerance for `--categorical-time`. |
+| `--therapeutic-cmax <F64>` | required (`observations`/`joint`) | Cmax to evaluate the model at. |
+| `--supratherapeutic-cmax <F64>` | `None` | Optional second Cmax evaluation. |
+| `--delta-delta-cmax` | `false` | Evaluate placebo-corrected ΔΔQTc(C) = slope·C instead of the plain fitted line. |
+| `--include-intercept` | `false` | Include the intercept in `--delta-delta-cmax` predictions. |
+| `--diagnostics <BOOL>` | `true` | Run linearity/hysteresis/baseline-correction diagnostics. |
+| `--rate-correction-methods <LIST>` | `fridericia,bazett,framingham,hodges` | `raw-qt` mode's comparator methods. |
+| `--cmax <F64>` | required (`raw-qt`) | Cmax to evaluate ICH E14 at under each rate-correction method. |
+| `--assay-lower-bound-ms <F64>` | `5.0` | `assay-sensitivity` mode's lower-bound threshold. |
+| `--assay-alpha <F64>` | `0.05` | `assay-sensitivity` mode's significance level. |
+| `--output <PATH>` | `None` | Write to a file instead of stdout. |
+| `--format <FORMAT>` | `table` | `table`, `csv`, or `json`. |
+
+<details>
+<summary>🎬 Watch a live run</summary>
+<img src="{{ '/assets/img/cqt.gif' | relative_url }}" alt="Terminal recording of opnca cqt fitting the concentration-QTc model and evaluating the ICH E14 decision." width="700" loading="lazy">
+</details>
+
+## 10. `opnca dose-proportionality`
+
+Gough/Smith/Hummel power-model dose proportionality: strict and liberal Hummel
+decisions, local elasticity / non-proportionality-onset curvature, and a
+pure-error lack-of-fit test. See
+[Chapter 15]({{ '/guide/15_regulatory_research_modules.html' | relative_url }}).
+
+### Syntax
+```bash
+opnca dose-proportionality --input <FILE> [OPTIONS]
+```
+
+### Options
+
+| Flag | Default | Description |
+|---|:---:|---|
+| `--input <PATH>` | required | CSV of (subject_id, dose, metric_value) rows. |
+| `--id-col` / `--dose-col` / `--metric-value-col` | `SUBJECT_ID` / `DOSE` / `METRIC_VALUE` | Column names. |
+| `--lower-limit` / `--upper-limit` | `0.80` / `1.25` | Strict (dose-ratio-dependent) equivalence bounds. |
+| `--alpha <F64>` | `0.05` | Strict decision's confidence-interval significance level. |
+| `--liberal-lower-limit` / `--liberal-upper-limit` | `0.5` / `2.0` | Hummel et al. (2009) exploratory-Phase-1 fixed bounds. |
+| `--min-dose` / `--max-dose <F64>` | observed min/max | Dose span the regulatory decision is evaluated over. |
+| `--curvature-tolerance <F64>` | `0.08` | Local-elasticity "is this segment proportional" tolerance. |
+| `--lack-of-fit-alpha <F64>` | `0.05` | Lack-of-fit F-test significance level. |
+| `--output <PATH>` | `None` | Write to a file instead of stdout. |
+| `--format <FORMAT>` | `table` | `table`, `csv`, or `json`. |
+
+<details>
+<summary>🎬 Watch a live run</summary>
+<img src="{{ '/assets/img/dose_proportionality.gif' | relative_url }}" alt="Terminal recording of opnca dose-proportionality fitting the power model and evaluating Hummel decisions." width="700" loading="lazy">
+</details>
+
+## 11. `opnca metabolite`
+
+Metabolite-to-parent exposure ratio (MPR) and ICH M3(R2)/FDA-MIST screening,
+flip-flop / rate-limiting kinetics diagnosis, and linear/saturable unbound ($f_u$)
+exposure. See
+[Chapter 15]({{ '/guide/15_regulatory_research_modules.html' | relative_url }}).
+
+### Syntax
+```bash
+opnca metabolite --mode <MODE> --input <FILE> [OPTIONS]
+```
+
+### Options
+
+| Flag | Default | Description |
+|---|:---:|---|
+| `--mode <MODE>` | `ratio` | `ratio`, `kinetics`, `unbound-linear`, or `unbound-saturable`. |
+| `--input <PATH>` | required | Row schema depends on `--mode` (see Chapter 15). |
+| `--id-col` | `SUBJECT_ID` | Subject identifier column, all modes. |
+| `--parent-auc-col` / `--metabolite-auc-col` / `--parent-cmax-col` / `--metabolite-cmax-col` / `--parent-mw-col` / `--metabolite-mw-col` / `--parent-dose-col` | `PARENT_AUC` / `METABOLITE_AUC` / `PARENT_CMAX` / `METABOLITE_CMAX` / `PARENT_MW` / `METABOLITE_MW` / `PARENT_DOSE` | `ratio` mode columns. |
+| `--alpha <F64>` | `0.05` | Significance level (90% CIs). |
+| `--mist <BOOL>` | `true` | Also run the ICH M3(R2)/FDA-MIST disproportionate-metabolite screen. |
+| `--mist-threshold <F64>` | `0.10` | MIST threshold fraction. |
+| `--auc-basis <BASIS>` | `steady-state-tau` | `last`, `inf`, or `steady-state-tau` (the regulatory-defined basis). |
+| `--profile-input <PATH>` | `None` | Optional companion CSV (time, parent_conc, metabolite_conc) for pointwise MPR sensitivity. |
+| `--lambda-z-parent-col` / `--lambda-z-metabolite-col` | `LAMBDA_Z_PARENT` / `LAMBDA_Z_METABOLITE` | `kinetics` mode columns. |
+| `--flip-flop-rel-tol <F64>` | `0.10` | Relative rate-constant difference classified as formation-rate-limited. |
+| `--total-auc-col` / `--total-cmax-col` / `--fu-col` / `--fu-cv-percent-col` / `--fu-n-replicates-col` / `--fu-method-col` / `--dose-col` / `--vss-col` | `TOTAL_AUC` / `TOTAL_CMAX` / `FU` / `FU_CV_PERCENT` / `FU_N_REPLICATES` / `FU_METHOD` / `DOSE` / `VSS` | `unbound-linear` mode columns. |
+| `--time-col` / `--total-concentration-col` | `TIME` / `TOTAL_CONCENTRATION` | `unbound-saturable` mode columns, one profile per subject. |
+| `--kd` / `--bmax <F64>` | required (`unbound-saturable`) | Langmuir 1-site binding parameters. |
+| `--kd-cv-percent` / `--bmax-cv-percent <F64>` | `None` | Optional Kd/Bmax precision -- when both given, a delta-method AUC-u CI is added. |
+| `--output <PATH>` | `None` | Write to a file instead of stdout. |
+| `--format <FORMAT>` | `table` | `table`, `csv`, or `json`. |
+
+<details>
+<summary>🎬 Watch a live run</summary>
+<img src="{{ '/assets/img/metabolite.gif' | relative_url }}" alt="Terminal recording of opnca metabolite --mode ratio computing MW-adjusted MPR and the MIST screen." width="700" loading="lazy">
 </details>
 

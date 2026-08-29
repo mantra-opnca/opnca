@@ -25,6 +25,7 @@ serde.workspace = true
 serde_json = "1"
 clap.workspace = true
 proptest.workspace = true
+csv.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

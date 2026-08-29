@@ -323,4 +323,74 @@ ggplot(curves, aes(x = actual_time)) +
   theme_bw()
 ```
 
+---
+
+## 8. Regulatory Research Modules: C-QT, Dose Proportionality, Metabolite/Unbound
+
+`opnca_cqt()`, `opnca_dose_proportionality()`, and `opnca_metabolite()` surface three
+`opnca-ml` research modules -- pure statistical estimators over already-computed
+exposure metrics (or raw QT/RR/concentration observations), not `BatchInput`/tensor
+pipelines. Each still makes exactly one batch-level Rust FFI call per invocation, the
+same non-negotiable as every other function in this package. See
+[Chapter 15]({{ '/guide/15_regulatory_research_modules.html' | relative_url }}) for
+the full walkthrough (including the CLI equivalents) and the validation summary.
+
+```r
+library(opnca)
+
+# Concentration-QTc: Garnett white-paper linear mixed-effects model.
+cqt_fit <- opnca_cqt(
+  cqt_data,
+  concentration = "CONCENTRATION", delta_qtc = "DELTA_QTC", time = "TIME",
+  therapeutic_cmax = 100, supratherapeutic_cmax = 150
+)
+print(cqt_fit)
+cqt_fit$slope; cqt_fit$therapeutic_ich_e14_negative
+cqt_fit$fixed_effects  # data frame, full design (incl. treatment_active for mode = "joint")
+
+# Dose proportionality: Gough/Smith/Hummel power model, strict + liberal decisions.
+dp_fit <- opnca_dose_proportionality(dose_data, dose = "DOSE", metric_value = "METRIC_VALUE")
+print(dp_fit)
+dp_fit$beta_slope; dp_fit$strict_is_dose_proportional; dp_fit$liberal_is_dose_proportional
+dp_fit$cohorts             # per-dose-tier data frame
+dp_fit$elasticity_segments # local elasticity per adjacent dose pair
+
+# Metabolite-to-parent ratio (MPR) + ICH M3(R2)/FDA-MIST screening:
+mpr_fit <- opnca_metabolite(
+  metabolite_data, mode = "ratio",
+  parent_auc = "PARENT_AUC", metabolite_auc = "METABOLITE_AUC",
+  parent_cmax = "PARENT_CMAX", metabolite_cmax = "METABOLITE_CMAX",
+  parent_mw = "PARENT_MW", metabolite_mw = "METABOLITE_MW", parent_dose = "PARENT_DOSE"
+)
+mpr_fit$geometric_mean_mpr_auc; mpr_fit$apparent_formation_clearance
+mpr_fit$cohort_mist_is_disproportionate
+as.data.frame(mpr_fit)  # per-subject MIST screen
+
+# Flip-flop / rate-limiting kinetics from parent + metabolite terminal rate constants:
+kin_fit <- opnca_metabolite(
+  kinetics_data, mode = "kinetics",
+  lambda_z_parent = "LAMBDA_Z_PARENT", lambda_z_metabolite = "LAMBDA_Z_METABOLITE"
+)
+as.data.frame(kin_fit)  # per-subject classification: EliminationRateLimited / FormationRateLimited
+
+# Unbound (fu) exposure -- linear (constant fu) with measurement-uncertainty propagation:
+ub_fit <- opnca_metabolite(
+  unbound_data, mode = "unbound_linear",
+  total_auc = "TOTAL_AUC", total_cmax = "TOTAL_CMAX", fu = "FU",
+  fu_cv_percent = "FU_CV_PERCENT", fu_n_replicates = "FU_N_REPLICATES"
+)
+
+# ...or saturable (Langmuir 1-site) time-resolved unbound exposure:
+sat_fit <- opnca_metabolite(
+  profile_data, mode = "unbound_saturable",
+  time = "TIME", total_concentration = "TOTAL_CONCENTRATION",
+  kd = 5, bmax = 50, kd_cv_percent = 10, bmax_cv_percent = 10
+)
+sat_fit$saturation_bias_pct  # % exposure a constant-fu approximation would have missed
+```
+
+`opnca cqt --mode raw-qt` (rate-correction-method sensitivity) and
+`--mode assay-sensitivity` (positive-control assay sensitivity) are CLI-only for now
+-- not yet exposed as `opnca_cqt()` arguments.
+
 

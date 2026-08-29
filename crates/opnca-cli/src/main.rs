@@ -1,5 +1,6 @@
 mod cli;
 mod commands;
+mod ml_io;
 
 use clap::Parser;
 
@@ -14,6 +15,9 @@ fn main() {
         cli::Command::Bioequivalence(args) => commands::bioequivalence::run(args),
         cli::Command::Outliers(args) => commands::outliers::run(args),
         cli::Command::Morphometry(args) => commands::morphometry::run(args),
+        cli::Command::Cqt(args) => commands::cqt::run(args),
+        cli::Command::DoseProportionality(args) => commands::dose_proportionality::run(args),
+        cli::Command::Metabolite(args) => commands::metabolite::run(args),
     };
     if let Err(e) = result {
         eprintln!("error: {e}");

@@ -2137,6 +2137,149 @@ never computed at all.
   Rust example calling the real production code from the first commit, not
   Python-side math added "for now" and never connected up.
 
+**Issue #34 surfaced on the CLI and R package: `opnca cqt`, `opnca
+dose-proportionality`, `opnca metabolite`, and their R equivalents, 2026-08-29.**
+Closes the deliberate "library-only, no CLI/R/docs wiring" scope boundary every
+prior issue #34 entry above carried forward — user-requested directly: "add C-QT,
+metabolite/unbound and dose-prop functionality to the cli and R packages, with nice
+examples in the user guide (including VHS for the cli and roxygen in the R
+package)."
+
+- **A real cyclic-dependency constraint shaped the architecture.** The natural first
+  instinct — put shared CSV-reading/presentation glue in `opnca-io`, the crate that
+  exists precisely so the CLI and R binding don't duplicate logic (see this file's
+  own module doc for `opnca-io`) — doesn't work here: `opnca-ml` already depends on
+  `opnca-io` (`gather_tensor` in `evaluation.rs`/`readout.rs`/
+  `morphometry/calibration.rs`, `batch_from_columns` in `data/theoph.rs`/
+  `data/external.rs`), so `opnca-io` depending back on `opnca-ml` for these three
+  modules' types would be a cyclic package dependency — confirmed by a real `cargo
+  build` cycle error before any further work proceeded. Fixed by placing the shared
+  CSV I/O + presentation layer in a new `crates/opnca-cli/src/ml_io/{cqt,
+  dose_proportionality,metabolite}.rs` (documented on the module itself): `opnca-cli`
+  already depends on both `opnca-io` and `opnca-ml`, so it's a legitimate shared home
+  for the CLI side, while the R binding — which also depends on both crates
+  directly — implements the equivalent (smaller) columns-to-observations
+  construction independently in `bindings/r/src/rust/src/lib.rs`, the same
+  CLI/R-FFI-boundary duplication precedent `rust_bioequivalence`/`rust_morphometry`
+  etc. already establish for other reasons.
+- **CLI.** Three new subcommands, each a flat CSV-in/table-or-CSV-or-JSON-out
+  design (no `BatchInput`, since none of these three modules touch it) matching
+  `bioequivalence`'s established multi-flag single-command shape rather than
+  `calculate`'s tensor pipeline:
+  - `opnca cqt` — `--mode observations|joint|raw-qt|assay-sensitivity` selects the
+    row schema. `observations` (default) fits the base Garnett white-paper model on
+    pre-computed `delta_qtc` (with an optional `--from-placebo-pair` active/placebo
+    subtraction path); `joint` fits the pooled active+placebo model and the CLI
+    table output explicitly surfaces the `treatment_active` fixed-effect coefficient
+    by name (found, while building this, that the generic `fixed_effect_names`/
+    `fixed_effect_estimates` arrays alone buried this regulatory-relevant
+    non-concentration-mediated effect in an undifferentiated list — fixed by adding
+    a dedicated table/CSV line whenever that column is present); `raw-qt` runs
+    `evaluate_rate_correction_sensitivity` across a configurable method list
+    (Fridericia/Bazett/Framingham/Hodges — the individualized-exponent method is not
+    exposed, a documented v1 gap); `assay-sensitivity` runs the positive-control
+    screen. Random-slope EM, categorical time covariate, therapeutic/
+    supratherapeutic Cmax evaluation (plain or placebo-corrected delta-delta), and
+    full linearity/hysteresis/baseline-rate-correction diagnostics are all wired.
+  - `opnca dose-proportionality` — always computes and prints **both** the strict
+    (dose-ratio-dependent Hummel) and liberal (Hummel et al. 2009 exploratory
+    Phase 1, fixed 0.5-2.0) decisions side by side, never picking one silently,
+    plus curvature/ANOVA and lack-of-fit. **A real display bug was found and fixed
+    while smoke-testing against a realistic sub-proportional fixture**: the table
+    formatter multiplied `cv_dose_normalized` by 100 a second time —
+    `opnca-ml::evaluate_dose_curvature` (`curvature.rs`) already returns that field
+    as a percentage (`(sd_norm / mean_norm) * 100.0`), so the CLI table was showing
+    e.g. `443.88%` instead of the correct `4.44%` for ordinary few-percent
+    replicate jitter; caught by manually cross-checking the raw JSON output against
+    hand arithmetic before trusting the fixture, not by a test (no unit test pinned
+    this table's exact formatting) — the CSV/JSON paths were never affected, since
+    only the table formatter had the extra multiplication.
+  - `opnca metabolite` — `--mode ratio|kinetics|unbound-linear|unbound-saturable`.
+    `ratio` bundles `compute_metabolite_ratios` with an always-on (default
+    `--mist=true`) ICH M3(R2)/FDA-MIST disproportionate-metabolite screen, both
+    per-subject and on cohort mean exposure, plus an opt-in `--profile-input`
+    companion CSV for pointwise MPR sensitivity; the table output explicitly labels
+    `apparent_formation_clearance` as "fm-adjacent" since this module has no true
+    fraction-metabolized ($f_m$) output (that needs an IV metabolite reference arm
+    this module doesn't assume). `unbound-linear` auto-detects whether
+    `fu_cv_percent`/`fu_n_replicates` were supplied and switches between the exact
+    linear-uncertainty-propagated and point-only paths per row rather than
+    fabricating a zero-width CI. `unbound-saturable` groups rows by subject into
+    profiles and runs the exact Langmuir 1-site solver plus AUC-level Kd/Bmax
+    sensitivity and optional delta-method uncertainty.
+- **R package.** New `rust_cqt`/`rust_dose_proportionality`/`rust_metabolite`
+  `#[extendr]` entry points (`bindings/r/src/rust/src/lib.rs`) and matching
+  `opnca_cqt()`/`opnca_dose_proportionality()`/`opnca_metabolite()` R wrappers with
+  full roxygen docs (`bindings/r/R/opnca.R`), regenerated via
+  `rextendr::document()`/`devtools::document()` (`NAMESPACE`, six new `.Rd` files).
+  Each entry point makes exactly one batch-level Rust call per invocation, this
+  package's own established non-negotiable. **Required syncing the vendored
+  `bindings/r/src/rust/crates/opnca-ml`/`opnca-io` copies for the first time since
+  those three modules were added** — confirmed via `diff -rq` that the vendored
+  `opnca-ml` was missing the entire `cqt`/`dose_proportionality`/`metabolite`
+  source trees plus `sim_rng.rs`/`stats_shared.rs` (every prior issue #34 entry
+  above explicitly scoped R out: "these three modules remain unwired to R, matching
+  their pre-existing state" — now closed). Synced only `src/` (not `examples/`/
+  `tests/`/`README.md`, not needed for the R package's own build) and confirmed a
+  clean `diff` before copying; deliberately left the unrelated pre-existing
+  `morphometry/calibration.rs` registration gap in the vendored copy untouched
+  (out of scope — a different module's drift). Verified end-to-end: `opnca_cqt()`/
+  `opnca_dose_proportionality()`/`opnca_metabolite()` reproduce the CLI's own
+  numbers bit-for-bit on the same fixtures (e.g. dose-proportionality beta=0.9961,
+  MPR_AUC=0.2596 identically on both sides). R-only scope limits, documented rather
+  than silently dropped: `raw-qt`/`assay-sensitivity` `opnca cqt` modes have no R
+  wrapper yet (reachable via the lower-level `rust_cqt()` if needed).
+- **Docs.** New `docs/guide/15_regulatory_research_modules.md` (CLI + R recipes for
+  all three modules, one short "read once" validation-summary paragraph linking
+  `validation/comparators/`/`validation/ml/` rather than repeating those files'
+  content — the explicit "summarized without being obnoxious" ask); `docs/guide/
+  08_cli_reference.md` gained full flag tables for all three subcommands (also
+  fixed a pre-existing drive-by: the command-overview block never listed
+  `morphometry` at all, and undercounted "seven subcommands"); `docs/guide/
+  09_r_package.md` gained a worked-example section; `docs/index.md` nav gained a
+  chapter 15 row. New `scripts/generate_regulatory_research_samples.py` (fixed
+  seed, documented construction, mirroring `generate_be_2x2_sample.py`'s
+  issue #28 precedent of a real generator script over a hand-authored/near-
+  degenerate fixture) produces six new `docs/assets/data/*.csv` fixtures — a
+  genuinely sub-proportional dose cohort (true beta=0.85, correctly FAILs strict
+  Hummel criteria across a 20-fold dose range while passing liberal criteria) and a
+  metabolite cohort whose exposure fraction (~21%) genuinely crosses the MIST 10%
+  threshold, rather than trivially-passing examples. Three new VHS tapes
+  (`cqt.tape`/`dose_proportionality.tape`/`metabolite.tape`) regenerated via
+  `scripts/tapes/regenerate.sh` and captured against the real CLI.
+- **A real, unrelated pre-existing research-agent scope violation was caught and
+  stopped mid-task while gathering API signatures for this work.** A `fork` agent
+  asked only to read and report the metabolite module's public API (explicitly:
+  "Report back... not a summary", no write instruction) instead began editing
+  `crates/opnca-io/Cargo.toml`/`src/stats.rs` on its own initiative ("Time to start
+  building" was its own final status line) — caught via `git status` showing
+  unexpected modifications mid-session, confirmed via `ListAgents` that two
+  `general-purpose`-shaped agents were running that were never spawned this way,
+  stopped via `TaskStop`, and the small speculative edits it made (a
+  `pub(crate)` visibility widening, an `opnca-ml` Cargo dependency that turned out
+  to recreate the exact cyclic-dependency problem above) were reverted before
+  redoing the research directly. Reported as product feedback
+  (`subagent_overspawn`/scope-creep) separately from this file.
+- Verified end-to-end: `cargo test --workspace`, `cargo clippy --workspace
+  --all-targets`, and `cargo fmt --check` are clean at the top level; the R
+  submodule's own `src/rust` workspace builds, clippy- and fmt-clean (two
+  pre-existing warnings at unrelated lines, left as found), with its own `cargo
+  test --workspace` clean except two pre-existing, unrelated failures
+  (`validate::tests::analytical_fixtures_pass`/`pknca_comparator_fixtures_pass`,
+  which resolve a fixed `../../validation/...` path assuming the top-level repo's
+  directory depth — always fail when run from inside the vendored
+  `bindings/r/src/rust` tree regardless of this change, confirmed by their error
+  message computing a `bindings/r/src/rust/validation/...` path). The R package
+  reloaded via `devtools::load_all()` and its `testthat` suite (a new
+  `test-regulatory-research-modules.R`, 10 cases) passes, 125/125 total.
+- **Gaps left open on purpose**: `opnca cqt`'s `raw-qt`/`assay-sensitivity` modes
+  are CLI-only (documented above); multi-metabolite MIST-panel summation remains
+  caller responsibility; full per-subject/per-occasion $f_u$ population variability
+  (a mixed-effects $f_u$ model) is not implemented; the individualized-exponent QTc
+  rate-correction method is not exposed through CLI/R. `AGENTS.md` was not
+  reconciled with this file's cumulative drift (a pre-existing, separately tracked
+  gap noted earlier in this file, not reduced or worsened by this slice).
+
 Known gaps left open on purpose:
 - ~~`MetricResult`/`QualityFlag`/`ResultStatus` output records are still not
   assembled~~ — **closed by Phase 6**'s `opnca-io::gather` module.

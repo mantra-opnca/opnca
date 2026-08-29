@@ -31,6 +31,17 @@ pub enum Command {
     /// Bayesian cohort morphometry, Riemannian geodesic flows, and latent shape manifolds
     #[command(alias = "morph")]
     Morphometry(MorphometryArgs),
+    /// Concentration-QTc (C-QT) modeling: Garnett white-paper LME, joint active/placebo
+    /// model, rate-correction sensitivity, diagnostics, and assay sensitivity
+    #[command(alias = "qtc")]
+    Cqt(CqtArgs),
+    /// Dose proportionality: Gough/Smith/Hummel power model, curvature/ANOVA, lack-of-fit
+    #[command(alias = "dp")]
+    DoseProportionality(DoseProportionalityArgs),
+    /// Metabolite-to-parent exposure ratios (MPR), MIST disproportionate-metabolite
+    /// screening, flip-flop kinetics, and linear/saturable unbound (fu) exposure
+    #[command(alias = "metab")]
+    Metabolite(MetaboliteArgs),
 }
 
 #[derive(Clone, Copy, ValueEnum, Debug, PartialEq, Eq)]
@@ -568,6 +579,274 @@ pub struct MorphometryArgs {
     #[arg(long)]
     pub output: Option<PathBuf>,
 
+    #[arg(long, value_enum, default_value = "table")]
+    pub format: OutputFormatChoice,
+}
+
+#[derive(Clone, Copy, ValueEnum, Debug, PartialEq, Eq)]
+#[value(rename_all = "kebab-case")]
+pub enum CqtModeChoice {
+    /// Fit the base concentration-QTc model on pre-computed delta-QTc / delta-delta-QTc rows.
+    Observations,
+    /// Fit the joint pooled active+placebo model with an explicit treatment fixed effect.
+    Joint,
+    /// Rate-correction-method sensitivity from raw QT/RR observations plus baselines.
+    RawQt,
+    /// Positive-control (e.g. moxifloxacin) assay sensitivity screen.
+    AssaySensitivity,
+}
+
+#[derive(Parser)]
+pub struct CqtArgs {
+    #[arg(long, value_enum, default_value = "observations")]
+    pub mode: CqtModeChoice,
+
+    /// Input CSV. Required for every mode: `observations` rows are
+    /// (subject_id, concentration, delta_qtc[, time]); `joint` rows add
+    /// treatment_active; `raw-qt` rows are (subject_id[, time], concentration,
+    /// qt_ms, rr_ms); `assay-sensitivity` rows are (subject_id, time, delta_delta_qtc).
+    #[arg(long)]
+    pub input: PathBuf,
+    #[arg(long, default_value = "SUBJECT_ID")]
+    pub id_col: String,
+    #[arg(long, default_value = "CONCENTRATION")]
+    pub concentration_col: String,
+    #[arg(long, default_value = "DELTA_QTC")]
+    pub delta_qtc_col: String,
+    #[arg(long, default_value = "TREATMENT_ACTIVE")]
+    pub treatment_active_col: String,
+    #[arg(long, default_value = "TIME")]
+    pub time_col: String,
+    #[arg(long, default_value = "QT_MS")]
+    pub qt_ms_col: String,
+    #[arg(long, default_value = "RR_MS")]
+    pub rr_ms_col: String,
+    #[arg(long, default_value = "DELTA_DELTA_QTC")]
+    pub delta_delta_qtc_col: String,
+
+    /// Instead of `--input` carrying pre-computed delta_qtc, read active+placebo
+    /// paired columns (active_delta_qtc_col/placebo_delta_qtc_col) and subtract them
+    /// before fitting the `observations`-mode model. Ignored for other modes.
+    #[arg(long, default_value_t = false)]
+    pub from_placebo_pair: bool,
+    #[arg(long, default_value = "ACTIVE_DELTA_QTC")]
+    pub active_delta_qtc_col: String,
+    #[arg(long, default_value = "PLACEBO_DELTA_QTC")]
+    pub placebo_delta_qtc_col: String,
+
+    /// Optional baseline QT/RR (or already rate-corrected QTc/RR) CSV: columns
+    /// subject_id, baseline_qt_ms, baseline_rr_ms. Used by `observations`/`joint`
+    /// modes' baseline-rate-correction-adequacy diagnostic, and required by `raw-qt`
+    /// mode for per-subject rate correction.
+    #[arg(long)]
+    pub baseline_input: Option<PathBuf>,
+    #[arg(long, default_value = "SUBJECT_ID")]
+    pub baseline_id_col: String,
+    #[arg(long, default_value = "BASELINE_QT_MS")]
+    pub baseline_qt_ms_col: String,
+    #[arg(long, default_value = "BASELINE_RR_MS")]
+    pub baseline_rr_ms_col: String,
+
+    #[arg(long, default_value_t = 0.05)]
+    pub alpha: f64,
+    #[arg(long, default_value_t = 10.0)]
+    pub target_threshold_ms: f64,
+    #[arg(long, default_value_t = false)]
+    pub random_slope: bool,
+    #[arg(long, default_value_t = false)]
+    pub categorical_time: bool,
+    #[arg(long, default_value_t = 0.5)]
+    pub time_bin_tolerance_hours: f64,
+
+    /// Therapeutic geometric-mean Cmax to evaluate the fitted model at (`observations`/`joint` modes).
+    #[arg(long)]
+    pub therapeutic_cmax: Option<f64>,
+    #[arg(long)]
+    pub supratherapeutic_cmax: Option<f64>,
+    /// Evaluate placebo-corrected delta-delta-QTc(C) = slope * C instead of the plain fitted line.
+    #[arg(long, default_value_t = false)]
+    pub delta_delta_cmax: bool,
+    #[arg(long, default_value_t = false)]
+    pub include_intercept: bool,
+    #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
+    pub diagnostics: bool,
+
+    /// `raw-qt` mode: comma list of rate-correction methods to compare
+    /// (fridericia,bazett,framingham,hodges).
+    #[arg(
+        long,
+        value_delimiter = ',',
+        default_value = "fridericia,bazett,framingham,hodges"
+    )]
+    pub rate_correction_methods: Vec<String>,
+    /// `raw-qt` mode: Cmax to evaluate ICH E14 at under each rate-correction method.
+    #[arg(long)]
+    pub cmax: Option<f64>,
+
+    /// `assay-sensitivity` mode
+    #[arg(long, default_value_t = 5.0)]
+    pub assay_lower_bound_ms: f64,
+    #[arg(long, default_value_t = 0.05)]
+    pub assay_alpha: f64,
+
+    #[arg(long)]
+    pub output: Option<PathBuf>,
+    #[arg(long, value_enum, default_value = "table")]
+    pub format: OutputFormatChoice,
+}
+
+#[derive(Parser)]
+pub struct DoseProportionalityArgs {
+    /// Input CSV: (subject_id, dose, metric_value) rows, one per subject x dose
+    /// observation. `metric_value` is whatever exposure metric was chosen (Cmax,
+    /// AUClast, AUCinf) -- the module itself is metric-agnostic.
+    #[arg(long)]
+    pub input: PathBuf,
+    #[arg(long, default_value = "SUBJECT_ID")]
+    pub id_col: String,
+    #[arg(long, default_value = "DOSE")]
+    pub dose_col: String,
+    #[arg(long, default_value = "METRIC_VALUE")]
+    pub metric_value_col: String,
+
+    /// Strict (default Hummel dose-ratio-dependent) equivalence bounds.
+    #[arg(long, default_value_t = 0.80)]
+    pub lower_limit: f64,
+    #[arg(long, default_value_t = 1.25)]
+    pub upper_limit: f64,
+    #[arg(long, default_value_t = 0.05)]
+    pub alpha: f64,
+    /// Liberal (Hummel et al. 2009 exploratory Phase 1) fixed acceptance bounds.
+    #[arg(long, default_value_t = 0.5)]
+    pub liberal_lower_limit: f64,
+    #[arg(long, default_value_t = 2.0)]
+    pub liberal_upper_limit: f64,
+
+    /// Dose span the regulatory decision is evaluated over (defaults to observed min/max).
+    #[arg(long)]
+    pub min_dose: Option<f64>,
+    #[arg(long)]
+    pub max_dose: Option<f64>,
+    /// Local-elasticity "is this segment proportional" tolerance (|beta_k - 1.0|).
+    #[arg(long, default_value_t = 0.08)]
+    pub curvature_tolerance: f64,
+    /// Lack-of-fit F-test significance level (independent of `--alpha`'s TOST role).
+    #[arg(long, default_value_t = 0.05)]
+    pub lack_of_fit_alpha: f64,
+
+    #[arg(long)]
+    pub output: Option<PathBuf>,
+    #[arg(long, value_enum, default_value = "table")]
+    pub format: OutputFormatChoice,
+}
+
+#[derive(Clone, Copy, ValueEnum, Debug, PartialEq, Eq)]
+#[value(rename_all = "kebab-case")]
+pub enum MetaboliteModeChoice {
+    /// Metabolite-to-parent MPR plus ICH M3(R2)/FDA-MIST disproportionate-metabolite screen.
+    Ratio,
+    /// Flip-flop / rate-limiting kinetics diagnosis from parent+metabolite lambda_z.
+    Kinetics,
+    /// Linear (constant fu) unbound exposure, with uncertainty when replicate precision is given.
+    UnboundLinear,
+    /// Saturable (Langmuir 1-site) time-resolved unbound exposure from a concentration-time profile.
+    UnboundSaturable,
+}
+
+#[derive(Clone, Copy, ValueEnum, Debug, PartialEq, Eq)]
+#[value(rename_all = "kebab-case")]
+pub enum AucBasisChoice {
+    Last,
+    Inf,
+    SteadyStateTau,
+}
+
+#[derive(Parser)]
+pub struct MetaboliteArgs {
+    #[arg(long, value_enum, default_value = "ratio")]
+    pub mode: MetaboliteModeChoice,
+
+    /// Input CSV. `ratio` rows: (subject_id, parent_auc, metabolite_auc, parent_cmax,
+    /// metabolite_cmax, parent_mw, metabolite_mw[, parent_dose]). `kinetics` rows:
+    /// (subject_id, lambda_z_parent, lambda_z_metabolite). `unbound-linear` rows:
+    /// (subject_id, total_auc, total_cmax, fu[, fu_cv_percent, fu_n_replicates,
+    /// fu_method, dose, vss]). `unbound-saturable` rows: (subject_id, time,
+    /// total_concentration), one profile per subject_id.
+    #[arg(long)]
+    pub input: PathBuf,
+    #[arg(long, default_value = "SUBJECT_ID")]
+    pub id_col: String,
+
+    // ratio mode columns
+    #[arg(long, default_value = "PARENT_AUC")]
+    pub parent_auc_col: String,
+    #[arg(long, default_value = "METABOLITE_AUC")]
+    pub metabolite_auc_col: String,
+    #[arg(long, default_value = "PARENT_CMAX")]
+    pub parent_cmax_col: String,
+    #[arg(long, default_value = "METABOLITE_CMAX")]
+    pub metabolite_cmax_col: String,
+    #[arg(long, default_value = "PARENT_MW")]
+    pub parent_mw_col: String,
+    #[arg(long, default_value = "METABOLITE_MW")]
+    pub metabolite_mw_col: String,
+    #[arg(long, default_value = "PARENT_DOSE")]
+    pub parent_dose_col: String,
+    #[arg(long, default_value_t = 0.05)]
+    pub alpha: f64,
+    #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
+    pub mist: bool,
+    #[arg(long, default_value_t = opnca_ml::DEFAULT_MIST_THRESHOLD_FRACTION)]
+    pub mist_threshold: f64,
+    #[arg(long, value_enum, default_value = "steady-state-tau")]
+    pub auc_basis: AucBasisChoice,
+    /// Optional companion CSV for pointwise MPR sensitivity: columns time, parent_conc,
+    /// metabolite_conc (one representative concentration-time profile).
+    #[arg(long)]
+    pub profile_input: Option<PathBuf>,
+
+    // kinetics mode columns
+    #[arg(long, default_value = "LAMBDA_Z_PARENT")]
+    pub lambda_z_parent_col: String,
+    #[arg(long, default_value = "LAMBDA_Z_METABOLITE")]
+    pub lambda_z_metabolite_col: String,
+    #[arg(long, default_value_t = 0.10)]
+    pub flip_flop_rel_tol: f64,
+
+    // unbound-linear mode columns
+    #[arg(long, default_value = "TOTAL_AUC")]
+    pub total_auc_col: String,
+    #[arg(long, default_value = "TOTAL_CMAX")]
+    pub total_cmax_col: String,
+    #[arg(long, default_value = "FU")]
+    pub fu_col: String,
+    #[arg(long, default_value = "FU_CV_PERCENT")]
+    pub fu_cv_percent_col: String,
+    #[arg(long, default_value = "FU_N_REPLICATES")]
+    pub fu_n_replicates_col: String,
+    #[arg(long, default_value = "FU_METHOD")]
+    pub fu_method_col: String,
+    #[arg(long, default_value = "DOSE")]
+    pub dose_col: String,
+    #[arg(long, default_value = "VSS")]
+    pub vss_col: String,
+
+    // unbound-saturable mode columns
+    #[arg(long, default_value = "TIME")]
+    pub time_col: String,
+    #[arg(long, default_value = "TOTAL_CONCENTRATION")]
+    pub total_concentration_col: String,
+    #[arg(long)]
+    pub kd: Option<f64>,
+    #[arg(long)]
+    pub bmax: Option<f64>,
+    #[arg(long)]
+    pub kd_cv_percent: Option<f64>,
+    #[arg(long)]
+    pub bmax_cv_percent: Option<f64>,
+
+    #[arg(long)]
+    pub output: Option<PathBuf>,
     #[arg(long, value_enum, default_value = "table")]
     pub format: OutputFormatChoice,
 }

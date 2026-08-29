@@ -149,8 +149,12 @@ curves with labeled corruptions (spikes, drops, timing errors) and orthogonal mi
 ## Model-Free Regulatory Analysis Modules (Issue #34)
 
 Three research modules implementing model-free (non-NLME) regulatory-analysis
-methodology. None of the three has CLI/R/docs-guide wiring yet; they are library-only
-pending a separate future decision to expose them.
+methodology, surfaced via `opnca cqt`/`opnca dose-proportionality`/`opnca metabolite`
+and the R equivalents `opnca_cqt()`/`opnca_dose_proportionality()`/
+`opnca_metabolite()` — see
+[`docs/guide/15_regulatory_research_modules.md`](../../docs/guide/15_regulatory_research_modules.md).
+The CLI's `raw-qt`/`assay-sensitivity` C-QT modes have no R wrapper yet (a
+documented gap, not a silent omission).
 
 **Two distinct kinds of check exist for these modules, and the two must not be
 conflated** (an external reviewer on issue #34 caught an earlier slice writing this
