@@ -1668,6 +1668,64 @@ one `reconstructor.rs` diagnostics addition).
   `testthat` suite passes; the re-run calibration assessment is confirmed deterministic
   (byte-identical JSON across repeated runs).
 
+**Cohort Morphometry real-dataset plots now show two smoothness levels side by side,
+2026-08-28, same day (issue #31, UX follow-up, user-requested).** After the round-2
+calibration fix above, the user asked to see what a visibly smoother reconstruction
+looks like on the real public-dataset plots (`validation/ml/morphometry/
+*_morphometry_observed_vs_clean*.png`), since the default reconstruction "hugs tight to
+the data" — and, separately, whether assay CV could be the toggle to show that.
+
+- `crates/opnca-ml/examples/evaluate_morphometry_datasets.rs`'s `evaluate_dataset` now
+  calls a new `reconstruct_dense_curve` helper (refactored out of the existing dense
+  reconstruction logic) twice per dataset: once at the config default
+  `base_smoothing_penalty` (16.0, unchanged), once at 10x that (160.0). Both curves,
+  plus the multiplier and each curve's own log-RMSE, are new fields on
+  `DatasetMorphometryReport` (`base_smoothing_penalty`, `smoother_base_smoothing_penalty`,
+  `smoother_cohort_log_rmse`, `smoother_full_profile_curve`).
+  `scripts/generate_morphometry_artifacts.R` now overlays both curves (distinct
+  ribbon/line colors, a legend, and a subtitle naming the tuning flag) on the same
+  panel per subject, instead of plotting only the default reconstruction.
+- **The 10x multiplier was chosen empirically against Theophylline, not derived,
+  after two dead ends worth recording so they aren't rediscovered later:**
+  - 3x (the first choice, made without checking a plot) turned out barely visible —
+    the user caught this directly ("the curves basically overlap, sorry"). At the
+    real datasets' default 10% assay CV, the likelihood still dominates the curvature
+    prior by roughly an order of magnitude at that multiplier.
+  - The user then asked whether `--assay-cv` could be the toggle instead, since it
+    weakens the likelihood's pull quadratically (`1/sigma^2`) while the round-2 fix's
+    `noise_precision_scale` only softens the curvature prior by a bounded factor —
+    a reasonable hypothesis. Tested up to 5x the default (0.10 to 0.50): it does
+    produce a much bigger log-RMSE shift, but the actual plotted curves got wide,
+    noisy ribbons with spurious secondary bumps rather than a cleanly smoother
+    line — an artifact of pointwise-quantiling much less-constrained individual MCMC
+    draws, not a genuinely smoother reconstruction. Not used for this comparison as a
+    result, though `--assay-cv` remains documented as a real, legitimate,
+    already-CLI-exposed knob in its own right.
+  - Going back to `base_smoothing_penalty` and testing higher multipliers: 10x gave a
+    clear, visually clean rounding (verified across all 5 real datasets); 30x started
+    producing overshoot artifacts (an exaggerated, shifted peak in a few Theophylline
+    subjects, not just a rounder one). 10x was kept as the final choice.
+- **Honest caveat carried into the guide doc**: the visible effect size varies a lot
+  by dataset even at 10x. It's clearly visible on the smaller cohorts (Theophylline,
+  Cefamandole, Indomethacin, Warfarin) but stays subtle on Mavoglurant (N=198), because
+  that cohort's dense evidence coverage keeps the round-2 fix's confirmation gate
+  saturated near 1 almost everywhere, capping how far raising the smoothing penalty
+  alone can move the curve there — not a bug, just a real limit of this single-knob
+  comparison worth knowing before assuming 10x will look equally dramatic on every
+  dataset.
+- Updated `docs/guide/13_cohort_morphometry_and_manifolds.md` with a new "What
+  'smoother' actually looks like" section explaining the knob, pointing at the
+  regenerated plots, and carrying forward the empirical-tuning narrative and the
+  Mavoglurant caveat above so a future reader doesn't have to re-derive either.
+- Re-ran `examples/evaluate_morphometry_datasets.rs` and
+  `scripts/generate_morphometry_artifacts.R` against all 5 real datasets end to end;
+  `cargo test --workspace`, `cargo clippy --workspace --all-targets`, and `cargo fmt
+  --check` remain clean. The vendored `bindings/r` copy of this example file was
+  already out of sync with the top-level one before this change (pre-existing drift,
+  confirmed via `diff`) — left untouched per this file's own established practice of
+  not backfilling unrelated pre-existing drift; the R plotting script has no vendored
+  counterpart in `bindings/r` at all.
+
 Known gaps left open on purpose:
 - ~~`MetricResult`/`QualityFlag`/`ResultStatus` output records are still not
   assembled~~ — **closed by Phase 6**'s `opnca-io::gather` module.
