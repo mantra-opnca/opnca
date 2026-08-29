@@ -1580,6 +1580,94 @@ envelopes ... (±5-8%)" with no computed coverage number behind it at all.
   (only `central_trajectory` is read) — not touched here, out of scope for this
   assessment.
 
+**Cohort Morphometry (TNO-Morph) MCMC calibration structurally improved, 2026-08-28,
+same day (issue #31, round 2).** Follow-up to the round-1 assessment above: two
+research passes diagnosed the exact mechanisms behind the miscalibration it found, and
+this round fixes four of them, all in `crates/opnca-ml/src/morphometry/mcmc.rs` (plus
+one `reconstructor.rs` diagnostics addition).
+
+- **Mechanism 1 — the curvature-smoothness prior never scaled with assay noise.**
+  `lambda_eff` was `base_smoothing_penalty * (1 - cohort_feature_relaxation *
+  e_cohort)`, with zero dependence on `assay_cv`/likelihood precision — so at high
+  noise (where the likelihood is genuinely less informative) the same fixed penalty
+  kept fighting real curvature (e.g. at Tmax) just as hard as at low noise, directly
+  suppressing posterior spread where it needed to grow. Fixed by a new
+  `noise_precision_scale(sigma_sq)`, scaling the prior's strength inversely with
+  likelihood precision relative to a reference CV (10%, the config default — so
+  behavior is unchanged there), clamped to `[0.25, 4.0]` (chosen so both CV levels in
+  `calibration.rs`'s scenario matrix, 5%/20%, land exactly on a clamp boundary).
+- **Mechanism 2 — the pooled cohort evidence map diluted relaxation at an individual's
+  own idiosyncratic peak.** `CohortFeatureEvidenceMap` pools every cohort member's
+  detected feature times into one KDE; a subject whose true Tmax doesn't line up with
+  where the rest of a heterogeneous cohort peaks saw low evidence, and therefore an
+  unrelaxed (over-penalizing) prior, right at their own real peak. Fixed by a new
+  per-subject `local_kernel_evidence`, computed once per profile from that subject's
+  own `extract_morphological_features` output (independent of the cohort), blended via
+  `e_final = e_cohort.max(e_self)`.
+- **Mechanism 3 — `cohort_evidence_threshold` was dead code.** CLI-exposed and
+  documented (a claimed hard cutoff, "$E_{cohort}(t) > 0.2 \to \lambda_{eff}(t) \to
+  0$"), but never read anywhere in `mcmc.rs`/`features.rs`/`manifold.rs`. Fixed by a
+  new `smooth_confirmation_gate`, a logistic transition centered at the threshold — a
+  literal hard cutoff would introduce a discontinuity in the target density that hurts
+  Metropolis mixing, so a smooth gate is the technically correct fix, not just a
+  faithful implementation of the old (wrong) doc claim. The doc's energy-balance
+  formula and flag table were corrected to describe this.
+- **Mechanism 2 (proposal side) — the random-walk step size was a static constant,
+  uncoupled from acceptance rate or noise level.** Added diminishing-adaptation
+  step-size tuning during burn-in only (raised `burn_in` from 50 to 100, every 20
+  iterations nudging `step_scale` toward a 15-45% windowed acceptance rate, frozen
+  before any retained sample is drawn so the retained chain stays an ordinary
+  stationary Metropolis chain). The reported `acceptance_rate` diagnostic changed from
+  a whole-chain average (which included the pre-adaptation burn-in) to a
+  post-burn-in-only average; `reconstructor.rs`'s always-empty
+  `ReconstructionDiagnostics.warnings` now actually flags acceptance rates outside a
+  healthy `[10%, 70%]` range.
+- **Mechanism 4 (the PCHIP tangent-flattening at every local extremum in
+  `synthesize_trajectory`, structurally compressing time-location/Tmax spread across
+  draws) is deliberately not fixed here** — per the user's chosen "targeted structural
+  fixes" scope, since properly addressing it needs Tmax to become an explicit latent
+  parameter rather than an emergent property of per-knot height perturbations, a
+  bigger model restructuring for a future round. The initial-seed peak-pinning in
+  `MorphologicalSpline::fit_robust` (`features.rs`) is the same category of issue and
+  is also deferred.
+- **Result: real, broad-based improvement, reported honestly per this project's own
+  convention — but still not calibrated.** Every point-level coverage cell improved
+  (none regressed) across the same 8-scenario matrix. **Tmax coverage — the worst
+  offender in round 1 — improved in every single scenario** (e.g.
+  dense/high-CV/monophasic: 25.0% → 39.6%). Point-level coverage at low noise now
+  reaches 97-100% (up from 94-98%); at high noise it improved but is still well below
+  nominal (~52-70% at a stated 90-95% probability, up from ~48-58%). Exposure-metric
+  coverage improved almost everywhere; Tmax remains the least reliable metric in every
+  scenario (33-69% against nominal 95%, up from 25-65%) — plausibly bounded by the
+  deliberately-deferred mechanism 4. Full before/after table in
+  `validation/ml/morphometry/README.md`; re-pinned
+  `validation/ml/morphometry/calibration_assessment.json`.
+- Added 7 new unit tests in `mcmc.rs` (previously had none): pure-function tests for
+  `noise_precision_scale`/`smooth_confirmation_gate`/`local_kernel_evidence`, plus two
+  integration-style tests calling the real (private) `compute_log_posterior` directly
+  — one confirming the curvature-prior term is measurably softer at 20% CV than 5% CV
+  for identical curvature, one confirming self-evidence relaxes the prior at a
+  subject's own feature time even when the (empty, in that test) cohort map doesn't
+  support it.
+- Synced `mcmc.rs`/`reconstructor.rs` to the `bindings/r` submodule's vendored copies
+  (confirmed byte-identical beforehand), per the established per-issue sync
+  convention. Also re-ran `examples/evaluate_morphometry_datasets.rs` and
+  `scripts/generate_morphometry_artifacts.R` against the real public datasets
+  (Theophylline, Warfarin, Mavoglurant, Cefamandole, Indomethacin) and refreshed
+  `publication/chapters/05_empirical_results.qmd`'s results table with the new
+  ratios/log-RMSE — flagging plainly, not smoothing over, that Cefamandole's denoised
+  log-RMSE roughly doubled (0.0462 → 0.0958, still small in absolute terms; Cefamandole
+  is the smallest cohort here, N=6, and more sensitive to a global prior-weighting
+  change). Regenerated the `morphometry` VHS golden tape/GIF (confirmed the diff is
+  pure content change reflecting the new sampler output, no capture jitter mixed in).
+- Verified end-to-end: `cargo test --workspace`, `cargo clippy --workspace
+  --all-targets`, and `cargo fmt --check` are clean at the top level and in the R
+  submodule; all existing `cohort_morphometry.rs` qualitative tests and
+  `calibration.rs`'s reproducibility/quantile-equivalence tests still pass with no
+  regressions; the R package reloaded via `devtools::load_all` and its full 86-test
+  `testthat` suite passes; the re-run calibration assessment is confirmed deterministic
+  (byte-identical JSON across repeated runs).
+
 Known gaps left open on purpose:
 - ~~`MetricResult`/`QualityFlag`/`ResultStatus` output records are still not
   assembled~~ — **closed by Phase 6**'s `opnca-io::gather` module.
