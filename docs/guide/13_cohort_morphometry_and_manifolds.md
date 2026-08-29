@@ -11,7 +11,7 @@ description: "Model-free Bayesian profile reconstruction, continuous Riemannian 
 Unlike naive local smoothers that flatten sharp absorption peaks or empirical splines that merely interpolate raw noise, TNO-Morph:
 1. **Borrows Geometric Strength Across Cohorts**: Aggregates continuous peak curvatures $\kappa_{\max}$, secondary rebound humps, and TMDD log-inflection breaks into a continuous Fisher evidence map $E_{\text{cohort}}(t) \in [0, 1]$.
 2. **Eliminates Asynchronous Timestamp Mismatch**: Employs a continuous Matérn-5/2 spatial covariance operator $\mathbf{K}_{\text{cohort}}(u, v)$ with tuneable correlation length scale $\rho$, allowing profiles with differing sample times ($t_{ik} \neq t_{jk}$) to borrow geometric support across continuous progress $u \in [0, 1]$.
-3. **Smooth Functional MCMC**: Proposes smooth perturbations $\delta \mathbf{y} = \epsilon \mathbf{L}_{\text{cohort}} \mathbf{z}$ along manifold tangent spaces, yielding strictly smooth $C^1/C^2$ continuous curves, calibrated uncertainty envelopes, and robust noise filtration.
+3. **Smooth Functional MCMC**: Proposes smooth perturbations $\delta \mathbf{y} = \epsilon \mathbf{L}_{\text{cohort}} \mathbf{z}$ along manifold tangent spaces, yielding strictly smooth $C^1/C^2$ continuous curves, posterior uncertainty envelopes, and robust noise filtration. See `validation/ml/morphometry/README.md` for a synthetic-ground-truth coverage assessment of these envelopes — calibration is uneven, not uniformly good, though a round-2 structural fix measurably improved it (issue #31).
 
 ---
 
@@ -36,7 +36,7 @@ flowchart TD
 
     subgraph ContinuousOutput["3. Dense Trajectories & Model-Assisted NCA"]
         DenseCurves["Dense 100-Point Continuous Trajectories f̄_i(t) in C²"]
-        PosteriorRibbons["Calibrated 90% Posterior Credible Envelopes"]
+        PosteriorRibbons["95% Posterior Credible Envelopes"]
         ExactNCA["TensorEngine Exact Model-Assisted NCA Parameters"]
     end
 
@@ -51,12 +51,16 @@ For each profile, the Bayesian log-posterior energy is:
 $$
 \ln p(\mathbf{c}_i \mid \mathbf{c}_{i, \text{obs}}, \text{Cohort}) = \underbrace{\sum_{k \in \text{Observed}} -\frac{(\ln c_{ik} - \ln \hat{c}_{ik})^2}{2\sigma_{\text{assay}}^2} + \sum_{k \in \text{BLQ}} \ln \Phi\left(\frac{\ln \text{LLOQ} - \ln \hat{c}_{ik}}{\sigma_{\text{assay}}}\right)}_{\text{Data Likelihood}} \underbrace{-\frac{1}{2} \int_{t_0}^{t_{\text{last}}} \lambda_{\text{eff}}(t) \left(\frac{d^2 \ln \hat{c}_i}{dt^2}\right)^2 dt}_{\text{Cohort-Conditioned Smoothness Prior}}
 $$
-where:
+where, as of issue #31's round-2 calibration fix:
 $$
-\lambda_{\text{eff}}(t) = \lambda_0 \cdot \left(1.0 - \alpha_{\text{relax}} \cdot E_{\text{cohort}}(t)\right)
+E_{\text{final}}(t) = \max\left(E_{\text{cohort}}(t), E_{\text{self}}(t)\right), \qquad
+g(t) = \frac{1}{1 + \exp\left(-\left(E_{\text{final}}(t) - \theta\right) / w\right)}, \qquad
+\lambda_{\text{eff}}(t) = \lambda_0 \cdot s(\sigma_{\text{assay}}) \cdot \left(1.0 - \alpha_{\text{relax}} \cdot g(t)\right)
 $$
-- Near cohort-supported secondary humps or sharp cusps ($E_{\text{cohort}}(t) > 0.2$), $\lambda_{\text{eff}}(t) \to 0$, enabling the trajectory to faithfully track the true biological feature.
-- At isolated single-point assay spikes ($E_{\text{cohort}}(t) \approx 0$), the prior curvature penalty heavily penalizes the kink ($> 100\times$ likelihood drop), smoothing through the noise.
+- $E_{\text{self}}(t)$ is a *per-subject* evidence signal (a Gaussian-kernel density over this subject's own detected feature times, independent of the cohort), blended with the pooled cohort map via `max` so a real, idiosyncratic peak that the rest of a heterogeneous cohort doesn't share is still recognized and relaxed against.
+- $g(t)$ is a smooth logistic "confirmation" gate centered at the confirmation threshold $\theta$ (`--cohort-evidence-threshold`, default 0.20) with a small fixed width $w$ — not a hard cutoff (a literal discontinuity in the target density at $\theta$ would hurt Metropolis mixing); $g(t) = 0.5$ exactly at $E_{\text{final}}(t) = \theta$, approaching 0/1 away from it.
+- $s(\sigma_{\text{assay}})$ scales the prior's overall strength inversely with assay-noise precision (relative to a reference $\sigma_{\text{assay}} = 0.10$, where $s = 1$), bounded to $[0.25, 4.0]$ — so the curvature prior doesn't fight real curvature (e.g. at $T_{\max}$) just as hard when the data are genuinely less informative.
+- At isolated single-point assay spikes ($E_{\text{final}}(t) \approx 0$), the prior curvature penalty heavily penalizes the kink, smoothing through the noise — moderated by $s(\sigma_{\text{assay}})$ under high assay noise.
 
 ---
 
@@ -92,9 +96,9 @@ opnca morph \
 | `--prior-smoothing-scale` | `0.10` | Functional proposal variance scale along manifold tangent spaces. |
 | `--mcmc-step-size` | `0.12` | MCMC random-walk step scale $\epsilon$. |
 | `--mcmc-draws` | `20` | Number of MCMC posterior shape draws retained. |
-| `--assay-cv` | `0.10` | Expected analytical assay coefficient of variation (e.g. 10%). |
+| `--assay-cv` | `0.10` | Expected analytical assay coefficient of variation (e.g. 10%). Also scales the curvature prior's strength $s(\sigma_{\text{assay}})$ (relative to this same default as the reference level). |
 | `--spike-z-threshold` | `3.5` | Outlier z-score threshold for isolated spike rejection. |
-| `--cohort-evidence-threshold` | `0.20` | Evidence threshold above which secondary features are confirmed. |
+| `--cohort-evidence-threshold` | `0.20` | Midpoint $\theta$ of the smooth confirmation gate $g(t)$ — not a hard cutoff (see the energy-balance formula above). |
 | `--blq-penalty-weight` | `1.0` | One-sided Tobit barrier weight for BLQ observations. |
 | `--dense-points` | `100` | Number of query points per profile for dense continuous trajectories. |
 
