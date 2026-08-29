@@ -102,6 +102,33 @@ opnca morph \
 | `--blq-penalty-weight` | `1.0` | One-sided Tobit barrier weight for BLQ observations. |
 | `--dense-points` | `100` | Number of query points per profile for dense continuous trajectories. |
 
+**What "smoother" actually looks like**: `--base-smoothing-penalty` ($\lambda_0$) is the
+primary knob — the default (16.0) already fits fairly tight to the data; raising it
+trades that tightness for a visibly rounder, less jagged curve, most noticeably right
+where the data has real curvature (a sharp peak or an early rapid decline). Rather than
+describe this in the abstract, `validation/ml/morphometry/*_morphometry_observed_vs_clean.png`
+(and the semi-log `*_observed_vs_clean_log.png` variants) overlay the default
+reconstruction against a 10x-higher-penalty ("smoother") reconstruction on the same real
+public datasets, so you can see the actual effect before choosing a value for your own
+data — regenerate them with `cargo run -p opnca-ml --example evaluate_morphometry_datasets
+--release` followed by `Rscript scripts/generate_morphometry_artifacts.R`.
+
+That 10x multiplier was chosen empirically, not derived, by trying several values on
+Theophylline: 3x was barely visible (the likelihood at the default 10% assay CV still
+dominates the fit), 30x started producing overshoot artifacts (an exaggerated, shifted
+peak in a few profiles, rather than a rounder one), and 10x gave a clearly visible,
+undistorted rounding. Raising `--assay-cv` instead was also tried, since it weakens the
+likelihood's pull on the fit more sharply than `--base-smoothing-penalty` raises the
+prior — but past roughly 3x the default it produced wide, noisy credible-interval
+ribbons with spurious secondary bumps (an artifact of summarizing much more
+loosely-constrained individual draws pointwise), not a cleanly smoother curve, so it
+isn't used for this comparison. The visible effect size also genuinely varies by
+dataset: it's clear on the smaller cohorts (Theophylline, Cefamandole, Indomethacin,
+Warfarin) but stays subtle on Mavoglurant (N=198) even at 10x, because that cohort's
+dense evidence coverage keeps the confirmation gate ($g(t)$ above) saturated near 1
+almost everywhere, capping how far the smoothing-penalty change can move the curve
+regardless of its magnitude.
+
 ---
 
 ## 3. R Package Usage (`opnca_morphometry()`)
