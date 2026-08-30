@@ -145,7 +145,7 @@ For expected concentrations $\mu(t;\boldsymbol{\theta})$ and local likelihood
 information weight $w_k$, the implemented FIM is
 
 $$
-\operatorname{FIM}_{ij}(\boldsymbol{\theta})
+\mathrm{FIM}_{ij}(\boldsymbol{\theta})
 = \sum_{k=1}^{K} w_k
 \frac{\partial \mu(t_k;\boldsymbol{\theta})}{\partial \theta_i}
 \frac{\partial \mu(t_k;\boldsymbol{\theta})}{\partial \theta_j}.
@@ -166,24 +166,24 @@ condition number follow directly:
 
 $$
 \boldsymbol{\Sigma}(\boldsymbol{\theta})
-= \operatorname{FIM}(\boldsymbol{\theta})^{-1},
+= \mathrm{FIM}(\boldsymbol{\theta})^{-1},
 \qquad
-\operatorname{SE}(\theta_i) = \sqrt{\Sigma_{ii}},
+\mathrm{SE}(\theta_i) = \sqrt{\Sigma_{ii}},
 $$
 
 $$
-\operatorname{RSE}_i(\%)
-= 100\frac{\operatorname{SE}(\theta_i)}{|\theta_i|},
+\mathrm{RSE}_i(\%)
+= 100\frac{\mathrm{SE}(\theta_i)}{|\theta_i|},
 \qquad
-\kappa\!\left(\operatorname{FIM}\right)
+\kappa\!\left(\mathrm{FIM}\right)
 = \frac{\lambda_{\max}}{\lambda_{\min}},
 $$
 
 $$
-\log\det\!\left(\operatorname{FIM}\right)
+\log\det\!\left(\mathrm{FIM}\right)
 = \sum_{i=1}^{P}\log\lambda_i,
 \qquad
-\operatorname{tr}\!\left(\operatorname{FIM}^{-1}\right)
+\mathrm{tr}\!\left(\mathrm{FIM}^{-1}\right)
 = \sum_{i=1}^{P}\frac{1}{\lambda_i}.
 $$
 
@@ -194,10 +194,10 @@ local geometry permits it.
 The Geometric Information Criterion is the existing issue-35 screening criterion:
 
 $$
-\operatorname{GIC}
-= \operatorname{AIC}
-+ 2\max\!\left(0,\log\frac{\kappa(\operatorname{FIM})}{10^4}\right)
-+ 4\max\!\left(0,\frac{\operatorname{RSE}_{\max}(\%)-50}{25}\right)
+\mathrm{GIC}
+= \mathrm{AIC}
++ 2\max\!\left(0,\log\frac{\kappa(\mathrm{FIM})}{10^4}\right)
++ 4\max\!\left(0,\frac{\mathrm{RSE}_{\max}(\%)-50}{25}\right)
 + 10\max\!\left(0,\Gamma^{\mathrm{int}}-0.3\right).
 $$
 
@@ -213,7 +213,7 @@ refinement then runs in unconstrained log/logit coordinates $\boldsymbol{\eta}$:
 
 $$
 \widetilde{\nabla}_{\boldsymbol{\eta}}\mathcal{L}
-= \operatorname{FIM}_{\boldsymbol{\eta}}^{-1}
+= \mathrm{FIM}_{\boldsymbol{\eta}}^{-1}
 \nabla_{\boldsymbol{\eta}}\mathcal{L},
 \qquad
 \boldsymbol{\eta}_{m+1}
