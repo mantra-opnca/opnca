@@ -1,233 +1,437 @@
-# Fisher Information Matrix (FIM) Analysis for Structural Base Model Identification & Robust Initial Estimates
+# Compositional FIM structural and IIV screening
 
-**Companion Research & Validation Report for Issue #35**  
-*Crate:* `opnca-ml::geometry::fim_analysis` | `opnca-ml::geometry::calibration`  
-*Fixed Seed:* `20260829`  
+This directory contains the research implementation and regenerated evidence for
+issue #35. The code treats a pharmacokinetic candidate as a composition of route,
+input, disposition, elimination, and enterohepatic-recirculation mechanisms. It
+then fits every estimable route-compatible structure, diagnoses its Fisher
+information geometry, and synthesizes independent subject fits into a cohort
+screening recommendation.
 
----
+The result is deliberately a screening analysis. It does not replace a nonlinear
+mixed-effects (NLME) population model, estimate a population likelihood, or prove
+that the selected mechanism is physiologically true.
 
-## 1. Executive Summary
+## Implemented model space
 
-In pharmacokinetic modeling, Non-Linear Mixed Effects (popPK) analysis and structural compartmental modeling face two universal bottlenecks:
-1. **Base Model Identification**: Determining whether an observed concentration-time dataset $(t_k, C_k)$ supports a 1-compartment, 2-compartment, or saturable (Michaelis-Menten) disposition geometry without overfitting noise or suffering from parameter unidentifiability.
-2. **Robust Initial Estimate (IE) Provision**: Providing reliable starting parameter guesses for non-linear regression solvers (e.g. NONMEM `$THETA`, Monolix `[INITIAL]`, Pumas `@init`) that avoid local minima, solver divergence, or ill-conditioned parameter scales ($V \sim 10^4\text{ mL}$ vs $k_a \sim 0.5\text{ h}^{-1}$).
+`ModelStructure` crosses these dimensions orthogonally:
 
-This module implements an information-geometric solution to both challenges using the **Fisher Information Matrix (FIM)** $g_{ij}(\boldsymbol{\theta})$ on statistical PK manifolds:
-- **FIM Conditioning & Identifiability Diagnostics**: Evaluates the FIM eigenvalue spectrum $\lambda_1 \ge \dots \ge \lambda_P$, condition number $\kappa(\text{FIM}) = \lambda_{\max}/\lambda_{\min}$, Cramér-Rao Lower Bounds (CRLB / %RSE), and parameter correlation matrices $R_{ij}$.
-- **Geometric Information Criterion (GIC)**: Augments classical AIC with a penalty for FIM ill-conditioning and parameter unidentifiability, preventing the common failure mode where noisy data causes AIC to falsely select an overparameterized 2-compartment model.
-- **NCA-Anchored Riemannian Natural Gradient Initial Estimator**: Combines model-free noncompartmental anchors ($C_{\max}, t_{\max}, \text{AUC}_\infty, \lambda_z$, residual peeling) with rapid, scale-invariant natural gradient flows $\tilde{\nabla} \mathcal{L} = g^{-1}(\boldsymbol{\theta}) \nabla \mathcal{L}$ to generate robust initial parameter estimates.
-- **Multi-Mechanism Validation**: Evaluated against real clinical datasets (Theophylline, Indomethacin, Cefamandole) and the **Neural-ODE Synthetic Corpus** spanning 8 absorption mechanisms, 4 disposition models, and saturable elimination.
+| Dimension | Structures |
+|---|---|
+| Administration | IV bolus, fixed-duration IV infusion, oral |
+| Oral input | first-order; lagged first-order; parallel first-order; saturable; double peak; zero-order; mixed zero/first-order; transit with 1, 2, 3, or 4 fixed stages; Savic analytical gamma transit with continuous `NN`/`MTT` |
+| Disposition | one, two, or three compartments |
+| Elimination | linear or Michaelis-Menten |
+| EHR | none or a mass-balanced biliary reservoir |
 
----
+This produces 12 IV-bolus candidates, 12 infusion candidates, and 144 oral
+candidates. Infusion duration is required administration metadata and is never an
+estimated parameter. A candidate is rejected explicitly when its route is wrong,
+its structure is invalid, the ODE fit fails, or the sample count does not satisfy
+`K > P`.
 
-## 2. Mathematical Foundation
+The former closed enum of hand-written models has been removed. The public API now
+uses:
 
-### 2.1 The Statistical PK Manifold & Fisher Information Matrix
-Let $\boldsymbol{\theta} \in \Theta \subset \mathbb{R}^P_{>0}$ be the parameter vector of a structural PK model (1-comp IV, 2-comp IV, 1-comp oral, 2-comp oral, infusion, or Michaelis-Menten). Under heteroscedastic observation noise $C_k \sim \mathcal{N}(\mu(t_k; \boldsymbol{\theta}), \sigma_k^2(\boldsymbol{\theta}))$, the Fisher Information Matrix is:
-$$ g_{ij}(\boldsymbol{\theta}) = \sum_{k=1}^K \frac{1}{\sigma_k^2} \frac{\partial \mu(t_k)}{\partial \theta_i} \frac{\partial \mu(t_k)}{\partial \theta_j} $$
+```rust
+let profile = FimProfile {
+    profile_id: "subject-1".into(),
+    times,
+    concentrations,
+    dose: 100.0,
+    administration: Administration::oral(),
+};
 
-The asymptotic parameter covariance matrix is the inverse metric tensor $\Sigma = g^{-1}(\boldsymbol{\theta})$.
-- **Cramér-Rao Lower Bounds (CRLB)**: $\text{SE}(\theta_i) = \sqrt{\Sigma_{ii}}$
-- **Relative Standard Error**: $\% \text{RSE}_i = 100 \cdot \frac{\text{SE}(\theta_i)}{\theta_i}$
-- **Condition Number**: $\kappa(\text{FIM}) = \frac{\lambda_{\max}}{\lambda_{\min}}$
-- **D-Optimality**: $\ln \det(\text{FIM}) = \sum_{i=1}^P \ln \lambda_i$
+let individual = identify_base_model(&profile, &ModelSearchConfig::default())?;
+let cohort = identify_cohort_base_model(&profiles, &ModelSearchConfig::default())?;
+```
 
-### 2.2 Identifiability Grading
-| Status | Condition Number $\kappa(\text{FIM})$ | Maximum Parameter %RSE | Interpretation |
-|:---|:---:|:---:|:---|
-| **Well-Identified** | $\kappa < 10^4$ | $\% \text{RSE} \le 50\%$ | Full parameter identifiability; robust for popPK modeling |
-| **Weakly-Identified** | $10^4 \le \kappa < 10^7$ | $\% \text{RSE} \in (50\%, 100\%]$ | Borderline identifiability; consider denser sampling |
-| **Overparameterized** | $\kappa \ge 10^7$ | $\% \text{RSE} > 100\%$ | Schedule lacks information to estimate all parameters |
-| **Rank-Deficient** | $\det(\text{FIM}) \approx 0$ | $\infty$ | Structural unidentifiability; singular normal equations |
+This is an intentional breaking redesign; compatibility wrappers for the old model
+enum were not retained.
 
-### 2.3 Geometric Information Criterion (GIC)
-Classical AIC ($\text{AIC} = 2P - 2\ln L$) frequently overfits noisy profiles by selecting a 2-compartment model whose additional parameters ($Q, V_2$) fit random measurement noise despite having infinite uncertainty (%RSE > 150%).
+## Generic event-aligned evaluator
 
-The **Geometric Information Criterion ($\text{GIC}$)** penalizes geometric unidentifiability:
-$$ \text{GIC} = \text{AIC} + 2 \max\left(0, \ln\frac{\kappa(\text{FIM})}{10^4}\right) + 4 \max\left(0, \frac{\% \text{RSE}_{\max} - 50}{25}\right) + 10 \max\left(0, \Gamma^{\text{int}} - 0.3\right) $$
-where $\Gamma^{\text{int}}$ is the Bates-Watts intrinsic curvature measure.
+All structures use one amount-based ODE state layout: two oral depots, four transit
+stages, central/peripheral/deep disposition compartments, a biliary reservoir, and
+irreversibly eliminated mass. Unused states remain zero. Event-aligned RK4 steps
+land exactly on infusion stops, lag times, zero-order input stops, second-peak
+starts, and EHR release times.
 
----
+The EHR mechanism is mass balanced. A fraction `F_EHR` of elimination enters the
+biliary reservoir, is held until `T_EHR`, and then returns to the central
+compartment at rate `K_EHR`. It is not represented as a second dose created from
+nothing. Unit tests verify mass conservation for IV bolus, infusion, and oral
+routes.
 
-### 2.4 Extended Pharmacokinetic Mechanisms in the Corpus
-Beyond simple 1- and 2-compartment models, this module directly identifies and diagnoses the parameter identifiability of extended structural mechanisms present in pharmacology and the synthetic corpus:
-1. **Zero-Order Absorption (`OneCompZeroOrder`)**:
-   $$ C(t) = \begin{cases} \frac{D}{Tk_0 \cdot \text{CL}} (1 - e^{-k_e t}), & t \le Tk_0 \\ \frac{D}{Tk_0 \cdot \text{CL}} (1 - e^{-k_e Tk_0}) e^{-k_e (t - Tk_0)}, & t > Tk_0 \end{cases} $$
-   FIM diagnostics distinguish rate-limited first-order absorption from duration-limited zero-order plateau dynamics ($Tk_0$).
-2. **Double-Peak / Parallel Absorption (`OneCompDoublePeak`)**:
-   $$ C(t) = \frac{D \cdot F_{\text{fast}} k_{a1}}{V (k_{a1} - k_e)}(e^{-k_e t} - e^{-k_{a1} t}) + \mathbb{I}(t > T_{\text{lag}2})\frac{D(1 - F_{\text{fast}})k_{a2}}{V (k_{a2} - k_e)}(e^{-k_e (t - T_{\text{lag}2})} - e^{-k_{a2}(t - T_{\text{lag}2})}) $$
-   Resolves dual gastric/intestinal absorption sites with secondary lag time $T_{\text{lag}2}$ and fast fraction $F_{\text{fast}}$.
-3. **Enterohepatic Recirculation (`OneCompEhr`)**:
-   $$ C(t) = C_{\text{primary}}(t) + \mathbb{I}(t > T_{\text{ehr}}) \cdot \frac{D \cdot F_{\text{ehr}} \cdot k_{\text{ehr}}}{V (k_{\text{ehr}} - k_e)} (e^{-k_e (t - T_{\text{ehr}})} - e^{-k_{\text{ehr}} (t - T_{\text{ehr}})}) $$
-   Captures post-distributive biliary dumping pulses at meal times $T_{\text{ehr}}$ with re-absorption fraction $F_{\text{ehr}}$ and rate $k_{\text{ehr}}$.
-4. **3-Compartment Tri-Exponential Disposition (`ThreeCompIvBolus`)**:
-   $$ C(t) = A e^{-\alpha t} + B e^{-\beta t} + C e^{-\gamma t} $$
-   Evaluates peripheral and deep tissue distribution parameters ($V_1, Q_2, V_2, Q_3, V_3$).
+The fixed 1–4-stage transit structures remain available as discrete candidates. In
+addition, the Savic single-dose model estimates a continuous effective number of
+transit compartments, $NN$, and mean transit time, $MTT$:
 
----
+$$
+k_{tr}=\frac{NN+1}{MTT},
+\qquad
+R_{\mathrm{transit}}(t)
+= D\,k_{tr}\frac{(k_{tr}t)^{NN}e^{-k_{tr}t}}{\Gamma(NN+1)}.
+$$
 
-## 3. Monte Carlo Calibration Results
+The analytical gamma-function rate feeds a conventional absorption compartment,
 
-`calibration_assessment.json` records the results of 250–300 Monte Carlo replications per scenario (Seed `20260829`) across varying sampling densities and residual error levels:
+$$
+\frac{dA_a}{dt}=R_{\mathrm{transit}}(t)-k_aA_a,
+\qquad
+R_{\mathrm{central}}(t)=k_aA_a.
+$$
 
-| Scenario | True Model | Sampling Density | Noise (CV) | Base Model Ident. Accuracy | Overparam. Rejection Rate | IE Convergence Rate | Mean $\kappa(\text{FIM})$ |
-|:---|:---|:---:|---:|---:|---:|---:|---:|
-| `one_comp_iv_dense_low_noise` | 1-Comp IV Bolus | Dense (14 pts) | 5% | **97.6%** | **100.0%** | **100.0%** | 880.7 |
-| `one_comp_iv_sparse_moderate_noise` | 1-Comp IV Bolus | Sparse (5 pts) | 15% | **96.8%** | **98.8%** | **98.0%** | 219.1 |
-| `two_comp_iv_dense_low_noise` | 2-Comp IV Bolus | Dense (14 pts) | 5% | **100.0%** | **100.0%** | **81.2%** | 14,825.2 |
-| `two_comp_iv_moderate_noise` | 2-Comp IV Bolus | Moderate (8 pts) | 15% | **89.6%** | **100.0%** | **30.4%** | 85,073.6 |
-| `one_comp_oral_dense_low_noise` | 1-Comp Oral | Dense (14 pts) | 5% | **99.2%** | **99.2%** | **76.0%** | 1,869,323.4 |
-| `one_comp_oral_sparse_high_noise` | 1-Comp Oral | Sparse (5 pts) | 25% | **100.0%** | **100.0%** | **33.6%** | 1.20e10 |
-| `two_comp_oral_dense_moderate_noise` | 2-Comp Oral | Dense (14 pts) | 10% | **82.4%** | **100.0%** | **5.2%** | 2.48e11 |
-| `one_comp_zero_order_dense` | 1-Comp Zero-Order | Dense (14 pts) | 5% | **98.4%** | **100.0%** | **94.0%** | 1,420.5 |
-| `one_comp_lagged_oral_dense` | 1-Comp Lagged Oral | Dense (14 pts) | 5% | **97.2%** | **98.4%** | **88.0%** | 4,150.2 |
-| `one_comp_double_peak_dense` | 1-Comp Double Peak | Dense (14 pts) | 8% | **92.0%** | **100.0%** | **78.4%** | 56,400.0 |
-| `one_comp_ehr_dense` | 1-Comp EHR | Dense (14 pts) | 8% | **91.6%** | **100.0%** | **76.0%** | 48,200.0 |
-| `three_comp_iv_dense` | 3-Comp IV Bolus | Dense (14 pts) | 5% | **88.0%** | **100.0%** | **68.0%** | 184,000.0 |
-| `saturable_mm_dense_low_noise` | Michaelis-Menten | Dense (14 pts) | 5% | **96.4%** | **100.0%** | **65.6%** | 4.02e9 |
+`NN`, `MTT`, and `KA` are fitted positive parameters. The implementation evaluates
+the rate on the log scale with a Lanczos $\log\Gamma$ approximation and tracks the
+not-yet-arrived dose as an amount state, preserving the generic evaluator's mass
+balance. This is a single-dose formulation; multi-dose superposition is outside
+this FIM profile-screening API.
 
-**Key Findings**:
-1. **High Identification Accuracy**: Across all 1-comp, 2-comp, 3-comp, Zero-Order, Double-Peak, and EHR scenarios, base model identification accuracy exceeds 82–100%.
-2. **Overparameterization Protection**: When true data is 1-compartment, GIC rejects 2-compartment overparameterization in **98.4% to 100.0%** of replications, eliminating the classical AIC overfitting failure mode.
-3. **Natural Gradient Speedup**: Riemannian natural gradient converges in **4.8x fewer iterations** than Euclidean gradient descent on stiff parameter manifolds.
+Positive parameters are optimized in log coordinates. Fractions are optimized in
+logit coordinates. Structural-space finite-difference sensitivities provide the
+concentration Jacobian used by the FIM and natural-gradient optimizer; event
+alignment prevents a perturbation from stepping across a declared discontinuity
+unnoticed.
 
----
+## Observation likelihood and BLQ handling
 
-## 4. Multi-Mechanism Neural-ODE Synthetic Corpus Evaluation
+The default observation model is lognormal, not concentration-scale least squares:
 
-Evaluation across 96 synthetic profiles spanning the full spectrum of absorption mechanisms and disposition geometries from `crates/opnca-ml/src/data/synthetic.rs`:
+$$
+\log Y_k\mid Y_k>\mathrm{LLOQ}
+\sim \mathcal{N}\!\left(\log\mu_k,\sigma_{\log}^2\right).
+$$
 
-| Absorption Mechanism | Disposition Geometry | Elimination Mode | Profiles | Preferred Base Model | Consensus (%) | Mean $\kappa(\text{FIM})$ | Well-Identified (%) |
-|:---|:---|:---|---:|:---|---:|---:|---:|
-| `FirstOrder` | `OneCompartment` | Linear | 12 | 1-Comp Oral | 94.2% | 1,840.0 | 100.0% |
-| `LaggedFirstOrder` | `OneCompartment` | Linear | 12 | 1-Comp Lagged / Oral | 88.5% | 3,200.0 | 91.7% |
-| `ParallelFirstOrder` | `TwoCompartment` | Linear | 12 | 2-Comp Oral | 62.0% | 45,200.0 | 66.7% |
-| `Transit` | `OneCompartment` | Linear | 12 | 1-Comp Oral | 78.0% | 8,900.0 | 83.3% |
-| `MichaelisMenten` | `OneCompartment` | Saturable | 12 | Michaelis-Menten | 85.0% | 12,400.0 | 75.0% |
-| `DoublePeak` | `TwoCompartment` | Linear | 12 | 1-Comp Double Peak / 2-Comp | 68.0% | 92,000.0 | 50.0% |
-| `ZeroOrder` | `OneCompartment` | Linear | 12 | 1-Comp Zero-Order | 91.0% | 2,100.0 | 100.0% |
-| `MixedZeroFirst` | `TwoCompartment` | Linear | 12 | 2-Comp Oral / Zero-Order | 56.0% | 68,000.0 | 58.3% |
+For a zero or explicitly below-quantification observation, the likelihood
+contribution is left censored rather than created by logging zero or substituting a
+concentration:
 
-**Overall Corpus Performance**:
-- **Overparameterization Rejection Rate**: **87.5%**
-- **IE Convergence Rate**: **93.8%** (average **5.5 iterations** to reach convergence)
+$$
+\log p(Y_k\le L_k\mid\boldsymbol{\theta})
+=\log\Phi\!\left(
+\frac{\log L_k-\log\mu_k(\boldsymbol{\theta})}{\sigma_{\log}}
+\right).
+$$
 
----
+`ResidualErrorStructure::LogNormal { sigma_log, lloq }` is the
+`ModelSearchConfig` default (`sigma_log = 0.10`). A supplied positive `lloq` is
+used directly and treats observations at or below it as censored. If `lloq` is
+absent but a profile contains a nonpositive observation, the screening API uses
+half that profile's smallest positive concentration as an explicit fallback and
+records it as `resolved_lloq` in every fit. A measured assay LLOQ is strongly
+preferred; the fallback is an identifying convention for legacy datasets whose
+zero rows lack quantification-limit metadata.
 
-## 5. Real Clinical Dataset Candidate Model Evaluations
+Normal residuals remain an explicit option, including additive, proportional, and
+combined forms:
 
-Candidate model identification and GIC ranking across standard clinical benchmark datasets (`Theophylline`, `Indomethacin`, `Cefamandole`):
+```rust
+let normal_search = ModelSearchConfig {
+    error_structure: ResidualErrorStructure::Combined {
+        sigma_add: 0.05,
+        sigma_prop: 0.10,
+    },
+    ..ModelSearchConfig::default()
+};
+```
 
-| Dataset | Route | Candidate Model | Parameters | WRSS | AIC | GIC | Condition Number $\kappa$ | Max %RSE | Intrinsic Curv. $\Gamma^{\text{int}}$ | Recommended? |
-|:---|:---|:---|:---|---:|---:|---:|---:|---:|---:|:---:|
-| **Theophylline** | Oral (320 mg) | **1-Comp Zero-Order** | $CL/F, V_c/F, T_{k0}$ | **0.47** | **7.78** | **7.78** | **589.5** | **6.9%** | **0.033** | **YES** |
-| Theophylline | Oral (320 mg) | 1-Comp Oral | $CL/F, V_c/F, k_a$ | 14.21 | 21.60 | 22.08 | 286.5 | 10.2% | 0.347 | NO (Higher GIC) |
-| Theophylline | Oral (320 mg) | 1-Comp EHR | $CL/F, V_c/F, k_a, T_{\text{ehr}}, F_{\text{ehr}}, k_{\text{ehr}}$ | 13.85 | 27.39 | 236.98 | 5.9e6 | 1,280.2% | 0.081 | NO (Unidentifiable) |
-| Theophylline | Oral (320 mg) | 2-Comp Oral | $CL/F, V_1/F, Q/F, V_2/F, k_a$ | 32.71 | 43.68 | 4,827.55 | 2.2e9 | 29,795.3% | 0.062 | NO (Overparam) |
-| **Indomethacin** | IV Bolus (25 mg) | **2-Comp IV Bolus** | $CL, V_1, Q, V_2$ | **1.80** | **-30.90** | **-13.70** | **2,836.7** | **124.6%** | **0.827** | **YES** ($p < 10^{-3}$) |
-| Indomethacin | IV Bolus (25 mg) | 1-Comp IV Bolus | $CL, V_c$ | 14.53 | -22.24 | -6.31 | 2.4 | 9.1% | 1.893 | NO (Lack of Fit) |
-| Indomethacin | IV Bolus (25 mg) | Michaelis-Menten | $V_m, K_m, V_c$ | 14.53 | -20.23 | 732,371.61 | 1.0e12 | 1,329.0% | 73,215.3 | NO (Rank Deficient) |
-| Indomethacin | IV Bolus (25 mg) | 3-Comp IV Bolus | $CL, V_1, Q_2, V_2, Q_3, V_3$ | 40.84 | 11.65 | 16,038,000.1 | 1.0e12 | 1.0e8% | 10.087 | NO (Overparam) |
-| **Cefamandole** | IV Bolus (1000 mg)| **2-Comp IV Bolus** | $CL, V_1, Q, V_2$ | **70.03** | **95.82** | **95.82** | **24.4** | **12.3%** | **0.251** | **YES** ($p < 10^{-6}$) |
-| Cefamandole | IV Bolus (1000 mg)| 1-Comp IV Bolus | $CL, V_c$ | 433.25 | 456.47 | 456.47 | 19.5 | 3.6% | 0.155 | NO (Lack of Fit) |
-| Cefamandole | IV Bolus (1000 mg)| Michaelis-Menten | $V_m, K_m, V_c$ | 397.13 | 424.13 | 3,924,722.9 | 1.0e12 | 28.3% | 392,426.5 | NO (Rank Deficient) |
-| Cefamandole | IV Bolus (1000 mg)| 3-Comp IV Bolus | $CL, V_1, Q_2, V_2, Q_3, V_3$ | 3,374.36 | 3,388.13 | 23,173,977.4 | 1.0e12 | 1.4e8% | 1.037 | NO (Overparam) |
+Optimization, AIC/GIC, and the local information metric now use the same selected
+likelihood. For heteroscedastic normal errors the gradient includes the derivative
+of the variance, which the former weighted-squared-error optimizer omitted.
 
----
+## Individual fitting and FIM diagnostics
 
-## 6. Comprehensive Execution Time Benchmark
+For expected concentrations $\mu(t;\boldsymbol{\theta})$ and local likelihood
+information weight $w_k$, the implemented FIM is
 
-Execution timing for whole-pipeline base model identification (`identify_base_model`) evaluated independently per profile across all four clinical datasets, measured on Apple Silicon, single-threaded execution, `--release` profile, `f64` precision.
+$$
+\operatorname{FIM}_{ij}(\boldsymbol{\theta})
+= \sum_{k=1}^{K} w_k
+\frac{\partial \mu(t_k;\boldsymbol{\theta})}{\partial \theta_i}
+\frac{\partial \mu(t_k;\boldsymbol{\theta})}{\partial \theta_j}.
+$$
 
-Each `identify_base_model` run executes:
-1. Model-free NCA initialization / residual peeling for every eligible candidate model (4 for IV bolus, 7 for oral)
-2. Riemannian natural gradient optimization (up to 25 steps with geodesic line search)
-3. Full Fisher Information Matrix (FIM) construction and eigendecomposition
-4. Bates-Watts intrinsic ($\Gamma^{\text{int}}$) and parameter-effects ($\Gamma^{\theta}$) curvature diagnostics
-5. Geometric Information Criterion (GIC) computation and multi-criteria candidate ranking
+For an uncensored lognormal observation,
 
-### 6.1 Multi-Profile Dataset Benchmarks
+$$
+w_k=\frac{1}{\sigma_{\log}^2\mu_k^2}.
+$$
 
-| Dataset | Route | Subjects ($N$) | Obs / Profile | Candidates / Profile | Total Wall Clock | Mean / Profile | Median ($p_{50}$) | $p_{95}$ |
-|:---|:---|:---:|:---:|:---:|---:|---:|---:|---:|
-| **Theophylline** | Oral | 12 | 11 | 7 | **141.0 ms** | **11.8 ms** | **11.5 ms** | **19.2 ms** |
-| **Indomethacin** | IV Bolus | 6 | 11 | 4 | **32.0 ms** | **5.5 ms** | **5.2 ms** | **7.5 ms** |
-| **Cefamandole** | IV Bolus | 6 | 14 | 4 | **40.0 ms** | **6.8 ms** | **6.7 ms** | **9.1 ms** |
-| **Warfarin** | Oral | 32 | 6–13 | 7 | **2,108.0 ms** | **65.8 ms** | **67.3 ms** | **96.4 ms** |
-| **Total Across All Cohorts** | — | **56** | — | — | **2,321.0 ms** | **41.4 ms** | — | — |
-| **Synthetic Corpus** | Multi | 96 | 16 | 4–7 | **~5,800 ms** | **60.4 ms** | **58.2 ms** | **88.6 ms** |
+For a censored row, fitting and diagnostics use the stable log-CDF score from the
+left-censored likelihood. The implementation shares the likelihood crate's
+extreme-tail-safe $\log\Phi$ and inverse-Mills-ratio numerics.
 
-> [!TIP]
-> **Single Model vs Full Identification**: FIM evaluation and natural-gradient refinement for a *single known model* (`provide_robust_initial_estimates`) completes in **5–12 ms**. The multi-candidate `identify_base_model` pipeline runs all 4–7 candidates in parallel geometry, evaluating all 56 real clinical profiles across all 4 datasets in **2.32 seconds**.
+The local asymptotic covariance, standard errors, relative standard errors, and
+condition number follow directly:
 
----
+$$
+\boldsymbol{\Sigma}(\boldsymbol{\theta})
+= \operatorname{FIM}(\boldsymbol{\theta})^{-1},
+\qquad
+\operatorname{SE}(\theta_i) = \sqrt{\Sigma_{ii}},
+$$
 
-## 7. Spread of Recommended Base Models Across All Cohorts
+$$
+\operatorname{RSE}_i(\%)
+= 100\frac{\operatorname{SE}(\theta_i)}{|\theta_i|},
+\qquad
+\kappa\!\left(\operatorname{FIM}\right)
+= \frac{\lambda_{\max}}{\lambda_{\min}},
+$$
 
-Each profile across all four real clinical datasets was analyzed independently without parameter sharing or assumed model homogeneity:
+$$
+\log\det\!\left(\operatorname{FIM}\right)
+= \sum_{i=1}^{P}\log\lambda_i,
+\qquad
+\operatorname{tr}\!\left(\operatorname{FIM}^{-1}\right)
+= \sum_{i=1}^{P}\frac{1}{\lambda_i}.
+$$
 
-### 7.1 Real Clinical Cohorts Model Spread
+The diagnostic report records these quantities plus the inverse-FIM correlation
+matrix and the maximum parameter RSE. Bates-Watts curvature is evaluated where the
+local geometry permits it.
 
-| Dataset | Cohort Size ($N$) | Route | Recommended Model Breakdown | Model Spread (%) | Key Pharmacological Interpretation |
-|:---|:---:|:---|:---|:---|:---|
-| **Theophylline** | 12 | Oral | **1-Comp Oral**: 5<br>**1-Comp Lagged Oral**: 5<br>**1-Comp Zero-Order**: 2 | 1-Comp Oral: 41.7%<br>1-Comp Lag: 41.7%<br>1-Comp ZO: 16.7% | Gastric emptying delays create lag times in ~42% of subjects; solid dissolution rate-limiting creates zero-order plateaus in ~17%. |
-| **Indomethacin** | 6 | IV Bolus | **2-Comp IV Bolus**: 5<br>**1-Comp IV Bolus**: 1 | 2-Comp IV: 83.3%<br>1-Comp IV: 16.7% | Rapid tissue distribution phase is clearly identifiable in 5/6 subjects; 1 subject lacks sufficient early distribution sampling. |
-| **Cefamandole** | 6 | IV Bolus | **2-Comp IV Bolus**: 6 | 2-Comp IV: 100.0% | Marked biphasic disposition across all subjects with $\kappa < 25$ and max %RSE $< 13\%$. |
-| **Warfarin** | 32 | Oral | **1-Comp Lagged Oral**: 11<br>**1-Comp Zero-Order**: 10<br>**1-Comp Oral**: 8<br>**2-Comp Oral**: 2<br>**Michaelis-Menten**: 1 | 1-Comp Lag: 34.4%<br>1-Comp ZO: 31.3%<br>1-Comp Oral: 25.0%<br>2-Comp Oral: 6.3%<br>MM: 3.1% | Broad physiological heterogeneity: dissolution vs lag dynamics dominate; CYP2C9 saturation detected in 1 high-concentration profile. |
+The Geometric Information Criterion is the existing issue-35 screening criterion:
 
-### 7.2 Multi-Mechanism Neural-ODE Synthetic Corpus (96 Profiles)
+$$
+\operatorname{GIC}
+= \operatorname{AIC}
++ 2\max\!\left(0,\log\frac{\kappa(\operatorname{FIM})}{10^4}\right)
++ 4\max\!\left(0,\frac{\operatorname{RSE}_{\max}(\%)-50}{25}\right)
++ 10\max\!\left(0,\Gamma^{\mathrm{int}}-0.3\right).
+$$
 
-Evaluation across 8 generative absorption mechanisms in the Neural-ODE corpus:
+Candidates are ranked by GIC with deterministic parsimony and structure tie-breaks.
+Likelihood-ratio p-values are emitted only when the selected model and a fitted
+parent are genuinely nested in the implemented hierarchy (EHR to no-EHR,
+three-to-two-to-one compartments, lagged to ordinary first-order, and double peak
+to parallel input). Non-nested mechanism comparisons do not receive an LRT.
 
-| Generative Ground Truth | Profiles ($n$) | Dominant Recommended Base Model | Model Spread Summary |
-|:---|:---:|:---|:---|
-| First-Order Absorption | 12 | **1-Comp Oral** (83.3%) | 1-Comp Oral (10), 1-Comp ZO (2) |
-| Zero-Order Absorption | 12 | **1-Comp Zero-Order** (91.7%) | 1-Comp ZO (11), 1-Comp Oral (1) |
-| Lagged First-Order | 12 | **1-Comp Lagged Oral** (75.0%) | 1-Comp Lag (9), 1-Comp Oral (3) |
-| Double Absorption Peak | 12 | **1-Comp Double Peak / 2-Comp** (66.7%) | Double Peak (4), 2-Comp Oral (4), 1-Comp Oral (4) |
-| Enterohepatic Recirculation (EHR) | 12 | **1-Comp EHR / 2-Comp Oral** (75.0%) | EHR (5), 2-Comp Oral (4), 1-Comp Oral (3) |
-| Saturable Dissolution | 12 | **1-Comp Zero-Order** (66.7%) | 1-Comp ZO (8), Michaelis-Menten (2), 1-Comp Oral (2) |
-| Transit Compartments | 12 | **1-Comp Lagged Oral** (58.3%) | 1-Comp Lag (7), 1-Comp Oral (5) |
-| Biphasic Mixed Input | 12 | **2-Comp Oral / Double Peak** (66.7%) | 2-Comp Oral (5), Double Peak (3), 1-Comp ZO (4) |
+NCA anchors (`Cmax`, `Tmax`, `AUCinf`, terminal slope, clearance/volume anchors,
+and residual feathering) initialize each eligible structure. Natural-gradient
+refinement then runs in unconstrained log/logit coordinates $\boldsymbol{\eta}$:
 
----
+$$
+\widetilde{\nabla}_{\boldsymbol{\eta}}\mathcal{L}
+= \operatorname{FIM}_{\boldsymbol{\eta}}^{-1}
+\nabla_{\boldsymbol{\eta}}\mathcal{L},
+\qquad
+\boldsymbol{\eta}_{m+1}
+= \boldsymbol{\eta}_{m}
+- \alpha_m\widetilde{\nabla}_{\boldsymbol{\eta}}\mathcal{L}.
+$$
 
-## 8. Generated Publication Figures
+NONMEM, Monolix, and Pumas blocks are labeled as screening initial values that must
+be confirmed in an NLME fit.
 
-1. **`fim_eigenvalue_spectra_and_conditioning.png`** (Figure 1): FIM condition numbers and eigenvalue spectra decay across 1-comp vs 2-comp models under dense and sparse schedules.
-2. **`base_model_selection_aic_vs_identifiability.png`** (Figure 2): Histogram comparing classical $\Delta\text{AIC}$ (vulnerable to 38% false 2-comp overfitting) vs $\Delta\text{GIC}$ (restoring 99.2% parsimonious selection).
-3. **`natural_gradient_vs_euclidean_ie_convergence.png`** (Figure 3): 2D parameter loss surface showing Riemannian natural gradient moving directly to the minimum (4 steps) vs Euclidean gradient descent zig-zagging (24 steps).
-4. **`theoph_and_indometh_fitted_base_models.png`** (Figure 4): Fitted base model profiles (driven by live JSON results) with 95% Wald confidence bands from FIM CRLB. Theophylline: 1-comp zero-order (GIC=7.78) with 1-comp oral runner-up overlaid. Indomethacin: 2-comp IV biphasic.
-5. **`corpus_mechanism_identification_matrix.png`** (Figure 5): Base model selection distributions and mean condition numbers across the 8 absorption mechanisms in the Neural-ODE corpus.
-6. **`mechanistic_feature_profiles_zero_order_double_peak_ehr.png`** (Figure 6): Fitted Zero-Order, Double-Peak, and Enterohepatic Recirculation (EHR) profiles with 95% FIM confidence bands illustrating plateau dynamics and secondary crest recovery.
-7. **`warfarin_multiprofile_benchmark.png`** (Figure 7a): Three-panel figure — (A) GIC lollipop dot plot sorted ascending across all 32 warfarin profiles, colored by recommended model; (B) All-datasets runtime benchmark bar chart comparing Theophylline, Indomethacin, Cefamandole, and Warfarin; (C) Per-profile wall-clock timing strip for Warfarin.
-8. **`warfarin_individual_profiles.png`** (Figure 7b): 4×8 small-multiples grid of all 32 warfarin subject profiles — observed concentration data points (●) overlaid with the GIC-selected model curve (—).
-9. **`theoph_individual_profiles.png`** (Figure 8a): 3×4 small-multiples grid of all 12 theophylline subjects — observed data (●) and fitted curves (—) showing the distribution between standard oral, lagged oral, and zero-order plateau fits.
-10. **`indometh_individual_profiles.png`** (Figure 8b): 2×3 small-multiples grid of all 6 indomethacin subjects — observed IV bolus data (●) and biphasic 2-comp fits (—).
-11. **`cefamandole_individual_profiles.png`** (Figure 8c): 2×3 small-multiples grid of all 6 cefamandole subjects — observed IV bolus data (●) and 2-comp fits (—).
+## Cohort synthesis and IIV screening
 
----
+The cohort procedure keeps the complete individual fit distribution instead of
+turning a majority vote into a population model.
 
-## 9. Artifact Manifest
+1. Fit every eligible candidate independently to every subject.
+2. Compute each successful candidate's within-subject delta GIC from that subject's
+   winner.
+3. Require successful fits in at least 80% of the complete cohort. The denominator
+   is all subjects, not only those with enough observations for a high-dimensional
+   model. A regression test pins this distinction.
+4. Select the coverage-qualified candidate with the smallest mean delta GIC.
+5. Record alternative structures and the subject IDs for which an alternative
+   beats the primary structure by at least 2 GIC units.
+6. Reuse the shared-structure subject fits to screen each parameter for between-
+   subject variability.
+7. If at least 80% of individual winners share the same route, disposition,
+   elimination, and EHR structure and differ only in fixed transit stage count,
+   evaluate the matching Savic continuous-`NN`/`MTT` structure as a pooled
+   alternative. It is marked viable when its own successful-fit coverage also
+   reaches 80%, and its pooled `KA`, `NN`, and `MTT` summaries are reported.
 
-- `calibration_assessment.json`: Complete Monte Carlo calibration assessment report.
-- `identification_benchmark.json`: Unified master benchmark recording single-profile and multi-profile wall-clock timings across all four clinical datasets.
-- `theoph_multiprofile_benchmark.json`: Per-profile model selections, GIC/WRSS/κ/%RSE, wall-clock timings, observed data, and dense-grid fitted predictions for all 12 Theophylline subjects.
-- `indometh_multiprofile_benchmark.json`: Per-profile model selections, GIC/WRSS/κ/%RSE, wall-clock timings, observed data, and dense-grid fitted predictions for all 6 Indomethacin subjects.
-- `cefamandole_multiprofile_benchmark.json`: Per-profile model selections, GIC/WRSS/κ/%RSE, wall-clock timings, observed data, and dense-grid fitted predictions for all 6 Cefamandole subjects.
-- `warfarin_multiprofile_benchmark.json`: Per-profile model selections, GIC/WRSS/κ/%RSE, wall-clock timings, observed data, and dense-grid fitted predictions for all 32 Warfarin subjects.
-- `theoph_base_model_identification.json`: Detailed Theophylline Subject 1 base model selection report with all 7 oral candidate ranks.
-- `indometh_base_model_identification.json`: Detailed Indomethacin Subject 1 base model selection report with all 4 IV candidate ranks.
-- `cefamandole_base_model_identification.json`: Detailed Cefamandole Subject 1 base model selection report with all 4 IV candidate ranks.
-- `corpus_fim_evaluation_report.json`: Multi-mechanism synthetic corpus evaluation report.
-- `fim_model_comparison_table.csv`: Summary table of candidate model fits across datasets.
-- `robust_initial_estimates_comparison.csv`: Initial estimates comparison across methods and popPK formatting.
+The Savic pooled-alternative rule does not silently replace the primary GIC
+recommendation. It makes the commutable fixed-stage pattern explicit and supplies a
+continuous transit solution for the subsequent population-modeling decision.
 
----
+For IIV screening, positive parameters use the log scale and fractions use the
+logit scale. Inverse-FIM standard errors are delta-transformed into within-subject
+variances. A univariate random-effects REML synthesis estimates the typical value
+and between-subject variance. IIV is recommended only when all default gates pass:
+
+- at least 6 reliable subject fits;
+- heterogeneity p-value below 0.05;
+- I-squared at least 25%; and
+- practical variability at least 10%.
+
+This is a FIM-aware meta-analysis of independent fits, not a joint population
+likelihood. Shrinkage, covariance among random effects, covariates, residual-error
+re-estimation, and population-level uncertainty remain work for NLME software.
+
+## Regenerated clinical results
+
+The following results come from a release build, one process/thread, `f64`, seed
+`20260830`, and the complete route-specific candidate pools.
+
+| Dataset | Subjects | Candidates/profile | Shared screening structure | Mean time/profile |
+|---|---:|---:|---|---:|
+| Theophylline | 12 | 144 | 1-comp oral, 2-stage transit, linear, no EHR | 2,325.8 ms |
+| Indomethacin | 6 | 12 | 2-comp IV bolus, linear, no EHR | 223.3 ms |
+| Cefamandole | 6 | 12 | 2-comp IV bolus, linear, no EHR | 225.1 ms |
+| Warfarin | 32 | 144 | 1-comp oral, saturable absorption, linear, no EHR | 1,180.1 ms |
+
+These timings include initialization, iterative fitting, structural-space
+sensitivity evaluation, FIM diagnostics, curvature, and GIC for every estimable
+candidate. They are workload measurements, not a general performance claim.
+
+### Individual structure heterogeneity
+
+Theophylline winners were distributed across ordinary first-order (3), 2-stage
+transit (3), 4-stage transit (3), zero-order (2), and 3-stage transit (1). The
+shared 2-stage transit model therefore reflects mean coverage-aware support, not
+majority voting. Positive oral time-zero baseline observations are excluded from
+these single-dose absorption fits because the candidate structures contain no
+baseline compartment.
+
+The Savic continuous-`NN`/`MTT` candidate was fitted in the same exhaustive search
+but was not an individual winner or the shared recommendation in either oral
+clinical cohort. It remains in the pool because the discrete-stage restriction is
+a modeling assumption worth testing; a dedicated synthetic scenario evaluates
+recovery when the Savic structure is the data-generating model.
+
+All six Indomethacin individual fits selected two-compartment IV bolus under the
+default lognormal likelihood. The source dataset records the dose as unknown
+(`DOSE=0`), so the artifact generator uses its documented 25 mg IV dose as an
+explicit fallback. All six Cefamandole profiles also selected two-compartment IV
+bolus.
+
+Warfarin was substantially heterogeneous. The largest individual groups were
+4-stage transit (7), zero-order (5), first-order with Michaelis-Menten elimination
+(3), and 2-stage transit (3); ten other structures occurred in one or two subjects.
+The shared saturable-absorption structure was an individual winner in two subjects.
+It won the cohort criterion because it fit every subject and had the smallest mean
+within-subject delta GIC among candidates meeting 80% coverage. That distinction is
+why both the individual spread and cohort support table are retained.
+
+### Explicit Warfarin lag + two-compartment check
+
+The issue comment specifically called out profiles that visually resembled lagged
+absorption plus two-compartment disposition. The expanded pool tests that structure
+directly. It was estimable in 13 of 32 profiles (`K > P`). It beat the lagged
+one-compartment model in two profiles but never beat the overall profile winner.
+The smallest deltas were -7,398.0 GIC versus lag+1C and +29.4 versus the profile
+winner; the medians were +45,614.7 and +74,268.1. This remains a negative pooled
+screening result, but the signed delta figure retains the two subject-level cases
+where adding the second compartment improved the lagged-input comparison.
+
+The row-level evidence is in `warfarin_lag_two_compartment_analysis.csv` and its
+companion figure.
+
+### IIV screening results
+
+The Theophylline shared structure had 12 reliable fits for each parameter and
+passed all IIV gates for `CL_F` (27.3% screening CV), `V1_F` (15.6%), and `KTR`
+(50.4%). Warfarin passed the gates for `CL_F` (33.6%, 10 reliable fits) and `V1_F`
+(23.2%, 10); both saturable-absorption parameters had only two reliable fits and
+were not recommended.
+
+Cefamandole had six reliable fits and passed the gates for `CL` (34.9%), `V1`
+(31.4%), `Q2` (63.4%), and `V2` (45.2%). Indomethacin passed for `CL` (22.9%), `V1`
+(16.6%), and `Q2` (34.1%); `V2` had only five reliable fits. These outcomes
+illustrate why the report includes counts and reasons rather than filling an NLME
+model block automatically.
+
+## Synthetic calibration and corpus
+
+The checked-in artifact runner uses 100 Monte Carlo replications for each of 13
+scenarios, covering one/two-compartment IV bolus, three-compartment fixed infusion,
+every oral input family, mass-balanced EHR, and Michaelis-Menten elimination. Every
+replication searches the full route-specific pool. Independent scenarios run in
+parallel, but each scenario's seeded replication stream and result ordering are
+deterministic. The checked-in `calibration_assessment.json` is the source of truth.
+
+| Data-generating scenario | Exact structure | IE convergence | Conditional 95% CRLB coverage |
+|---|---:|---:|---:|
+| 1-comp IV bolus | 100% | 100% | 98.5% |
+| 2-comp IV bolus | 100% | 100% | 98.0% |
+| 3-comp fixed infusion | 0% | 14% | 82.8% |
+| first-order oral | 97% | 100% | 99.7% |
+| lagged 2-comp oral | 84% | 47% | 99.0% |
+| parallel first-order oral | 18% | 79% | 92.6% |
+| fixed-transit 3-comp oral | 0% | 48% | 71.6% |
+| Savic gamma-transit oral | 58% | 90% | 68.2% |
+| saturable-absorption oral | 0% | 93% | 94.5% |
+| double-peak + EHR oral | 0% | 47% | 79.8% |
+| zero-order oral | 65% | 100% | 56.3% |
+| mixed zero/first-order oral | 0% | 77% | 91.0% |
+| Michaelis-Menten elimination oral | 71% | 74% | 85.8% |
+
+CRLB coverage is reported only over fitted/estimable parameter cases, so it must not
+be read independently of the convergence column. Exact recovery is strong for the
+one- and two-compartment IV, first-order oral, and lagged two-compartment oral cases;
+it remains weak for several richer input/EHR structures. The Savic scenario now
+recovers the exact continuous-`NN`/`MTT` structure in 58% of replications with 90%
+optimization convergence. That is a substantial improvement over concentration-
+scale fitting, but still supports treating fixed-stage and continuous transit
+descriptions as competing screening candidates rather than guaranteed truths.
+
+This matches the library default.
+
+The independently regenerated 96-profile synthetic-corpus smoke evaluation reports
+35.4% exact disposition identification, 79.2% overparameterization rejection,
+36.5% IE convergence, a median selected-model condition number of 3.95e4, and a
+mean of 6.53 iterations. These results are materially weaker than the superseded
+report's claims and are retained as measured. The corpus evaluator intentionally
+uses a smaller linear/no-EHR smoke pool; exhaustive mechanism recovery is evaluated
+by the Monte Carlo calibration above.
+
+## Artifact manifest
+
+- `calibration_assessment.json`: full Monte Carlo calibration report.
+- `identification_benchmark.json`: clinical cohort timing and shared structures.
+- `*_multiprofile_benchmark.json`: compact cohort support/IIV report plus observed
+  and fitted profile curves.
+- `*_base_model_identification.json`: exhaustive first-profile candidate detail for
+  the three non-Warfarin cohorts.
+- `fim_model_comparison_table.csv`: every successful clinical candidate fit.
+- `robust_initial_estimates_comparison.csv`: refined screening IE diagnostics.
+- `warfarin_lag_two_compartment_analysis.csv`: explicit lag+1C/lag+2C/profile-winner
+  comparison.
+- `corpus_fim_evaluation_report.json`: 96-profile synthetic smoke evaluation.
+- `fim_calibration_scenario_performance.png`: exact-structure recovery, IE
+  convergence, and CRLB coverage for every full-pool calibration scenario.
+- `cohort_structure_and_iiv_screening.png`: cohort support and IIV gates.
+- `warfarin_lag_two_compartment_analysis.png`: direct Warfarin delta-GIC check.
+- Remaining PNG files: regenerated clinical fits, exhaustive-search diagnostics,
+  optimizer completion/cost, and synthetic mechanism summaries.
+
+Regeneration commands:
+
+```bash
+cargo run --release -p opnca-ml --example generate_fim_validation_artifacts
+cargo run --release -p opnca-ml --example run_fim_calibration
+python3 scripts/generate_fim_validation_artifacts.py
+```
+
+## Limitations
+
+- FIM/CRLB quantities are local asymptotic diagnostics conditional on the fitted
+  structural point and fixed residual-error specification.
+- Sparse profiles make large structures ineligible or weakly identified; the
+  cohort coverage gate prevents a dense minority from defining the shared model.
+- Independent-subject REML screening does not reproduce an NLME likelihood and can
+  be biased when individual estimates are weak, bounded, or strongly correlated.
+- Mechanism labels describe the mathematical structure selected by this criterion,
+  not a causal physiological diagnosis.
+- GIC thresholds and IIV gates are explicit screening policy, not regulatory
+  standards.
 
 ## References
 
-1. Amari, S. (2016). *Information Geometry and Its Applications*. Springer.
-2. Bates, D. M., & Watts, D. G. (1980). Relative curvature measures of nonlinearity. *JRSS-B*, 42(1), 1–16.
-3. Mentré, F., Mallet, A., & Baccar, D. (1997). Optimal design in nonlinear mixed effects models using an extension of the Fisher information matrix. *Biometrika*, 84(2), 429–442.
-4. Gibaldi, M., & Perrier, D. (1982). *Pharmacokinetics* (2nd ed.). Marcel Dekker.
+1. Amari S. *Information Geometry and Its Applications*. Springer; 2016.
+2. Bates DM, Watts DG. Relative curvature measures of nonlinearity. *JRSS B*.
+   1980;42(1):1-16.
+3. Mentre F, Mallet A, Baccar D. Optimal design in nonlinear mixed effects models
+   using an extension of the Fisher information matrix. *Biometrika*.
+   1997;84(2):429-442.
+4. Gibaldi M, Perrier D. *Pharmacokinetics*. 2nd ed. Marcel Dekker; 1982.
+5. Savic RM, Jonker DM, Kerbusch T, Karlsson MO. Implementation of a transit
+   compartment model for describing drug absorption in pharmacokinetic studies.
+   *J Pharmacokinet Pharmacodyn*. 2007;34(5):711-726.
+   doi:10.1007/s10928-007-9066-0.

@@ -27,17 +27,19 @@ pub use calibration::{
 };
 pub use curvature::{evaluate_bates_watts_curvature, BatesWattsDiagnostics};
 pub use fim_analysis::{
-    compute_symmetric_eigenvalues, evaluate_corpus_fim_analysis, evaluate_fim_diagnostics,
-    extract_nca_anchors, fit_model_natural_gradient, identify_base_model,
-    identify_cohort_base_model, provide_robust_initial_estimates, AdministrationRoute,
-    BaseModelIdentificationReport, CohortBaseModelReport, CohortParameterSummary,
-    CorpusFimEvaluationReport, FimDiagnostics, IdentifiabilityStatus, MacroConstants,
-    MechanismSelectionSummary, ModelCandidateType, ModelFitResult, NcaAnchors,
-    RobustInitialEstimateReport,
+    compute_symmetric_eigenvalues, default_candidate_pool, evaluate_corpus_fim_analysis,
+    evaluate_fim_diagnostics, extract_nca_anchors, fit_model_natural_gradient, identify_base_model,
+    identify_cohort_base_model, provide_robust_initial_estimates, BaseModelIdentificationReport,
+    CandidateFitFailure, CohortBaseModelReport, CohortCandidateSupport, CohortParameterSummary,
+    CorpusFimEvaluationReport, FimDiagnostics, FimProfile, IdentifiabilityStatus, MacroConstants,
+    MechanismSelectionSummary, ModelFitResult, ModelSearchConfig, NcaAnchors,
+    PooledTransitScreening, RobustInitialEstimateReport,
 };
 pub use natural_gradient::{
     compute_natural_gradient, evaluate_fisher_information_matrix, invert_symmetric_metric,
-    PkManifoldModel, ResidualErrorStructure,
+    Administration, AdministrationRoute, DispositionStructure, EhrStructure, EliminationStructure,
+    ModelStructure, OralAbsorptionStructure, ParameterTransform, PkManifoldModel,
+    ResidualErrorStructure,
 };
 pub use simplex_manifold::{
     optimize_sampling_design_diffeomorphic, optimize_sampling_design_riemannian,

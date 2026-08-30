@@ -22,8 +22,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     create_dir_all(&out_dir)?;
 
     let config = FimCalibrationConfig {
-        n_replications: 250,
-        seed: 20_260_829,
+        n_replications: 100,
+        seed: 20_260_830,
         corpus_profiles: 96,
         ..Default::default()
     };

@@ -1,267 +1,1419 @@
 {
-  "route": "iv_bolus",
+  "profile_id": "indometh-1",
+  "administration": {
+    "route": "iv_bolus",
+    "infusion_duration": null
+  },
   "dose": 25.0,
   "sample_count": 11,
   "ranked_candidates": [
     {
-      "model_type": "two_comp_iv_bolus",
+      "structure": {
+        "route": "iv_bolus",
+        "absorption": null,
+        "disposition": "two_compartment",
+        "elimination": "linear",
+        "ehr": "none"
+      },
       "model": {
-        "model_type": "two_comp_iv_bolus",
+        "structure": {
+          "route": "iv_bolus",
+          "absorption": null,
+          "disposition": "two_compartment",
+          "elimination": "linear",
+          "ehr": "none"
+        },
         "dose": 25.0,
-        "cl": 10.743535111511976,
-        "v1": 11.374027479211845,
-        "q": 7.618862322199739,
-        "v2": 27.45786505927203
+        "infusion_duration": null,
+        "parameter_values": [
+          10.97345874258406,
+          11.06644215312049,
+          7.618122239165935,
+          24.38748224652535
+        ]
       },
       "parameter_names": [
         "CL",
         "V1",
-        "Q",
+        "Q2",
         "V2"
       ],
       "parameter_estimates": [
-        10.743535111511976,
-        11.374027479211845,
-        7.618862322199739,
-        27.45786505927203
+        10.97345874258406,
+        11.06644215312049,
+        7.618122239165935,
+        24.38748224652535
       ],
       "sample_count": 11,
-      "wrss": 1.7969254352618218,
-      "residual_se": 0.5066592874988395,
-      "log_likelihood": 19.451838455587417,
-      "aic": -30.903676911174834,
-      "bic": -29.31209581998135,
-      "gic": -13.701216489993516,
+      "objective_deviance": 3.1865313265497908,
+      "residual_se": 0.6746990150694488,
+      "observation_error": {
+        "error_type": "log_normal",
+        "sigma_log": 0.1,
+        "lloq": null
+      },
+      "resolved_lloq": null,
+      "log_likelihood": 29.428930208747182,
+      "aic": -50.857860417494365,
+      "bic": -49.26627932630088,
+      "gic": -42.48620877035851,
       "fim_diagnostics": {
         "parameter_dim": 4,
         "parameter_names": [
           "CL",
           "V1",
-          "Q",
+          "Q2",
           "V2"
         ],
         "eigenvalues": [
-          2.394895848536756,
-          0.7149846808583075,
-          0.2894088903408785,
-          0.0008442498689391256
+          16.656428223531048,
+          2.3321541129116854,
+          0.6962052917375319,
+          0.05262886656964279
         ],
-        "condition_number": 2836.714504375528,
-        "log_det_fim": -7.779131218302721,
-        "trace_inv_fim": 1189.7549579522374,
+        "condition_number": 316.48844653513316,
+        "log_det_fim": 0.3529873554492968,
+        "trace_inv_fim": 20.926162171345453,
         "standard_errors": [
-          3.1508964815014764,
-          1.4440011906035128,
-          2.690849279285748,
-          34.2125854040995
+          0.47104583421701346,
+          1.2719699781695601,
+          0.6773197818567877,
+          4.315971302169774
         ],
         "relative_standard_errors_pct": [
-          29.328302544710905,
-          12.69560138871384,
-          35.31825573806719,
-          124.60031153276616
+          4.292592201482049,
+          11.493937803767336,
+          8.890901991235882,
+          17.697486187958987
         ],
-        "max_rse_pct": 124.60031153276616,
         "correlation_matrix": [
           [
             1.0,
-            -0.24023586844277942,
-            -0.8918114352514862,
-            -0.9476806925361748
+            0.41863681585775764,
+            0.39761744711688185,
+            -0.35026525678139764
           ],
           [
-            -0.24023586844277986,
-            1.0,
-            0.14481395676225015,
-            0.3849132549207941
-          ],
-          [
-            -0.891811435251486,
-            0.14481395676224976,
-            1.0,
-            0.808249833697444
-          ],
-          [
-            -0.9476806925361752,
-            0.3849132549207937,
-            0.8082498336974443,
-            1.0
-          ]
-        ],
-        "identifiability_status": "overparameterized"
-      },
-      "curvature_diagnostics": {
-        "max_intrinsic_curvature": 0.8266410575938732,
-        "max_parameter_effects_curvature": 9.39016764340007,
-        "is_intrinsic_curvature_acceptable": false,
-        "parameter_dim": 4,
-        "sample_count": 11,
-        "residual_se": 0.5066592874988395
-      },
-      "iterations": 2,
-      "converged": true
-    },
-    {
-      "model_type": "one_comp_iv_bolus",
-      "model": {
-        "model_type": "one_comp_iv_bolus",
-        "dose": 25.0,
-        "cl": 16.43368092782204,
-        "vc": 13.356176948405366
-      },
-      "parameter_names": [
-        "CL",
-        "Vc"
-      ],
-      "parameter_estimates": [
-        16.43368092782204,
-        13.356176948405366
-      ],
-      "sample_count": 11,
-      "wrss": 14.534604240689823,
-      "residual_se": 1.2708092015496715,
-      "log_likelihood": 13.11778502038656,
-      "aic": -22.23557004077312,
-      "bic": -21.439779495176378,
-      "gic": -6.30855283885392,
-      "fim_diagnostics": {
-        "parameter_dim": 2,
-        "parameter_names": [
-          "CL",
-          "Vc"
-        ],
-        "eigenvalues": [
-          1.5788392444825525,
-          0.6574024825948479
-        ],
-        "condition_number": 2.401632616674463,
-        "log_det_fim": 0.037231080281433404,
-        "trace_inv_fim": 2.1545148618276495,
-        "standard_errors": [
-          0.8193377511389935,
-          1.2178671977626074
-        ],
-        "relative_standard_errors_pct": [
-          4.985722643256776,
-          9.118381723057452
-        ],
-        "max_rse_pct": 9.118381723057452,
-        "correlation_matrix": [
-          [
+            0.41863681585775764,
             0.9999999999999999,
-            0.1799437340194955
+            0.28687167516156314,
+            0.41982972815361796
           ],
           [
-            0.1799437340194954,
+            0.3976174471168814,
+            0.28687167516156314,
+            1.0,
+            0.29668076787789355
+          ],
+          [
+            -0.35026525678139775,
+            0.4198297281536178,
+            0.29668076787789316,
             1.0
           ]
         ],
+        "max_rse_pct": 17.697486187958987,
         "identifiability_status": "well_identified"
       },
       "curvature_diagnostics": {
-        "max_intrinsic_curvature": 1.8927017201919198,
-        "max_parameter_effects_curvature": 2.5416169891423803,
+        "max_intrinsic_curvature": 1.1371651647135859,
+        "max_parameter_effects_curvature": 12.060582303377167,
         "is_intrinsic_curvature_acceptable": false,
-        "parameter_dim": 2,
+        "parameter_dim": 4,
         "sample_count": 11,
-        "residual_se": 1.2708092015496715
+        "residual_se": 0.6746990150694488
       },
       "iterations": 6,
       "converged": true
     },
     {
-      "model_type": "michaelis_menten",
+      "structure": {
+        "route": "iv_bolus",
+        "absorption": null,
+        "disposition": "one_compartment",
+        "elimination": "linear",
+        "ehr": "mass_balanced_reservoir"
+      },
       "model": {
-        "model_type": "michaelis_menten_elimination",
+        "structure": {
+          "route": "iv_bolus",
+          "absorption": null,
+          "disposition": "one_compartment",
+          "elimination": "linear",
+          "ehr": "mass_balanced_reservoir"
+        },
         "dose": 25.0,
-        "vm": 900095.3196803483,
-        "km": 54783.21386290964,
-        "vc": 13.363275635948153
+        "infusion_duration": null,
+        "parameter_values": [
+          16.984559010411935,
+          12.206706448993325,
+          0.344435914688365,
+          1.491048230230756,
+          0.27851853482888295
+        ]
       },
       "parameter_names": [
-        "Vm",
-        "Km",
-        "Vc"
+        "CL",
+        "V1",
+        "F_EHR",
+        "T_EHR",
+        "K_EHR"
       ],
       "parameter_estimates": [
-        900095.3196803483,
-        54783.21386290964,
-        13.363275635948153
+        16.984559010411935,
+        12.206706448993325,
+        0.344435914688365,
+        1.491048230230756,
+        0.27851853482888295
       ],
       "sample_count": 11,
-      "wrss": 14.534742888128699,
-      "residual_se": 1.3479031348787966,
-      "log_likelihood": 13.117429874351988,
-      "aic": -20.234859748703975,
-      "bic": -19.041173930308865,
-      "gic": 732371.6080217413,
+      "objective_deviance": 3.2074834479789556,
+      "residual_se": 0.7311501724428158,
+      "observation_error": {
+        "error_type": "log_normal",
+        "sigma_log": 0.1,
+        "lloq": null
+      },
+      "resolved_lloq": null,
+      "log_likelihood": 29.418454148032602,
+      "aic": -48.836908296065204,
+      "bic": -46.84743193207335,
+      "gic": -12.343053115511509,
       "fim_diagnostics": {
-        "parameter_dim": 3,
+        "parameter_dim": 5,
         "parameter_names": [
-          "Vm",
-          "Km",
-          "Vc"
+          "CL",
+          "V1",
+          "F_EHR",
+          "T_EHR",
+          "K_EHR"
         ],
         "eigenvalues": [
-          0.6962416015560783,
-          1.3448652734446682e-7,
-          5.431102465066536e-20
+          6910.263454975666,
+          491.9404361094929,
+          15.147701131071694,
+          2.3983346936746894,
+          0.5435843540735632
         ],
-        "condition_number": 1000000000000.0,
-        "log_det_fim": -60.54342007587746,
-        "trace_inv_fim": 143627191393104.4,
+        "condition_number": 12712.403149926757,
+        "log_det_fim": 18.022173706620062,
+        "trace_inv_fim": 2.3247909606009323,
         "standard_errors": [
-          11962320.709306624,
-          728062.2506330259,
-          1.2181795194328287
+          0.7625423580446826,
+          1.2783624833248621,
+          0.02926965771369932,
+          0.3256231419992667,
+          0.04714160103271419
         ],
         "relative_standard_errors_pct": [
-          1329.0059894495191,
-          1328.9878400616294,
-          9.115875123879357
+          4.489621176370998,
+          10.472624115821901,
+          8.49785300124164,
+          21.83853851252504,
+          16.92583980512363
         ],
-        "max_rse_pct": 1329.0059894495191,
         "correlation_matrix": [
           [
             1.0,
-            0.9999929601814945,
-            0.0024919115200953456
+            0.5051402258980502,
+            0.4000838698327192,
+            -0.16289842207367736,
+            0.13020800916208508
           ],
           [
-            0.9999929601814945,
+            0.5051402258980504,
             1.0,
-            0.001819378828676241
+            -0.06048959990804674,
+            0.39451444578825057,
+            -0.060689212767427066
           ],
           [
-            0.002491911520467482,
-            0.0018193788290726042,
-            0.9999999999999999
+            0.40008386983271904,
+            -0.06048959990804555,
+            1.0,
+            -0.631859881883008,
+            -0.6017401983142889
+          ],
+          [
+            -0.16289842207367747,
+            0.3945144457882504,
+            -0.6318598818830083,
+            1.0,
+            0.23496558593245442
+          ],
+          [
+            0.13020800916208553,
+            -0.06068921276742854,
+            -0.6017401983142887,
+            0.23496558593245256,
+            1.0
           ]
         ],
-        "identifiability_status": "rank_deficient"
+        "max_rse_pct": 21.83853851252504,
+        "identifiability_status": "weakly_identified"
       },
       "curvature_diagnostics": {
-        "max_intrinsic_curvature": 73215.33605616902,
-        "max_parameter_effects_curvature": 179325.76714467886,
+        "max_intrinsic_curvature": 3.9013869080833476,
+        "max_parameter_effects_curvature": 63.11862184657663,
         "is_intrinsic_curvature_acceptable": false,
-        "parameter_dim": 3,
+        "parameter_dim": 5,
         "sample_count": 11,
-        "residual_se": 1.3479031348787966
+        "residual_se": 0.7311501724428158
       },
-      "iterations": 10,
+      "iterations": 6,
       "converged": true
     },
     {
-      "model_type": "three_comp_iv_bolus",
+      "structure": {
+        "route": "iv_bolus",
+        "absorption": null,
+        "disposition": "one_compartment",
+        "elimination": "linear",
+        "ehr": "none"
+      },
       "model": {
-        "model_type": "three_comp_iv_bolus",
+        "structure": {
+          "route": "iv_bolus",
+          "absorption": null,
+          "disposition": "one_compartment",
+          "elimination": "linear",
+          "ehr": "none"
+        },
         "dose": 25.0,
-        "cl": 13.530478565713295,
-        "v1": 25.638777170036725,
-        "q2": 8.118287139427977,
-        "v2": 34.18503622671564,
-        "q3": 2.706095713142659,
-        "v3": 68.37007245343128
+        "infusion_duration": null,
+        "parameter_values": [
+          13.148999393397986,
+          31.410046524951603
+        ]
+      },
+      "parameter_names": [
+        "CL",
+        "V1"
+      ],
+      "parameter_estimates": [
+        13.148999393397986,
+        31.410046524951603
+      ],
+      "sample_count": 11,
+      "objective_deviance": 207.7275421125668,
+      "residual_se": 4.804252076286945,
+      "observation_error": {
+        "error_type": "log_normal",
+        "sigma_log": 0.1,
+        "lloq": null
+      },
+      "resolved_lloq": null,
+      "log_likelihood": -72.84157518426132,
+      "aic": 149.68315036852263,
+      "bic": 150.47894091411936,
+      "gic": 261.2749835225597,
+      "fim_diagnostics": {
+        "parameter_dim": 2,
+        "parameter_names": [
+          "CL",
+          "V1"
+        ],
+        "eigenvalues": [
+          16.730379141540304,
+          0.44443522719040474
+        ],
+        "condition_number": 37.64413376343969,
+        "log_det_fim": 2.006275221864366,
+        "trace_inv_fim": 2.309818171871289,
+        "standard_errors": [
+          0.4045794170907767,
+          1.4649688280430326
+        ],
+        "relative_standard_errors_pct": [
+          3.07688368511077,
+          4.664013556551998
+        ],
+        "correlation_matrix": [
+          [
+            1.0,
+            0.7855930163473472
+          ],
+          [
+            0.7855930163473474,
+            1.0
+          ]
+        ],
+        "max_rse_pct": 4.664013556551998,
+        "identifiability_status": "well_identified"
+      },
+      "curvature_diagnostics": {
+        "max_intrinsic_curvature": 11.459183315403708,
+        "max_parameter_effects_curvature": 12.183038894155294,
+        "is_intrinsic_curvature_acceptable": false,
+        "parameter_dim": 2,
+        "sample_count": 11,
+        "residual_se": 4.804252076286945
+      },
+      "iterations": 4,
+      "converged": true
+    },
+    {
+      "structure": {
+        "route": "iv_bolus",
+        "absorption": null,
+        "disposition": "two_compartment",
+        "elimination": "michaelis_menten",
+        "ehr": "mass_balanced_reservoir"
+      },
+      "model": {
+        "structure": {
+          "route": "iv_bolus",
+          "absorption": null,
+          "disposition": "two_compartment",
+          "elimination": "michaelis_menten",
+          "ehr": "mass_balanced_reservoir"
+        },
+        "dose": 25.0,
+        "infusion_duration": null,
+        "parameter_values": [
+          12.259900764361928,
+          0.6996476831649163,
+          20.189875929938964,
+          16.438410741561768,
+          1778.675244240981,
+          0.9334174198051605,
+          0.9704989299328878,
+          0.201678183336365
+        ]
+      },
+      "parameter_names": [
+        "VMAX",
+        "KM",
+        "V1",
+        "Q2",
+        "V2",
+        "F_EHR",
+        "T_EHR",
+        "K_EHR"
+      ],
+      "parameter_estimates": [
+        12.259900764361928,
+        0.6996476831649163,
+        20.189875929938964,
+        16.438410741561768,
+        1778.675244240981,
+        0.9334174198051605,
+        0.9704989299328878,
+        0.201678183336365
+      ],
+      "sample_count": 11,
+      "objective_deviance": 300.9645407734983,
+      "residual_se": 10.01606277891498,
+      "observation_error": {
+        "error_type": "log_normal",
+        "sigma_log": 0.1,
+        "lloq": null
+      },
+      "resolved_lloq": null,
+      "log_likelihood": -119.46007451472707,
+      "aic": 254.92014902945414,
+      "bic": 258.1033112118411,
+      "gic": 1082.4133752199778,
+      "fim_diagnostics": {
+        "parameter_dim": 8,
+        "parameter_names": [
+          "VMAX",
+          "KM",
+          "V1",
+          "Q2",
+          "V2",
+          "F_EHR",
+          "T_EHR",
+          "K_EHR"
+        ],
+        "eigenvalues": [
+          4343.894261219249,
+          125.2151496077554,
+          40.62655080185794,
+          1.1202428876445092,
+          0.33763466779567225,
+          0.016155376123526292,
+          4.272817349692697e-6,
+          3.113817205044326e-10
+        ],
+        "condition_number": 1000000000000.0,
+        "log_det_fim": -22.440004623214158,
+        "trace_inv_fim": 2873611290.210316,
+        "standard_errors": [
+          457.52891305610814,
+          20.635555067762322,
+          6.838633634170985,
+          193.05755027668962,
+          53603.76893300047,
+          12.79672510799323,
+          1.5965874903845385,
+          1.8882532683774182
+        ],
+        "relative_standard_errors_pct": [
+          3731.913674098327,
+          2949.4209105954037,
+          33.87159811135927,
+          1174.4295316126634,
+          3013.690616460733,
+          1370.9541772494874,
+          164.51202996122277,
+          936.2704667108846
+        ],
+        "correlation_matrix": [
+          [
+            1.0,
+            0.9977716563451914,
+            0.8680805141010911,
+            -0.9990303640141672,
+            -0.22758188778456362,
+            -0.9060924311455895,
+            -0.7233488052031084,
+            -0.9079655103479737
+          ],
+          [
+            0.9977716563447672,
+            1.0,
+            0.8427226925489412,
+            -0.9940783584049475,
+            -0.18406783534455223,
+            -0.8838145391568321,
+            -0.736382415615115,
+            -0.925876236665188
+          ],
+          [
+            0.8680805141018448,
+            0.8427226925500557,
+            1.0,
+            -0.8851167638375856,
+            -0.26713607134821665,
+            -0.8297228952582039,
+            -0.44761552963260315,
+            -0.7520558904044976
+          ],
+          [
+            -0.9990303640143381,
+            -0.9940783584055413,
+            -0.8851167638369787,
+            1.0,
+            0.244144715205309,
+            0.9138049467912971,
+            0.7069341010400018,
+            0.8989422419214453
+          ],
+          [
+            -0.2275818877941387,
+            -0.1840678353542116,
+            -0.2671360713562187,
+            0.24414471521482667,
+            1.0,
+            0.6168399703525012,
+            0.08896628879768201,
+            -0.19842093528736207
+          ],
+          [
+            -0.9060924311497359,
+            -0.8838145391613579,
+            -0.8297228952610609,
+            0.9138049467952809,
+            0.6168399703447761,
+            1.0,
+            0.6125921575308041,
+            0.64611757295737
+          ],
+          [
+            -0.7233488052017717,
+            -0.7363824156140997,
+            -0.4476155296308809,
+            0.706934101038538,
+            0.08896628879021624,
+            0.6125921575264903,
+            0.9999999999999998,
+            0.6805430708971373
+          ],
+          [
+            -0.9079655103439048,
+            -0.925876236661509,
+            -0.7520558904003418,
+            0.8989422419172296,
+            -0.19842093529697605,
+            0.646117572949923,
+            0.6805430708953049,
+            0.9999999999999999
+          ]
+        ],
+        "max_rse_pct": 3731.913674098327,
+        "identifiability_status": "overparameterized"
+      },
+      "curvature_diagnostics": {
+        "max_intrinsic_curvature": 20.454567684688655,
+        "max_parameter_effects_curvature": 3868.140065355424,
+        "is_intrinsic_curvature_acceptable": false,
+        "parameter_dim": 8,
+        "sample_count": 11,
+        "residual_se": 10.01606277891498
+      },
+      "iterations": 12,
+      "converged": false
+    },
+    {
+      "structure": {
+        "route": "iv_bolus",
+        "absorption": null,
+        "disposition": "one_compartment",
+        "elimination": "michaelis_menten",
+        "ehr": "mass_balanced_reservoir"
+      },
+      "model": {
+        "structure": {
+          "route": "iv_bolus",
+          "absorption": null,
+          "disposition": "one_compartment",
+          "elimination": "michaelis_menten",
+          "ehr": "mass_balanced_reservoir"
+        },
+        "dose": 25.0,
+        "infusion_duration": null,
+        "parameter_values": [
+          10111.204960218744,
+          668.8042450568387,
+          67.06465035852953,
+          0.07910536929215081,
+          2.888745133802054,
+          0.209910788994293
+        ]
+      },
+      "parameter_names": [
+        "VMAX",
+        "KM",
+        "V1",
+        "F_EHR",
+        "T_EHR",
+        "K_EHR"
+      ],
+      "parameter_estimates": [
+        10111.204960218744,
+        668.8042450568387,
+        67.06465035852953,
+        0.07910536929215081,
+        2.888745133802054,
+        0.209910788994293
+      ],
+      "sample_count": 11,
+      "objective_deviance": 513.9913677030335,
+      "residual_se": 10.138948344902774,
+      "observation_error": {
+        "error_type": "log_normal",
+        "sigma_log": 0.1,
+        "lloq": null
+      },
+      "resolved_lloq": null,
+      "log_likelihood": -225.97348797949462,
+      "aic": 463.94697595898924,
+      "bic": 466.3343475957795,
+      "gic": 2187.894933595915,
+      "fim_diagnostics": {
+        "parameter_dim": 6,
+        "parameter_names": [
+          "VMAX",
+          "KM",
+          "V1",
+          "F_EHR",
+          "T_EHR",
+          "K_EHR"
+        ],
+        "eigenvalues": [
+          337.24563286375354,
+          0.4447004234820858,
+          0.0876419340209332,
+          0.022884103504899774,
+          0.00003469765529770191,
+          7.488390751167752e-17
+        ],
+        "condition_number": 1000000000000.0,
+        "log_det_fim": -48.60078246310284,
+        "trace_inv_fim": 311332895778.8923,
+        "standard_errors": [
+          556754.4101822053,
+          36843.21313578017,
+          5.375981497568079,
+          0.4416975449322005,
+          11.563392926982923,
+          2.140142501412584
+        ],
+        "relative_standard_errors_pct": [
+          5506.311190136933,
+          5508.818672741682,
+          8.016117982913395,
+          558.366074116827,
+          400.2912126679599,
+          1019.5485956992757
+        ],
+        "correlation_matrix": [
+          [
+            1.0,
+            0.9999893783068172,
+            -0.007560800810645769,
+            -0.021723822476104736,
+            0.008039040717948122,
+            -0.0027426602148885367
+          ],
+          [
+            0.9999893783068182,
+            1.0,
+            -0.004023356372370814,
+            -0.02297493216355365,
+            0.011862820633155533,
+            -0.004692630854397556
+          ],
+          [
+            -0.0075608008104691,
+            -0.004023356372129954,
+            0.9999999999999999,
+            -0.21857345315122337,
+            0.572020723197728,
+            -0.3432219228046745
+          ],
+          [
+            -0.021723822475374566,
+            -0.022974932162663515,
+            -0.21857345315122,
+            0.9999999999999999,
+            -0.5425773795105916,
+            -0.7478253045931399
+          ],
+          [
+            0.008039040717733282,
+            0.011862820632894202,
+            0.5720207231977258,
+            -0.5425773795105961,
+            1.0,
+            -0.032112343754814324
+          ],
+          [
+            -0.002742660216105264,
+            -0.004692630855694865,
+            -0.34322192280466873,
+            -0.747825304593105,
+            -0.03211234375483039,
+            0.9999999999999998
+          ]
+        ],
+        "max_rse_pct": 5508.818672741682,
+        "identifiability_status": "rank_deficient"
+      },
+      "curvature_diagnostics": {
+        "max_intrinsic_curvature": 81.66956085103519,
+        "max_parameter_effects_curvature": 6186.525613989659,
+        "is_intrinsic_curvature_acceptable": false,
+        "parameter_dim": 6,
+        "sample_count": 11,
+        "residual_se": 10.138948344902774
+      },
+      "iterations": 3,
+      "converged": true
+    },
+    {
+      "structure": {
+        "route": "iv_bolus",
+        "absorption": null,
+        "disposition": "two_compartment",
+        "elimination": "michaelis_menten",
+        "ehr": "none"
+      },
+      "model": {
+        "structure": {
+          "route": "iv_bolus",
+          "absorption": null,
+          "disposition": "two_compartment",
+          "elimination": "michaelis_menten",
+          "ehr": "none"
+        },
+        "dose": 25.0,
+        "infusion_duration": null,
+        "parameter_values": [
+          11754.24734367462,
+          2729.320767257629,
+          11.788952261791074,
+          2.7515505769087305,
+          29.5509867919932
+        ]
+      },
+      "parameter_names": [
+        "VMAX",
+        "KM",
+        "V1",
+        "Q2",
+        "V2"
+      ],
+      "parameter_estimates": [
+        11754.24734367462,
+        2729.320767257629,
+        11.788952261791074,
+        2.7515505769087305,
+        29.5509867919932
+      ],
+      "sample_count": 11,
+      "objective_deviance": 833.1302161269591,
+      "residual_se": 11.783676676706632,
+      "observation_error": {
+        "error_type": "log_normal",
+        "sigma_log": 0.1,
+        "lloq": null
+      },
+      "resolved_lloq": null,
+      "log_likelihood": -385.54291219145745,
+      "aic": 781.0858243829149,
+      "bic": 783.0753007469067,
+      "gic": 4912.8079392393565,
+      "fim_diagnostics": {
+        "parameter_dim": 5,
+        "parameter_names": [
+          "VMAX",
+          "KM",
+          "V1",
+          "Q2",
+          "V2"
+        ],
+        "eigenvalues": [
+          10.804645049107588,
+          3.097626503712999,
+          0.04360224571860724,
+          1.9538154232038852e-7,
+          1.0419313638633673e-15
+        ],
+        "condition_number": 1000000000000.0,
+        "log_det_fim": -49.56804619573151,
+        "trace_inv_fim": 9257854512781.418,
+        "standard_errors": [
+          2963702.936285987,
+          688708.507749288,
+          0.9493394901323783,
+          3.2100431647086705,
+          97.84569218170188
+        ],
+        "relative_standard_errors_pct": [
+          25213.889495705236,
+          25233.696090668356,
+          8.052789332341794,
+          116.66306233465787,
+          331.10803666364546
+        ],
+        "correlation_matrix": [
+          [
+            1.0,
+            0.9999943237647823,
+            -0.14167689489790275,
+            0.0829086434956413,
+            0.13620957968253367
+          ],
+          [
+            0.9999943237645788,
+            1.0,
+            -0.1397793731146985,
+            0.0862491547666915,
+            0.13954270934506957
+          ],
+          [
+            -0.14167689493304864,
+            -0.1397793731498749,
+            1.0,
+            0.5514723050758593,
+            0.5645570573492666
+          ],
+          [
+            0.08290864343556853,
+            0.08624915470663087,
+            0.5514723050872765,
+            0.9999999999999998,
+            0.9936507446499946
+          ],
+          [
+            0.13620957962266292,
+            0.13954270928522367,
+            0.5645570573625287,
+            0.9936507446532138,
+            1.0
+          ]
+        ],
+        "max_rse_pct": 25233.696090668356,
+        "identifiability_status": "rank_deficient"
+      },
+      "curvature_diagnostics": {
+        "max_intrinsic_curvature": 6.848937886159916,
+        "max_parameter_effects_curvature": 312.282847535805,
+        "is_intrinsic_curvature_acceptable": false,
+        "parameter_dim": 5,
+        "sample_count": 11,
+        "residual_se": 11.783676676706632
+      },
+      "iterations": 4,
+      "converged": true
+    },
+    {
+      "structure": {
+        "route": "iv_bolus",
+        "absorption": null,
+        "disposition": "two_compartment",
+        "elimination": "linear",
+        "ehr": "mass_balanced_reservoir"
+      },
+      "model": {
+        "structure": {
+          "route": "iv_bolus",
+          "absorption": null,
+          "disposition": "two_compartment",
+          "elimination": "linear",
+          "ehr": "mass_balanced_reservoir"
+        },
+        "dose": 25.0,
+        "infusion_duration": null,
+        "parameter_values": [
+          14.449010225871751,
+          35.00427573850049,
+          8.517334193251141,
+          154.28825750736587,
+          0.8163528931821977,
+          1.065261187524001,
+          0.069832046782798
+        ]
+      },
+      "parameter_names": [
+        "CL",
+        "V1",
+        "Q2",
+        "V2",
+        "F_EHR",
+        "T_EHR",
+        "K_EHR"
+      ],
+      "parameter_estimates": [
+        14.449010225871751,
+        35.00427573850049,
+        8.517334193251141,
+        154.28825750736587,
+        0.8163528931821977,
+        1.065261187524001,
+        0.069832046782798
+      ],
+      "sample_count": 11,
+      "objective_deviance": 167.3134725774364,
+      "residual_se": 6.467485457607083,
+      "observation_error": {
+        "error_type": "log_normal",
+        "sigma_log": 0.1,
+        "lloq": null
+      },
+      "resolved_lloq": null,
+      "log_likelihood": -52.634540416696126,
+      "aic": 119.26908083339225,
+      "bic": 122.05434774298084,
+      "gic": 8010.352649323665,
+      "fim_diagnostics": {
+        "parameter_dim": 7,
+        "parameter_names": [
+          "CL",
+          "V1",
+          "Q2",
+          "V2",
+          "F_EHR",
+          "T_EHR",
+          "K_EHR"
+        ],
+        "eigenvalues": [
+          13987.369640019093,
+          2.347429126659515,
+          0.5000020900678939,
+          0.1374680488365618,
+          0.039499924964084235,
+          0.00005473757109935378,
+          3.650548949472009e-11
+        ],
+        "condition_number": 1000000000000.0,
+        "log_det_fim": -29.356251191098224,
+        "trace_inv_fim": 5722377544.560471,
+        "standard_errors": [
+          2152.297292452522,
+          4.1626197829897515,
+          2159.1208475722974,
+          75584.9389452082,
+          16.0360248907079,
+          4.08593495874163,
+          8.459535248211388
+        ],
+        "relative_standard_errors_pct": [
+          14895.811261858718,
+          11.891746637144019,
+          25349.725613480266,
+          48989.430671092836,
+          1964.3496121142427,
+          383.5617974816689,
+          12114.116137141862
+        ],
+        "correlation_matrix": [
+          [
+            1.0,
+            0.5799491447977358,
+            -0.9999973089120978,
+            -0.9990571880933616,
+            -0.9486438443852577,
+            -0.06451542000874241,
+            -0.9985937577815923
+          ],
+          [
+            0.5799491447777476,
+            1.0,
+            -0.5803525211557914,
+            -0.5853756326814409,
+            -0.5310880227817093,
+            0.3576719930567654,
+            -0.5990272898911645
+          ],
+          [
+            -0.9999973089121221,
+            -0.5803525211757934,
+            1.0,
+            0.9989746791499198,
+            0.9479803604338943,
+            0.06369034178757474,
+            0.9985322640145256
+          ],
+          [
+            -0.9990571880920349,
+            -0.5853756327006472,
+            0.998974679148569,
+            1.0,
+            0.960548386762181,
+            0.05621222498859315,
+            0.9996784627566913
+          ],
+          [
+            -0.9486438443795951,
+            -0.5310880227974345,
+            0.9479803604282087,
+            0.9605483867577836,
+            1.0,
+            0.05710111041630947,
+            0.9581904350395056
+          ],
+          [
+            -0.06451542002909025,
+            0.3576719930436914,
+            0.06369034180792071,
+            0.05621222500901272,
+            0.057101110436021126,
+            1.0,
+            0.043554518689822186
+          ],
+          [
+            -0.9985937577794304,
+            -0.5990272899098765,
+            0.9985322640123394,
+            0.999678462755856,
+            0.9581904350431056,
+            0.04355451866935937,
+            1.0
+          ]
+        ],
+        "max_rse_pct": 48989.430671092836,
+        "identifiability_status": "overparameterized"
+      },
+      "curvature_diagnostics": {
+        "max_intrinsic_curvature": 2.6933299627514873,
+        "max_parameter_effects_curvature": 1780.2842231490333,
+        "is_intrinsic_curvature_acceptable": false,
+        "parameter_dim": 7,
+        "sample_count": 11,
+        "residual_se": 6.467485457607083
+      },
+      "iterations": 4,
+      "converged": true
+    },
+    {
+      "structure": {
+        "route": "iv_bolus",
+        "absorption": null,
+        "disposition": "one_compartment",
+        "elimination": "michaelis_menten",
+        "ehr": "none"
+      },
+      "model": {
+        "structure": {
+          "route": "iv_bolus",
+          "absorption": null,
+          "disposition": "one_compartment",
+          "elimination": "michaelis_menten",
+          "ehr": "none"
+        },
+        "dose": 25.0,
+        "infusion_duration": null,
+        "parameter_values": [
+          8766.98094294222,
+          905.9221035759164,
+          37.61907714391752
+        ]
+      },
+      "parameter_names": [
+        "VMAX",
+        "KM",
+        "V1"
+      ],
+      "parameter_estimates": [
+        8766.98094294222,
+        905.9221035759164,
+        37.61907714391752
+      ],
+      "sample_count": 11,
+      "objective_deviance": 469.093318772506,
+      "residual_se": 7.657458119151762,
+      "observation_error": {
+        "error_type": "log_normal",
+        "sigma_log": 0.1,
+        "lloq": null
+      },
+      "resolved_lloq": null,
+      "log_likelihood": -203.52446351423092,
+      "aic": 413.04892702846183,
+      "bic": 414.24261284685696,
+      "gic": 9865.547668339193,
+      "fim_diagnostics": {
+        "parameter_dim": 3,
+        "parameter_names": [
+          "VMAX",
+          "KM",
+          "V1"
+        ],
+        "eigenvalues": [
+          0.35928871882324653,
+          0.0011591225134558183,
+          3.375127600499105e-14
+        ],
+        "condition_number": 1000000000000.0,
+        "log_det_fim": -38.80347916779711,
+        "trace_inv_fim": 26778825449215.742,
+        "standard_errors": [
+          5147395.718333817,
+          532111.6124341529,
+          2.675621012659078
+        ],
+        "relative_standard_errors_pct": [
+          58713.435695074506,
+          58737.01616659603,
+          7.112404704727553
+        ],
+        "correlation_matrix": [
+          [
+            0.9999999999999999,
+            0.99999999846077,
+            -0.7550685238001978
+          ],
+          [
+            0.99999999846077,
+            0.9999999999999998,
+            -0.7550797512300917
+          ],
+          [
+            -0.7550685238029161,
+            -0.7550797512328101,
+            1.0
+          ]
+        ],
+        "max_rse_pct": 58737.01616659603,
+        "identifiability_status": "rank_deficient"
+      },
+      "curvature_diagnostics": {
+        "max_intrinsic_curvature": 2.8734793167461876,
+        "max_parameter_effects_curvature": 51.57509875134897,
+        "is_intrinsic_curvature_acceptable": false,
+        "parameter_dim": 3,
+        "sample_count": 11,
+        "residual_se": 7.657458119151762
+      },
+      "iterations": 2,
+      "converged": true
+    },
+    {
+      "structure": {
+        "route": "iv_bolus",
+        "absorption": null,
+        "disposition": "three_compartment",
+        "elimination": "michaelis_menten",
+        "ehr": "mass_balanced_reservoir"
+      },
+      "model": {
+        "structure": {
+          "route": "iv_bolus",
+          "absorption": null,
+          "disposition": "three_compartment",
+          "elimination": "michaelis_menten",
+          "ehr": "mass_balanced_reservoir"
+        },
+        "dose": 25.0,
+        "infusion_duration": null,
+        "parameter_values": [
+          28.584177673091226,
+          0.7144930490876693,
+          25.619373717402752,
+          10.188890789972364,
+          108.23280887360153,
+          0.727855228624829,
+          238054.97467416336,
+          0.25425072878830596,
+          1.0021380266790079,
+          0.2948415630035852
+        ]
+      },
+      "parameter_names": [
+        "VMAX",
+        "KM",
+        "V1",
+        "Q2",
+        "V2",
+        "Q3",
+        "V3",
+        "F_EHR",
+        "T_EHR",
+        "K_EHR"
+      ],
+      "parameter_estimates": [
+        28.584177673091226,
+        0.7144930490876693,
+        25.619373717402752,
+        10.188890789972364,
+        108.23280887360153,
+        0.727855228624829,
+        238054.97467416336,
+        0.25425072878830596,
+        1.0021380266790079,
+        0.2948415630035852
+      ],
+      "sample_count": 11,
+      "objective_deviance": 978.0959773831481,
+      "residual_se": 31.27452601372478,
+      "observation_error": {
+        "error_type": "log_normal",
+        "sigma_log": 0.1,
+        "lloq": null
+      },
+      "resolved_lloq": null,
+      "log_likelihood": -458.0257928195519,
+      "aic": 936.0515856391038,
+      "bic": 940.0305383670875,
+      "gic": 14313.24652341468,
+      "fim_diagnostics": {
+        "parameter_dim": 10,
+        "parameter_names": [
+          "VMAX",
+          "KM",
+          "V1",
+          "Q2",
+          "V2",
+          "Q3",
+          "V3",
+          "F_EHR",
+          "T_EHR",
+          "K_EHR"
+        ],
+        "eigenvalues": [
+          5163.400573469936,
+          315.20799443417434,
+          120.75844702062597,
+          0.906772214116373,
+          0.20685190091175903,
+          0.013140036839598348,
+          0.00012070213802335064,
+          2.6229533535733263e-6,
+          3.301451868173627e-7,
+          3.8966610702436756e-23
+        ],
+        "condition_number": 1000000000000.0,
+        "log_det_fim": -69.75816156482904,
+        "trace_inv_fim": 28472402316.3892,
+        "standard_errors": [
+          1223.170400800337,
+          22.74398937582202,
+          9.998348162758253,
+          92.22554077562403,
+          1247.8843988158346,
+          596.3909656969719,
+          168727.5438592794,
+          9.352638100216453,
+          2.0110018052404954,
+          1.3400070109625133
+        ],
+        "relative_standard_errors_pct": [
+          4279.186950170037,
+          3183.234519197023,
+          39.026512798658175,
+          905.1578103711737,
+          1152.9631465752334,
+          81938.13030975423,
+          70.87755426670853,
+          3678.509849229828,
+          200.67114027244014,
+          454.48375639842175
+        ],
+        "correlation_matrix": [
+          [
+            1.0,
+            0.9990642301420738,
+            0.8145672879537086,
+            0.6068716652229762,
+            -0.7805949695275868,
+            -0.993134989646712,
+            -1.4292007128970608e-8,
+            -0.9550942434228771,
+            -0.7920264023117347,
+            -0.11697687149326015
+          ],
+          [
+            0.9990642301416469,
+            1.0,
+            0.7944994586350125,
+            0.603884464134513,
+            -0.8010608549004269,
+            -0.9903616580928024,
+            -1.5321021719395785e-8,
+            -0.957369724809477,
+            -0.7850297500691195,
+            -0.12103861315830557
+          ],
+          [
+            0.8145672879562578,
+            0.7944994586379491,
+            0.9999999999999999,
+            0.2944318570890629,
+            -0.43425216023716146,
+            -0.7972963453144525,
+            -9.249298000912999e-9,
+            -0.6668093327704404,
+            -0.6025979100925355,
+            -0.34190329387872814
+          ],
+          [
+            0.6068716652286095,
+            0.6038844641402806,
+            0.2944318570933942,
+            1.0,
+            -0.40594631483086435,
+            -0.6913759553051015,
+            5.035063758807101e-7,
+            -0.7974499595749125,
+            -0.5852279932615208,
+            0.7157527217980016
+          ],
+          [
+            -0.7805949695229968,
+            -0.8010608548961692,
+            -0.4342521602308898,
+            -0.4059463148253778,
+            1.0,
+            0.7474123710725898,
+            6.626743334992664e-7,
+            0.7916178912287374,
+            0.5536043653990862,
+            0.18617491721099919
+          ],
+          [
+            -0.9931349896478262,
+            -0.9903616580943234,
+            -0.7972963453130397,
+            -0.6913759553000827,
+            0.7474123710777825,
+            1.0,
+            -6.553968050616146e-8,
+            0.9756635365155163,
+            0.8046992345404482,
+            0.0049200365967045235
+          ],
+          [
+            -1.4292007110539003e-8,
+            -1.5321021701013565e-8,
+            -9.249297984925131e-9,
+            5.035063758901158e-7,
+            6.626743334854373e-7,
+            -6.553968052425116e-8,
+            1.0,
+            2.5916768879001175e-9,
+            9.205650565816742e-9,
+            8.667557273220347e-8
+          ],
+          [
+            -0.9550942434240426,
+            -0.9573697248110047,
+            -0.6668093327693224,
+            -0.7974499595705541,
+            0.7916178912334155,
+            0.9756635365156895,
+            2.5916769047545247e-9,
+            0.9999999999999999,
+            0.7789531370491394,
+            -0.15743823212321104
+          ],
+          [
+            -0.7920264023139715,
+            -0.7850297500716744,
+            -0.6025979100926409,
+            -0.5852279932580942,
+            0.5536043654042049,
+            0.8046992345417576,
+            9.205650580245436e-9,
+            0.778953137050187,
+            1.0,
+            -0.058336549753287545
+          ],
+          [
+            -0.11697687148599688,
+            -0.12103861315124748,
+            -0.3419032938708864,
+            0.7157527218030038,
+            0.18617491720797907,
+            0.0049200365892447355,
+            8.667557273655621e-8,
+            -0.15743823212986827,
+            -0.05833654975969303,
+            1.0
+          ]
+        ],
+        "max_rse_pct": 81938.13030975423,
+        "identifiability_status": "rank_deficient"
+      },
+      "curvature_diagnostics": {
+        "max_intrinsic_curvature": 24.125272672699648,
+        "max_parameter_effects_curvature": 10027.795000841657,
+        "is_intrinsic_curvature_acceptable": false,
+        "parameter_dim": 10,
+        "sample_count": 11,
+        "residual_se": 31.27452601372478
+      },
+      "iterations": 5,
+      "converged": true
+    },
+    {
+      "structure": {
+        "route": "iv_bolus",
+        "absorption": null,
+        "disposition": "three_compartment",
+        "elimination": "linear",
+        "ehr": "none"
+      },
+      "model": {
+        "structure": {
+          "route": "iv_bolus",
+          "absorption": null,
+          "disposition": "three_compartment",
+          "elimination": "linear",
+          "ehr": "none"
+        },
+        "dose": 25.0,
+        "infusion_duration": null,
+        "parameter_values": [
+          13.530478565713295,
+          25.638777170036725,
+          6.765239282856648,
+          55.55068386841291,
+          2.706095713142659,
+          102.5551086801469
+        ]
       },
       "parameter_names": [
         "CL",
@@ -274,18 +1426,24 @@
       "parameter_estimates": [
         13.530478565713295,
         25.638777170036725,
-        8.118287139427977,
-        34.18503622671564,
+        6.765239282856648,
+        55.55068386841291,
         2.706095713142659,
-        68.37007245343128
+        102.5551086801469
       ],
       "sample_count": 11,
-      "wrss": 40.84402267372129,
-      "residual_se": 2.8581120577654504,
-      "log_likelihood": 0.17302269632024903,
-      "aic": 11.653954607359502,
-      "bic": 14.041326244149726,
-      "gic": 16038000.09358657,
+      "objective_deviance": 259.28147180552514,
+      "residual_se": 7.201131463950997,
+      "observation_error": {
+        "error_type": "log_normal",
+        "sigma_log": 0.1,
+        "lloq": null
+      },
+      "resolved_lloq": null,
+      "log_likelihood": -98.61854003074049,
+      "aic": 209.23708006148098,
+      "bic": 211.6244516982712,
+      "gic": 368995.2851090404,
       "fim_diagnostics": {
         "parameter_dim": 6,
         "parameter_names": [
@@ -297,196 +1455,625 @@
           "V3"
         ],
         "eigenvalues": [
-          5.563861233892653,
-          0.32270315668059585,
-          0.0018397321263261197,
-          8.792594183684863e-19,
-          0.0,
-          0.0
+          9.944657059883257,
+          3.095497334831127,
+          0.3007206278553672,
+          0.014979167958816984,
+          7.679872458095393e-8,
+          1.1009894017840775e-13
         ],
         "condition_number": 1000000000000.0,
-        "log_det_fim": -139.3914760551191,
-        "trace_inv_fim": 69732014459095.91,
+        "log_det_fim": -48.195159207927986,
+        "trace_inv_fim": 5599122370494.856,
         "standard_errors": [
-          3980041.981586908,
-          629292.2015833373,
-          1138919.820269608,
-          4649856.702223169,
-          2712499.303755103,
-          4818642.280543707
+          25567.039459976226,
+          3.0566896342326126,
+          10185.426545738752,
+          111307.63855804781,
+          15386.951392754629,
+          2363416.765065001
         ],
         "relative_standard_errors_pct": [
-          29415382.185168773,
-          2454454.818222658,
-          14029065.500014544,
-          13602023.620467313,
-          100236635.77682577,
-          7047882.366697528
+          188958.87041840484,
+          11.922135029922078,
+          150555.30366160112,
+          200371.32003939067,
+          568603.368980078,
+          2304533.4313243455
         ],
-        "max_rse_pct": 100236635.77682577,
         "correlation_matrix": [
           [
-            0.9999999999999999,
-            0.975874553703979,
-            0.05105836473033739,
-            -0.09985627479096716,
-            -0.9600582817362953,
-            0.006052267186994749
-          ],
-          [
-            0.9761577227612552,
             1.0,
-            0.26426191551288614,
-            0.11595945125773083,
-            -0.9960432144575114,
-            0.04344690499263457
+            -0.5208053119965842,
+            -0.9995333342996416,
+            -0.9994039875585777,
+            -0.999793465631367,
+            -0.9999972788537089
           ],
           [
-            0.052375199272548675,
-            0.2655326042753684,
+            -0.5208053133540046,
             1.0,
-            0.9884891108828461,
-            -0.3280786643833193,
-            0.0076830291950764126
+            0.5363865084717676,
+            0.5384934886307905,
+            0.5101724250296706,
+            0.5219741082292971
           ],
           [
-            -0.09854421137428855,
-            0.11726822091797293,
-            0.988687610174075,
+            -0.9995333343810782,
+            0.536386507157392,
             1.0,
-            -0.18232103879073966,
-            0.0008877164248412801
+            0.9999920445699488,
+            0.9987060943441303,
+            0.9996017666912425
           ],
           [
-            -0.9604250370538154,
-            -0.9961292970987518,
-            -0.3268332060395448,
-            -0.18102480836411408,
+            -0.9994039876505946,
+            0.5384934873221006,
+            0.9999920445805348,
             1.0,
-            0.015772475905365374
+            0.9984960366150486,
+            0.999481628941831
           ],
           [
-            0.006063522668347338,
-            0.0434556878907158,
-            0.007673365038541846,
-            0.0008763906349752051,
-            0.01576452209489772,
-            0.9999999999999998
+            -0.999793465577187,
+            0.5101724236443141,
+            0.9987060942085556,
+            0.998496036468903,
+            1.0,
+            0.9997434128186266
+          ],
+          [
+            -0.9999972788599217,
+            0.5219741068751159,
+            0.999601766616016,
+            0.9994816288560235,
+            0.9997434128790179,
+            1.0
           ]
         ],
+        "max_rse_pct": 2304533.4313243455,
         "identifiability_status": "rank_deficient"
       },
       "curvature_diagnostics": {
-        "max_intrinsic_curvature": 10.08739783519292,
-        "max_parameter_effects_curvature": 428.1227596076992,
+        "max_intrinsic_curvature": 3.485765559568185,
+        "max_parameter_effects_curvature": 4599.837060859377,
         "is_intrinsic_curvature_acceptable": false,
         "parameter_dim": 6,
         "sample_count": 11,
-        "residual_se": 2.8581120577654504
+        "residual_se": 7.201131463950997
       },
       "iterations": 1,
       "converged": false
+    },
+    {
+      "structure": {
+        "route": "iv_bolus",
+        "absorption": null,
+        "disposition": "three_compartment",
+        "elimination": "linear",
+        "ehr": "mass_balanced_reservoir"
+      },
+      "model": {
+        "structure": {
+          "route": "iv_bolus",
+          "absorption": null,
+          "disposition": "three_compartment",
+          "elimination": "linear",
+          "ehr": "mass_balanced_reservoir"
+        },
+        "dose": 25.0,
+        "infusion_duration": null,
+        "parameter_values": [
+          13.530478565713295,
+          25.638777170036725,
+          6.765239282856648,
+          55.55068386841291,
+          2.706095713142659,
+          102.5551086801469,
+          0.25,
+          1.0,
+          0.2849768683205383
+        ]
+      },
+      "parameter_names": [
+        "CL",
+        "V1",
+        "Q2",
+        "V2",
+        "Q3",
+        "V3",
+        "F_EHR",
+        "T_EHR",
+        "K_EHR"
+      ],
+      "parameter_estimates": [
+        13.530478565713295,
+        25.638777170036725,
+        6.765239282856648,
+        55.55068386841291,
+        2.706095713142659,
+        102.5551086801469,
+        0.25,
+        1.0,
+        0.2849768683205383
+      ],
+      "sample_count": 11,
+      "objective_deviance": 95.39089088764243,
+      "residual_se": 6.906188923264495,
+      "observation_error": {
+        "error_type": "log_normal",
+        "sigma_log": 0.1,
+        "lloq": null
+      },
+      "resolved_lloq": null,
+      "log_likelihood": -16.673249571799126,
+      "aic": 51.34649914359825,
+      "bic": 54.92755659878359,
+      "gic": 26378461.347297344,
+      "fim_diagnostics": {
+        "parameter_dim": 9,
+        "parameter_names": [
+          "CL",
+          "V1",
+          "Q2",
+          "V2",
+          "Q3",
+          "V3",
+          "F_EHR",
+          "T_EHR",
+          "K_EHR"
+        ],
+        "eigenvalues": [
+          1359.289612897557,
+          37.54800317853479,
+          2.055860578844777,
+          0.2250759292983932,
+          0.0522287746104405,
+          0.0007361124402039109,
+          0.0000570245019534512,
+          5.022404194421726e-10,
+          2.807116026210849e-15
+        ],
+        "condition_number": 1000000000000.0,
+        "log_det_fim": -64.78712509102948,
+        "trace_inv_fim": 81725275907.2215,
+        "standard_errors": [
+          3052.9834461843957,
+          5.942938439667936,
+          3830.275161886262,
+          46350.02666662197,
+          4219.581927750432,
+          282019.7693666904,
+          60.60324258495006,
+          4.261674809785245,
+          17.54898416268582
+        ],
+        "relative_standard_errors_pct": [
+          22563.75065639409,
+          23.179492532948377,
+          56616.994635981515,
+          83437.36465317829,
+          155928.7761795433,
+          274993.38940419373,
+          24241.297033980023,
+          426.1674809785245,
+          6158.038112394072
+        ],
+        "correlation_matrix": [
+          [
+            1.0,
+            -0.05594373390544517,
+            -0.2606654985760251,
+            -0.22950783395106467,
+            -0.48669606525552966,
+            -0.9944018815605237,
+            -0.9478236959387731,
+            0.033675244534427794,
+            0.05359324240493844
+          ],
+          [
+            -0.05594373181695577,
+            1.0,
+            -0.6635263875712849,
+            -0.6662426912171567,
+            0.6396598959111186,
+            0.0005840827445680135,
+            0.30560308899346783,
+            -0.13260480948227504,
+            -0.7947221105459581
+          ],
+          [
+            -0.26066550150659373,
+            -0.6635263867182393,
+            1.0,
+            0.9993714563898253,
+            -0.7165035616409015,
+            0.3555434963809372,
+            -0.04295744803484554,
+            0.4841365155787475,
+            0.9255217618986262
+          ],
+          [
+            -0.22950783690668575,
+            -0.6662426904224269,
+            0.9993714564819014,
+            1.0,
+            -0.7384777076138392,
+            0.3258020300940813,
+            -0.07328762377455192,
+            0.48493214160855697,
+            0.9318627981952674
+          ],
+          [
+            -0.4866960626035774,
+            0.6396598966476824,
+            -0.7165035637576402,
+            -0.7384777096653512,
+            1.0,
+            0.3967268035446481,
+            0.7235032953062049,
+            -0.4625492731363339,
+            -0.8756962099636096
+          ],
+          [
+            -0.9944018818671175,
+            0.0005840848631827408,
+            0.3555434935333559,
+            0.32580202721252355,
+            0.39672680634295476,
+            1.0,
+            0.9161973175518545,
+            0.0112022188729745,
+            0.03609200473384944
+          ],
+          [
+            -0.947823695038226,
+            0.30560309090811827,
+            -0.042957451089244716,
+            -0.0732876268267686,
+            0.7235032974197536,
+            0.9161973163572616,
+            1.0,
+            -0.2101357430609507,
+            -0.36621574651455835
+          ],
+          [
+            0.03367524300697173,
+            -0.1326048094644424,
+            0.4841365161772677,
+            0.4849321421641976,
+            -0.46254927257467904,
+            0.011202220419751767,
+            -0.21013574165291887,
+            0.9999999999999998,
+            0.5205663197846757
+          ],
+          [
+            0.053593239474416916,
+            -0.7947221104089902,
+            0.9255217629033275,
+            0.9318627991164858,
+            -0.8756962087560872,
+            0.036092007686496334,
+            -0.36621574376893834,
+            0.5205663197097242,
+            0.9999999999999998
+          ]
+        ],
+        "max_rse_pct": 274993.38940419373,
+        "identifiability_status": "rank_deficient"
+      },
+      "curvature_diagnostics": {
+        "max_intrinsic_curvature": 2633438.5217132038,
+        "max_parameter_effects_curvature": 5640293.489149552,
+        "is_intrinsic_curvature_acceptable": false,
+        "parameter_dim": 9,
+        "sample_count": 11,
+        "residual_se": 6.906188923264495
+      },
+      "iterations": 1,
+      "converged": false
+    },
+    {
+      "structure": {
+        "route": "iv_bolus",
+        "absorption": null,
+        "disposition": "three_compartment",
+        "elimination": "michaelis_menten",
+        "ehr": "none"
+      },
+      "model": {
+        "structure": {
+          "route": "iv_bolus",
+          "absorption": null,
+          "disposition": "three_compartment",
+          "elimination": "michaelis_menten",
+          "ehr": "none"
+        },
+        "dose": 25.0,
+        "infusion_duration": null,
+        "parameter_values": [
+          0.0031315105945851243,
+          1.871558851281598e-7,
+          10.822810152060523,
+          7.458783144852448,
+          12.502651356020186,
+          27.61387861615246,
+          1326.2516517380134
+        ]
+      },
+      "parameter_names": [
+        "VMAX",
+        "KM",
+        "V1",
+        "Q2",
+        "V2",
+        "Q3",
+        "V3"
+      ],
+      "parameter_estimates": [
+        0.0031315105945851243,
+        1.871558851281598e-7,
+        10.822810152060523,
+        7.458783144852448,
+        12.502651356020186,
+        27.61387861615246,
+        1326.2516517380134
+      ],
+      "sample_count": 11,
+      "objective_deviance": 1062.5829535699886,
+      "residual_se": 16.298642225427773,
+      "observation_error": {
+        "error_type": "log_normal",
+        "sigma_log": 0.1,
+        "lloq": null
+      },
+      "resolved_lloq": null,
+      "log_likelihood": -500.26928091297225,
+      "aic": 1014.5385618259445,
+      "bic": 1017.3238287355331,
+      "gic": 5619940370.653666,
+      "fim_diagnostics": {
+        "parameter_dim": 7,
+        "parameter_names": [
+          "VMAX",
+          "KM",
+          "V1",
+          "Q2",
+          "V2",
+          "Q3",
+          "V3"
+        ],
+        "eigenvalues": [
+          985.1891070330074,
+          5.303130112947736,
+          1.3615517376074227,
+          0.2937940662065827,
+          0.09954456635758165,
+          0.0003399233842535644,
+          1.1911968597129268e-10
+        ],
+        "condition_number": 1000000000000.0,
+        "log_det_fim": -25.499952838118688,
+        "trace_inv_fim": 7760544001.762755,
+        "standard_errors": [
+          38.17288393155903,
+          65.73779494765452,
+          2.207431724879884,
+          37.131361435544285,
+          81.78510016825702,
+          53.1953676302431,
+          88093.85518284178
+        ],
+        "relative_standard_errors_pct": [
+          1218992.6483903956,
+          35124620795.46089,
+          20.396105021389637,
+          497.8206325943376,
+          654.1420522685889,
+          192.63997053686984,
+          6642.318225760354
+        ],
+        "correlation_matrix": [
+          [
+            1.0,
+            0.9691669642878691,
+            0.41511217479444645,
+            0.9414006393820495,
+            0.8857695346921131,
+            -0.9704946831863859,
+            -0.9962822292471927
+          ],
+          [
+            0.9691669642800785,
+            1.0,
+            0.5172424390039491,
+            0.9949530277864231,
+            0.9716806372156638,
+            -0.999237090218247,
+            -0.944351884898665
+          ],
+          [
+            0.4151121747795877,
+            0.5172424389927821,
+            1.0,
+            0.5630138875584829,
+            0.6089547390424582,
+            -0.4940467040712751,
+            -0.3727191729001326
+          ],
+          [
+            0.9414006393714385,
+            0.9949530277834733,
+            0.5630138875680665,
+            1.0,
+            0.9896510050901995,
+            -0.9931511054241826,
+            -0.9089762132675832
+          ],
+          [
+            0.8857695346775485,
+            0.971680637208449,
+            0.6089547390495742,
+            0.9896510050858877,
+            1.0,
+            -0.9694537103603661,
+            -0.8427268630318161
+          ],
+          [
+            -0.9704946831788467,
+            -0.9992370902185013,
+            -0.4940467040825663,
+            -0.9931511054273835,
+            -0.9694537103678229,
+            1.0,
+            0.9463357936066176
+          ],
+          [
+            -0.9962822292499164,
+            -0.9443518849090664,
+            -0.3727191729160667,
+            -0.908976213280719,
+            -0.8427268630487389,
+            0.9463357936167719,
+            0.9999999999999999
+          ]
+        ],
+        "max_rse_pct": 35124620795.46089,
+        "identifiability_status": "overparameterized"
+      },
+      "curvature_diagnostics": null,
+      "iterations": 11,
+      "converged": true
     }
   ],
-  "recommended_model": "two_comp_iv_bolus",
+  "candidate_failures": [],
+  "recommended_structure": {
+    "route": "iv_bolus",
+    "absorption": null,
+    "disposition": "two_compartment",
+    "elimination": "linear",
+    "ehr": "none"
+  },
   "recommended_fit": {
-    "model_type": "two_comp_iv_bolus",
+    "structure": {
+      "route": "iv_bolus",
+      "absorption": null,
+      "disposition": "two_compartment",
+      "elimination": "linear",
+      "ehr": "none"
+    },
     "model": {
-      "model_type": "two_comp_iv_bolus",
+      "structure": {
+        "route": "iv_bolus",
+        "absorption": null,
+        "disposition": "two_compartment",
+        "elimination": "linear",
+        "ehr": "none"
+      },
       "dose": 25.0,
-      "cl": 10.743535111511976,
-      "v1": 11.374027479211845,
-      "q": 7.618862322199739,
-      "v2": 27.45786505927203
+      "infusion_duration": null,
+      "parameter_values": [
+        10.97345874258406,
+        11.06644215312049,
+        7.618122239165935,
+        24.38748224652535
+      ]
     },
     "parameter_names": [
       "CL",
       "V1",
-      "Q",
+      "Q2",
       "V2"
     ],
     "parameter_estimates": [
-      10.743535111511976,
-      11.374027479211845,
-      7.618862322199739,
-      27.45786505927203
+      10.97345874258406,
+      11.06644215312049,
+      7.618122239165935,
+      24.38748224652535
     ],
     "sample_count": 11,
-    "wrss": 1.7969254352618218,
-    "residual_se": 0.5066592874988395,
-    "log_likelihood": 19.451838455587417,
-    "aic": -30.903676911174834,
-    "bic": -29.31209581998135,
-    "gic": -13.701216489993516,
+    "objective_deviance": 3.1865313265497908,
+    "residual_se": 0.6746990150694488,
+    "observation_error": {
+      "error_type": "log_normal",
+      "sigma_log": 0.1,
+      "lloq": null
+    },
+    "resolved_lloq": null,
+    "log_likelihood": 29.428930208747182,
+    "aic": -50.857860417494365,
+    "bic": -49.26627932630088,
+    "gic": -42.48620877035851,
     "fim_diagnostics": {
       "parameter_dim": 4,
       "parameter_names": [
         "CL",
         "V1",
-        "Q",
+        "Q2",
         "V2"
       ],
       "eigenvalues": [
-        2.394895848536756,
-        0.7149846808583075,
-        0.2894088903408785,
-        0.0008442498689391256
+        16.656428223531048,
+        2.3321541129116854,
+        0.6962052917375319,
+        0.05262886656964279
       ],
-      "condition_number": 2836.714504375528,
-      "log_det_fim": -7.779131218302721,
-      "trace_inv_fim": 1189.7549579522374,
+      "condition_number": 316.48844653513316,
+      "log_det_fim": 0.3529873554492968,
+      "trace_inv_fim": 20.926162171345453,
       "standard_errors": [
-        3.1508964815014764,
-        1.4440011906035128,
-        2.690849279285748,
-        34.2125854040995
+        0.47104583421701346,
+        1.2719699781695601,
+        0.6773197818567877,
+        4.315971302169774
       ],
       "relative_standard_errors_pct": [
-        29.328302544710905,
-        12.69560138871384,
-        35.31825573806719,
-        124.60031153276616
+        4.292592201482049,
+        11.493937803767336,
+        8.890901991235882,
+        17.697486187958987
       ],
-      "max_rse_pct": 124.60031153276616,
       "correlation_matrix": [
         [
           1.0,
-          -0.24023586844277942,
-          -0.8918114352514862,
-          -0.9476806925361748
+          0.41863681585775764,
+          0.39761744711688185,
+          -0.35026525678139764
         ],
         [
-          -0.24023586844277986,
+          0.41863681585775764,
+          0.9999999999999999,
+          0.28687167516156314,
+          0.41982972815361796
+        ],
+        [
+          0.3976174471168814,
+          0.28687167516156314,
           1.0,
-          0.14481395676225015,
-          0.3849132549207941
+          0.29668076787789355
         ],
         [
-          -0.891811435251486,
-          0.14481395676224976,
-          1.0,
-          0.808249833697444
-        ],
-        [
-          -0.9476806925361752,
-          0.3849132549207937,
-          0.8082498336974443,
+          -0.35026525678139775,
+          0.4198297281536178,
+          0.29668076787789316,
           1.0
         ]
       ],
-      "identifiability_status": "overparameterized"
+      "max_rse_pct": 17.697486187958987,
+      "identifiability_status": "well_identified"
     },
     "curvature_diagnostics": {
-      "max_intrinsic_curvature": 0.8266410575938732,
-      "max_parameter_effects_curvature": 9.39016764340007,
+      "max_intrinsic_curvature": 1.1371651647135859,
+      "max_parameter_effects_curvature": 12.060582303377167,
       "is_intrinsic_curvature_acceptable": false,
       "parameter_dim": 4,
       "sample_count": 11,
-      "residual_se": 0.5066592874988395
+      "residual_se": 0.6746990150694488
     },
-    "iterations": 2,
+    "iterations": 6,
     "converged": true
   },
-  "lrt_p_value": 0.001714147506489452,
-  "selection_rationale": "Selected 2-Comp IV Bolus as base model (GIC = -13.70, AIC = -30.90, WRSS = 1.80). Model displays signs of overparameterization (high FIM conditioning or large parameter uncertainty)."
+  "lrt_p_value": 3.841349709622877e-45,
+  "selection_rationale": "Selected 2-Comp IV Bolus from 12 successful candidates by minimum GIC (-42.486); FIM status WellIdentified, condition number 3.165e2, maximum %RSE 17.7%."
 }

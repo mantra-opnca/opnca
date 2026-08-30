@@ -1,99 +1,70 @@
 {
   "multiprofile_datasets": [
     {
+      "candidates_per_profile": 144,
       "dataset": "Theophylline",
-      "max_ms_per_profile": 19.156,
-      "mean_ms_per_profile": 11.791416666666665,
-      "min_ms_per_profile": 7.534,
-      "model_spread": {
-        "1-Comp Lagged Oral": 5,
-        "1-Comp Oral": 5,
-        "1-Comp Zero-Order": 2
-      },
+      "mean_ms_per_profile": 2325.8456874999997,
       "n_profiles": 12,
-      "p50_ms_per_profile": 11.463,
-      "p95_ms_per_profile": 19.156,
       "route": "Oral",
-      "source": "datasets::Theoph (12 subjects, single oral dose ~320 mg, 0.25–24.4 h)",
-      "total_elapsed_ms": 141.0
+      "shared_structure": {
+        "absorption": {
+          "transit": {
+            "stages": 2
+          }
+        },
+        "disposition": "one_compartment",
+        "ehr": "none",
+        "elimination": "linear",
+        "route": "oral"
+      },
+      "total_elapsed_ms": 27910.14825
     },
     {
+      "candidates_per_profile": 12,
       "dataset": "Indomethacin",
-      "max_ms_per_profile": 7.462,
-      "mean_ms_per_profile": 5.45,
-      "min_ms_per_profile": 4.483,
-      "model_spread": {
-        "1-Comp IV Bolus": 1,
-        "2-Comp IV Bolus": 5
-      },
+      "mean_ms_per_profile": 223.34583333333333,
       "n_profiles": 6,
-      "p50_ms_per_profile": 5.183,
-      "p95_ms_per_profile": 7.462,
-      "route": "IvBolus",
-      "source": "datasets::Indometh (6 subjects, single IV bolus 25 mg, 0.25–8 h)",
-      "total_elapsed_ms": 32.0
+      "route": "IV Bolus",
+      "shared_structure": {
+        "absorption": null,
+        "disposition": "two_compartment",
+        "ehr": "none",
+        "elimination": "linear",
+        "route": "iv_bolus"
+      },
+      "total_elapsed_ms": 1340.075
     },
     {
+      "candidates_per_profile": 12,
       "dataset": "Cefamandole",
-      "max_ms_per_profile": 9.082,
-      "mean_ms_per_profile": 6.800333333333334,
-      "min_ms_per_profile": 5.373,
-      "model_spread": {
-        "2-Comp IV Bolus": 6
-      },
+      "mean_ms_per_profile": 225.06929866666667,
       "n_profiles": 6,
-      "p50_ms_per_profile": 6.688,
-      "p95_ms_per_profile": 9.082,
-      "route": "IvBolus",
-      "source": "nlme::Cefamandole (6 subjects, single IV bolus 1000 mg, 0.08–8 h)",
-      "total_elapsed_ms": 40.0
+      "route": "IV Bolus",
+      "shared_structure": {
+        "absorption": null,
+        "disposition": "two_compartment",
+        "ehr": "none",
+        "elimination": "linear",
+        "route": "iv_bolus"
+      },
+      "total_elapsed_ms": 1350.415792
     },
     {
+      "candidates_per_profile": 144,
       "dataset": "Warfarin",
-      "max_ms_per_profile": 102.218,
-      "mean_ms_per_profile": 65.82334375,
-      "min_ms_per_profile": 30.341,
-      "model_spread": {
-        "1-Comp Lagged Oral": 11,
-        "1-Comp Oral": 8,
-        "1-Comp Zero-Order": 10,
-        "2-Comp Oral": 2,
-        "Michaelis-Menten Elimination": 1
-      },
+      "mean_ms_per_profile": 1180.1227356875,
       "n_profiles": 32,
-      "p50_ms_per_profile": 67.337,
-      "p95_ms_per_profile": 96.373,
       "route": "Oral",
-      "source": "npde::warfarin (32 subjects, single oral dose 1.5 mg/kg, 0.5–120 h)",
-      "total_elapsed_ms": 2108.0
+      "shared_structure": {
+        "absorption": "saturable",
+        "disposition": "one_compartment",
+        "ehr": "none",
+        "elimination": "linear",
+        "route": "oral"
+      },
+      "total_elapsed_ms": 37763.927542
     }
   ],
   "platform": "release build, single thread, f64",
-  "schema": "identification_benchmark_v2",
-  "single_profile": [
-    {
-      "dataset": "Theophylline",
-      "elapsed_ms": 14.406,
-      "n_candidates": 7,
-      "n_obs": 11,
-      "recommended_model": "1-Comp Zero-Order",
-      "route": "Oral"
-    },
-    {
-      "dataset": "Indomethacin",
-      "elapsed_ms": 8.837,
-      "n_candidates": 4,
-      "n_obs": 11,
-      "recommended_model": "2-Comp IV Bolus",
-      "route": "IV Bolus"
-    },
-    {
-      "dataset": "Cefamandole",
-      "elapsed_ms": 12.616,
-      "n_candidates": 4,
-      "n_obs": 14,
-      "recommended_model": "2-Comp IV Bolus",
-      "route": "IV Bolus"
-    }
-  ]
+  "schema": "identification_benchmark_v3"
 }

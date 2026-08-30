@@ -1,3 +1,57 @@
-Dataset,TargetModel,Method,Parameters,ConditionNumber,Iterations,Converged
-Theophylline,1-Comp Oral,NCA Anchored + Natural Gradient,1.5281;29.4530;1.5110,286.5,5,true
-Indomethacin,2-Comp IV Bolus,NCA Residual Peeling + Natural Gradient,10.7435;11.3740;7.6189;27.4579,2836.7,2,true
+Dataset,Profile,TargetModel,Parameters,ConditionNumber,Iterations,Converged
+Theophylline,theoph-1,1-Comp Oral / zero-order,CL_F;V1_F;TK0,600.77678147,5,true
+Theophylline,theoph-10,1-Comp Oral / first-order,CL_F;V1_F;KA,1259.85701125,2,true
+Theophylline,theoph-11,1-Comp Oral / 2-stage transit,CL_F;V1_F;KTR,227.61226825,2,true
+Theophylline,theoph-12,1-Comp Oral / 2-stage transit,CL_F;V1_F;KTR,260.38210824,4,true
+Theophylline,theoph-2,1-Comp Oral / 4-stage transit,CL_F;V1_F;KTR,219.69899153,3,true
+Theophylline,theoph-3,1-Comp Oral / first-order,CL_F;V1_F;KA,256.98685896,3,true
+Theophylline,theoph-4,1-Comp Oral / 3-stage transit,CL_F;V1_F;KTR,237.38386438,4,true
+Theophylline,theoph-5,1-Comp Oral / 4-stage transit,CL_F;V1_F;KTR,229.80197895,4,true
+Theophylline,theoph-6,1-Comp Oral / zero-order,CL_F;V1_F;TK0,1568.18348090,3,true
+Theophylline,theoph-7,1-Comp Oral / 2-stage transit,CL_F;V1_F;KTR,573.03712440,4,true
+Theophylline,theoph-8,1-Comp Oral / first-order,CL_F;V1_F;KA,330.58852449,2,true
+Theophylline,theoph-9,1-Comp Oral / 4-stage transit,CL_F;V1_F;KTR,4935.86711423,3,true
+Indomethacin,indometh-1,2-Comp IV Bolus,CL;V1;Q2;V2,316.48844654,6,true
+Indomethacin,indometh-2,2-Comp IV Bolus,CL;V1;Q2;V2,57.17611035,5,true
+Indomethacin,indometh-3,2-Comp IV Bolus,CL;V1;Q2;V2,14352.67670333,7,true
+Indomethacin,indometh-4,2-Comp IV Bolus,CL;V1;Q2;V2,148410.98972371,7,true
+Indomethacin,indometh-5,2-Comp IV Bolus,CL;V1;Q2;V2,317.58381862,8,true
+Indomethacin,indometh-6,2-Comp IV Bolus,CL;V1;Q2;V2,454.58121532,8,true
+Cefamandole,cefamandole-1,2-Comp IV Bolus,CL;V1;Q2;V2,35.29351551,4,true
+Cefamandole,cefamandole-2,2-Comp IV Bolus,CL;V1;Q2;V2,137.08260085,5,true
+Cefamandole,cefamandole-3,2-Comp IV Bolus,CL;V1;Q2;V2,48.01153736,8,true
+Cefamandole,cefamandole-4,2-Comp IV Bolus,CL;V1;Q2;V2,62.64608435,5,true
+Cefamandole,cefamandole-5,2-Comp IV Bolus,CL;V1;Q2;V2,35.31897166,4,true
+Cefamandole,cefamandole-6,2-Comp IV Bolus,CL;V1;Q2;V2,45.82756491,5,true
+Warfarin,warfarin-1,1-Comp Oral / zero-order,CL_F;V1_F;TK0,26271.96120898,4,true
+Warfarin,warfarin-100,1-Comp Oral / 2-stage transit,CL_F;V1_F;KTR,2963.35907871,5,true
+Warfarin,warfarin-11,1-Comp Oral / 3-stage transit,CL_F;V1_F;KTR,11117.16226290,4,true
+Warfarin,warfarin-12,1-Comp Oral / 4-stage transit,CL_F;V1_F;KTR,11307.81572268,4,true
+Warfarin,warfarin-13,1-Comp Oral / 4-stage transit / EHR,CL_F;V1_F;KTR;F_EHR;T_EHR;K_EHR,74543.91083278,7,true
+Warfarin,warfarin-14,1-Comp Oral / lagged first-order,CL_F;V1_F;KA;TLAG,241530.87943270,5,true
+Warfarin,warfarin-15,1-Comp Oral / 2-stage transit,CL_F;V1_F;KTR,9324.72520663,4,true
+Warfarin,warfarin-16,2-Comp Oral / 4-stage transit,CL_F;V1_F;Q2_F;V2_F;KTR,1790994.97717365,6,true
+Warfarin,warfarin-17,1-Comp Oral / 4-stage transit,CL_F;V1_F;KTR,14261.55416388,3,true
+Warfarin,warfarin-18,1-Comp Oral / 4-stage transit,CL_F;V1_F;KTR,12314.33792809,3,true
+Warfarin,warfarin-19,1-Comp Oral / zero-order / MM elimination,VMAX_F;KM;V1_F;TK0,1000000000000.00000000,9,true
+Warfarin,warfarin-2,1-Comp Oral / 4-stage transit / MM elimination,VMAX_F;KM;V1_F;KTR,7432.62542252,5,true
+Warfarin,warfarin-20,1-Comp Oral / zero-order,CL_F;V1_F;TK0,26283.45850771,5,true
+Warfarin,warfarin-21,2-Comp Oral / zero-order,CL_F;V1_F;Q2_F;V2_F;TK0,820090.83697669,7,true
+Warfarin,warfarin-22,1-Comp Oral / 4-stage transit,CL_F;V1_F;KTR,14033.21845828,4,true
+Warfarin,warfarin-23,1-Comp Oral / first-order / MM elimination,VMAX_F;KM;V1_F;KA,9159778558.03706741,12,false
+Warfarin,warfarin-24,1-Comp Oral / zero-order,CL_F;V1_F;TK0,104948.89204981,3,true
+Warfarin,warfarin-25,1-Comp Oral / 4-stage transit,CL_F;V1_F;KTR,13470.23445598,3,true
+Warfarin,warfarin-26,1-Comp Oral / 4-stage transit,CL_F;V1_F;KTR,16511.66145131,3,true
+Warfarin,warfarin-27,1-Comp Oral / first-order / MM elimination,VMAX_F;KM;V1_F;KA,155344798172.91461182,12,false
+Warfarin,warfarin-28,1-Comp Oral / saturable absorption,CL_F;V1_F;VMAX_ABS;KM_ABS,1000000000000.00000000,8,true
+Warfarin,warfarin-29,1-Comp Oral / saturable absorption,CL_F;V1_F;VMAX_ABS;KM_ABS,143650448.21052185,12,false
+Warfarin,warfarin-3,1-Comp Oral / 2-stage transit,CL_F;V1_F;KTR,11699.11919439,3,true
+Warfarin,warfarin-30,1-Comp Oral / first-order / MM elimination,VMAX_F;KM;V1_F;KA,58308867523.18537140,12,false
+Warfarin,warfarin-31,2-Comp Oral / 4-stage transit,CL_F;V1_F;Q2_F;V2_F;KTR,8524332.99411290,5,true
+Warfarin,warfarin-32,1-Comp Oral / zero-order,CL_F;V1_F;TK0,26182.44167928,3,true
+Warfarin,warfarin-4,1-Comp Oral / zero-order,CL_F;V1_F;TK0,77567.92136644,5,true
+Warfarin,warfarin-5,1-Comp Oral / 3-stage transit,CL_F;V1_F;KTR,11955.07609930,4,true
+Warfarin,warfarin-6,2-Comp Oral / first-order,CL_F;V1_F;Q2_F;V2_F;KA,29167886.83861791,8,true
+Warfarin,warfarin-7,1-Comp Oral / double-peak / MM elimination,VMAX_F;KM;V1_F;KA_FAST;KA_SLOW;F_FAST;TLAG_SECOND,1000000000000.00000000,5,true
+Warfarin,warfarin-8,1-Comp Oral / 4-stage transit,CL_F;V1_F;KTR,7389.80678884,3,true
+Warfarin,warfarin-9,2-Comp Oral / zero-order,CL_F;V1_F;Q2_F;V2_F;TK0,1026611.17651806,11,true

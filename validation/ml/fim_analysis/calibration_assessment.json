@@ -1,188 +1,188 @@
 {
-  "schema_version": "opnca-fim-calibration/v1",
-  "seed": 20260829,
+  "schema_version": "opnca-fim-calibration/v2",
+  "seed": 20260830,
   "scenarios": [
     {
-      "scenario_name": "one_comp_iv_dense_low_noise",
-      "true_model_type": "OneCompIvBolus { dose: 100.0, cl: 5.0, vc: 20.0 }",
+      "scenario_name": "one_comp_iv",
+      "true_model_type": "1-Comp IV Bolus",
       "sampling_density": "Dense",
-      "residual_cv": 0.05,
-      "replications": 250,
-      "base_model_identification_accuracy_pct": 97.6,
-      "overparameterization_rejection_rate_pct": 100.0,
-      "ie_convergence_rate_pct": 100.0,
-      "naive_ie_convergence_rate_pct": 100.0,
-      "natural_gradient_speedup_factor": 4.8,
-      "crlb_coverage_95_pct": 94.4672131147541,
-      "average_condition_number": 880.7078755699617
-    },
-    {
-      "scenario_name": "one_comp_iv_sparse_moderate_noise",
-      "true_model_type": "OneCompIvBolus { dose: 100.0, cl: 5.0, vc: 20.0 }",
-      "sampling_density": "Sparse",
-      "residual_cv": 0.15,
-      "replications": 250,
-      "base_model_identification_accuracy_pct": 96.8,
-      "overparameterization_rejection_rate_pct": 98.8,
-      "ie_convergence_rate_pct": 98.0,
-      "naive_ie_convergence_rate_pct": 98.4,
-      "natural_gradient_speedup_factor": 4.8,
-      "crlb_coverage_95_pct": 96.07438016528926,
-      "average_condition_number": 219.10483992993494
-    },
-    {
-      "scenario_name": "two_comp_iv_dense_low_noise",
-      "true_model_type": "TwoCompIvBolus { dose: 100.0, cl: 4.0, v1: 15.0, q: 2.5, v2: 30.0 }",
-      "sampling_density": "Dense",
-      "residual_cv": 0.05,
-      "replications": 250,
+      "residual_cv": 0.08,
+      "replications": 100,
       "base_model_identification_accuracy_pct": 100.0,
       "overparameterization_rejection_rate_pct": 100.0,
-      "ie_convergence_rate_pct": 81.2,
-      "naive_ie_convergence_rate_pct": 79.60000000000001,
-      "natural_gradient_speedup_factor": 4.8,
-      "crlb_coverage_95_pct": 97.5,
-      "average_condition_number": 14825.19989998692
-    },
-    {
-      "scenario_name": "two_comp_iv_moderate_noise",
-      "true_model_type": "TwoCompIvBolus { dose: 100.0, cl: 4.0, v1: 15.0, q: 2.5, v2: 30.0 }",
-      "sampling_density": "Moderate",
-      "residual_cv": 0.15,
-      "replications": 250,
-      "base_model_identification_accuracy_pct": 89.60000000000001,
-      "overparameterization_rejection_rate_pct": 100.0,
-      "ie_convergence_rate_pct": 30.4,
-      "naive_ie_convergence_rate_pct": 28.799999999999997,
-      "natural_gradient_speedup_factor": 4.8,
-      "crlb_coverage_95_pct": 95.75892857142857,
-      "average_condition_number": 85073.56757191302
-    },
-    {
-      "scenario_name": "one_comp_oral_dense_low_noise",
-      "true_model_type": "OneCompOral { dose: 100.0, cl: 4.0, vc: 25.0, ka: 1.2, bioavailability: 1.0 }",
-      "sampling_density": "Dense",
-      "residual_cv": 0.05,
-      "replications": 250,
-      "base_model_identification_accuracy_pct": 12.4,
-      "overparameterization_rejection_rate_pct": 99.6,
-      "ie_convergence_rate_pct": 76.0,
-      "naive_ie_convergence_rate_pct": 48.0,
-      "natural_gradient_speedup_factor": 4.8,
-      "crlb_coverage_95_pct": 86.02150537634408,
-      "average_condition_number": 562544.7788848177
-    },
-    {
-      "scenario_name": "one_comp_oral_sparse_high_noise",
-      "true_model_type": "OneCompOral { dose: 100.0, cl: 4.0, vc: 25.0, ka: 1.2, bioavailability: 1.0 }",
-      "sampling_density": "Sparse",
-      "residual_cv": 0.25,
-      "replications": 250,
-      "base_model_identification_accuracy_pct": 29.599999999999998,
-      "overparameterization_rejection_rate_pct": 100.0,
-      "ie_convergence_rate_pct": 33.6,
-      "naive_ie_convergence_rate_pct": 33.2,
-      "natural_gradient_speedup_factor": 4.8,
-      "crlb_coverage_95_pct": 93.69369369369369,
-      "average_condition_number": 4000000639.9269767
-    },
-    {
-      "scenario_name": "two_comp_oral_dense_moderate_noise",
-      "true_model_type": "TwoCompOral { dose: 100.0, cl: 3.5, v1: 18.0, q: 2.0, v2: 35.0, ka: 1.5, bioavailability: 1.0 }",
-      "sampling_density": "Dense",
-      "residual_cv": 0.1,
-      "replications": 250,
-      "base_model_identification_accuracy_pct": 41.199999999999996,
-      "overparameterization_rejection_rate_pct": 100.0,
-      "ie_convergence_rate_pct": 5.2,
-      "naive_ie_convergence_rate_pct": 0.4,
-      "natural_gradient_speedup_factor": 4.8,
-      "crlb_coverage_95_pct": 93.98058252427185,
-      "average_condition_number": 128173640993.94691
-    },
-    {
-      "scenario_name": "one_comp_zero_order_dense",
-      "true_model_type": "OneCompZeroOrder { dose: 100.0, cl: 4.0, vc: 20.0, tk0: 4.0 }",
-      "sampling_density": "Dense",
-      "residual_cv": 0.05,
-      "replications": 250,
-      "base_model_identification_accuracy_pct": 44.800000000000004,
-      "overparameterization_rejection_rate_pct": 100.0,
       "ie_convergence_rate_pct": 100.0,
-      "naive_ie_convergence_rate_pct": 0.0,
-      "natural_gradient_speedup_factor": 4.8,
-      "crlb_coverage_95_pct": 94.34523809523809,
-      "average_condition_number": 877.9639248515443
+      "naive_ie_convergence_rate_pct": null,
+      "natural_gradient_speedup_factor": null,
+      "crlb_coverage_95_pct": 98.5,
+      "average_condition_number": 520.8603264368876
     },
     {
-      "scenario_name": "one_comp_lagged_oral_dense",
-      "true_model_type": "OneCompLaggedOral { dose: 100.0, cl: 4.0, vc: 20.0, ka: 1.5, t_lag: 1.2, bioavailability: 1.0 }",
-      "sampling_density": "Dense",
-      "residual_cv": 0.05,
-      "replications": 250,
-      "base_model_identification_accuracy_pct": 27.200000000000003,
-      "overparameterization_rejection_rate_pct": 100.0,
-      "ie_convergence_rate_pct": 24.4,
-      "naive_ie_convergence_rate_pct": 0.0,
-      "natural_gradient_speedup_factor": 4.8,
-      "crlb_coverage_95_pct": 97.79411764705883,
-      "average_condition_number": 503.6484250555587
-    },
-    {
-      "scenario_name": "one_comp_double_peak_dense",
-      "true_model_type": "OneCompDoublePeak { dose: 100.0, cl: 3.5, vc: 22.0, ka1: 2.0, ka2: 0.8, f_fast: 0.6, t_lag2: 3.0 }",
+      "scenario_name": "two_comp_iv",
+      "true_model_type": "2-Comp IV Bolus",
       "sampling_density": "Dense",
       "residual_cv": 0.08,
-      "replications": 250,
-      "base_model_identification_accuracy_pct": 0.0,
-      "overparameterization_rejection_rate_pct": 100.0,
-      "ie_convergence_rate_pct": 0.0,
-      "naive_ie_convergence_rate_pct": 0.0,
-      "natural_gradient_speedup_factor": 4.8,
-      "crlb_coverage_95_pct": 0.0,
-      "average_condition_number": 20778.38357177484
+      "replications": 100,
+      "base_model_identification_accuracy_pct": 100.0,
+      "overparameterization_rejection_rate_pct": null,
+      "ie_convergence_rate_pct": 100.0,
+      "naive_ie_convergence_rate_pct": null,
+      "natural_gradient_speedup_factor": null,
+      "crlb_coverage_95_pct": 98.0,
+      "average_condition_number": 1242.4037745678006
     },
     {
-      "scenario_name": "one_comp_ehr_dense",
-      "true_model_type": "OneCompEhr { dose: 100.0, cl: 3.5, vc: 20.0, ka: 1.5, t_ehr: 6.0, f_ehr: 0.3, k_ehr: 1.2 }",
+      "scenario_name": "three_comp_infusion",
+      "true_model_type": "3-Comp IV Infusion",
       "sampling_density": "Dense",
       "residual_cv": 0.08,
-      "replications": 250,
+      "replications": 100,
       "base_model_identification_accuracy_pct": 0.0,
-      "overparameterization_rejection_rate_pct": 100.0,
-      "ie_convergence_rate_pct": 0.0,
-      "naive_ie_convergence_rate_pct": 0.0,
-      "natural_gradient_speedup_factor": 4.8,
-      "crlb_coverage_95_pct": 0.0,
-      "average_condition_number": 3579.8682750882945
+      "overparameterization_rejection_rate_pct": null,
+      "ie_convergence_rate_pct": 14.0,
+      "naive_ie_convergence_rate_pct": null,
+      "natural_gradient_speedup_factor": null,
+      "crlb_coverage_95_pct": 82.83333333333333,
+      "average_condition_number": 2267.564483693631
     },
     {
-      "scenario_name": "three_comp_iv_dense",
-      "true_model_type": "ThreeCompIvBolus { dose: 100.0, cl: 3.0, v1: 10.0, q2: 2.0, v2: 20.0, q3: 0.8, v3: 40.0 }",
+      "scenario_name": "first_order_oral",
+      "true_model_type": "1-Comp Oral / first-order",
       "sampling_density": "Dense",
-      "residual_cv": 0.05,
-      "replications": 250,
-      "base_model_identification_accuracy_pct": 0.0,
-      "overparameterization_rejection_rate_pct": 100.0,
-      "ie_convergence_rate_pct": 0.0,
-      "naive_ie_convergence_rate_pct": 0.0,
-      "natural_gradient_speedup_factor": 4.8,
-      "crlb_coverage_95_pct": 0.0,
-      "average_condition_number": 842.414851678535
+      "residual_cv": 0.08,
+      "replications": 100,
+      "base_model_identification_accuracy_pct": 97.0,
+      "overparameterization_rejection_rate_pct": 97.0,
+      "ie_convergence_rate_pct": 100.0,
+      "naive_ie_convergence_rate_pct": null,
+      "natural_gradient_speedup_factor": null,
+      "crlb_coverage_95_pct": 99.66666666666667,
+      "average_condition_number": 1587.044940789142
     },
     {
-      "scenario_name": "saturable_mm_dense_low_noise",
-      "true_model_type": "MichaelisMentenElimination { dose: 200.0, vm: 20.0, km: 2.0, vc: 10.0 }",
+      "scenario_name": "lagged_two_comp_oral",
+      "true_model_type": "2-Comp Oral / lagged first-order",
       "sampling_density": "Dense",
-      "residual_cv": 0.05,
-      "replications": 250,
-      "base_model_identification_accuracy_pct": 94.0,
-      "overparameterization_rejection_rate_pct": 100.0,
-      "ie_convergence_rate_pct": 62.4,
-      "naive_ie_convergence_rate_pct": 56.39999999999999,
-      "natural_gradient_speedup_factor": 4.8,
-      "crlb_coverage_95_pct": 93.90070921985816,
-      "average_condition_number": 1537458.2803285613
+      "residual_cv": 0.08,
+      "replications": 100,
+      "base_model_identification_accuracy_pct": 84.0,
+      "overparameterization_rejection_rate_pct": null,
+      "ie_convergence_rate_pct": 47.0,
+      "naive_ie_convergence_rate_pct": null,
+      "natural_gradient_speedup_factor": null,
+      "crlb_coverage_95_pct": 99.0,
+      "average_condition_number": 110001173521.77638
+    },
+    {
+      "scenario_name": "parallel_first_order_oral",
+      "true_model_type": "1-Comp Oral / parallel first-order",
+      "sampling_density": "Dense",
+      "residual_cv": 0.08,
+      "replications": 100,
+      "base_model_identification_accuracy_pct": 18.0,
+      "overparameterization_rejection_rate_pct": 18.0,
+      "ie_convergence_rate_pct": 79.0,
+      "naive_ie_convergence_rate_pct": null,
+      "natural_gradient_speedup_factor": null,
+      "crlb_coverage_95_pct": 92.6,
+      "average_condition_number": 14015.370412556182
+    },
+    {
+      "scenario_name": "transit_three_comp_oral",
+      "true_model_type": "3-Comp Oral / 3-stage transit",
+      "sampling_density": "Dense",
+      "residual_cv": 0.08,
+      "replications": 100,
+      "base_model_identification_accuracy_pct": 0.0,
+      "overparameterization_rejection_rate_pct": null,
+      "ie_convergence_rate_pct": 48.0,
+      "naive_ie_convergence_rate_pct": null,
+      "natural_gradient_speedup_factor": null,
+      "crlb_coverage_95_pct": 71.57142857142857,
+      "average_condition_number": 5825.824019132491
+    },
+    {
+      "scenario_name": "savic_gamma_transit_oral",
+      "true_model_type": "1-Comp Oral / Savic gamma transit",
+      "sampling_density": "Dense",
+      "residual_cv": 0.08,
+      "replications": 100,
+      "base_model_identification_accuracy_pct": 58.0,
+      "overparameterization_rejection_rate_pct": 58.0,
+      "ie_convergence_rate_pct": 90.0,
+      "naive_ie_convergence_rate_pct": null,
+      "natural_gradient_speedup_factor": null,
+      "crlb_coverage_95_pct": 68.2,
+      "average_condition_number": 180361965757.3679
+    },
+    {
+      "scenario_name": "saturable_absorption_oral",
+      "true_model_type": "1-Comp Oral / saturable absorption",
+      "sampling_density": "Dense",
+      "residual_cv": 0.08,
+      "replications": 100,
+      "base_model_identification_accuracy_pct": 0.0,
+      "overparameterization_rejection_rate_pct": 0.0,
+      "ie_convergence_rate_pct": 93.0,
+      "naive_ie_convergence_rate_pct": null,
+      "natural_gradient_speedup_factor": null,
+      "crlb_coverage_95_pct": 94.5,
+      "average_condition_number": 801049.5431293974
+    },
+    {
+      "scenario_name": "double_peak_ehr_oral",
+      "true_model_type": "1-Comp Oral / double-peak / EHR",
+      "sampling_density": "Dense",
+      "residual_cv": 0.08,
+      "replications": 100,
+      "base_model_identification_accuracy_pct": 0.0,
+      "overparameterization_rejection_rate_pct": 0.0,
+      "ie_convergence_rate_pct": 47.0,
+      "naive_ie_convergence_rate_pct": null,
+      "natural_gradient_speedup_factor": null,
+      "crlb_coverage_95_pct": 79.79797979797979,
+      "average_condition_number": 373104.67821096943
+    },
+    {
+      "scenario_name": "zero_order_oral",
+      "true_model_type": "1-Comp Oral / zero-order",
+      "sampling_density": "Dense",
+      "residual_cv": 0.08,
+      "replications": 100,
+      "base_model_identification_accuracy_pct": 65.0,
+      "overparameterization_rejection_rate_pct": 65.0,
+      "ie_convergence_rate_pct": 100.0,
+      "naive_ie_convergence_rate_pct": null,
+      "natural_gradient_speedup_factor": null,
+      "crlb_coverage_95_pct": 56.333333333333336,
+      "average_condition_number": 10000187242.773851
+    },
+    {
+      "scenario_name": "mixed_zero_first_order_oral",
+      "true_model_type": "2-Comp Oral / mixed zero/first-order",
+      "sampling_density": "Dense",
+      "residual_cv": 0.08,
+      "replications": 100,
+      "base_model_identification_accuracy_pct": 0.0,
+      "overparameterization_rejection_rate_pct": null,
+      "ie_convergence_rate_pct": 77.0,
+      "naive_ie_convergence_rate_pct": null,
+      "natural_gradient_speedup_factor": null,
+      "crlb_coverage_95_pct": 91.0,
+      "average_condition_number": 1343613.6501663767
+    },
+    {
+      "scenario_name": "mm_elimination_oral",
+      "true_model_type": "1-Comp Oral / first-order / MM elimination",
+      "sampling_density": "Dense",
+      "residual_cv": 0.08,
+      "replications": 100,
+      "base_model_identification_accuracy_pct": 71.0,
+      "overparameterization_rejection_rate_pct": 71.0,
+      "ie_convergence_rate_pct": 74.0,
+      "naive_ie_convergence_rate_pct": null,
+      "natural_gradient_speedup_factor": null,
+      "crlb_coverage_95_pct": 85.75,
+      "average_condition_number": 110035421520.10191
     }
   ],
   "corpus_evaluation": {
@@ -193,108 +193,46 @@
         32
       ],
       [
-        "Oral",
+        "IV Infusion",
         32
       ],
       [
-        "IV Infusion",
+        "Oral",
         32
       ]
     ],
-    "disposition_identification_accuracy_pct": 38.54166666666667,
-    "overparameterization_rejection_rate_pct": 79.16666666666666,
-    "average_condition_number": 36565221601.36931,
-    "median_condition_number": 2560.6101296103498,
-    "ie_convergence_rate_pct": 95.83333333333334,
-    "average_iterations_to_converge": 5.583333333333333,
+    "disposition_identification_accuracy_pct": 35.416666666666664,
+    "overparameterization_rejection_rate_pct": 79.16666666666667,
+    "average_condition_number": 70668416535.86613,
+    "median_condition_number": 39510.324181438176,
+    "ie_convergence_rate_pct": 36.458333333333336,
+    "average_iterations_to_converge": 6.53125,
     "mechanism_selection_matrix": [
       {
-        "absorption_mechanism": "NotApplicable",
+        "absorption_mechanism": "DoublePeak",
         "disposition_geometry": "TwoCompartment",
         "elimination_mode": "Linear",
-        "profile_count": 16,
+        "profile_count": 8,
         "selected_base_model_counts": [
           [
-            "1-Comp Infusion",
-            7
+            "1-Comp Oral / first-order",
+            1
           ],
           [
-            "1-Comp IV Bolus",
-            6
+            "1-Comp Oral / mixed zero/first-order",
+            1
           ],
           [
-            "2-Comp IV Bolus",
+            "1-Comp Oral / zero-order",
+            3
+          ],
+          [
+            "2-Comp Oral / zero-order",
             3
           ]
         ],
-        "avg_condition_number": 8238167.43169759,
-        "well_identified_pct": 87.5
-      },
-      {
-        "absorption_mechanism": "NotApplicable",
-        "disposition_geometry": "ThreeCompartment",
-        "elimination_mode": "Linear",
-        "profile_count": 16,
-        "selected_base_model_counts": [
-          [
-            "1-Comp IV Bolus",
-            9
-          ],
-          [
-            "2-Comp IV Bolus",
-            5
-          ],
-          [
-            "1-Comp Infusion",
-            2
-          ]
-        ],
-        "avg_condition_number": 2942115.0401688167,
-        "well_identified_pct": 87.5
-      },
-      {
-        "absorption_mechanism": "NotApplicable",
-        "disposition_geometry": "OneCompartment",
-        "elimination_mode": "Linear",
-        "profile_count": 16,
-        "selected_base_model_counts": [
-          [
-            "1-Comp IV Bolus",
-            8
-          ],
-          [
-            "1-Comp Infusion",
-            7
-          ],
-          [
-            "2-Comp IV Bolus",
-            1
-          ]
-        ],
-        "avg_condition_number": 435.90882655545755,
-        "well_identified_pct": 100.0
-      },
-      {
-        "absorption_mechanism": "NotApplicable",
-        "disposition_geometry": "TriExponential",
-        "elimination_mode": "Linear",
-        "profile_count": 16,
-        "selected_base_model_counts": [
-          [
-            "2-Comp IV Bolus",
-            7
-          ],
-          [
-            "1-Comp IV Bolus",
-            5
-          ],
-          [
-            "1-Comp Infusion",
-            4
-          ]
-        ],
-        "avg_condition_number": 376346.7555801736,
-        "well_identified_pct": 68.75
+        "avg_condition_number": 403935008864.9625,
+        "well_identified_pct": 12.5
       },
       {
         "absorption_mechanism": "FirstOrder",
@@ -303,76 +241,128 @@
         "profile_count": 8,
         "selected_base_model_counts": [
           [
-            "Michaelis-Menten Elimination",
-            2
-          ],
-          [
-            "2-Comp Oral",
-            2
-          ],
-          [
-            "1-Comp Lagged Oral",
-            2
-          ],
-          [
-            "1-Comp Zero-Order",
+            "1-Comp Oral / 3-stage transit",
             1
           ],
           [
-            "1-Comp Oral",
-            1
-          ]
-        ],
-        "avg_condition_number": 145453280.40684292,
-        "well_identified_pct": 25.0
-      },
-      {
-        "absorption_mechanism": "ZeroOrder",
-        "disposition_geometry": "TriExponential",
-        "elimination_mode": "Linear",
-        "profile_count": 8,
-        "selected_base_model_counts": [
-          [
-            "1-Comp Zero-Order",
+            "1-Comp Oral / zero-order",
             3
           ],
           [
-            "1-Comp Double Peak",
-            2
+            "2-Comp Oral / 4-stage transit",
+            1
           ],
           [
-            "1-Comp Oral",
-            2
+            "2-Comp Oral / first-order",
+            1
           ],
           [
-            "1-Comp Lagged Oral",
+            "2-Comp Oral / zero-order",
+            1
+          ],
+          [
+            "3-Comp Oral / 2-stage transit",
             1
           ]
         ],
-        "avg_condition_number": 55816531347.592255,
-        "well_identified_pct": 0.0
+        "avg_condition_number": 24927139.399244964,
+        "well_identified_pct": 12.5
       },
       {
-        "absorption_mechanism": "DoublePeak",
-        "disposition_geometry": "TwoCompartment",
+        "absorption_mechanism": "NotApplicable",
+        "disposition_geometry": "OneCompartment",
         "elimination_mode": "Linear",
-        "profile_count": 8,
+        "profile_count": 16,
         "selected_base_model_counts": [
           [
-            "1-Comp Zero-Order",
+            "1-Comp IV Bolus",
+            7
+          ],
+          [
+            "1-Comp IV Infusion",
+            8
+          ],
+          [
+            "2-Comp IV Bolus",
+            1
+          ]
+        ],
+        "avg_condition_number": 169510220.14025846,
+        "well_identified_pct": 62.5
+      },
+      {
+        "absorption_mechanism": "NotApplicable",
+        "disposition_geometry": "ThreeCompartment",
+        "elimination_mode": "Linear",
+        "profile_count": 16,
+        "selected_base_model_counts": [
+          [
+            "1-Comp IV Bolus",
+            3
+          ],
+          [
+            "1-Comp IV Infusion",
+            4
+          ],
+          [
+            "2-Comp IV Bolus",
             5
           ],
           [
-            "1-Comp EHR",
-            2
+            "2-Comp IV Infusion",
+            4
+          ]
+        ],
+        "avg_condition_number": 223549535.30950683,
+        "well_identified_pct": 37.5
+      },
+      {
+        "absorption_mechanism": "NotApplicable",
+        "disposition_geometry": "TriExponential",
+        "elimination_mode": "Linear",
+        "profile_count": 16,
+        "selected_base_model_counts": [
+          [
+            "1-Comp IV Bolus",
+            7
           ],
           [
-            "1-Comp Oral",
+            "1-Comp IV Infusion",
+            8
+          ],
+          [
+            "2-Comp IV Bolus",
             1
           ]
         ],
-        "avg_condition_number": 212055092.15830386,
-        "well_identified_pct": 62.5
+        "avg_condition_number": 718675006.5435569,
+        "well_identified_pct": 50.0
+      },
+      {
+        "absorption_mechanism": "NotApplicable",
+        "disposition_geometry": "TwoCompartment",
+        "elimination_mode": "Linear",
+        "profile_count": 16,
+        "selected_base_model_counts": [
+          [
+            "1-Comp IV Infusion",
+            3
+          ],
+          [
+            "2-Comp IV Bolus",
+            7
+          ],
+          [
+            "2-Comp IV Infusion",
+            5
+          ],
+          [
+            "3-Comp IV Bolus",
+            1
+          ]
+        ],
+        "avg_condition_number": 9824892.15385624,
+        "well_identified_pct": 18.75
       },
       {
         "absorption_mechanism": "ParallelFirstOrder",
@@ -381,23 +371,53 @@
         "profile_count": 8,
         "selected_base_model_counts": [
           [
-            "2-Comp Oral",
-            3
+            "1-Comp Oral / mixed zero/first-order",
+            1
           ],
           [
-            "1-Comp Oral",
+            "1-Comp Oral / zero-order",
+            1
+          ],
+          [
+            "2-Comp Oral / double-peak",
+            1
+          ],
+          [
+            "2-Comp Oral / first-order",
+            1
+          ],
+          [
+            "2-Comp Oral / zero-order",
+            4
+          ]
+        ],
+        "avg_condition_number": 281061563547.3623,
+        "well_identified_pct": 12.5
+      },
+      {
+        "absorption_mechanism": "ZeroOrder",
+        "disposition_geometry": "TriExponential",
+        "elimination_mode": "Linear",
+        "profile_count": 8,
+        "selected_base_model_counts": [
+          [
+            "1-Comp Oral / parallel first-order",
+            1
+          ],
+          [
+            "1-Comp Oral / saturable absorption",
             2
           ],
           [
-            "1-Comp EHR",
-            2
+            "1-Comp Oral / zero-order",
+            4
           ],
           [
-            "Michaelis-Menten Elimination",
+            "2-Comp Oral / 2-stage transit",
             1
           ]
         ],
-        "avg_condition_number": 382585505366.0019,
+        "avg_condition_number": 160756379570.37515,
         "well_identified_pct": 0.0
       }
     ]

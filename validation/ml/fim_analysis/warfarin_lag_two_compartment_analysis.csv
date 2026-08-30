@@ -1,0 +1,33 @@
+Profile,ObservedCount,Winner,WinnerGic,LagOneCompStatus,LagOneCompGic,LagTwoCompStatus,LagTwoCompGic,LagTwoMinusLagOneGic,LagTwoMinusWinnerGic
+warfarin-1,6,1-Comp Oral / zero-order,12.53649640,fit,1102.42037221,not_fit,,,
+warfarin-100,11,1-Comp Oral / 2-stage transit,28.59786258,fit,80123.75851505,fit,3114600.32683099,3034476.56831595,3114571.72896842
+warfarin-11,10,1-Comp Oral / 3-stage transit,33.28125456,fit,7460.70969086,fit,62.71080468,-7397.99888618,29.42955012
+warfarin-12,10,1-Comp Oral / 4-stage transit,27.36616001,fit,73788.32164298,fit,74295.47615064,507.15450766,74268.10999063
+warfarin-13,10,1-Comp Oral / 4-stage transit / EHR,26.48320501,fit,8104.87494329,fit,3453.81260556,-4651.06233774,3427.32940054
+warfarin-14,11,1-Comp Oral / lagged first-order,30.91000302,fit,30.91000302,fit,10879911457.93727303,10879911427.02726936,10879911427.02726936
+warfarin-15,10,1-Comp Oral / 2-stage transit,22.17069874,fit,48.38923294,fit,178076.47338864,178028.08415571,178054.30268990
+warfarin-16,6,2-Comp Oral / 4-stage transit,56.15220748,fit,605.15496409,not_fit,,,
+warfarin-17,6,1-Comp Oral / 4-stage transit,8.96660222,fit,25031995.71769726,not_fit,,,
+warfarin-18,6,1-Comp Oral / 4-stage transit,14.55863016,fit,66.72204438,not_fit,,,
+warfarin-19,6,1-Comp Oral / zero-order / MM elimination,101.79764135,fit,757.11837175,not_fit,,,
+warfarin-2,11,1-Comp Oral / 4-stage transit / MM elimination,26.04607540,fit,107.89935989,fit,107063.04037539,106955.14101550,107036.99429999
+warfarin-20,6,1-Comp Oral / zero-order,13.92364823,fit,138917.80783872,not_fit,,,
+warfarin-21,6,2-Comp Oral / zero-order,29.29725500,fit,774.06518978,not_fit,,,
+warfarin-22,6,1-Comp Oral / 4-stage transit,11.78928795,fit,109.13129838,not_fit,,,
+warfarin-23,6,1-Comp Oral / first-order / MM elimination,575.34649512,fit,1397.56385727,not_fit,,,
+warfarin-24,6,1-Comp Oral / zero-order,15.21167732,fit,8431.47276622,not_fit,,,
+warfarin-25,6,1-Comp Oral / 4-stage transit,12.20938057,fit,816796.25959183,not_fit,,,
+warfarin-26,6,1-Comp Oral / 4-stage transit,12.88301070,fit,1536.28982992,not_fit,,,
+warfarin-27,6,1-Comp Oral / first-order / MM elimination,1058.05585434,fit,4480.68186150,not_fit,,,
+warfarin-28,6,1-Comp Oral / saturable absorption,94.17192962,fit,67025.45279687,not_fit,,,
+warfarin-29,6,1-Comp Oral / saturable absorption,109.59351960,fit,774.18656263,not_fit,,,
+warfarin-3,9,1-Comp Oral / 2-stage transit,21.73580934,fit,330.13839306,fit,49823.10975546,49492.97136240,49801.37394612
+warfarin-30,6,1-Comp Oral / first-order / MM elimination,1041.90946039,fit,17004.52619306,not_fit,,,
+warfarin-31,6,2-Comp Oral / 4-stage transit,167.17313648,fit,2920.99592661,not_fit,,,
+warfarin-32,6,1-Comp Oral / zero-order,11.87086554,fit,795.37579105,not_fit,,,
+warfarin-4,10,1-Comp Oral / zero-order,24.27935971,fit,445.45546540,fit,1273.10787553,827.65241013,1248.82851582
+warfarin-5,8,1-Comp Oral / 3-stage transit,8.87315830,fit,623.57934661,fit,3237.42135258,2613.84200598,3228.54819429
+warfarin-6,9,2-Comp Oral / first-order,69.56586827,fit,7997.01859287,fit,8122838248.66214085,8122830251.64354801,8122838179.09627247
+warfarin-7,11,1-Comp Oral / double-peak / MM elimination,169.54088515,fit,3748.79478067,fit,49363.45845300,45614.66367233,49193.91756786
+warfarin-8,13,1-Comp Oral / 4-stage transit,26.65129245,fit,76459.72514093,fit,86316.63728285,9856.91214192,86289.98599040
+warfarin-9,6,2-Comp Oral / zero-order,40.05268080,fit,1172.29287553,not_fit,,,

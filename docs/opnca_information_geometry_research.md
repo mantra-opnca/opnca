@@ -67,8 +67,11 @@ Using the Thomas algorithm (tridiagonal Gaussian elimination without pivoting), 
 
 ### 2.1 The Statistical PK Manifold
 
-Let $\boldsymbol{\theta} \in \Theta \subset \mathbb{R}^P_{>0}$ be the parameter vector of a structural PK model (e.g. 1-comp IV, 1-comp oral, 2-comp IV, 2-comp oral, saturable elimination). Under Gaussian observation noise $C_k \sim \mathcal{N}(\mu(t_k; \boldsymbol{\theta}), \sigma_k^2(\boldsymbol{\theta}))$, the parameter space forms a statistical Riemannian manifold $(\Theta, g_{\text{FIM}})$ equipped with the **Fisher Information Matrix (FIM)** as the metric tensor:
-$$ g_{ij}(\boldsymbol{\theta}) = \sum_{k=1}^K \left[ \frac{1}{\sigma_k^2} \frac{\partial \mu(t_k)}{\partial \theta_i} \frac{\partial \mu(t_k)}{\partial \theta_j} + \frac{1}{2 (\sigma_k^2)^2} \frac{\partial \sigma_k^2}{\partial \theta_i} \frac{\partial \sigma_k^2}{\partial \theta_j} \right] $$
+Let $\boldsymbol{\theta}$ be the parameter vector of a compositional structural PK model (route, oral input when applicable, one to three disposition compartments, linear or Michaelis-Menten elimination, and optional mass-balanced EHR). Positive parameters use log coordinates and fractions use logit coordinates. The default observation likelihood is lognormal; zero/BLQ rows contribute a left-censored lognormal log-CDF term at a supplied LLOQ or a recorded half-minimum-positive fallback. Additive, proportional, and combined normal likelihoods remain explicit alternatives.
+
+The local FIM is
+$$ g_{ij}(\boldsymbol{\theta}) = \sum_{k=1}^K w_k \frac{\partial \mu(t_k;\boldsymbol{\theta})}{\partial \theta_i} \frac{\partial \mu(t_k;\boldsymbol{\theta})}{\partial \theta_j}, $$
+with $w_k=1/(\sigma_{\log}^2\mu_k^2)$ for an uncensored lognormal row. Censored rows use the local stable log-CDF score; heteroscedastic normal alternatives include the variance-derivative information term. Residual scales are configured rather than jointly estimated in this screening API.
 
 ### 2.2 Natural Gradient Flow and Scale Invariance
 
@@ -80,7 +83,10 @@ Under any invertible linear reparameterization $\tilde{\boldsymbol{\theta}} = D 
 $$ \nabla_{\tilde{\boldsymbol{\theta}}} \mathcal{L} = D^{-1} \nabla_{\boldsymbol{\theta}} \mathcal{L}, \qquad \tilde{g}_{\text{FIM}} = D^{-1} g_{\text{FIM}} D^{-1} $$
 Consequently, the natural gradient step in the transformed coordinates is:
 $$ \tilde{g}_{\text{FIM}}^{-1} \nabla_{\tilde{\boldsymbol{\theta}}} \mathcal{L} = (D g_{\text{FIM}}^{-1} D) (D^{-1} \nabla_{\boldsymbol{\theta}} \mathcal{L}) = D \left( g_{\text{FIM}}^{-1} \nabla_{\boldsymbol{\theta}} \mathcal{L} \right) $$
-The parameter update trajectory in physical units is **identically preserved**, eliminating the severe condition numbers and zig-zagging of Euclidean gradient descent on stiff systems.
+The exact natural-gradient vector transforms consistently under this reparameterization,
+so the update has the expected scale/diffeomorphism behavior. This improves numerical
+scaling but does not guarantee a well-conditioned FIM or faster convergence for every
+model and sampling schedule; those properties remain empirical diagnostics.
 
 ---
 
@@ -144,9 +150,10 @@ Exact analytical partial derivatives $\frac{\partial \bar{C}_\alpha}{\partial C_
    - `optimize_sampling_design_riemannian`: Boundary-confined Riemannian gradient descent.
    - `optimize_sampling_design_diffeomorphic`: Unconstrained log-gap optimization chart.
 2. **`opnca-ml::geometry::natural_gradient`**:
-   - `PkManifoldModel`: 1-comp IV, 1-comp oral, 1-comp infusion, 2-comp IV, 2-comp oral, Michaelis-Menten.
+   - `ModelStructure` / `PkManifoldModel`: compositional IV-bolus, fixed-infusion, and oral models; 1–3 disposition compartments; the full oral-input taxonomy including fixed 1–4-stage and Savic continuous-`NN`/`MTT` gamma transit; linear/MM elimination; optional mass-balanced EHR.
    - `evaluate_fisher_information_matrix`: Additive, proportional, and combined FIM.
-   - `compute_natural_gradient`: Invariant natural gradient solver.
+   - `compute_natural_gradient`: natural-gradient solver used in log/logit coordinates.
+   - `identify_base_model` / `identify_cohort_base_model`: exhaustive individual search plus coverage-aware shared-structure and REML IIV screening.
 3. **`opnca-ml::geometry::curvature`**:
    - `evaluate_bates_watts_curvature`: Expectation surface intrinsic and parameter-effects curvature.
    - `BatesWattsDiagnostics`: $\Gamma^{\text{int}} \le 0.3$ linear validity threshold.
@@ -154,7 +161,7 @@ Exact analytical partial derivatives $\frac{\partial \bar{C}_\alpha}{\partial C_
    - `alpha_geodesic_mean`: Unified $\alpha$-geodesic integration ($\alpha \in [-1, 1]$).
    - `evaluate_alpha_auc_and_sensitivity`: Analytical Jacobians w.r.t concentrations and sampling times.
 5. **Testing & Benchmarks**:
-   - Validation suite: `crates/opnca-ml/tests/information_geometry.rs` (6 test suites).
+   - Validation suites: `crates/opnca-ml/tests/information_geometry.rs` and `crates/opnca-ml/tests/fim_analysis.rs`.
    - Criterion benchmarks: `benches/information_geometry.rs` (3 benchmark groups).
 
 ---

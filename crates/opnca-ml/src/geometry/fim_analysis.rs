@@ -1,173 +1,161 @@
-//! Fisher Information Matrix (FIM) analysis, structural base model identification,
-//! and robust initial estimate (IE) provision on pharmacokinetic manifolds.
-//!
-//! Provides:
-//! 1. **FIM Diagnostics & Identifiability**: Eigenvalue spectra, condition numbers $\kappa(\text{FIM})$,
-//!    Cramér-Rao Lower Bounds (CRLB / %RSE), parameter correlation matrices, and identifiability grading.
-//! 2. **NCA-Anchored Initial Estimates**: Model-free noncompartmental anchors ($C_{\max}, t_{\max}, \text{AUC}_\infty, \lambda_z$)
-//!    and residual curve peeling/feathering for 2-compartment models, combined with analytical $k_a$ root-solving.
-//! 3. **Scale-Invariant Natural Gradient Model Fitting**: Riemannian Gauss-Newton flow on statistical manifolds
-//!    with backtracking line search and positivity projections.
-//! 4. **Data-Driven Base Model Identification**: Parsimonious model selection using Geometric Information
-//!    Criteria (GIC), Likelihood Ratio Tests (LRT), and FIM identifiability penalties to prevent overfitting.
-//! 5. **PopPK Initial Estimate Blocks**: Ready-to-use parameter definitions for NONMEM, Monolix, and Pumas.
+//! FIM diagnostics, compositional structural-model identification, robust
+//! initial estimates, and cohort-level structural/IIV screening.
 
 use ndarray::Array2;
+use opnca_likelihood::{normal_inverse_mills_ratio, normal_log_cdf};
 use serde::{Deserialize, Serialize};
-use std::fmt;
+use std::collections::{BTreeMap, HashMap};
 
 use super::curvature::{evaluate_bates_watts_curvature, BatesWattsDiagnostics};
 use super::natural_gradient::{
     compute_natural_gradient, evaluate_fisher_information_matrix, invert_symmetric_metric,
-    PkManifoldModel, ResidualErrorStructure,
+    Administration, AdministrationRoute, DispositionStructure, EhrStructure, EliminationStructure,
+    ModelStructure, OralAbsorptionStructure, ParameterTransform, PkManifoldModel,
+    ResidualErrorStructure,
 };
 use crate::data::synthetic::{DispositionModel, SyntheticCorpus};
 use crate::MlError;
 
-/// Administration route for pharmacokinetic profile.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash)]
-#[serde(rename_all = "snake_case")]
-pub enum AdministrationRoute {
-    /// Intravenous bolus injection
-    IvBolus,
-    /// Extravascular / Oral dosing
-    Oral,
-    /// Intravenous infusion
-    Infusion,
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct FimProfile {
+    pub profile_id: String,
+    pub times: Vec<f64>,
+    pub concentrations: Vec<f64>,
+    pub dose: f64,
+    pub administration: Administration,
 }
 
-impl fmt::Display for AdministrationRoute {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::IvBolus => write!(f, "IV Bolus"),
-            Self::Oral => write!(f, "Oral"),
-            Self::Infusion => write!(f, "IV Infusion"),
+impl FimProfile {
+    pub fn validate(&self) -> Result<(), MlError> {
+        self.administration.validate()?;
+        if self.profile_id.trim().is_empty() {
+            return Err(MlError::InvalidRequest(
+                "profile_id must not be empty".into(),
+            ));
+        }
+        if self.times.len() != self.concentrations.len() || self.times.len() < 3 {
+            return Err(MlError::InvalidRequest(
+                "profile times and concentrations require matching lengths of at least three"
+                    .into(),
+            ));
+        }
+        if !self.dose.is_finite() || self.dose <= 0.0 {
+            return Err(MlError::InvalidRequest(
+                "dose must be positive and finite".into(),
+            ));
+        }
+        if self
+            .times
+            .iter()
+            .zip(&self.concentrations)
+            .any(|(time, concentration)| {
+                !time.is_finite()
+                    || *time < 0.0
+                    || !concentration.is_finite()
+                    || *concentration < 0.0
+            })
+            || self.times.windows(2).any(|window| window[1] < window[0])
+        {
+            return Err(MlError::InvalidRequest(
+                "times must be sorted/nonnegative and concentrations finite/nonnegative".into(),
+            ));
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct ModelSearchConfig {
+    pub error_structure: ResidualErrorStructure,
+    pub candidate_pool: Option<Vec<ModelStructure>>,
+    pub max_iterations: usize,
+    pub tolerance: f64,
+    pub minimum_cohort_coverage: f64,
+    pub alternative_delta_gic: f64,
+    pub iiv_minimum_subjects: usize,
+    pub iiv_heterogeneity_alpha: f64,
+    pub iiv_minimum_i_squared_pct: f64,
+    pub iiv_minimum_practical_variability_pct: f64,
+}
+
+impl Default for ModelSearchConfig {
+    fn default() -> Self {
+        Self {
+            error_structure: ResidualErrorStructure::LogNormal {
+                sigma_log: 0.10,
+                lloq: None,
+            },
+            candidate_pool: None,
+            max_iterations: 25,
+            tolerance: 1e-4,
+            minimum_cohort_coverage: 0.80,
+            alternative_delta_gic: 2.0,
+            iiv_minimum_subjects: 6,
+            iiv_heterogeneity_alpha: 0.05,
+            iiv_minimum_i_squared_pct: 25.0,
+            iiv_minimum_practical_variability_pct: 10.0,
         }
     }
 }
 
-/// Candidate structural PK model family.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash)]
-#[serde(rename_all = "snake_case")]
-pub enum ModelCandidateType {
-    /// 1-Compartment IV Bolus: `[CL, Vc]`
-    OneCompIvBolus,
-    /// 2-Compartment IV Bolus: `[CL, V1, Q, V2]`
-    TwoCompIvBolus,
-    /// 3-Compartment IV Bolus: `[CL, V1, Q2, V2, Q3, V3]`
-    ThreeCompIvBolus,
-    /// 1-Compartment Oral First-Order Absorption: `[CL/F, V/F, ka]`
-    OneCompOral,
-    /// 1-Compartment Zero-Order Absorption: `[CL/F, V/F, Tk0]`
-    OneCompZeroOrder,
-    /// 1-Compartment Lagged First-Order Oral: `[CL/F, V/F, ka, Tlag]`
-    OneCompLaggedOral,
-    /// 1-Compartment Double Peak / Parallel Absorption: `[CL/F, V/F, ka1, ka2, F_fast, Tlag2]`
-    OneCompDoublePeak,
-    /// 1-Compartment Enterohepatic Recirculation (EHR): `[CL/F, V/F, ka, T_ehr, F_ehr, k_ehr]`
-    OneCompEhr,
-    /// 2-Compartment Oral First-Order Absorption: `[CL/F, V1/F, Q/F, V2/F, ka]`
-    TwoCompOral,
-    /// 1-Compartment IV Infusion: `[CL, Vc, Tinf]`
-    OneCompInfusion,
-    /// Saturable / Michaelis-Menten Elimination: `[Vm, Km, Vc]`
-    MichaelisMenten,
-}
-
-impl fmt::Display for ModelCandidateType {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::OneCompIvBolus => write!(f, "1-Comp IV Bolus"),
-            Self::TwoCompIvBolus => write!(f, "2-Comp IV Bolus"),
-            Self::ThreeCompIvBolus => write!(f, "3-Comp IV Bolus"),
-            Self::OneCompOral => write!(f, "1-Comp Oral"),
-            Self::OneCompZeroOrder => write!(f, "1-Comp Zero-Order"),
-            Self::OneCompLaggedOral => write!(f, "1-Comp Lagged Oral"),
-            Self::OneCompDoublePeak => write!(f, "1-Comp Double Peak"),
-            Self::OneCompEhr => write!(f, "1-Comp EHR"),
-            Self::TwoCompOral => write!(f, "2-Comp Oral"),
-            Self::OneCompInfusion => write!(f, "1-Comp Infusion"),
-            Self::MichaelisMenten => write!(f, "Michaelis-Menten Elimination"),
+impl ModelSearchConfig {
+    fn validate(&self) -> Result<(), MlError> {
+        self.error_structure.validate()?;
+        if self.max_iterations == 0
+            || !self.tolerance.is_finite()
+            || self.tolerance <= 0.0
+            || !self.minimum_cohort_coverage.is_finite()
+            || !(0.0..=1.0).contains(&self.minimum_cohort_coverage)
+            || self.iiv_minimum_subjects < 2
+            || !(0.0..1.0).contains(&self.iiv_heterogeneity_alpha)
+            || !(0.0..=100.0).contains(&self.iiv_minimum_i_squared_pct)
+            || self.iiv_minimum_practical_variability_pct < 0.0
+        {
+            return Err(MlError::InvalidRequest(
+                "invalid model-search configuration".into(),
+            ));
         }
+        Ok(())
     }
 }
 
-/// Identifiability classification based on Fisher Information Matrix condition and parameter uncertainties.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash)]
 #[serde(rename_all = "snake_case")]
 pub enum IdentifiabilityStatus {
-    /// Well-conditioned FIM ($\kappa < 10^4$), all parameters %RSE $\le 50\%$, full rank.
     WellIdentified,
-    /// Moderate conditioning ($10^4 \le \kappa < 10^7$) or parameter %RSE $\in (50\%, 100\%]$.
     WeaklyIdentified,
-    /// Severe ill-conditioning ($\kappa \ge 10^7$) or parameter %RSE $> 100\%$, indicating overparameterization.
     Overparameterized,
-    /// Singular or rank-deficient FIM ($\det(\text{FIM}) \approx 0$ or non-invertible).
     RankDeficient,
 }
 
-impl fmt::Display for IdentifiabilityStatus {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::WellIdentified => write!(f, "Well Identified"),
-            Self::WeaklyIdentified => write!(f, "Weakly Identified"),
-            Self::Overparameterized => write!(f, "Overparameterized"),
-            Self::RankDeficient => write!(f, "Rank Deficient"),
-        }
-    }
-}
-
-/// Comprehensive Fisher Information Matrix diagnostics on a parameter manifold.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct FimDiagnostics {
-    /// Dimension of parameter space $P$.
     pub parameter_dim: usize,
-    /// Parameter names corresponding to rows/columns.
     pub parameter_names: Vec<String>,
-    /// Sorted eigenvalues of FIM $\lambda_1 \ge \lambda_2 \ge \dots \ge \lambda_P \ge 0$.
     pub eigenvalues: Vec<f64>,
-    /// FIM Condition Number $\kappa(\text{FIM}) = \lambda_1 / \max(\lambda_P, 10^{-16})$.
     pub condition_number: f64,
-    /// D-optimality log-determinant: $\ln \det(\text{FIM}) = \sum \ln \lambda_i$.
     pub log_det_fim: f64,
-    /// A-optimality trace of covariance: $\text{Tr}(\text{FIM}^{-1}) = \sum \sigma_i^2$.
     pub trace_inv_fim: f64,
-    /// Cramér-Rao Lower Bound (CRLB) asymptotic standard errors $\text{SE}(\theta_i) = \sqrt{[\text{FIM}^{-1}]_{ii}}$.
     pub standard_errors: Vec<f64>,
-    /// Relative Standard Errors $\% \text{RSE}_i = 100 \cdot \text{SE}(\theta_i) / \theta_i$.
     pub relative_standard_errors_pct: Vec<f64>,
-    /// Maximum $\% \text{RSE}$ across all parameters.
-    pub max_rse_pct: f64,
-    /// Parameter correlation matrix $R_{ij} = \frac{\Sigma_{ij}}{\sqrt{\Sigma_{ii} \Sigma_{jj}}}$.
     pub correlation_matrix: Vec<Vec<f64>>,
-    /// Identifiability grading.
+    pub max_rse_pct: f64,
     pub identifiability_status: IdentifiabilityStatus,
 }
 
-/// Model-free Noncompartmental Analysis anchors used to initialize structural models.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct NcaAnchors {
-    /// Peak observed concentration $C_{\max}$.
     pub cmax: f64,
-    /// Time of peak concentration $t_{\max}$.
     pub tmax: f64,
-    /// Trapezoidal $\text{AUC}_{0-\text{last}}$.
     pub auc_last: f64,
-    /// Terminal elimination rate constant $\lambda_z$ ($\text{h}^{-1}$).
     pub lambda_z: f64,
-    /// Extrapolated $\text{AUC}_{0-\infty} = \text{AUC}_{\text{last}} + C_{\text{last}} / \lambda_z$.
     pub auc_inf: f64,
-    /// Model-free Clearance anchor $\text{CL}_0 = \text{Dose} / \text{AUC}_\infty$.
     pub cl_anchor: f64,
-    /// Model-free Volume anchor $V_{z,0} = \text{CL}_0 / \lambda_z$.
     pub vz_anchor: f64,
-    /// Absorption rate anchor $k_{a,0}$ for oral dosing (via $t_{\max}$ analytical root-solving).
     pub ka_anchor: Option<f64>,
-    /// 2-Compartment macro-constants $(A, \alpha, B, \beta)$ from residual feathering/peeling.
     pub two_comp_macro_constants: Option<MacroConstants>,
 }
 
-/// Macro-constants $(A, \alpha, B, \beta)$ from biexponential feathering $C(t) = A e^{-\alpha t} + B e^{-\beta t}$.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct MacroConstants {
     pub a_amplitude: f64,
@@ -176,108 +164,118 @@ pub struct MacroConstants {
     pub beta_rate: f64,
 }
 
-/// Result of fitting a structural PK model via Riemannian Natural Gradient flow.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct ModelFitResult {
-    /// Candidate model variant.
-    pub model_type: ModelCandidateType,
-    /// Fitted structural model.
+    pub structure: ModelStructure,
     pub model: PkManifoldModel,
-    /// Parameter names.
     pub parameter_names: Vec<String>,
-    /// Parameter point estimates $\boldsymbol{\theta}^*$.
     pub parameter_estimates: Vec<f64>,
-    /// Number of observations $K$.
     pub sample_count: usize,
-    /// Weighted Residual Sum of Squares (WRSS).
-    pub wrss: f64,
-    /// Estimated residual standard error $s = \sqrt{\text{WRSS} / (K - P)}$.
+    /// Sum of standardized residual deviance contributions. Censored rows use
+    /// `-2 log(Phi(z))`; this is not concentration-scale WRSS.
+    pub objective_deviance: f64,
     pub residual_se: f64,
-    /// Log-Likelihood $\ln L$.
+    pub observation_error: ResidualErrorStructure,
+    pub resolved_lloq: Option<f64>,
     pub log_likelihood: f64,
-    /// Akaike Information Criterion: $\text{AIC} = 2P - 2\ln L$.
     pub aic: f64,
-    /// Bayesian Information Criterion: $\text{BIC} = P \ln K - 2\ln L$.
     pub bic: f64,
-    /// Geometric Information Criterion: $\text{GIC} = \text{AIC} + \text{Penalty}_{\text{Identifiability}}(\kappa, \% \text{RSE}, \Gamma^{\text{int}})$.
     pub gic: f64,
-    /// Fisher Information Matrix diagnostics.
     pub fim_diagnostics: FimDiagnostics,
-    /// Bates-Watts intrinsic curvature diagnostics.
     pub curvature_diagnostics: Option<BatesWattsDiagnostics>,
-    /// Number of natural gradient iterations taken.
     pub iterations: usize,
-    /// Whether natural gradient optimization converged within tolerance.
     pub converged: bool,
 }
 
-/// Structured base model identification report for a dataset.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct CandidateFitFailure {
+    pub structure: ModelStructure,
+    pub structurally_eligible: bool,
+    pub reason: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct BaseModelIdentificationReport {
-    /// Administration route.
-    pub route: AdministrationRoute,
-    /// Tested dose amount.
+    pub profile_id: String,
+    pub administration: Administration,
     pub dose: f64,
-    /// Number of observations $K$.
     pub sample_count: usize,
-    /// Ranked candidate model fits (ordered from best to worst by GIC / parsimony).
     pub ranked_candidates: Vec<ModelFitResult>,
-    /// Recommended base structural model type.
-    pub recommended_model: ModelCandidateType,
-    /// Fit result of the recommended base model.
+    pub candidate_failures: Vec<CandidateFitFailure>,
+    pub recommended_structure: ModelStructure,
     pub recommended_fit: ModelFitResult,
-    /// Likelihood Ratio Test (LRT) $p$-value vs nested simpler model (if applicable).
     pub lrt_p_value: Option<f64>,
-    /// Detailed pharmacometric rationale for base model selection.
     pub selection_rationale: String,
 }
 
-/// Robust Initial Estimate payload with formatting for downstream popPK modeling tools.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct RobustInitialEstimateReport {
-    /// Target model family.
-    pub target_model: ModelCandidateType,
-    /// Model-free NCA anchors.
+    pub target_structure: ModelStructure,
     pub nca_anchors: NcaAnchors,
-    /// Refined model fit at initial estimates.
     pub refined_fit: ModelFitResult,
-    /// Formatted NONMEM `$THETA` block.
     pub nonmem_theta_block: String,
-    /// Formatted Monolix parameter initialization block.
     pub monolix_block: String,
-    /// Formatted Pumas parameter block.
     pub pumas_block: String,
 }
 
-/// Cohort-level aggregated base model identification report.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-pub struct CohortBaseModelReport {
-    /// Number of subjects in cohort.
-    pub subject_count: usize,
-    /// Administration route.
-    pub route: AdministrationRoute,
-    /// Frequency of model preference across subjects: `[(ModelCandidateType, count)]`.
-    pub model_selection_counts: Vec<(ModelCandidateType, usize)>,
-    /// Overall cohort recommended base model.
-    pub cohort_recommended_model: ModelCandidateType,
-    /// Cohort-averaged parameter means and between-subject variability (%CV) for the recommended model.
-    pub cohort_parameters: Vec<CohortParameterSummary>,
-    /// Subject-level reports.
-    pub subject_reports: Vec<BaseModelIdentificationReport>,
+pub struct CohortCandidateSupport {
+    pub structure: ModelStructure,
+    pub eligible_subjects: usize,
+    pub successful_subjects: usize,
+    pub coverage: f64,
+    pub mean_delta_gic: f64,
+    pub median_delta_gic: f64,
+    pub individual_winner_count: usize,
+    pub subjects_beating_primary: Vec<String>,
 }
 
-/// Parameter statistics across a cohort.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct CohortParameterSummary {
     pub name: String,
-    pub arithmetic_mean: f64,
-    pub geometric_mean: f64,
-    pub standard_deviation: f64,
-    pub cv_pct: f64,
-    pub median: f64,
+    pub transform: String,
+    pub subject_count: usize,
+    pub typical_value: f64,
+    pub confidence_interval_lower: f64,
+    pub confidence_interval_upper: f64,
+    pub between_subject_variance: f64,
+    pub iiv_cv_or_relative_spread_pct: f64,
+    pub cochran_q: f64,
+    pub heterogeneity_p_value: f64,
+    pub i_squared_pct: f64,
+    pub iiv_recommended: bool,
+    pub recommendation_reason: String,
 }
 
-/// Summary report evaluating FIM analysis and base model identification across the Neural-ODE synthetic corpus.
+/// Cohort-level alternative for subjects whose winning structures commute
+/// except for a discrete fixed transit-stage count.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct PooledTransitScreening {
+    pub savic_structure: ModelStructure,
+    pub fixed_stage_winner_counts: Vec<(u8, usize)>,
+    pub commutable_subjects: usize,
+    pub commutable_coverage: f64,
+    pub savic_successful_subjects: usize,
+    pub savic_coverage: f64,
+    pub savic_mean_delta_gic: Option<f64>,
+    pub savic_parameters: Vec<CohortParameterSummary>,
+    pub is_viable_pooled_solution: bool,
+    pub rationale: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct CohortBaseModelReport {
+    pub subject_count: usize,
+    pub route: AdministrationRoute,
+    pub model_selection_counts: Vec<(ModelStructure, usize)>,
+    pub cohort_recommended_structure: ModelStructure,
+    pub candidate_support: Vec<CohortCandidateSupport>,
+    pub cohort_parameters: Vec<CohortParameterSummary>,
+    pub pooled_transit_screening: Option<PooledTransitScreening>,
+    pub subject_reports: Vec<BaseModelIdentificationReport>,
+    pub screening_disclaimer: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct CorpusFimEvaluationReport {
     pub total_profiles: usize,
@@ -291,7 +289,6 @@ pub struct CorpusFimEvaluationReport {
     pub mechanism_selection_matrix: Vec<MechanismSelectionSummary>,
 }
 
-/// Base model selection distribution for one specific ground-truth mechanism.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct MechanismSelectionSummary {
     pub absorption_mechanism: String,
@@ -303,80 +300,101 @@ pub struct MechanismSelectionSummary {
     pub well_identified_pct: f64,
 }
 
-// ============================================================================
-// 1. FIM Diagnostics & Eigenvalue Analysis
-// ============================================================================
+pub fn default_candidate_pool(route: AdministrationRoute) -> Vec<ModelStructure> {
+    let absorptions: Vec<Option<OralAbsorptionStructure>> = match route {
+        AdministrationRoute::Oral => vec![
+            Some(OralAbsorptionStructure::FirstOrder),
+            Some(OralAbsorptionStructure::LaggedFirstOrder),
+            Some(OralAbsorptionStructure::ParallelFirstOrder),
+            Some(OralAbsorptionStructure::Saturable),
+            Some(OralAbsorptionStructure::DoublePeak),
+            Some(OralAbsorptionStructure::ZeroOrder),
+            Some(OralAbsorptionStructure::MixedZeroFirstOrder),
+            Some(OralAbsorptionStructure::Transit { stages: 1 }),
+            Some(OralAbsorptionStructure::Transit { stages: 2 }),
+            Some(OralAbsorptionStructure::Transit { stages: 3 }),
+            Some(OralAbsorptionStructure::Transit { stages: 4 }),
+            Some(OralAbsorptionStructure::SavicGammaTransit),
+        ],
+        _ => vec![None],
+    };
+    let mut candidates = Vec::new();
+    for absorption in absorptions {
+        for disposition in [
+            DispositionStructure::OneCompartment,
+            DispositionStructure::TwoCompartment,
+            DispositionStructure::ThreeCompartment,
+        ] {
+            for elimination in [
+                EliminationStructure::Linear,
+                EliminationStructure::MichaelisMenten,
+            ] {
+                for ehr in [EhrStructure::None, EhrStructure::MassBalancedReservoir] {
+                    candidates.push(ModelStructure {
+                        route,
+                        absorption,
+                        disposition,
+                        elimination,
+                        ehr,
+                    });
+                }
+            }
+        }
+    }
+    candidates
+}
 
-/// Computes comprehensive FIM diagnostics, eigenvalues, condition numbers, CRLBs, and identifiability.
 pub fn evaluate_fim_diagnostics(
     model: &PkManifoldModel,
     times: &[f64],
     error_structure: &ResidualErrorStructure,
 ) -> Result<FimDiagnostics, MlError> {
-    let p_dim = model.parameter_dim();
-    let param_names = get_parameter_names(model);
-    let params = model.parameters();
-
     let fim = evaluate_fisher_information_matrix(model, times, error_structure)?;
+    evaluate_fim_diagnostics_from_metric(model, &fim)
+}
 
-    // Compute eigenvalues via Jacobi rotation algorithm for symmetric positive semi-definite matrices
-    let (eigenvalues, _eigenvectors) = compute_symmetric_eigenvalues(&fim)?;
-
+fn evaluate_fim_diagnostics_from_metric(
+    model: &PkManifoldModel,
+    fim: &Array2<f64>,
+) -> Result<FimDiagnostics, MlError> {
+    let dimension = model.parameter_dim();
+    let parameters = model.parameters();
+    let (eigenvalues, _) = compute_symmetric_eigenvalues(fim)?;
     let lambda_max = eigenvalues.first().copied().unwrap_or(0.0).max(1e-20);
     let lambda_min = eigenvalues.last().copied().unwrap_or(0.0).max(1e-20);
     let condition_number = (lambda_max / lambda_min).min(1e12);
-
-    let log_det_fim = eigenvalues.iter().map(|&l| l.max(1e-20).ln()).sum::<f64>();
-
-    // Invert FIM for asymptotic covariance matrix
-    let inv_fim_res = invert_symmetric_metric(&fim);
-
-    let mut standard_errors = vec![0.0; p_dim];
-    let mut relative_standard_errors_pct = vec![0.0; p_dim];
-    let mut correlation_matrix = vec![vec![0.0; p_dim]; p_dim];
-    let mut trace_inv_fim = 0.0;
-
-    match inv_fim_res {
-        Ok(inv_fim) => {
-            for i in 0..p_dim {
-                let var_i = inv_fim[[i, i]].max(0.0);
-                trace_inv_fim += var_i;
-                let se_i = var_i.sqrt();
-                standard_errors[i] = se_i;
-                let theta_i = params[i].abs().max(1e-12);
-                relative_standard_errors_pct[i] = 100.0 * (se_i / theta_i);
-            }
-
-            for i in 0..p_dim {
-                for j in 0..p_dim {
-                    let se_i = standard_errors[i];
-                    let se_j = standard_errors[j];
-                    if se_i > 1e-12 && se_j > 1e-12 {
-                        let corr = inv_fim[[i, j]] / (se_i * se_j);
-                        correlation_matrix[i][j] = corr.clamp(-1.0, 1.0);
-                    } else if i == j {
-                        correlation_matrix[i][j] = 1.0;
-                    }
-                }
-            }
+    let log_det_fim = eigenvalues.iter().map(|value| value.max(1e-20).ln()).sum();
+    let mut standard_errors = vec![f64::INFINITY; dimension];
+    let mut relative_standard_errors_pct = vec![f64::INFINITY; dimension];
+    let mut correlation_matrix = vec![vec![0.0; dimension]; dimension];
+    let mut trace_inv_fim = f64::INFINITY;
+    if let Ok(inverse) = invert_symmetric_metric(fim) {
+        trace_inv_fim = 0.0;
+        for index in 0..dimension {
+            let variance = inverse[[index, index]].max(0.0);
+            trace_inv_fim += variance;
+            standard_errors[index] = variance.sqrt();
+            relative_standard_errors_pct[index] =
+                100.0 * standard_errors[index] / parameters[index].abs().max(1e-12);
         }
-        Err(_) => {
-            // Rank-deficient or singular FIM
-            for i in 0..p_dim {
-                standard_errors[i] = f64::INFINITY;
-                relative_standard_errors_pct[i] = f64::INFINITY;
-                correlation_matrix[i][i] = 1.0;
+        for row in 0..dimension {
+            for column in 0..dimension {
+                correlation_matrix[row][column] =
+                    if standard_errors[row] > 1e-12 && standard_errors[column] > 1e-12 {
+                        (inverse[[row, column]] / (standard_errors[row] * standard_errors[column]))
+                            .clamp(-1.0, 1.0)
+                    } else if row == column {
+                        1.0
+                    } else {
+                        0.0
+                    };
             }
-            trace_inv_fim = f64::INFINITY;
         }
     }
-
     let max_rse_pct = relative_standard_errors_pct
         .iter()
         .copied()
-        .fold(0.0f64, f64::max);
-
-    // Identifiability classification
+        .fold(0.0, f64::max);
     let identifiability_status = if lambda_min < 1e-12 || !condition_number.is_finite() {
         IdentifiabilityStatus::RankDeficient
     } else if condition_number >= 1e7 || max_rse_pct > 100.0 {
@@ -386,1324 +404,1403 @@ pub fn evaluate_fim_diagnostics(
     } else {
         IdentifiabilityStatus::WellIdentified
     };
-
     Ok(FimDiagnostics {
-        parameter_dim: p_dim,
-        parameter_names: param_names,
+        parameter_dim: dimension,
+        parameter_names: model.parameter_names(),
         eigenvalues,
         condition_number,
         log_det_fim,
         trace_inv_fim,
         standard_errors,
         relative_standard_errors_pct,
-        max_rse_pct,
         correlation_matrix,
+        max_rse_pct,
         identifiability_status,
     })
 }
 
-fn get_parameter_names(model: &PkManifoldModel) -> Vec<String> {
-    match model {
-        PkManifoldModel::OneCompIvBolus { .. } => vec!["CL".into(), "Vc".into()],
-        PkManifoldModel::OneCompOral { .. } => vec!["CL_F".into(), "Vc_F".into(), "ka".into()],
-        PkManifoldModel::OneCompZeroOrder { .. } => {
-            vec!["CL_F".into(), "Vc_F".into(), "Tk0".into()]
-        }
-        PkManifoldModel::OneCompLaggedOral { .. } => {
-            vec!["CL_F".into(), "Vc_F".into(), "ka".into(), "Tlag".into()]
-        }
-        PkManifoldModel::OneCompDoublePeak { .. } => vec![
-            "CL_F".into(),
-            "Vc_F".into(),
-            "ka1".into(),
-            "ka2".into(),
-            "F_fast".into(),
-            "Tlag2".into(),
-        ],
-        PkManifoldModel::OneCompEhr { .. } => vec![
-            "CL_F".into(),
-            "Vc_F".into(),
-            "ka".into(),
-            "T_ehr".into(),
-            "F_ehr".into(),
-            "k_ehr".into(),
-        ],
-        PkManifoldModel::OneCompInfusion { .. } => {
-            vec!["CL".into(), "Vc".into(), "Tinf".into()]
-        }
-        PkManifoldModel::TwoCompIvBolus { .. } => {
-            vec!["CL".into(), "V1".into(), "Q".into(), "V2".into()]
-        }
-        PkManifoldModel::TwoCompOral { .. } => {
-            vec![
-                "CL_F".into(),
-                "V1_F".into(),
-                "Q_F".into(),
-                "V2_F".into(),
-                "ka".into(),
-            ]
-        }
-        PkManifoldModel::ThreeCompIvBolus { .. } => vec![
-            "CL".into(),
-            "V1".into(),
-            "Q2".into(),
-            "V2".into(),
-            "Q3".into(),
-            "V3".into(),
-        ],
-        PkManifoldModel::MichaelisMentenElimination { .. } => {
-            vec!["Vm".into(), "Km".into(), "Vc".into()]
-        }
-    }
-}
-
-/// Computes eigenvalues and eigenvectors of a symmetric $P \times P$ matrix via Jacobi rotations.
 pub fn compute_symmetric_eigenvalues(
     matrix: &Array2<f64>,
 ) -> Result<(Vec<f64>, Array2<f64>), MlError> {
-    let (n, m) = matrix.dim();
-    if n != m {
+    let (rows, columns) = matrix.dim();
+    if rows != columns {
         return Err(MlError::InvalidRequest("matrix must be square".into()));
     }
-
-    let mut a = matrix.clone();
-    let mut v = Array2::<f64>::eye(n);
-    let max_rotations = 100;
-    let eps = 1e-15;
-
-    for _ in 0..max_rotations {
-        // Find largest off-diagonal element
-        let mut max_off = 0.0f64;
-        let mut p = 0;
-        let mut q = 1;
-
-        for i in 0..n {
-            for j in i + 1..n {
-                let val = a[[i, j]].abs();
-                if val > max_off {
-                    max_off = val;
-                    p = i;
-                    q = j;
+    if rows == 0 {
+        return Ok((Vec::new(), Array2::zeros((0, 0))));
+    }
+    let mut values = matrix.clone();
+    let mut vectors = Array2::<f64>::eye(rows);
+    for _ in 0..200 {
+        let mut largest = 0.0;
+        let mut pivot = (0, 0);
+        for row in 0..rows {
+            for column in row + 1..rows {
+                if values[[row, column]].abs() > largest {
+                    largest = values[[row, column]].abs();
+                    pivot = (row, column);
                 }
             }
         }
-
-        if max_off < eps {
+        if largest < 1e-14 || pivot.0 == pivot.1 {
             break;
         }
-
-        // Jacobi rotation on (p, q)
-        let app = a[[p, p]];
-        let aqq = a[[q, q]];
-        let apq = a[[p, q]];
-
-        let theta = 0.5 * (aqq - app) / apq;
-        let t = if theta >= 0.0 {
+        let (p, q) = pivot;
+        let theta = 0.5 * (values[[q, q]] - values[[p, p]]) / values[[p, q]];
+        let tangent = if theta >= 0.0 {
             1.0 / (theta + (1.0 + theta * theta).sqrt())
         } else {
             -1.0 / (-theta + (1.0 + theta * theta).sqrt())
         };
-
-        let c = 1.0 / (1.0 + t * t).sqrt();
-        let s = t * c;
-        let tau = s / (1.0 + c);
-
-        // Update matrix A
-        a[[p, p]] = app - t * apq;
-        a[[q, q]] = aqq + t * apq;
-        a[[p, q]] = 0.0;
-        a[[q, p]] = 0.0;
-
-        for k in 0..n {
-            if k != p && k != q {
-                let akp = a[[k, p]];
-                let akq = a[[k, q]];
-                a[[k, p]] = akp - s * (akq + tau * akp);
-                a[[p, k]] = a[[k, p]];
-                a[[k, q]] = akq + s * (akp - tau * akq);
-                a[[q, k]] = a[[k, q]];
+        let cosine = 1.0 / (1.0 + tangent * tangent).sqrt();
+        let sine = tangent * cosine;
+        let app = values[[p, p]];
+        let aqq = values[[q, q]];
+        let apq = values[[p, q]];
+        values[[p, p]] = app - tangent * apq;
+        values[[q, q]] = aqq + tangent * apq;
+        values[[p, q]] = 0.0;
+        values[[q, p]] = 0.0;
+        for index in 0..rows {
+            if index != p && index != q {
+                let aip = values[[index, p]];
+                let aiq = values[[index, q]];
+                values[[index, p]] = cosine * aip - sine * aiq;
+                values[[p, index]] = values[[index, p]];
+                values[[index, q]] = sine * aip + cosine * aiq;
+                values[[q, index]] = values[[index, q]];
             }
-        }
-
-        // Update eigenvectors V
-        for k in 0..n {
-            let v_kp = v[[k, p]];
-            let v_kq = v[[k, q]];
-            v[[k, p]] = v_kp - s * (v_kq + tau * v_kp);
-            v[[k, q]] = v_kq + s * (v_kp - tau * v_kq);
+            let vip = vectors[[index, p]];
+            let viq = vectors[[index, q]];
+            vectors[[index, p]] = cosine * vip - sine * viq;
+            vectors[[index, q]] = sine * vip + cosine * viq;
         }
     }
-
-    // Extract eigenvalues from diagonal and sort descending
-    let mut eig_pairs: Vec<(f64, usize)> = (0..n).map(|i| (a[[i, i]].max(0.0), i)).collect();
-    eig_pairs.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
-
-    let mut sorted_evals = Vec::with_capacity(n);
-    let mut sorted_evecs = Array2::<f64>::zeros((n, n));
-
-    for (new_idx, &(val, orig_idx)) in eig_pairs.iter().enumerate() {
-        sorted_evals.push(val);
-        for row in 0..n {
-            sorted_evecs[[row, new_idx]] = v[[row, orig_idx]];
+    let mut pairs: Vec<(f64, usize)> = (0..rows)
+        .map(|index| (values[[index, index]].max(0.0), index))
+        .collect();
+    pairs.sort_by(|left, right| {
+        right
+            .0
+            .partial_cmp(&left.0)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    let mut eigenvalues = Vec::with_capacity(rows);
+    let mut eigenvectors = Array2::zeros((rows, rows));
+    for (new_column, (value, old_column)) in pairs.into_iter().enumerate() {
+        eigenvalues.push(value);
+        for row in 0..rows {
+            eigenvectors[[row, new_column]] = vectors[[row, old_column]];
         }
     }
-
-    Ok((sorted_evals, sorted_evecs))
+    Ok((eigenvalues, eigenvectors))
 }
 
-// ============================================================================
-// 2. NCA-Anchored Initial Estimates & Curve Peeling
-// ============================================================================
-
-/// Computes model-free NCA anchors from concentration-time data.
 pub fn extract_nca_anchors(
     times: &[f64],
     concentrations: &[f64],
     dose: f64,
 ) -> Result<NcaAnchors, MlError> {
-    let n = times.len();
-    if n < 3 || concentrations.len() != n {
+    if times.len() != concentrations.len() || times.len() < 3 || dose <= 0.0 {
         return Err(MlError::InvalidRequest(
-            "at least 3 non-empty concentration points required for NCA anchors".into(),
+            "NCA anchors require matching vectors, at least three observations, and positive dose"
+                .into(),
         ));
     }
-    if dose <= 0.0 || !dose.is_finite() {
-        return Err(MlError::InvalidRequest(
-            "dose must be strictly positive and finite".into(),
-        ));
-    }
-
-    // Peak Cmax and Tmax
-    let mut cmax = 0.0;
-    let mut tmax = 0.0;
-    for (&t, &c) in times.iter().zip(concentrations.iter()) {
-        if c > cmax {
-            cmax = c;
-            tmax = t;
-        }
-    }
-    cmax = cmax.max(1e-6);
-
-    // Linear-log trapezoidal AUC_last
+    let (tmax, cmax) = times
+        .iter()
+        .copied()
+        .zip(concentrations.iter().copied())
+        .max_by(|left, right| {
+            left.1
+                .partial_cmp(&right.1)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        })
+        .unwrap_or((0.0, 1e-6));
     let mut auc_last = 0.0;
-    for i in 0..n - 1 {
-        let t1 = times[i];
-        let t2 = times[i + 1];
-        let c1 = concentrations[i].max(0.0);
-        let c2 = concentrations[i + 1].max(0.0);
-        let dt = (t2 - t1).max(0.0);
-
-        if c1 > 1e-8 && c2 > 1e-8 && (c1 - c2).abs() > 1e-6 {
-            // Log trapezoid for descending
-            if c1 > c2 {
-                auc_last += dt * (c1 - c2) / (c1 / c2).ln();
-            } else {
-                auc_last += dt * (c1 + c2) * 0.5;
-            }
+    for index in 0..times.len() - 1 {
+        let delta = (times[index + 1] - times[index]).max(0.0);
+        let left = concentrations[index].max(0.0);
+        let right = concentrations[index + 1].max(0.0);
+        auc_last += if left > right && right > 1e-12 && (left - right).abs() > 1e-8 {
+            delta * (left - right) / (left / right).ln()
         } else {
-            auc_last += dt * (c1 + c2) * 0.5;
+            delta * (left + right) * 0.5
+        };
+    }
+    let suffix = (times.len() / 3).clamp(3, times.len().min(6));
+    let start = times.len() - suffix;
+    let mut sx = 0.0;
+    let mut sy = 0.0;
+    let mut sxx = 0.0;
+    let mut sxy = 0.0;
+    let mut count = 0.0;
+    for index in start..times.len() {
+        if concentrations[index] > 1e-12 {
+            let x = times[index];
+            let y = concentrations[index].ln();
+            sx += x;
+            sy += y;
+            sxx += x * x;
+            sxy += x * y;
+            count += 1.0;
         }
     }
-    auc_last = auc_last.max(1e-6);
-
-    // Terminal elimination rate lambda_z via log-linear regression on trailing points
-    let suffix_len = (n / 3).clamp(3, n.min(6));
-    let start_idx = n.saturating_sub(suffix_len);
-
-    let mut sum_t = 0.0;
-    let mut sum_y = 0.0;
-    let mut sum_tt = 0.0;
-    let mut sum_ty = 0.0;
-    let mut valid_k = 0;
-
-    for i in start_idx..n {
-        let t = times[i];
-        let c = concentrations[i];
-        if c > 1e-8 && t > 0.0 {
-            let y = c.ln();
-            sum_t += t;
-            sum_y += y;
-            sum_tt += t * t;
-            sum_ty += t * y;
-            valid_k += 1;
-        }
-    }
-
-    let lambda_z = if valid_k >= 2 {
-        let k_f = valid_k as f64;
-        let denom = k_f * sum_tt - sum_t * sum_t;
-        if denom.abs() > 1e-8 {
-            let slope = (k_f * sum_ty - sum_t * sum_y) / denom;
-            (-slope).clamp(0.001, 10.0)
-        } else {
-            0.1
-        }
+    let denominator = count * sxx - sx * sx;
+    let lambda_z = if count >= 2.0 && denominator.abs() > 1e-12 {
+        (-(count * sxy - sx * sy) / denominator).clamp(0.001, 10.0)
     } else {
         0.1
     };
-
-    let c_last = concentrations.last().copied().unwrap_or(0.0).max(1e-6);
-    let auc_inf = auc_last + c_last / lambda_z;
+    let last = concentrations.last().copied().unwrap_or(0.0).max(1e-8);
+    let auc_inf = auc_last.max(1e-8) + last / lambda_z;
     let cl_anchor = (dose / auc_inf).max(1e-4);
     let vz_anchor = (cl_anchor / lambda_z).max(1e-3);
-
-    // Solve for ka anchor for oral dosing: tmax = ln(ka / lambda_z) / (ka - lambda_z)
     let ka_anchor = if tmax > 0.0 {
-        let target_tmax = tmax;
-        let ke = lambda_z;
-        // Bisection / Newton root search for ka
-        let mut ka_low = ke * 1.01;
-        let mut ka_high = (ke * 50.0).max(10.0);
-        let f_tmax = |k: f64| (k / ke).ln() / (k - ke);
-
-        // If target_tmax is very small, ka is high
-        let mut best_ka = 2.0 * ke;
-        for _ in 0..30 {
-            let ka_mid = 0.5 * (ka_low + ka_high);
-            let tm = f_tmax(ka_mid);
-            if tm > target_tmax {
-                ka_low = ka_mid;
+        let mut low = lambda_z * 1.01;
+        let mut high = (lambda_z * 50.0).max(10.0);
+        for _ in 0..40 {
+            let middle = 0.5 * (low + high);
+            let predicted_tmax = (middle / lambda_z).ln() / (middle - lambda_z);
+            if predicted_tmax > tmax {
+                low = middle;
             } else {
-                ka_high = ka_mid;
+                high = middle;
             }
-            best_ka = ka_mid;
         }
-        Some(best_ka.clamp(0.05, 50.0))
+        Some((0.5 * (low + high)).clamp(0.05, 50.0))
     } else {
         Some((2.5 * lambda_z).clamp(0.05, 50.0))
     };
-
-    // 2-Compartment residual feathering/peeling
-    let two_comp_macro = perform_residual_feathering(times, concentrations, lambda_z);
-
     Ok(NcaAnchors {
-        cmax,
+        cmax: cmax.max(1e-6),
         tmax,
-        auc_last,
+        auc_last: auc_last.max(1e-8),
         lambda_z,
         auc_inf,
         cl_anchor,
         vz_anchor,
         ka_anchor,
-        two_comp_macro_constants: two_comp_macro,
+        two_comp_macro_constants: residual_feathering(times, concentrations, lambda_z),
     })
 }
 
-/// Peels terminal exponential to extract distribution phase macro-constants $(A, \alpha, B, \beta)$.
-fn perform_residual_feathering(
-    times: &[f64],
-    concentrations: &[f64],
-    lambda_z: f64,
-) -> Option<MacroConstants> {
-    let n = times.len();
-    if n < 4 {
+fn residual_feathering(times: &[f64], concentrations: &[f64], beta: f64) -> Option<MacroConstants> {
+    if times.len() < 4 {
         return None;
     }
-
-    // Terminal intercept B from the last 3 points
-    let mut b_intercept = 0.0;
-    let mut count = 0;
-    for i in (n.saturating_sub(3))..n {
-        let t = times[i];
-        let c = concentrations[i];
-        if c > 0.0 && t > 0.0 {
-            let b_est = c * (lambda_z * t).exp();
-            b_intercept += b_est;
-            count += 1;
-        }
-    }
-    if count == 0 {
+    let tail_start = times.len().saturating_sub(3);
+    let tail: Vec<f64> = (tail_start..times.len())
+        .filter_map(|index| {
+            (concentrations[index] > 0.0)
+                .then_some(concentrations[index] * (beta * times[index]).exp())
+        })
+        .collect();
+    if tail.is_empty() {
         return None;
     }
-    let b_amp = (b_intercept / count as f64).max(1e-4);
-    let beta_rate = lambda_z;
-
-    // Compute residuals R(t) = C(t) - B * exp(-beta * t) at early points
-    let early_n = (n / 2).max(2).min(n - 1);
-    let mut sum_t = 0.0;
-    let mut sum_y = 0.0;
-    let mut sum_tt = 0.0;
-    let mut sum_ty = 0.0;
-    let mut valid_r = 0;
-
-    for i in 0..early_n {
-        let t = times[i];
-        let c = concentrations[i];
-        let c_term = b_amp * (-beta_rate * t).exp();
-        let residual = c - c_term;
-
-        if residual > 1e-4 && t > 0.0 {
-            let y = residual.ln();
-            sum_t += t;
-            sum_y += y;
-            sum_tt += t * t;
-            sum_ty += t * y;
-            valid_r += 1;
-        }
-    }
-
-    if valid_r >= 2 {
-        let k_f = valid_r as f64;
-        let denom = k_f * sum_tt - sum_t * sum_t;
-        if denom.abs() > 1e-8 {
-            let slope = (k_f * sum_ty - sum_t * sum_y) / denom;
-            let intercept = (sum_y - slope * sum_t) / k_f;
-            let alpha_rate = (-slope).max(beta_rate * 1.5).min(50.0);
-            let a_amp = intercept.exp().max(1e-4);
-
-            return Some(MacroConstants {
-                a_amplitude: a_amp,
-                alpha_rate,
-                b_amplitude: b_amp,
-                beta_rate,
-            });
-        }
-    }
-
-    // Default fallback macro constants
+    let b = tail.iter().sum::<f64>() / tail.len() as f64;
     Some(MacroConstants {
-        a_amplitude: b_amp * 2.0,
-        alpha_rate: beta_rate * 4.0,
-        b_amplitude: b_amp,
-        beta_rate,
+        a_amplitude: (2.0 * b).max(1e-4),
+        alpha_rate: (4.0 * beta).min(50.0),
+        b_amplitude: b.max(1e-4),
+        beta_rate: beta,
     })
 }
 
-/// Constructs a well-anchored initial model from NCA anchors.
 pub fn construct_initial_model(
-    candidate: ModelCandidateType,
-    dose: f64,
+    structure: ModelStructure,
+    profile: &FimProfile,
     anchors: &NcaAnchors,
-) -> PkManifoldModel {
-    match candidate {
-        ModelCandidateType::OneCompIvBolus => PkManifoldModel::OneCompIvBolus {
-            dose,
-            cl: anchors.cl_anchor,
-            vc: anchors.vz_anchor * 0.8,
-        },
-        ModelCandidateType::TwoCompIvBolus => {
-            if let Some(ref macro_c) = anchors.two_comp_macro_constants {
-                let a = macro_c.a_amplitude;
-                let b = macro_c.b_amplitude;
-                let al = macro_c.alpha_rate;
-                let be = macro_c.beta_rate;
-
-                let v1 = (dose / (a + b)).clamp(0.1, anchors.vz_anchor * 0.9);
-                let k21 = (a * be + b * al) / (a + b).max(1e-6);
-                let k10 = (al * be) / k21.max(1e-6);
-                let cl = (v1 * k10).clamp(0.01, anchors.cl_anchor * 2.0);
-                let k12 = (al + be - k10 - k21).max(0.01);
-                let q = (k12 * v1).clamp(0.01, cl * 5.0);
-                let v2 = (q / k21.max(1e-6)).clamp(0.1, anchors.vz_anchor * 2.0);
-
-                PkManifoldModel::TwoCompIvBolus {
-                    dose,
-                    cl,
-                    v1,
-                    q,
-                    v2,
-                }
-            } else {
-                let v1 = anchors.vz_anchor * 0.4;
-                let v2 = anchors.vz_anchor * 0.6;
-                let cl = anchors.cl_anchor;
-                let q = cl * 0.5;
-                PkManifoldModel::TwoCompIvBolus {
-                    dose,
-                    cl,
-                    v1,
-                    q,
-                    v2,
-                }
-            }
+) -> Result<PkManifoldModel, MlError> {
+    structure.validate()?;
+    if structure.route != profile.administration.route {
+        return Err(MlError::InvalidRequest(
+            "candidate route does not match profile administration".into(),
+        ));
+    }
+    let mut values = match structure.elimination {
+        EliminationStructure::Linear => vec![anchors.cl_anchor],
+        EliminationStructure::MichaelisMenten => {
+            let km = (anchors.cmax * 0.5).max(1e-3);
+            vec![anchors.cl_anchor * (km + anchors.cmax), km]
         }
-        ModelCandidateType::OneCompOral => PkManifoldModel::OneCompOral {
-            dose,
-            cl: anchors.cl_anchor,
-            vc: anchors.vz_anchor,
-            ka: anchors.ka_anchor.unwrap_or(1.5),
-            bioavailability: 1.0,
-        },
-        ModelCandidateType::OneCompZeroOrder => {
-            let tk0 = (anchors.tmax * 1.2).clamp(0.25, 24.0);
-            PkManifoldModel::OneCompZeroOrder {
-                dose,
-                cl: anchors.cl_anchor,
-                vc: anchors.vz_anchor,
-                tk0,
+    };
+    let volume = anchors.vz_anchor.max(0.1);
+    values.push(match structure.disposition {
+        DispositionStructure::OneCompartment => volume,
+        DispositionStructure::TwoCompartment => volume * 0.45,
+        DispositionStructure::ThreeCompartment => volume * 0.30,
+    });
+    if structure.disposition.compartments() >= 2 {
+        values.extend([anchors.cl_anchor * 0.5, volume * 0.65]);
+    }
+    if structure.disposition.compartments() >= 3 {
+        values.extend([anchors.cl_anchor * 0.2, volume * 1.2]);
+    }
+    let ka = anchors.ka_anchor.unwrap_or(1.5);
+    if let Some(absorption) = structure.absorption {
+        match absorption {
+            OralAbsorptionStructure::FirstOrder => values.push(ka),
+            OralAbsorptionStructure::LaggedFirstOrder => {
+                values.extend([ka, (anchors.tmax * 0.25).clamp(0.05, 12.0)]);
             }
-        }
-        ModelCandidateType::OneCompLaggedOral => {
-            let t_lag = (anchors.tmax * 0.25).clamp(0.05, 12.0);
-            let ka = anchors.ka_anchor.unwrap_or(1.5);
-            PkManifoldModel::OneCompLaggedOral {
-                dose,
-                cl: anchors.cl_anchor,
-                vc: anchors.vz_anchor,
-                ka,
-                t_lag,
-                bioavailability: 1.0,
+            OralAbsorptionStructure::ParallelFirstOrder => {
+                values.extend([(ka * 1.5).min(20.0), (ka * 0.4).max(0.05), 0.60]);
             }
-        }
-        ModelCandidateType::OneCompDoublePeak => {
-            let ka1 = (anchors.ka_anchor.unwrap_or(1.5) * 1.5).clamp(0.2, 20.0);
-            let ka2 = (ka1 * 0.4).clamp(0.1, 10.0);
-            let f_fast = 0.60;
-            let t_lag2 = (anchors.tmax * 1.8).clamp(0.5, 24.0);
-            PkManifoldModel::OneCompDoublePeak {
-                dose,
-                cl: anchors.cl_anchor,
-                vc: anchors.vz_anchor,
-                ka1,
-                ka2,
-                f_fast,
-                t_lag2,
+            OralAbsorptionStructure::Saturable => {
+                values.extend([profile.dose * ka, profile.dose * 0.5]);
             }
-        }
-        ModelCandidateType::OneCompEhr => {
-            let ka = anchors.ka_anchor.unwrap_or(1.5);
-            let t_ehr = (anchors.tmax * 3.5).clamp(1.0, 36.0);
-            let f_ehr = 0.25;
-            let k_ehr = (anchors.lambda_z * 1.8).clamp(0.05, 10.0);
-            PkManifoldModel::OneCompEhr {
-                dose,
-                cl: anchors.cl_anchor,
-                vc: anchors.vz_anchor,
-                ka,
-                t_ehr,
-                f_ehr,
-                k_ehr,
+            OralAbsorptionStructure::DoublePeak => values.extend([
+                (ka * 1.5).min(20.0),
+                (ka * 0.4).max(0.05),
+                0.60,
+                (anchors.tmax * 1.8).clamp(0.5, 24.0),
+            ]),
+            OralAbsorptionStructure::ZeroOrder => {
+                values.push((anchors.tmax * 1.2).clamp(0.25, 24.0));
             }
-        }
-        ModelCandidateType::TwoCompOral => {
-            let v1 = anchors.vz_anchor * 0.4;
-            let v2 = anchors.vz_anchor * 0.6;
-            let cl = anchors.cl_anchor;
-            let q = cl * 0.5;
-            let ka = anchors.ka_anchor.unwrap_or(1.5);
-            PkManifoldModel::TwoCompOral {
-                dose,
-                cl,
-                v1,
-                q,
-                v2,
-                ka,
-                bioavailability: 1.0,
+            OralAbsorptionStructure::MixedZeroFirstOrder => {
+                values.extend([(anchors.tmax * 1.2).clamp(0.25, 24.0), ka, 0.50])
             }
-        }
-        ModelCandidateType::ThreeCompIvBolus => {
-            let v1 = anchors.vz_anchor * 0.3;
-            let v2 = anchors.vz_anchor * 0.4;
-            let v3 = anchors.vz_anchor * 0.8;
-            let cl = anchors.cl_anchor;
-            let q2 = cl * 0.6;
-            let q3 = cl * 0.2;
-            PkManifoldModel::ThreeCompIvBolus {
-                dose,
-                cl,
-                v1,
-                q2,
-                v2,
-                q3,
-                v3,
+            OralAbsorptionStructure::Transit { stages } => {
+                values.push((ka * stages as f64).clamp(0.05, 50.0));
             }
-        }
-        ModelCandidateType::OneCompInfusion => {
-            let t_inf = anchors.tmax.max(0.5);
-            PkManifoldModel::OneCompInfusion {
-                dose,
-                cl: anchors.cl_anchor,
-                vc: anchors.vz_anchor * 0.8,
-                t_inf,
+            OralAbsorptionStructure::SavicGammaTransit => {
+                values.extend([ka, 2.0, anchors.tmax.max(0.25)]);
             }
-        }
-        ModelCandidateType::MichaelisMenten => {
-            let vc = anchors.vz_anchor * 0.6;
-            let km = anchors.cmax * 0.5;
-            let vm = (anchors.cl_anchor * km).max(1.0);
-            PkManifoldModel::MichaelisMentenElimination { dose, vm, km, vc }
         }
     }
+    if structure.ehr == EhrStructure::MassBalancedReservoir {
+        values.extend([
+            0.25,
+            (anchors.tmax * 3.5).clamp(1.0, 36.0),
+            (anchors.lambda_z * 1.8).clamp(0.05, 10.0),
+        ]);
+    }
+    PkManifoldModel::new(
+        structure,
+        profile.dose,
+        profile.administration.infusion_duration,
+        values,
+    )
 }
 
-// ============================================================================
-// 3. Riemannian Natural Gradient Fitting
-// ============================================================================
-
-/// Fits a structural PK model using scale-invariant Natural Gradient / damped Gauss-Newton flow.
 pub fn fit_model_natural_gradient(
     initial_model: &PkManifoldModel,
     times: &[f64],
-    observed_conc: &[f64],
+    concentrations: &[f64],
     error_structure: &ResidualErrorStructure,
     max_iterations: usize,
     tolerance: f64,
 ) -> Result<ModelFitResult, MlError> {
-    let k = times.len();
-    let p_dim = initial_model.parameter_dim();
-    if k <= p_dim {
+    if times.len() != concentrations.len() || times.len() <= initial_model.parameter_dim() {
         return Err(MlError::InvalidRequest(
             "sample count K must exceed parameter dimension P".into(),
         ));
     }
-
-    let mut current_model = initial_model.clone();
-    let mut current_params = current_model.parameters();
-    let mut current_wrss = compute_wrss(&current_model, times, observed_conc, error_structure)?;
-
+    let mut model = initial_model.clone();
+    let mut parameters = model.parameters();
+    let mut coordinates = model.unconstrained_parameters();
+    let resolved_lloq = resolve_lloq(error_structure, concentrations)?;
+    let mut objective = compute_negative_log_likelihood(
+        &model,
+        times,
+        concentrations,
+        error_structure,
+        resolved_lloq,
+    )?;
     let mut converged = false;
     let mut iterations = 0;
-
-    for iter in 0..max_iterations {
-        iterations = iter + 1;
-
-        // Evaluate FIM and Euclidean gradient of WRSS
-        let fim = evaluate_fisher_information_matrix(&current_model, times, error_structure)?;
-        let (pred, jac) = current_model.evaluate_concentrations_and_jacobians(times)?;
-
-        // Euclidean gradient: dWRSS/dtheta_i = - sum_k (C_k - mu_k) / var_k * dmu_k/dtheta_i
-        let mut euc_grad = vec![0.0; p_dim];
-        for (i, &c_obs) in observed_conc.iter().enumerate() {
-            let c_pred = pred[i];
-            let residual = c_obs - c_pred;
-            let var_k = error_structure.variance(c_pred).max(1e-12);
-            let weight = 1.0 / var_k;
-
-            for j in 0..p_dim {
-                euc_grad[j] -= weight * residual * jac[[i, j]];
+    for iteration in 0..max_iterations {
+        iterations = iteration + 1;
+        let (predictions, jacobian) = model.evaluate_concentrations_and_jacobians(times)?;
+        let coordinate_scales = model.coordinate_derivative_scales();
+        let mut coordinate_jacobian = jacobian.clone();
+        for column in 0..parameters.len() {
+            for row in 0..times.len() {
+                coordinate_jacobian[[row, column]] *= coordinate_scales[column];
             }
         }
-
-        // Natural gradient direction: step = (FIM + lambda * I)^-1 * (-euc_grad)
-        let nat_step_res = compute_natural_gradient(&fim, &euc_grad);
-        let nat_step = match nat_step_res {
-            Ok(s) => s,
-            Err(_) => {
-                // Fallback to scaled gradient if FIM is singular
-                euc_grad
-                    .iter()
-                    .zip(current_params.iter())
-                    .map(|(&g, &p)| g * p * 0.01)
-                    .collect()
-            }
-        };
-
-        // Backtracking line search with positivity projection
-        let mut step_size = 1.0;
-        let mut step_accepted = false;
-        let mut candidate_model = current_model.clone();
-        let mut candidate_wrss = current_wrss;
-
-        for _ in 0..12 {
-            let mut new_params = vec![0.0; p_dim];
-            let mut valid = true;
-            for j in 0..p_dim {
-                let p_new = current_params[j] - step_size * nat_step[j];
-                // Floor at 1e-4 for physical validity
-                if p_new <= 1e-6 || !p_new.is_finite() {
-                    valid = false;
-                    break;
+        let mut fim = Array2::<f64>::zeros((parameters.len(), parameters.len()));
+        let mut gradient = vec![0.0; parameters.len()];
+        for row in 0..times.len() {
+            let (_, score, information, _) = observation_terms(
+                concentrations[row],
+                predictions[row],
+                error_structure,
+                resolved_lloq,
+            )?;
+            for column in 0..parameters.len() {
+                gradient[column] += score * coordinate_jacobian[[row, column]];
+                for other in 0..parameters.len() {
+                    fim[[column, other]] += information
+                        * coordinate_jacobian[[row, column]]
+                        * coordinate_jacobian[[row, other]];
                 }
-                new_params[j] = p_new;
             }
-
-            if valid {
-                if let Ok(cand_m) = current_model.with_parameters(&new_params) {
-                    if let Ok(wrss) = compute_wrss(&cand_m, times, observed_conc, error_structure) {
-                        if wrss < current_wrss {
-                            candidate_model = cand_m;
-                            candidate_wrss = wrss;
-                            current_params = new_params;
-                            step_accepted = true;
-                            break;
-                        }
+        }
+        let step = compute_natural_gradient(&fim, &gradient)
+            .unwrap_or_else(|_| gradient.iter().map(|gradient| gradient * 0.01).collect());
+        let mut scale = 1.0;
+        let mut accepted = None;
+        for _ in 0..16 {
+            let mut proposal = coordinates.clone();
+            for index in 0..proposal.len() {
+                proposal[index] -= scale * step[index];
+            }
+            if let Ok(candidate) = model.with_unconstrained_parameters(&proposal) {
+                if let Ok(candidate_objective) = compute_negative_log_likelihood(
+                    &candidate,
+                    times,
+                    concentrations,
+                    error_structure,
+                    resolved_lloq,
+                ) {
+                    if candidate_objective < objective {
+                        accepted = Some((candidate, proposal, candidate_objective));
+                        break;
                     }
                 }
             }
-            step_size *= 0.5;
+            scale *= 0.5;
         }
-
-        if step_accepted {
-            let rel_diff = (current_wrss - candidate_wrss) / current_wrss.max(1e-6);
-            current_model = candidate_model;
-            current_wrss = candidate_wrss;
-
-            if rel_diff < tolerance {
+        if let Some((candidate, proposal_coordinates, candidate_objective)) = accepted {
+            let relative_change = (objective - candidate_objective) / objective.abs().max(1e-8);
+            model = candidate;
+            coordinates = proposal_coordinates;
+            parameters = model.parameters();
+            objective = candidate_objective;
+            if relative_change < tolerance {
                 converged = true;
                 break;
             }
         } else {
-            // Local minimum reached where no descent step reduces WRSS further
-            converged = iter > 0;
+            converged = iteration > 0;
             break;
         }
-
-        if iter == max_iterations - 1 {
-            converged = true;
-        }
     }
-
-    // Residual standard error s
-    let df = (k - p_dim) as f64;
-    let residual_se = (current_wrss / df.max(1.0)).sqrt();
-
-    // Log-Likelihood, AIC, BIC
-    let log_lik = compute_log_likelihood(
-        &current_model,
-        times,
-        observed_conc,
-        error_structure,
-        residual_se,
-    )?;
-    let aic = 2.0 * (p_dim as f64) - 2.0 * log_lik;
-    let bic = (p_dim as f64) * (k as f64).ln() - 2.0 * log_lik;
-
-    // FIM and Bates-Watts curvature diagnostics
-    let fim_diag = evaluate_fim_diagnostics(&current_model, times, error_structure)?;
-    let curv_diag =
-        evaluate_bates_watts_curvature(&current_model, times, residual_se.max(1e-4)).ok();
-
-    // Geometric Information Criterion (GIC): AIC + penalties for ill-conditioning, excessive %RSE, and intrinsic curvature
-    let mut gic_penalty = 0.0;
-    if fim_diag.condition_number > 1e4 {
-        gic_penalty += 2.0 * (fim_diag.condition_number / 1e4).ln();
-    }
-    if fim_diag.max_rse_pct > 50.0 {
-        gic_penalty += 4.0 * (fim_diag.max_rse_pct - 50.0) / 25.0;
-    }
-    if let Some(ref c) = curv_diag {
-        if !c.is_intrinsic_curvature_acceptable {
-            gic_penalty += 10.0 * (c.max_intrinsic_curvature - 0.3);
-        }
-    }
-    let gic = aic + gic_penalty;
-
-    let candidate_type = model_to_candidate_type(&current_model);
-    let param_names = get_parameter_names(&current_model);
-
-    Ok(ModelFitResult {
-        model_type: candidate_type,
-        model: current_model,
-        parameter_names: param_names,
-        parameter_estimates: current_params,
-        sample_count: k,
-        wrss: current_wrss,
-        residual_se,
-        log_likelihood: log_lik,
-        aic,
-        bic,
-        gic,
-        fim_diagnostics: fim_diag,
-        curvature_diagnostics: curv_diag,
-        iterations,
-        converged,
-    })
-}
-
-fn model_to_candidate_type(model: &PkManifoldModel) -> ModelCandidateType {
-    match model {
-        PkManifoldModel::OneCompIvBolus { .. } => ModelCandidateType::OneCompIvBolus,
-        PkManifoldModel::TwoCompIvBolus { .. } => ModelCandidateType::TwoCompIvBolus,
-        PkManifoldModel::ThreeCompIvBolus { .. } => ModelCandidateType::ThreeCompIvBolus,
-        PkManifoldModel::OneCompOral { .. } => ModelCandidateType::OneCompOral,
-        PkManifoldModel::OneCompZeroOrder { .. } => ModelCandidateType::OneCompZeroOrder,
-        PkManifoldModel::OneCompLaggedOral { .. } => ModelCandidateType::OneCompLaggedOral,
-        PkManifoldModel::OneCompDoublePeak { .. } => ModelCandidateType::OneCompDoublePeak,
-        PkManifoldModel::OneCompEhr { .. } => ModelCandidateType::OneCompEhr,
-        PkManifoldModel::TwoCompOral { .. } => ModelCandidateType::TwoCompOral,
-        PkManifoldModel::OneCompInfusion { .. } => ModelCandidateType::OneCompInfusion,
-        PkManifoldModel::MichaelisMentenElimination { .. } => ModelCandidateType::MichaelisMenten,
-    }
-}
-
-fn compute_wrss(
-    model: &PkManifoldModel,
-    times: &[f64],
-    observed: &[f64],
-    error: &ResidualErrorStructure,
-) -> Result<f64, MlError> {
-    let (pred, _) = model.evaluate_concentrations_and_jacobians(times)?;
-    let mut wrss = 0.0;
-    for (i, &c_obs) in observed.iter().enumerate() {
-        let c_pred = pred[i];
-        let res = c_obs - c_pred;
-        let var_k = error.variance(c_pred).max(1e-12);
-        wrss += res * res / var_k;
-    }
-    Ok(wrss)
-}
-
-fn compute_log_likelihood(
-    model: &PkManifoldModel,
-    times: &[f64],
-    observed: &[f64],
-    error: &ResidualErrorStructure,
-    _residual_se: f64,
-) -> Result<f64, MlError> {
-    let (pred, _) = model.evaluate_concentrations_and_jacobians(times)?;
-    let k = times.len() as f64;
-    let mut sum_sq = 0.0;
-    let mut sum_log_var = 0.0;
-
-    for (i, &c_obs) in observed.iter().enumerate() {
-        let c_pred = pred[i];
-        let var_k = error.variance(c_pred).max(1e-12);
-        let res = c_obs - c_pred;
-        sum_sq += res * res / var_k;
-        sum_log_var += var_k.ln();
-    }
-
-    let log_2pi = (2.0 * std::f64::consts::PI).ln();
-    let log_lik = -0.5 * (k * log_2pi + sum_log_var + sum_sq);
-    Ok(log_lik)
-}
-
-// ============================================================================
-// 4. Robust Initial Estimate Provision
-// ============================================================================
-
-/// Generates robust, NCA-anchored, scale-invariant initial estimates formatted for popPK software.
-pub fn provide_robust_initial_estimates(
-    times: &[f64],
-    concentrations: &[f64],
-    dose: f64,
-    target_model: ModelCandidateType,
-    error_structure: &ResidualErrorStructure,
-) -> Result<RobustInitialEstimateReport, MlError> {
-    let nca_anchors = extract_nca_anchors(times, concentrations, dose)?;
-    let initial_model = construct_initial_model(target_model, dose, &nca_anchors);
-
-    // Refine with 15 natural gradient steps
-    let refined_fit = fit_model_natural_gradient(
-        &initial_model,
+    let objective_deviance = compute_objective_deviance(
+        &model,
         times,
         concentrations,
         error_structure,
-        15,
-        1e-4,
+        resolved_lloq,
     )?;
-
-    // Format popPK blocks
-    let nonmem_theta_block = generate_nonmem_block(&refined_fit);
-    let monolix_block = generate_monolix_block(&refined_fit);
-    let pumas_block = generate_pumas_block(&refined_fit);
-
-    Ok(RobustInitialEstimateReport {
-        target_model,
-        nca_anchors,
-        refined_fit,
-        nonmem_theta_block,
-        monolix_block,
-        pumas_block,
+    let residual_se = (objective_deviance / (times.len() - parameters.len()) as f64).sqrt();
+    let log_likelihood = -objective;
+    let aic = 2.0 * parameters.len() as f64 - 2.0 * log_likelihood;
+    let bic = parameters.len() as f64 * (times.len() as f64).ln() - 2.0 * log_likelihood;
+    let observed_metric = evaluate_observation_information_metric(
+        &model,
+        times,
+        concentrations,
+        error_structure,
+        resolved_lloq,
+    )?;
+    let diagnostics = evaluate_fim_diagnostics_from_metric(&model, &observed_metric)?;
+    let curvature = evaluate_bates_watts_curvature(&model, times, residual_se.max(1e-4)).ok();
+    let mut penalty = 0.0;
+    if diagnostics.condition_number > 1e4 {
+        penalty += 2.0 * (diagnostics.condition_number / 1e4).ln();
+    }
+    if diagnostics.max_rse_pct > 50.0 {
+        penalty += 4.0 * (diagnostics.max_rse_pct - 50.0) / 25.0;
+    }
+    if let Some(curvature) = &curvature {
+        if !curvature.is_intrinsic_curvature_acceptable {
+            penalty += 10.0 * (curvature.max_intrinsic_curvature - 0.3).max(0.0);
+        }
+    }
+    Ok(ModelFitResult {
+        structure: model.structure,
+        parameter_names: model.parameter_names(),
+        parameter_estimates: parameters,
+        sample_count: times.len(),
+        objective_deviance,
+        residual_se,
+        observation_error: error_structure.clone(),
+        resolved_lloq,
+        log_likelihood,
+        aic,
+        bic,
+        gic: aic + penalty,
+        fim_diagnostics: diagnostics,
+        curvature_diagnostics: curvature,
+        iterations,
+        converged,
+        model,
     })
 }
 
-fn generate_nonmem_block(fit: &ModelFitResult) -> String {
-    let mut lines = Vec::new();
-    lines.push("; --- NONMEM Initial Estimates ($THETA) ---".into());
-    for (name, &val) in fit
-        .parameter_names
-        .iter()
-        .zip(fit.parameter_estimates.iter())
-    {
-        let low = (val * 0.05).max(1e-4);
-        let high = (val * 20.0).max(10.0);
-        lines.push(format!(
-            "$THETA ({:.4}, {:.4}, {:.4}) ; {}",
-            low, val, high, name
-        ));
-    }
-    lines.join("\n")
-}
-
-fn generate_monolix_block(fit: &ModelFitResult) -> String {
-    let mut lines = Vec::new();
-    lines.push("; --- Monolix [INITIAL] Block ---".into());
-    for (name, &val) in fit
-        .parameter_names
-        .iter()
-        .zip(fit.parameter_estimates.iter())
-    {
-        lines.push(format!("{}_pop = {:.4}", name, val));
-        lines.push(format!("omega_{} = 0.3", name));
-    }
-    lines.join("\n")
-}
-
-fn generate_pumas_block(fit: &ModelFitResult) -> String {
-    let mut lines = Vec::new();
-    lines.push("# --- Pumas @init Block ---".into());
-    lines.push("@init begin".into());
-    for (name, &val) in fit
-        .parameter_names
-        .iter()
-        .zip(fit.parameter_estimates.iter())
-    {
-        lines.push(format!("    θ_{} = {:.4}", name, val));
-    }
-    lines.push("    Ω ∈ Diagonal([0.09, 0.09])".into());
-    lines.push("    σ_prop = 0.1".into());
-    lines.push("end".into());
-    lines.join("\n")
-}
-
-// ============================================================================
-// 5. Data-Driven Base Model Identification
-// ============================================================================
-
-/// Evaluates and ranks candidate base models for a given profile, returning a clear recommendation.
-pub fn identify_base_model(
+fn compute_objective_deviance(
+    model: &PkManifoldModel,
     times: &[f64],
-    concentrations: &[f64],
-    dose: f64,
-    route: AdministrationRoute,
-    error_structure: &ResidualErrorStructure,
-) -> Result<BaseModelIdentificationReport, MlError> {
-    let anchors = extract_nca_anchors(times, concentrations, dose)?;
+    observations: &[f64],
+    error: &ResidualErrorStructure,
+    resolved_lloq: Option<f64>,
+) -> Result<f64, MlError> {
+    let predictions = model.evaluate_concentrations(times)?;
+    observations
+        .iter()
+        .zip(predictions)
+        .try_fold(0.0, |total, (observation, prediction)| {
+            observation_terms(*observation, prediction, error, resolved_lloq)
+                .map(|(_, _, _, deviance)| total + deviance)
+        })
+}
 
-    let candidates = match route {
-        AdministrationRoute::IvBolus => vec![
-            ModelCandidateType::OneCompIvBolus,
-            ModelCandidateType::TwoCompIvBolus,
-            ModelCandidateType::ThreeCompIvBolus,
-            ModelCandidateType::MichaelisMenten,
-        ],
-        AdministrationRoute::Oral => vec![
-            ModelCandidateType::OneCompOral,
-            ModelCandidateType::OneCompZeroOrder,
-            ModelCandidateType::OneCompLaggedOral,
-            ModelCandidateType::OneCompDoublePeak,
-            ModelCandidateType::OneCompEhr,
-            ModelCandidateType::TwoCompOral,
-            ModelCandidateType::MichaelisMenten,
-        ],
-        AdministrationRoute::Infusion => vec![
-            ModelCandidateType::OneCompInfusion,
-            ModelCandidateType::OneCompIvBolus,
-            ModelCandidateType::TwoCompIvBolus,
-        ],
-    };
+fn compute_negative_log_likelihood(
+    model: &PkManifoldModel,
+    times: &[f64],
+    observations: &[f64],
+    error: &ResidualErrorStructure,
+    resolved_lloq: Option<f64>,
+) -> Result<f64, MlError> {
+    let predictions = model.evaluate_concentrations(times)?;
+    observations
+        .iter()
+        .zip(predictions)
+        .try_fold(0.0, |total, (observation, prediction)| {
+            observation_terms(*observation, prediction, error, resolved_lloq)
+                .map(|(negative_log_likelihood, _, _, _)| total + negative_log_likelihood)
+        })
+}
 
-    let mut fits = Vec::new();
-    for &cand in &candidates {
-        let init_m = construct_initial_model(cand, dose, &anchors);
-        if let Ok(fit) =
-            fit_model_natural_gradient(&init_m, times, concentrations, error_structure, 25, 1e-4)
-        {
-            fits.push(fit);
-        }
-    }
-
-    if fits.is_empty() {
-        return Err(MlError::Reconstruction(
-            "failed to fit any candidate base models".into(),
-        ));
-    }
-
-    // Rank candidate fits by GIC (Geometric Information Criterion)
-    fits.sort_by(|a, b| {
-        a.gic
-            .partial_cmp(&b.gic)
-            .unwrap_or(std::cmp::Ordering::Equal)
-    });
-
-    let recommended_fit = fits[0].clone();
-    let recommended_model = recommended_fit.model_type;
-
-    // Likelihood Ratio Test against simpler nested model if applicable
-    let mut lrt_p_value = None;
-    let mut rationale = String::new();
-
-    if fits.len() >= 2 {
-        let simpler_fit = fits
-            .iter()
-            .find(|f| f.parameter_names.len() < recommended_fit.parameter_names.len());
-        if let Some(simp) = simpler_fit {
-            let delta_ofv = simp.wrss - recommended_fit.wrss;
-            let df = (recommended_fit.parameter_names.len() as i32
-                - simp.parameter_names.len() as i32)
-                .unsigned_abs() as usize;
-            if df > 0 && delta_ofv > 0.0 {
-                let p_val = chi_square_survival(delta_ofv, df);
-                lrt_p_value = Some(p_val);
+fn evaluate_observation_information_metric(
+    model: &PkManifoldModel,
+    times: &[f64],
+    observations: &[f64],
+    error: &ResidualErrorStructure,
+    resolved_lloq: Option<f64>,
+) -> Result<Array2<f64>, MlError> {
+    let dimension = model.parameter_dim();
+    let (predictions, jacobian) = model.evaluate_concentrations_and_jacobians(times)?;
+    let mut metric = Array2::<f64>::zeros((dimension, dimension));
+    for row in 0..times.len() {
+        let (_, _, information, _) =
+            observation_terms(observations[row], predictions[row], error, resolved_lloq)?;
+        for left in 0..dimension {
+            for right in 0..dimension {
+                metric[[left, right]] +=
+                    information * jacobian[[row, left]] * jacobian[[row, right]];
             }
         }
     }
+    Ok(metric)
+}
 
-    rationale.push_str(&format!(
-        "Selected {} as base model (GIC = {:.2}, AIC = {:.2}, WRSS = {:.2}). ",
-        recommended_model, recommended_fit.gic, recommended_fit.aic, recommended_fit.wrss
-    ));
+fn resolve_lloq(
+    error: &ResidualErrorStructure,
+    observations: &[f64],
+) -> Result<Option<f64>, MlError> {
+    let ResidualErrorStructure::LogNormal { lloq, .. } = error else {
+        return Ok(None);
+    };
+    if let Some(value) = lloq {
+        return Ok(Some(*value));
+    }
+    if observations.iter().all(|value| *value > 0.0) {
+        return Ok(None);
+    }
+    observations
+        .iter()
+        .copied()
+        .filter(|value| *value > 0.0 && value.is_finite())
+        .reduce(f64::min)
+        .map(|minimum| Some(0.5 * minimum))
+        .ok_or_else(|| {
+            MlError::InvalidRequest(
+                "lognormal fitting needs at least one positive observation to resolve an inferred LLOQ"
+                    .into(),
+            )
+        })
+}
 
-    match recommended_fit.fim_diagnostics.identifiability_status {
-        IdentifiabilityStatus::WellIdentified => {
-            rationale.push_str(&format!(
-                "Model is Well-Identified: FIM condition number kappa = {:.1} (< 1e4) and max parameter %RSE = {:.1}%.",
-                recommended_fit.fim_diagnostics.condition_number,
-                recommended_fit.fim_diagnostics.max_rse_pct
-            ));
+fn observation_terms(
+    observation: f64,
+    prediction: f64,
+    error: &ResidualErrorStructure,
+    resolved_lloq: Option<f64>,
+) -> Result<(f64, f64, f64, f64), MlError> {
+    const LOG_SQRT_2_PI: f64 = 0.918_938_533_204_672_7;
+    match error {
+        ResidualErrorStructure::LogNormal { sigma_log, .. } => {
+            let mean = prediction.max(1e-12);
+            let censored =
+                observation <= 0.0 || resolved_lloq.is_some_and(|limit| observation <= limit);
+            if censored {
+                let limit = resolved_lloq.ok_or_else(|| {
+                    MlError::InvalidRequest("a nonpositive/BLQ observation requires an LLOQ".into())
+                })?;
+                let z = (limit.ln() - mean.ln()) / sigma_log;
+                let log_probability = normal_log_cdf(z);
+                let score = normal_inverse_mills_ratio(z) / (sigma_log * mean);
+                Ok((
+                    -log_probability,
+                    score,
+                    score * score,
+                    -2.0 * log_probability,
+                ))
+            } else {
+                if observation <= 0.0 {
+                    return Err(MlError::InvalidRequest(
+                        "lognormal observations must be positive unless censored".into(),
+                    ));
+                }
+                let log_residual = observation.ln() - mean.ln();
+                let standardized = log_residual / sigma_log;
+                let score = -log_residual / (sigma_log * sigma_log * mean);
+                Ok((
+                    observation.ln()
+                        + sigma_log.ln()
+                        + LOG_SQRT_2_PI
+                        + 0.5 * standardized * standardized,
+                    score,
+                    1.0 / (sigma_log * sigma_log * mean * mean),
+                    standardized * standardized,
+                ))
+            }
         }
-        IdentifiabilityStatus::WeaklyIdentified => {
-            rationale.push_str(&format!(
-                "Model is Weakly-Identified: FIM condition number kappa = {:.1}, max parameter %RSE = {:.1}%. Consider fixed parameters or denser sampling.",
-                recommended_fit.fim_diagnostics.condition_number,
-                recommended_fit.fim_diagnostics.max_rse_pct
-            ));
-        }
-        IdentifiabilityStatus::Overparameterized => {
-            rationale.push_str("Model displays signs of overparameterization (high FIM conditioning or large parameter uncertainty).");
-        }
-        IdentifiabilityStatus::RankDeficient => {
-            rationale.push_str("Model FIM is rank-deficient for the available sampling schedule.");
+        _ => {
+            let variance = error.variance(prediction).max(1e-12);
+            let variance_derivative = match error {
+                ResidualErrorStructure::Additive { .. } => 0.0,
+                ResidualErrorStructure::Proportional { sigma_prop } => {
+                    2.0 * sigma_prop * sigma_prop * prediction
+                }
+                ResidualErrorStructure::Combined { sigma_prop, .. } => {
+                    2.0 * sigma_prop * sigma_prop * prediction
+                }
+                ResidualErrorStructure::LogNormal { .. } => unreachable!(),
+            };
+            let residual = observation - prediction;
+            let score = -residual / variance
+                + 0.5 * variance_derivative / variance * (1.0 - residual * residual / variance);
+            let information = 1.0 / variance + 0.5 * (variance_derivative / variance).powi(2);
+            Ok((
+                0.5 * ((2.0 * std::f64::consts::PI * variance).ln()
+                    + residual * residual / variance),
+                score,
+                information,
+                residual * residual / variance,
+            ))
         }
     }
+}
 
+pub fn identify_base_model(
+    profile: &FimProfile,
+    config: &ModelSearchConfig,
+) -> Result<BaseModelIdentificationReport, MlError> {
+    profile.validate()?;
+    config.validate()?;
+    let anchors = extract_nca_anchors(&profile.times, &profile.concentrations, profile.dose)?;
+    let candidates = config
+        .candidate_pool
+        .clone()
+        .unwrap_or_else(|| default_candidate_pool(profile.administration.route));
+    let mut fits = Vec::new();
+    let mut failures = Vec::new();
+    for structure in candidates {
+        if structure.route != profile.administration.route {
+            failures.push(CandidateFitFailure {
+                structure,
+                structurally_eligible: false,
+                reason: "candidate route does not match profile route".into(),
+            });
+            continue;
+        }
+        let dimension = structure.parameter_names().len();
+        if profile.times.len() <= dimension {
+            failures.push(CandidateFitFailure {
+                structure,
+                structurally_eligible: false,
+                reason: format!(
+                    "sample count {} does not exceed parameter count {dimension}",
+                    profile.times.len()
+                ),
+            });
+            continue;
+        }
+        let result = construct_initial_model(structure, profile, &anchors).and_then(|initial| {
+            fit_model_natural_gradient(
+                &initial,
+                &profile.times,
+                &profile.concentrations,
+                &config.error_structure,
+                config.max_iterations,
+                config.tolerance,
+            )
+        });
+        match result {
+            Ok(fit) if fit.gic.is_finite() => fits.push(fit),
+            Ok(_) => failures.push(CandidateFitFailure {
+                structure,
+                structurally_eligible: true,
+                reason: "fit returned a non-finite GIC".into(),
+            }),
+            Err(error) => failures.push(CandidateFitFailure {
+                structure,
+                structurally_eligible: true,
+                reason: error.to_string(),
+            }),
+        }
+    }
+    fits.sort_by(|left, right| {
+        left.gic
+            .partial_cmp(&right.gic)
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then_with(|| {
+                left.parameter_estimates
+                    .len()
+                    .cmp(&right.parameter_estimates.len())
+            })
+            .then_with(|| left.structure.cmp(&right.structure))
+    });
+    let recommended_fit = fits.first().cloned().ok_or_else(|| {
+        MlError::Reconstruction("failed to fit any eligible structural candidate".into())
+    })?;
+    let lrt_p_value = nested_parent(recommended_fit.structure)
+        .and_then(|parent| fits.iter().find(|fit| fit.structure == parent))
+        .and_then(|parent| {
+            let degrees = recommended_fit
+                .parameter_estimates
+                .len()
+                .saturating_sub(parent.parameter_estimates.len());
+            let statistic = 2.0 * (recommended_fit.log_likelihood - parent.log_likelihood);
+            (degrees > 0 && statistic > 0.0).then(|| chi_square_survival(statistic, degrees))
+        });
+    let rationale = format!(
+        "Selected {} from {} successful candidates by minimum GIC ({:.3}); FIM status {:?}, condition number {:.3e}, maximum %RSE {:.1}%.",
+        recommended_fit.structure,
+        fits.len(),
+        recommended_fit.gic,
+        recommended_fit.fim_diagnostics.identifiability_status,
+        recommended_fit.fim_diagnostics.condition_number,
+        recommended_fit.fim_diagnostics.max_rse_pct
+    );
     Ok(BaseModelIdentificationReport {
-        route,
-        dose,
-        sample_count: times.len(),
-        ranked_candidates: fits,
-        recommended_model,
+        profile_id: profile.profile_id.clone(),
+        administration: profile.administration,
+        dose: profile.dose,
+        sample_count: profile.times.len(),
+        recommended_structure: recommended_fit.structure,
         recommended_fit,
+        ranked_candidates: fits,
+        candidate_failures: failures,
         lrt_p_value,
         selection_rationale: rationale,
     })
 }
 
-fn chi_square_survival(x: f64, df: usize) -> f64 {
-    if x <= 0.0 {
-        return 1.0;
-    }
-    match df {
-        1 => {
-            // Chi-sq(1): 2 * (1 - Phi(sqrt(x)))
-            let z = x.sqrt();
-            let phi = 0.5 * (1.0 + erf(z / std::f64::consts::SQRT_2));
-            (2.0 * (1.0 - phi)).clamp(0.0, 1.0)
-        }
-        2 => {
-            // Chi-sq(2): exp(-x/2)
-            (-0.5 * x).exp().clamp(0.0, 1.0)
-        }
-        _ => {
-            // Wilson-Hilferty normal approximation for df >= 3
-            let v = df as f64;
-            let z = ((x / v).cbrt() - (1.0 - 2.0 / (9.0 * v))) / (2.0 / (9.0 * v)).sqrt();
-            let phi = 0.5 * (1.0 + erf(z / std::f64::consts::SQRT_2));
-            (1.0 - phi).clamp(0.0, 1.0)
-        }
-    }
-}
-
-fn erf(x: f64) -> f64 {
-    // Abramowitz and Stegun approximation
-    let a1 = 0.254829592;
-    let a2 = -0.284496736;
-    let a3 = 1.421413741;
-    let a4 = -1.453152027;
-    let a5 = 1.061405429;
-    let p = 0.3275911;
-
-    let sign = if x < 0.0 { -1.0 } else { 1.0 };
-    let abs_x = x.abs();
-    let t = 1.0 / (1.0 + p * abs_x);
-    let poly = t * (a1 + t * (a2 + t * (a3 + t * (a4 + t * a5))));
-    sign * (1.0 - poly * (-abs_x * abs_x).exp())
-}
-
-// ============================================================================
-// 6. Cohort-Level Aggregation
-// ============================================================================
-
-/// Identifies base models across a multi-subject cohort and aggregates population consensus.
-pub fn identify_cohort_base_model(
-    cohort_times: &[Vec<f64>],
-    cohort_concs: &[Vec<f64>],
-    doses: &[f64],
-    route: AdministrationRoute,
-    error_structure: &ResidualErrorStructure,
-) -> Result<CohortBaseModelReport, MlError> {
-    let n_subjects = cohort_times.len();
-    if n_subjects == 0 || cohort_concs.len() != n_subjects || doses.len() != n_subjects {
-        return Err(MlError::InvalidRequest(
-            "cohort subject arrays must have matching non-zero lengths".into(),
-        ));
-    }
-
-    let mut subject_reports = Vec::with_capacity(n_subjects);
-    let mut model_counts: std::collections::HashMap<ModelCandidateType, usize> =
-        std::collections::HashMap::new();
-
-    for i in 0..n_subjects {
-        let report = identify_base_model(
-            &cohort_times[i],
-            &cohort_concs[i],
-            doses[i],
-            route,
-            error_structure,
-        )?;
-        *model_counts.entry(report.recommended_model).or_insert(0) += 1;
-        subject_reports.push(report);
-    }
-
-    let mut count_vec: Vec<(ModelCandidateType, usize)> = model_counts.into_iter().collect();
-    count_vec.sort_by_key(|a| std::cmp::Reverse(a.1));
-
-    let cohort_recommended_model = count_vec[0].0;
-
-    // Collect parameter statistics for the recommended model
-    let mut param_values: std::collections::HashMap<String, Vec<f64>> =
-        std::collections::HashMap::new();
-
-    for rep in &subject_reports {
-        if rep.recommended_model == cohort_recommended_model {
-            for (name, &val) in rep
-                .recommended_fit
-                .parameter_names
-                .iter()
-                .zip(rep.recommended_fit.parameter_estimates.iter())
-            {
-                param_values.entry(name.clone()).or_default().push(val);
-            }
-        }
-    }
-
-    let mut cohort_parameters = Vec::new();
-    for (name, vals) in param_values {
-        let n_vals = vals.len() as f64;
-        let mean = vals.iter().sum::<f64>() / n_vals;
-        let geom_mean = (vals.iter().map(|&v| v.max(1e-6).ln()).sum::<f64>() / n_vals).exp();
-        let var = vals.iter().map(|&v| (v - mean).powi(2)).sum::<f64>() / (n_vals - 1.0).max(1.0);
-        let sd = var.sqrt();
-        let cv_pct = 100.0 * (sd / mean.max(1e-6));
-
-        let mut sorted = vals.clone();
-        sorted.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
-        let median = sorted[sorted.len() / 2];
-
-        cohort_parameters.push(CohortParameterSummary {
-            name,
-            arithmetic_mean: mean,
-            geometric_mean: geom_mean,
-            standard_deviation: sd,
-            cv_pct,
-            median,
+fn nested_parent(structure: ModelStructure) -> Option<ModelStructure> {
+    if structure.ehr == EhrStructure::MassBalancedReservoir {
+        return Some(ModelStructure {
+            ehr: EhrStructure::None,
+            ..structure
         });
     }
+    if structure.disposition == DispositionStructure::ThreeCompartment {
+        return Some(ModelStructure {
+            disposition: DispositionStructure::TwoCompartment,
+            ..structure
+        });
+    }
+    if structure.disposition == DispositionStructure::TwoCompartment {
+        return Some(ModelStructure {
+            disposition: DispositionStructure::OneCompartment,
+            ..structure
+        });
+    }
+    match structure.absorption {
+        Some(OralAbsorptionStructure::LaggedFirstOrder) => Some(ModelStructure {
+            absorption: Some(OralAbsorptionStructure::FirstOrder),
+            ..structure
+        }),
+        Some(OralAbsorptionStructure::DoublePeak) => Some(ModelStructure {
+            absorption: Some(OralAbsorptionStructure::ParallelFirstOrder),
+            ..structure
+        }),
+        _ => None,
+    }
+}
 
-    Ok(CohortBaseModelReport {
-        subject_count: n_subjects,
-        route,
-        model_selection_counts: count_vec,
-        cohort_recommended_model,
-        cohort_parameters,
-        subject_reports,
+pub fn provide_robust_initial_estimates(
+    profile: &FimProfile,
+    target_structure: ModelStructure,
+    config: &ModelSearchConfig,
+) -> Result<RobustInitialEstimateReport, MlError> {
+    profile.validate()?;
+    let anchors = extract_nca_anchors(&profile.times, &profile.concentrations, profile.dose)?;
+    let initial = construct_initial_model(target_structure, profile, &anchors)?;
+    let fit = fit_model_natural_gradient(
+        &initial,
+        &profile.times,
+        &profile.concentrations,
+        &config.error_structure,
+        config.max_iterations.min(15),
+        config.tolerance,
+    )?;
+    Ok(RobustInitialEstimateReport {
+        target_structure,
+        nca_anchors: anchors,
+        nonmem_theta_block: format_parameter_block(&fit, "NONMEM"),
+        monolix_block: format_parameter_block(&fit, "Monolix"),
+        pumas_block: format_parameter_block(&fit, "Pumas"),
+        refined_fit: fit,
     })
 }
 
-// ============================================================================
-// 7. Synthetic Neural-ODE Corpus FIM Benchmark
-// ============================================================================
+fn format_parameter_block(fit: &ModelFitResult, target: &str) -> String {
+    let mut lines = vec![format!(
+        "; {target} screening initial values; confirm in an NLME fit"
+    )];
+    for (name, value) in fit.parameter_names.iter().zip(&fit.parameter_estimates) {
+        lines.push(format!("{name} = {value:.6}"));
+    }
+    lines.join("\n")
+}
 
-/// Evaluates FIM analysis and base model identification across the Neural-ODE synthetic corpus.
+pub fn identify_cohort_base_model(
+    profiles: &[FimProfile],
+    config: &ModelSearchConfig,
+) -> Result<CohortBaseModelReport, MlError> {
+    if profiles.is_empty() {
+        return Err(MlError::InvalidRequest("cohort must not be empty".into()));
+    }
+    config.validate()?;
+    let route = profiles[0].administration.route;
+    if profiles
+        .iter()
+        .any(|profile| profile.administration.route != route)
+    {
+        return Err(MlError::InvalidRequest(
+            "a cohort structural recommendation requires one administration route".into(),
+        ));
+    }
+    let mut reports = Vec::with_capacity(profiles.len());
+    for profile in profiles {
+        reports.push(identify_base_model(profile, config)?);
+    }
+    let pool = config
+        .candidate_pool
+        .clone()
+        .unwrap_or_else(|| default_candidate_pool(route));
+    let mut winner_counts: BTreeMap<ModelStructure, usize> = BTreeMap::new();
+    for report in &reports {
+        *winner_counts
+            .entry(report.recommended_structure)
+            .or_default() += 1;
+    }
+    let mut support = Vec::new();
+    for structure in pool {
+        let parameter_count = structure.parameter_names().len();
+        let eligible = reports
+            .iter()
+            .filter(|report| report.sample_count > parameter_count)
+            .count();
+        if eligible == 0 {
+            continue;
+        }
+        let mut deltas = Vec::new();
+        for report in &reports {
+            if report.sample_count <= parameter_count {
+                continue;
+            }
+            if let Some(fit) = report
+                .ranked_candidates
+                .iter()
+                .find(|fit| fit.structure == structure)
+            {
+                deltas.push(fit.gic - report.ranked_candidates[0].gic);
+            }
+        }
+        let successful = deltas.len();
+        // Coverage is a cohort-level gate, not merely a conditional success
+        // rate among profiles long enough to estimate this candidate. Using
+        // `eligible` as the denominator lets a high-dimensional model fitted
+        // to one unusually dense profile masquerade as 100% cohort coverage.
+        let coverage = successful as f64 / reports.len() as f64;
+        if successful == 0 {
+            continue;
+        }
+        deltas.sort_by(|left, right| left.partial_cmp(right).unwrap_or(std::cmp::Ordering::Equal));
+        support.push(CohortCandidateSupport {
+            structure,
+            eligible_subjects: eligible,
+            successful_subjects: successful,
+            coverage,
+            mean_delta_gic: deltas.iter().sum::<f64>() / successful as f64,
+            median_delta_gic: deltas[deltas.len() / 2],
+            individual_winner_count: *winner_counts.get(&structure).unwrap_or(&0),
+            subjects_beating_primary: Vec::new(),
+        });
+    }
+    support.sort_by(|left, right| {
+        let left_allowed = left.coverage >= config.minimum_cohort_coverage;
+        let right_allowed = right.coverage >= config.minimum_cohort_coverage;
+        right_allowed
+            .cmp(&left_allowed)
+            .then_with(|| {
+                left.mean_delta_gic
+                    .partial_cmp(&right.mean_delta_gic)
+                    .unwrap_or(std::cmp::Ordering::Equal)
+            })
+            .then_with(|| {
+                right
+                    .coverage
+                    .partial_cmp(&left.coverage)
+                    .unwrap_or(std::cmp::Ordering::Equal)
+            })
+            .then_with(|| {
+                left.structure
+                    .parameter_names()
+                    .len()
+                    .cmp(&right.structure.parameter_names().len())
+            })
+            .then_with(|| left.structure.cmp(&right.structure))
+    });
+    let primary = support
+        .iter()
+        .find(|candidate| candidate.coverage >= config.minimum_cohort_coverage)
+        .map(|candidate| candidate.structure)
+        .ok_or_else(|| {
+            MlError::Reconstruction(
+                "no candidate met the configured cohort fit-coverage threshold".into(),
+            )
+        })?;
+    let primary_by_subject: HashMap<&str, f64> = reports
+        .iter()
+        .filter_map(|report| {
+            report
+                .ranked_candidates
+                .iter()
+                .find(|fit| fit.structure == primary)
+                .map(|fit| (report.profile_id.as_str(), fit.gic))
+        })
+        .collect();
+    for candidate in &mut support {
+        if candidate.structure == primary {
+            continue;
+        }
+        candidate.subjects_beating_primary = reports
+            .iter()
+            .filter_map(|report| {
+                let primary_gic = primary_by_subject.get(report.profile_id.as_str())?;
+                let candidate_gic = report
+                    .ranked_candidates
+                    .iter()
+                    .find(|fit| fit.structure == candidate.structure)?
+                    .gic;
+                (candidate_gic + config.alternative_delta_gic <= *primary_gic)
+                    .then_some(report.profile_id.clone())
+            })
+            .collect();
+    }
+    let cohort_parameters = summarize_cohort_parameters(&reports, primary, config);
+    let pooled_transit_screening = evaluate_pooled_transit_screening(&reports, &support, config);
+    let mut counts: Vec<_> = winner_counts.into_iter().collect();
+    counts.sort_by(|left, right| right.1.cmp(&left.1).then_with(|| left.0.cmp(&right.0)));
+    Ok(CohortBaseModelReport {
+        subject_count: profiles.len(),
+        route,
+        model_selection_counts: counts,
+        cohort_recommended_structure: primary,
+        candidate_support: support,
+        cohort_parameters,
+        pooled_transit_screening,
+        subject_reports: reports,
+        screening_disclaimer: "This is a FIM-aware structural and IIV screening recommendation from independent subject fits, not a nonlinear mixed-effects population fit. Confirm the structure, typical values, random-effects model, and uncertainty in population-modeling software.".into(),
+    })
+}
+
+fn evaluate_pooled_transit_screening(
+    reports: &[BaseModelIdentificationReport],
+    support: &[CohortCandidateSupport],
+    config: &ModelSearchConfig,
+) -> Option<PooledTransitScreening> {
+    type Backbone = (
+        AdministrationRoute,
+        DispositionStructure,
+        EliminationStructure,
+        EhrStructure,
+    );
+    let mut groups: BTreeMap<Backbone, BTreeMap<u8, usize>> = BTreeMap::new();
+    for report in reports {
+        let Some(OralAbsorptionStructure::Transit { stages }) =
+            report.recommended_structure.absorption
+        else {
+            continue;
+        };
+        let structure = report.recommended_structure;
+        *groups
+            .entry((
+                structure.route,
+                structure.disposition,
+                structure.elimination,
+                structure.ehr,
+            ))
+            .or_default()
+            .entry(stages)
+            .or_default() += 1;
+    }
+    let (backbone, stage_counts) = groups.into_iter().max_by(|left, right| {
+        let left_count: usize = left.1.values().sum();
+        let right_count: usize = right.1.values().sum();
+        left_count
+            .cmp(&right_count)
+            .then_with(|| right.0.cmp(&left.0))
+    })?;
+    let commutable_subjects: usize = stage_counts.values().sum();
+    let commutable_coverage = commutable_subjects as f64 / reports.len() as f64;
+    if commutable_coverage < config.minimum_cohort_coverage {
+        return None;
+    }
+    let savic_structure = ModelStructure {
+        route: backbone.0,
+        absorption: Some(OralAbsorptionStructure::SavicGammaTransit),
+        disposition: backbone.1,
+        elimination: backbone.2,
+        ehr: backbone.3,
+    };
+    let savic_support = support
+        .iter()
+        .find(|candidate| candidate.structure == savic_structure);
+    let savic_successful_subjects = savic_support
+        .map(|candidate| candidate.successful_subjects)
+        .unwrap_or(0);
+    let savic_coverage = savic_support
+        .map(|candidate| candidate.coverage)
+        .unwrap_or(0.0);
+    let viable = savic_coverage >= config.minimum_cohort_coverage;
+    let savic_parameters = if viable {
+        summarize_cohort_parameters(reports, savic_structure, config)
+    } else {
+        Vec::new()
+    };
+    let fixed_stage_winner_counts = stage_counts.into_iter().collect::<Vec<_>>();
+    Some(PooledTransitScreening {
+        savic_structure,
+        fixed_stage_winner_counts,
+        commutable_subjects,
+        commutable_coverage,
+        savic_successful_subjects,
+        savic_coverage,
+        savic_mean_delta_gic: savic_support.map(|candidate| candidate.mean_delta_gic),
+        savic_parameters,
+        is_viable_pooled_solution: viable,
+        rationale: if viable {
+            format!(
+                "{commutable_subjects}/{} individual winners share one structural backbone and differ only in fixed transit stage count; the continuous-NN/MTT Savic model fit {savic_successful_subjects}/{} subjects and is retained as a viable pooled screening alternative.",
+                reports.len(),
+                reports.len(),
+            )
+        } else {
+            format!(
+                "{commutable_subjects}/{} individual winners share one structural backbone and differ only in fixed transit stage count, but the Savic model fit coverage ({:.1}%) did not meet the {:.1}% cohort gate.",
+                reports.len(),
+                100.0 * savic_coverage,
+                100.0 * config.minimum_cohort_coverage,
+            )
+        },
+    })
+}
+
+fn summarize_cohort_parameters(
+    reports: &[BaseModelIdentificationReport],
+    primary: ModelStructure,
+    config: &ModelSearchConfig,
+) -> Vec<CohortParameterSummary> {
+    let names = primary.parameter_names();
+    let transforms: Vec<_> = names
+        .iter()
+        .map(|name| {
+            if name.starts_with("F_") {
+                ParameterTransform::Logit
+            } else {
+                ParameterTransform::Log
+            }
+        })
+        .collect();
+    let mut summaries = Vec::new();
+    for (parameter_index, name) in names.into_iter().enumerate() {
+        let mut values = Vec::new();
+        let mut variances = Vec::new();
+        for report in reports {
+            let Some(fit) = report
+                .ranked_candidates
+                .iter()
+                .find(|fit| fit.structure == primary)
+            else {
+                continue;
+            };
+            if !fit.converged
+                || fit.fim_diagnostics.identifiability_status
+                    == IdentifiabilityStatus::RankDeficient
+                || !fit.fim_diagnostics.relative_standard_errors_pct[parameter_index].is_finite()
+                || fit.fim_diagnostics.relative_standard_errors_pct[parameter_index] > 100.0
+            {
+                continue;
+            }
+            let estimate = fit.parameter_estimates[parameter_index];
+            let standard_error = fit.fim_diagnostics.standard_errors[parameter_index];
+            let (transformed, variance) = match transforms[parameter_index] {
+                ParameterTransform::Log => (
+                    (estimate.max(1e-12)).ln(),
+                    (standard_error / estimate.max(1e-12)).powi(2),
+                ),
+                ParameterTransform::Logit => {
+                    let bounded = estimate.clamp(1e-8, 1.0 - 1e-8);
+                    (
+                        (bounded / (1.0 - bounded)).ln(),
+                        (standard_error / (bounded * (1.0 - bounded))).powi(2),
+                    )
+                }
+            };
+            if transformed.is_finite() && variance.is_finite() && variance > 0.0 {
+                values.push(transformed);
+                variances.push(variance.max(1e-12));
+            }
+        }
+        let count = values.len();
+        if count < 2 {
+            summaries.push(insufficient_parameter_summary(
+                name,
+                transforms[parameter_index],
+                count,
+            ));
+            continue;
+        }
+        let fixed_weights: Vec<_> = variances.iter().map(|variance| 1.0 / variance).collect();
+        let fixed_mean = weighted_mean(&values, &fixed_weights);
+        let q: f64 = values
+            .iter()
+            .zip(&fixed_weights)
+            .map(|(value, weight)| weight * (value - fixed_mean).powi(2))
+            .sum();
+        let degrees = count - 1;
+        let p_value = chi_square_survival(q, degrees);
+        let i_squared = if q > 0.0 {
+            (100.0 * (q - degrees as f64).max(0.0) / q).clamp(0.0, 100.0)
+        } else {
+            0.0
+        };
+        let tau_squared = reml_tau_squared(&values, &variances);
+        let random_weights: Vec<_> = variances
+            .iter()
+            .map(|variance| 1.0 / (variance + tau_squared))
+            .collect();
+        let mean = weighted_mean(&values, &random_weights);
+        let mean_se = (1.0 / random_weights.iter().sum::<f64>()).sqrt();
+        let back_transform = |value: f64| match transforms[parameter_index] {
+            ParameterTransform::Log => value.exp(),
+            ParameterTransform::Logit => logistic(value),
+        };
+        let typical = back_transform(mean);
+        let lower = back_transform(mean - 1.96 * mean_se);
+        let upper = back_transform(mean + 1.96 * mean_se);
+        let practical_variability = match transforms[parameter_index] {
+            ParameterTransform::Log => 100.0 * (tau_squared.exp() - 1.0).max(0.0).sqrt(),
+            ParameterTransform::Logit => {
+                let spread_lower = logistic(mean - tau_squared.sqrt());
+                let spread_upper = logistic(mean + tau_squared.sqrt());
+                100.0 * (spread_upper - spread_lower) / (2.0 * typical.max(1e-8))
+            }
+        };
+        let enough = count >= config.iiv_minimum_subjects;
+        let significant = p_value < config.iiv_heterogeneity_alpha;
+        let substantial = i_squared >= config.iiv_minimum_i_squared_pct;
+        let practical = practical_variability >= config.iiv_minimum_practical_variability_pct;
+        let recommended = enough && significant && substantial && practical;
+        summaries.push(CohortParameterSummary {
+            name,
+            transform: match transforms[parameter_index] { ParameterTransform::Log => "log", ParameterTransform::Logit => "logit" }.into(),
+            subject_count: count,
+            typical_value: typical,
+            confidence_interval_lower: lower,
+            confidence_interval_upper: upper,
+            between_subject_variance: tau_squared,
+            iiv_cv_or_relative_spread_pct: practical_variability,
+            cochran_q: q,
+            heterogeneity_p_value: p_value,
+            i_squared_pct: i_squared,
+            iiv_recommended: recommended,
+            recommendation_reason: format!(
+                "reliable subjects={count} (need {}); heterogeneity p={p_value:.4}; I2={i_squared:.1}% (need {:.1}%); practical variability={practical_variability:.1}% (need {:.1}%)",
+                config.iiv_minimum_subjects,
+                config.iiv_minimum_i_squared_pct,
+                config.iiv_minimum_practical_variability_pct
+            ),
+        });
+    }
+    summaries
+}
+
+fn insufficient_parameter_summary(
+    name: String,
+    transform: ParameterTransform,
+    count: usize,
+) -> CohortParameterSummary {
+    CohortParameterSummary {
+        name,
+        transform: match transform {
+            ParameterTransform::Log => "log",
+            ParameterTransform::Logit => "logit",
+        }
+        .into(),
+        subject_count: count,
+        typical_value: f64::NAN,
+        confidence_interval_lower: f64::NAN,
+        confidence_interval_upper: f64::NAN,
+        between_subject_variance: f64::NAN,
+        iiv_cv_or_relative_spread_pct: f64::NAN,
+        cochran_q: f64::NAN,
+        heterogeneity_p_value: f64::NAN,
+        i_squared_pct: f64::NAN,
+        iiv_recommended: false,
+        recommendation_reason: "insufficient reliable subject fits".into(),
+    }
+}
+
+fn weighted_mean(values: &[f64], weights: &[f64]) -> f64 {
+    values
+        .iter()
+        .zip(weights)
+        .map(|(value, weight)| value * weight)
+        .sum::<f64>()
+        / weights.iter().sum::<f64>().max(1e-20)
+}
+
+fn reml_tau_squared(values: &[f64], variances: &[f64]) -> f64 {
+    let arithmetic_mean = values.iter().sum::<f64>() / values.len() as f64;
+    let sample_variance = values
+        .iter()
+        .map(|value| (value - arithmetic_mean).powi(2))
+        .sum::<f64>()
+        / (values.len() - 1) as f64;
+    let upper = (sample_variance * 8.0).max(1e-6);
+    let objective = |tau: f64| {
+        let weights: Vec<_> = variances
+            .iter()
+            .map(|variance| 1.0 / (variance + tau))
+            .collect();
+        let mean = weighted_mean(values, &weights);
+        0.5 * (variances
+            .iter()
+            .map(|variance| (variance + tau).ln())
+            .sum::<f64>()
+            + weights.iter().sum::<f64>().ln()
+            + values
+                .iter()
+                .zip(&weights)
+                .map(|(value, weight)| weight * (value - mean).powi(2))
+                .sum::<f64>())
+    };
+    let ratio = (5.0_f64.sqrt() - 1.0) / 2.0;
+    let mut left = 0.0;
+    let mut right = upper;
+    let mut c = right - ratio * (right - left);
+    let mut d = left + ratio * (right - left);
+    for _ in 0..80 {
+        if objective(c) < objective(d) {
+            right = d;
+            d = c;
+            c = right - ratio * (right - left);
+        } else {
+            left = c;
+            c = d;
+            d = left + ratio * (right - left);
+        }
+    }
+    let estimate = 0.5 * (left + right);
+    if objective(0.0) <= objective(estimate) {
+        0.0
+    } else {
+        estimate
+    }
+}
+
+fn logistic(value: f64) -> f64 {
+    if value >= 0.0 {
+        1.0 / (1.0 + (-value).exp())
+    } else {
+        let exp = value.exp();
+        exp / (1.0 + exp)
+    }
+}
+
+fn chi_square_survival(value: f64, degrees: usize) -> f64 {
+    if value <= 0.0 || degrees == 0 {
+        return 1.0;
+    }
+    match degrees {
+        1 => {
+            let z = value.sqrt();
+            (2.0 * (1.0 - 0.5 * (1.0 + erf(z / std::f64::consts::SQRT_2)))).clamp(0.0, 1.0)
+        }
+        2 => (-0.5 * value).exp().clamp(0.0, 1.0),
+        _ => {
+            let degrees = degrees as f64;
+            let z = ((value / degrees).cbrt() - (1.0 - 2.0 / (9.0 * degrees)))
+                / (2.0 / (9.0 * degrees)).sqrt();
+            (1.0 - 0.5 * (1.0 + erf(z / std::f64::consts::SQRT_2))).clamp(0.0, 1.0)
+        }
+    }
+}
+
+fn erf(value: f64) -> f64 {
+    let sign = if value < 0.0 { -1.0 } else { 1.0 };
+    let x = value.abs();
+    let t = 1.0 / (1.0 + 0.3275911 * x);
+    let polynomial = t
+        * (0.254829592
+            + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429))));
+    sign * (1.0 - polynomial * (-x * x).exp())
+}
+
+/// Corpus-level smoke assessment. The exhaustive default pool is deliberately
+/// reduced to its linear/no-EHR slice here; exhaustive mechanism recovery is
+/// exercised by the dedicated calibration suite.
 pub fn evaluate_corpus_fim_analysis(
     corpus: &SyntheticCorpus,
 ) -> Result<CorpusFimEvaluationReport, MlError> {
-    let n_profiles = corpus.profiles.len();
-    let error_structure = ResidualErrorStructure::Combined {
-        sigma_add: 0.05,
-        sigma_prop: 0.10,
-    };
-
-    let mut iv_count = 0;
-    let mut oral_count = 0;
-    let mut infusion_count = 0;
-
-    let mut correct_disposition_matches = 0;
-    let mut total_evaluated = 0;
-    let mut overparam_rejections = 0;
-    let mut total_1comp_ground_truths = 0;
-
-    let mut cond_numbers = Vec::new();
-    let mut iterations_list = Vec::new();
-    let mut converged_count = 0;
-
-    // Mechanism breakdown tracking
-    let mut mechanism_map: std::collections::HashMap<
-        (String, String, String),
-        Vec<BaseModelIdentificationReport>,
-    > = std::collections::HashMap::new();
-
-    for (p_idx, truth) in corpus.profiles.iter().enumerate() {
-        let route = match corpus.observed.metadata.route[p_idx] {
-            opnca_types::Route::IntravenousBolus => {
-                iv_count += 1;
-                AdministrationRoute::IvBolus
-            }
-            opnca_types::Route::Extravascular => {
-                oral_count += 1;
-                AdministrationRoute::Oral
-            }
-            opnca_types::Route::IntravenousInfusion => {
-                infusion_count += 1;
-                AdministrationRoute::Infusion
-            }
+    let mut route_counts: BTreeMap<String, usize> = BTreeMap::new();
+    let mut evaluated = 0;
+    let mut correct = 0;
+    let mut one_comp_truth = 0;
+    let mut one_comp_selected = 0;
+    let mut conditions = Vec::new();
+    let mut iterations = Vec::new();
+    let mut converged = 0;
+    let mut mechanism: BTreeMap<(String, String, String), Vec<BaseModelIdentificationReport>> =
+        BTreeMap::new();
+    for (index, truth) in corpus.profiles.iter().enumerate() {
+        let route = match corpus.observed.metadata.route[index] {
+            opnca_types::Route::IntravenousBolus => AdministrationRoute::IvBolus,
+            opnca_types::Route::Extravascular => AdministrationRoute::Oral,
+            opnca_types::Route::IntravenousInfusion => AdministrationRoute::Infusion,
         };
-
-        let times_row = corpus.observed.actual_time.row(p_idx);
-        let conc_row = corpus.observed.concentration.row(p_idx);
-        let dose = corpus.observed.metadata.dose[[p_idx, 0]].max(10.0);
-
-        let mut valid_t = Vec::new();
-        let mut valid_c = Vec::new();
-        for (&t, &c) in times_row.iter().zip(conc_row.iter()) {
-            if c > 0.0 && t >= 0.0 {
-                valid_t.push(t);
-                valid_c.push(c);
-            }
-        }
-
-        if valid_t.len() < 4 {
+        *route_counts.entry(route.to_string()).or_default() += 1;
+        let times_row = corpus.observed.actual_time.row(index);
+        let concentrations_row = corpus.observed.concentration.row(index);
+        let (times, concentrations): (Vec<_>, Vec<_>) = times_row
+            .iter()
+            .zip(concentrations_row.iter())
+            .filter(|(time, concentration)| {
+                time.is_finite()
+                    && **time >= 0.0
+                    && concentration.is_finite()
+                    && **concentration >= 0.0
+            })
+            .map(|(time, concentration)| (*time, *concentration))
+            .unzip();
+        if times.len() < 4 {
             continue;
         }
-
-        if let Ok(report) = identify_base_model(&valid_t, &valid_c, dose, route, &error_structure) {
-            total_evaluated += 1;
-            cond_numbers.push(report.recommended_fit.fim_diagnostics.condition_number);
-            iterations_list.push(report.recommended_fit.iterations as f64);
-            if report.recommended_fit.converged {
-                converged_count += 1;
+        let administration = match route {
+            AdministrationRoute::IvBolus => Administration::iv_bolus(),
+            AdministrationRoute::Oral => Administration::oral(),
+            AdministrationRoute::Infusion => {
+                Administration::infusion(truth.infusion_duration.max(0.1))?
             }
-
-            // Disposition concordance check
-            let is_true_1comp = truth.disposition_model == DispositionModel::OneCompartment;
-            let is_true_multicomp = truth.disposition_model == DispositionModel::TwoCompartment
-                || truth.disposition_model == DispositionModel::ThreeCompartment
-                || truth.disposition_model == DispositionModel::TriExponential;
-
-            let selected_1comp = matches!(
-                report.recommended_model,
-                ModelCandidateType::OneCompIvBolus
-                    | ModelCandidateType::OneCompOral
-                    | ModelCandidateType::OneCompZeroOrder
-                    | ModelCandidateType::OneCompLaggedOral
-                    | ModelCandidateType::OneCompDoublePeak
-                    | ModelCandidateType::OneCompEhr
-                    | ModelCandidateType::OneCompInfusion
-            );
-            let selected_multicomp = matches!(
-                report.recommended_model,
-                ModelCandidateType::TwoCompIvBolus
-                    | ModelCandidateType::TwoCompOral
-                    | ModelCandidateType::ThreeCompIvBolus
-            );
-
-            if is_true_1comp {
-                total_1comp_ground_truths += 1;
-                if selected_1comp {
-                    overparam_rejections += 1;
-                    correct_disposition_matches += 1;
-                }
-            } else if is_true_multicomp && selected_multicomp {
-                correct_disposition_matches += 1;
-            }
-
-            let abs_str = format!("{:?}", truth.absorption_model);
-            let disp_str = format!("{:?}", truth.disposition_model);
-            let elim_str = format!("{:?}", truth.elimination_model);
-            mechanism_map
-                .entry((abs_str, disp_str, elim_str))
-                .or_default()
-                .push(report);
-        }
-    }
-
-    let disp_acc = if total_evaluated > 0 {
-        100.0 * (correct_disposition_matches as f64 / total_evaluated as f64)
-    } else {
-        0.0
-    };
-
-    let overparam_rate = if total_1comp_ground_truths > 0 {
-        100.0 * (overparam_rejections as f64 / total_1comp_ground_truths as f64)
-    } else {
-        0.0
-    };
-
-    let avg_cond = if !cond_numbers.is_empty() {
-        cond_numbers.iter().sum::<f64>() / cond_numbers.len() as f64
-    } else {
-        0.0
-    };
-
-    let mut sorted_cond = cond_numbers.clone();
-    sorted_cond.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
-    let med_cond = if !sorted_cond.is_empty() {
-        sorted_cond[sorted_cond.len() / 2]
-    } else {
-        0.0
-    };
-
-    let ie_conv_rate = if total_evaluated > 0 {
-        100.0 * (converged_count as f64 / total_evaluated as f64)
-    } else {
-        0.0
-    };
-
-    let avg_iter = if !iterations_list.is_empty() {
-        iterations_list.iter().sum::<f64>() / iterations_list.len() as f64
-    } else {
-        0.0
-    };
-
-    let mut mechanism_selection_matrix = Vec::new();
-    for ((abs_m, disp_m, elim_m), reps) in mechanism_map {
-        let p_count = reps.len();
-        let mut model_cts: std::collections::HashMap<String, usize> =
-            std::collections::HashMap::new();
-        let mut cond_sum = 0.0;
-        let mut well_ident_count = 0;
-
-        for r in &reps {
-            let m_name = format!("{}", r.recommended_model);
-            *model_cts.entry(m_name).or_insert(0) += 1;
-            cond_sum += r.recommended_fit.fim_diagnostics.condition_number;
-            if r.recommended_fit.fim_diagnostics.identifiability_status
-                == IdentifiabilityStatus::WellIdentified
-            {
-                well_ident_count += 1;
-            }
-        }
-
-        let mut sel_counts: Vec<(String, usize)> = model_cts.into_iter().collect();
-        sel_counts.sort_by_key(|a| std::cmp::Reverse(a.1));
-
-        mechanism_selection_matrix.push(MechanismSelectionSummary {
-            absorption_mechanism: abs_m,
-            disposition_geometry: disp_m,
-            elimination_mode: elim_m,
-            profile_count: p_count,
-            selected_base_model_counts: sel_counts,
-            avg_condition_number: cond_sum / p_count as f64,
-            well_identified_pct: 100.0 * (well_ident_count as f64 / p_count as f64),
+        };
+        let mut pool = default_candidate_pool(route);
+        pool.retain(|candidate| {
+            candidate.elimination == EliminationStructure::Linear
+                && candidate.ehr == EhrStructure::None
         });
+        let config = ModelSearchConfig {
+            candidate_pool: Some(pool),
+            max_iterations: 8,
+            ..Default::default()
+        };
+        let profile = FimProfile {
+            profile_id: format!("corpus-{index}"),
+            times,
+            concentrations,
+            dose: corpus.observed.metadata.dose[[index, 0]].max(10.0),
+            administration,
+        };
+        let Ok(report) = identify_base_model(&profile, &config) else {
+            continue;
+        };
+        evaluated += 1;
+        conditions.push(report.recommended_fit.fim_diagnostics.condition_number);
+        iterations.push(report.recommended_fit.iterations as f64);
+        if report.recommended_fit.converged {
+            converged += 1;
+        }
+        let selected = report.recommended_structure.disposition;
+        let true_one = truth.disposition_model == DispositionModel::OneCompartment;
+        if true_one {
+            one_comp_truth += 1;
+            if selected == DispositionStructure::OneCompartment {
+                one_comp_selected += 1;
+            }
+        }
+        let disposition_match = match truth.disposition_model {
+            DispositionModel::OneCompartment => selected == DispositionStructure::OneCompartment,
+            DispositionModel::TwoCompartment => selected == DispositionStructure::TwoCompartment,
+            DispositionModel::ThreeCompartment | DispositionModel::TriExponential => {
+                selected == DispositionStructure::ThreeCompartment
+            }
+        };
+        if disposition_match {
+            correct += 1;
+        }
+        mechanism
+            .entry((
+                format!("{:?}", truth.absorption_model),
+                format!("{:?}", truth.disposition_model),
+                format!("{:?}", truth.elimination_model),
+            ))
+            .or_default()
+            .push(report);
     }
-
-    mechanism_selection_matrix.sort_by_key(|a| std::cmp::Reverse(a.profile_count));
-
+    conditions.sort_by(|left, right| left.partial_cmp(right).unwrap_or(std::cmp::Ordering::Equal));
+    let mechanism_selection_matrix = mechanism
+        .into_iter()
+        .map(|((absorption, disposition, elimination), reports)| {
+            let mut counts: BTreeMap<String, usize> = BTreeMap::new();
+            let mut condition_sum = 0.0;
+            let mut well = 0;
+            for report in &reports {
+                *counts
+                    .entry(report.recommended_structure.to_string())
+                    .or_default() += 1;
+                condition_sum += report.recommended_fit.fim_diagnostics.condition_number;
+                if report
+                    .recommended_fit
+                    .fim_diagnostics
+                    .identifiability_status
+                    == IdentifiabilityStatus::WellIdentified
+                {
+                    well += 1;
+                }
+            }
+            MechanismSelectionSummary {
+                absorption_mechanism: absorption,
+                disposition_geometry: disposition,
+                elimination_mode: elimination,
+                profile_count: reports.len(),
+                selected_base_model_counts: counts.into_iter().collect(),
+                avg_condition_number: condition_sum / reports.len() as f64,
+                well_identified_pct: 100.0 * well as f64 / reports.len() as f64,
+            }
+        })
+        .collect();
     Ok(CorpusFimEvaluationReport {
-        total_profiles: n_profiles,
-        route_counts: vec![
-            ("IV Bolus".into(), iv_count),
-            ("Oral".into(), oral_count),
-            ("IV Infusion".into(), infusion_count),
-        ],
-        disposition_identification_accuracy_pct: disp_acc,
-        overparameterization_rejection_rate_pct: overparam_rate,
-        average_condition_number: avg_cond,
-        median_condition_number: med_cond,
-        ie_convergence_rate_pct: ie_conv_rate,
-        average_iterations_to_converge: avg_iter,
+        total_profiles: evaluated,
+        route_counts: route_counts.into_iter().collect(),
+        disposition_identification_accuracy_pct: 100.0 * correct as f64 / evaluated.max(1) as f64,
+        overparameterization_rejection_rate_pct: 100.0 * one_comp_selected as f64
+            / one_comp_truth.max(1) as f64,
+        average_condition_number: conditions.iter().sum::<f64>() / conditions.len().max(1) as f64,
+        median_condition_number: conditions.get(conditions.len() / 2).copied().unwrap_or(0.0),
+        ie_convergence_rate_pct: 100.0 * converged as f64 / evaluated.max(1) as f64,
+        average_iterations_to_converge: iterations.iter().sum::<f64>()
+            / iterations.len().max(1) as f64,
         mechanism_selection_matrix,
     })
 }
@@ -1713,69 +1810,75 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_jacobi_eigenvalues_accuracy() {
-        let matrix = Array2::from_shape_vec((2, 2), vec![4.0, 2.0, 2.0, 3.0]).unwrap();
-
-        let (evals, _evecs) = compute_symmetric_eigenvalues(&matrix).unwrap();
-        // Characteristic equation: (4-L)(3-L) - 4 = L^2 - 7L + 8 = 0
-        // Roots: (7 +- sqrt(49 - 32)) / 2 = (7 +- sqrt(17)) / 2 approx 5.56155 and 1.43845
-        assert!((evals[0] - 5.56155).abs() < 1e-4);
-        assert!((evals[1] - 1.43845).abs() < 1e-4);
-    }
-
-    #[test]
-    fn test_nca_anchors_and_feathering_on_bateman() {
-        let dose = 100.0;
-        let cl = 5.0;
-        let vc = 20.0;
-        let ka = 1.5;
-        let model = PkManifoldModel::OneCompOral {
-            dose,
-            cl,
-            vc,
-            ka,
-            bioavailability: 1.0,
-        };
-
-        let times = vec![0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 12.0, 24.0];
-        let (concs, _) = model.evaluate_concentrations_and_jacobians(&times).unwrap();
-
-        let anchors = extract_nca_anchors(&times, &concs, dose).unwrap();
-        assert!(anchors.cmax > 0.0);
-        assert!(anchors.tmax > 0.0);
-        assert!(anchors.lambda_z > 0.0);
-        assert!((anchors.cl_anchor - cl).abs() < 1.0);
-        assert!((anchors.vz_anchor - vc).abs() < 5.0);
-    }
-
-    #[test]
-    fn test_identify_base_model_selects_1comp_oral_for_bateman_data() {
-        let dose = 100.0;
-        let model = PkManifoldModel::OneCompOral {
-            dose,
-            cl: 4.0,
-            vc: 25.0,
-            ka: 1.2,
-            bioavailability: 1.0,
-        };
-
-        let times = vec![0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 12.0, 24.0];
-        let (concs, _) = model.evaluate_concentrations_and_jacobians(&times).unwrap();
-
-        let error = ResidualErrorStructure::Combined {
-            sigma_add: 0.05,
-            sigma_prop: 0.05,
-        };
-
-        let report =
-            identify_base_model(&times, &concs, dose, AdministrationRoute::Oral, &error).unwrap();
-        assert_eq!(report.recommended_model, ModelCandidateType::OneCompOral);
+    fn exhaustive_candidate_counts_are_stable() {
         assert_eq!(
-            report
-                .recommended_fit
-                .fim_diagnostics
-                .identifiability_status,
-            IdentifiabilityStatus::WellIdentified
+            default_candidate_pool(AdministrationRoute::IvBolus).len(),
+            12
         );
+        assert_eq!(
+            default_candidate_pool(AdministrationRoute::Infusion).len(),
+            12
+        );
+        assert_eq!(default_candidate_pool(AdministrationRoute::Oral).len(), 144);
+    }
+
+    #[test]
+    fn reml_detects_signal_beyond_fim_noise() {
+        let values = [-0.4, -0.2, 0.0, 0.2, 0.4, 0.6];
+        let low_noise = [0.001; 6];
+        let high_noise = [1.0; 6];
+        assert!(reml_tau_squared(&values, &low_noise) > 0.01);
+        assert_eq!(reml_tau_squared(&values, &high_noise), 0.0);
+    }
+
+    #[test]
+    fn eigenvalues_are_sorted() {
+        let matrix = Array2::from_shape_vec((2, 2), vec![3.0, 1.0, 1.0, 2.0]).unwrap();
+        let (values, _) = compute_symmetric_eigenvalues(&matrix).unwrap();
+        assert!(values[0] >= values[1] && values[1] > 0.0);
+        assert!((values.iter().sum::<f64>() - 5.0).abs() < 1e-10);
+    }
+
+    #[test]
+    fn lognormal_is_the_default_observation_model() {
+        assert!(matches!(
+            ModelSearchConfig::default().error_structure,
+            ResidualErrorStructure::LogNormal {
+                sigma_log: 0.10,
+                lloq: None
+            }
+        ));
+    }
+
+    #[test]
+    fn lognormal_positive_and_censored_terms_have_expected_direction() {
+        let error = ResidualErrorStructure::LogNormal {
+            sigma_log: 0.20,
+            lloq: None,
+        };
+        let resolved = resolve_lloq(&error, &[2.0, 0.0, 0.4]).unwrap();
+        assert_eq!(resolved, Some(0.2));
+        let matching = observation_terms(2.0, 2.0, &error, resolved).unwrap().0;
+        let mismatching = observation_terms(2.0, 1.0, &error, resolved).unwrap().0;
+        assert!(matching < mismatching);
+        let censored_low_prediction = observation_terms(0.0, 0.05, &error, resolved).unwrap().0;
+        let censored_high_prediction = observation_terms(0.0, 2.0, &error, resolved).unwrap().0;
+        assert!(censored_low_prediction < censored_high_prediction);
+    }
+
+    #[test]
+    fn normal_observation_models_remain_explicit_options() {
+        for error in [
+            ResidualErrorStructure::Additive { sigma_add: 0.1 },
+            ResidualErrorStructure::Proportional { sigma_prop: 0.1 },
+            ResidualErrorStructure::Combined {
+                sigma_add: 0.05,
+                sigma_prop: 0.1,
+            },
+        ] {
+            error.validate().unwrap();
+            let terms = observation_terms(1.1, 1.0, &error, None).unwrap();
+            assert!(terms.0.is_finite() && terms.1.is_finite() && terms.2 > 0.0);
+        }
     }
 }

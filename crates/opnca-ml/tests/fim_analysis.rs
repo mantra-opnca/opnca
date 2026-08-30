@@ -1,397 +1,344 @@
-//! Comprehensive integration tests for FIM analysis, structural base model identification,
-//! identifiability diagnostics, and robust initial estimate (IE) provision.
-
-use ndarray::Array2;
-use opnca_ml::data::synthetic::{generate_synthetic_corpus, SyntheticCorpusConfig};
 use opnca_ml::geometry::*;
-use proptest::prelude::*;
 
-#[test]
-fn test_jacobi_eigenvalue_solver_properties() {
-    let matrix =
-        Array2::from_shape_vec((3, 3), vec![10.0, 2.0, 1.0, 2.0, 8.0, 0.5, 1.0, 0.5, 5.0]).unwrap();
+fn structure(
+    absorption: OralAbsorptionStructure,
+    disposition: DispositionStructure,
+) -> ModelStructure {
+    ModelStructure {
+        route: AdministrationRoute::Oral,
+        absorption: Some(absorption),
+        disposition,
+        elimination: EliminationStructure::Linear,
+        ehr: EhrStructure::None,
+    }
+}
 
-    let (evals, evecs) = compute_symmetric_eigenvalues(&matrix).unwrap();
-    assert_eq!(evals.len(), 3);
-    assert_eq!(evecs.dim(), (3, 3));
-
-    // Eigenvalues should be sorted descending and all strictly positive
-    assert!(evals[0] >= evals[1]);
-    assert!(evals[1] >= evals[2]);
-    assert!(evals[2] > 0.0);
-
-    // Sum of eigenvalues = Trace of matrix (10 + 8 + 5 = 23)
-    let trace_sum = evals.iter().sum::<f64>();
-    assert!((trace_sum - 23.0).abs() < 1e-10);
-
-    // Orthogonality of eigenvectors: V^T * V = I
-    for i in 0..3 {
-        for j in 0..3 {
-            let mut dot = 0.0;
-            for k in 0..3 {
-                dot += evecs[[k, i]] * evecs[[k, j]];
+fn profile_from_model(id: &str, model: &PkManifoldModel, times: &[f64]) -> FimProfile {
+    FimProfile {
+        profile_id: id.into(),
+        times: times.to_vec(),
+        concentrations: model.evaluate_concentrations(times).unwrap(),
+        dose: model.dose,
+        administration: match model.structure.route {
+            AdministrationRoute::IvBolus => Administration::iv_bolus(),
+            AdministrationRoute::Oral => Administration::oral(),
+            AdministrationRoute::Infusion => {
+                Administration::infusion(model.infusion_duration.unwrap()).unwrap()
             }
-            let expected = if i == j { 1.0 } else { 0.0 };
-            assert!((dot - expected).abs() < 1e-10);
-        }
+        },
     }
 }
 
 #[test]
-fn test_fim_diagnostics_detects_overparameterization() {
-    // Generate purely 1-comp IV data
-    let true_1comp = PkManifoldModel::OneCompIvBolus {
-        dose: 100.0,
-        cl: 5.0,
-        vc: 20.0,
+fn default_log_likelihood_recovers_indomethacin_biphasic_tail() {
+    let one_compartment = ModelStructure {
+        route: AdministrationRoute::IvBolus,
+        absorption: None,
+        disposition: DispositionStructure::OneCompartment,
+        elimination: EliminationStructure::Linear,
+        ehr: EhrStructure::None,
     };
-    let times = vec![0.5, 1.0, 2.0, 4.0, 8.0, 12.0, 24.0];
-    let (_concs, _) = true_1comp
-        .evaluate_concentrations_and_jacobians(&times)
-        .unwrap();
-    let error = ResidualErrorStructure::Combined {
-        sigma_add: 0.05,
-        sigma_prop: 0.05,
+    let two_compartment = ModelStructure {
+        disposition: DispositionStructure::TwoCompartment,
+        ..one_compartment
     };
-
-    // 1-Comp FIM should be well-identified
-    let diag_1comp = evaluate_fim_diagnostics(&true_1comp, &times, &error).unwrap();
-    assert_eq!(
-        diag_1comp.identifiability_status,
-        IdentifiabilityStatus::WellIdentified
-    );
-    assert!(diag_1comp.condition_number < 1e4);
-    assert!(diag_1comp.max_rse_pct < 20.0);
-
-    // Try fitting a 2-comp model to 1-comp data: peripheral parameters Q and V2 will be unidentifiable
-    let candidate_2comp = PkManifoldModel::TwoCompIvBolus {
-        dose: 100.0,
-        cl: 5.0,
-        v1: 18.0,
-        q: 0.01,
-        v2: 2.0,
+    let profile = FimProfile {
+        profile_id: "indometh-1-regression".into(),
+        times: vec![0.25, 0.5, 0.75, 1.0, 1.25, 2.0, 3.0, 4.0, 5.0, 6.0, 8.0],
+        concentrations: vec![
+            1.5, 0.94, 0.78, 0.48, 0.37, 0.19, 0.12, 0.11, 0.08, 0.07, 0.05,
+        ],
+        dose: 25.0,
+        administration: Administration::iv_bolus(),
     };
-    let diag_2comp = evaluate_fim_diagnostics(&candidate_2comp, &times, &error).unwrap();
-    // 2-comp on 1-comp data exhibits severe ill-conditioning or high %RSE
-    assert!(
-        diag_2comp.condition_number > 1e4
-            || diag_2comp.max_rse_pct > 50.0
-            || diag_2comp.identifiability_status != IdentifiabilityStatus::WellIdentified
-    );
-}
-
-#[test]
-fn test_nca_anchored_initial_estimates_and_feathering() {
-    // 2-Compartment IV Bolus with distinct distribution phase
-    let true_2comp = PkManifoldModel::TwoCompIvBolus {
-        dose: 100.0,
-        cl: 4.0,
-        v1: 15.0,
-        q: 3.0,
-        v2: 30.0,
-    };
-    let times = vec![0.08, 0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 12.0, 24.0];
-    let (concs, _) = true_2comp
-        .evaluate_concentrations_and_jacobians(&times)
-        .unwrap();
-
-    let anchors = extract_nca_anchors(&times, &concs, 100.0).unwrap();
-    assert!(anchors.cmax > 0.0);
-    assert!(anchors.auc_inf > 0.0);
-    assert!(anchors.lambda_z > 0.0);
-    assert!(anchors.two_comp_macro_constants.is_some());
-
-    let macro_c = anchors.two_comp_macro_constants.unwrap();
-    assert!(macro_c.alpha_rate > macro_c.beta_rate);
-
-    let error = ResidualErrorStructure::Combined {
-        sigma_add: 0.02,
-        sigma_prop: 0.05,
-    };
-
-    let ie_report = provide_robust_initial_estimates(
-        &times,
-        &concs,
-        100.0,
-        ModelCandidateType::TwoCompIvBolus,
-        &error,
-    )
-    .unwrap();
-
-    assert_eq!(ie_report.target_model, ModelCandidateType::TwoCompIvBolus);
-    assert!(ie_report.refined_fit.converged);
-    assert!(!ie_report.nonmem_theta_block.is_empty());
-    assert!(!ie_report.monolix_block.is_empty());
-    assert!(!ie_report.pumas_block.is_empty());
-}
-
-#[test]
-fn test_base_model_identification_oral_selection() {
-    // True 1-comp Oral profile
-    let dose = 100.0;
-    let true_oral = PkManifoldModel::OneCompOral {
-        dose,
-        cl: 5.0,
-        vc: 20.0,
-        ka: 1.5,
-        bioavailability: 1.0,
-    };
-    let times = vec![0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 12.0, 24.0];
-    let (concs, _) = true_oral
-        .evaluate_concentrations_and_jacobians(&times)
-        .unwrap();
-
-    let error = ResidualErrorStructure::Combined {
-        sigma_add: 0.05,
-        sigma_prop: 0.05,
-    };
-
-    let report =
-        identify_base_model(&times, &concs, dose, AdministrationRoute::Oral, &error).unwrap();
-
-    assert_eq!(report.route, AdministrationRoute::Oral);
-    assert_eq!(report.recommended_model, ModelCandidateType::OneCompOral);
-    assert!(report.ranked_candidates.len() >= 2);
-    assert_eq!(
-        report
-            .recommended_fit
-            .fim_diagnostics
-            .identifiability_status,
-        IdentifiabilityStatus::WellIdentified
-    );
-}
-
-#[test]
-fn test_cohort_base_model_identification() {
-    let dose = 100.0;
-    let n_subjects = 8;
-    let times = vec![0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 12.0, 24.0];
-
-    let mut cohort_times = Vec::new();
-    let mut cohort_concs = Vec::new();
-    let mut doses = Vec::new();
-
-    for i in 0..n_subjects {
-        let cl_i = 4.5 + (i as f64) * 0.15;
-        let vc_i = 20.0 + (i as f64) * 0.5;
-        let ka_i = 1.3 + (i as f64) * 0.05;
-
-        let model_i = PkManifoldModel::OneCompOral {
-            dose,
-            cl: cl_i,
-            vc: vc_i,
-            ka: ka_i,
-            bioavailability: 1.0,
-        };
-
-        let (c_i, _) = model_i
-            .evaluate_concentrations_and_jacobians(&times)
-            .unwrap();
-        cohort_times.push(times.clone());
-        cohort_concs.push(c_i);
-        doses.push(dose);
-    }
-
-    let error = ResidualErrorStructure::Combined {
-        sigma_add: 0.05,
-        sigma_prop: 0.05,
-    };
-
-    let cohort_report = identify_cohort_base_model(
-        &cohort_times,
-        &cohort_concs,
-        &doses,
-        AdministrationRoute::Oral,
-        &error,
-    )
-    .unwrap();
-
-    assert_eq!(cohort_report.subject_count, n_subjects);
-    assert_eq!(
-        cohort_report.cohort_recommended_model,
-        ModelCandidateType::OneCompOral
-    );
-    assert_eq!(cohort_report.cohort_parameters.len(), 3);
-
-    // Verify CL_F mean is near 5.0
-    let cl_summary = cohort_report
-        .cohort_parameters
-        .iter()
-        .find(|p| p.name == "CL_F")
-        .unwrap();
-    assert!((cl_summary.arithmetic_mean - 5.0).abs() < 0.5);
-    assert!(cl_summary.cv_pct > 0.0);
-}
-
-#[test]
-fn test_zero_order_absorption_fim_and_identification() {
-    let true_zero_order = PkManifoldModel::OneCompZeroOrder {
-        dose: 100.0,
-        cl: 4.0,
-        vc: 20.0,
-        tk0: 3.5,
-    };
-    let times = vec![0.5, 1.0, 2.0, 3.0, 4.0, 6.0, 8.0, 12.0, 24.0];
-    let (concs, _) = true_zero_order
-        .evaluate_concentrations_and_jacobians(&times)
-        .unwrap();
-    let error = ResidualErrorStructure::Combined {
-        sigma_add: 0.02,
-        sigma_prop: 0.05,
-    };
-
-    let diag = evaluate_fim_diagnostics(&true_zero_order, &times, &error).unwrap();
-    assert_eq!(diag.parameter_dim, 3);
-    assert_eq!(
-        diag.identifiability_status,
-        IdentifiabilityStatus::WellIdentified
-    );
-    assert!(diag.condition_number < 1e5);
-
-    let report =
-        identify_base_model(&times, &concs, 100.0, AdministrationRoute::Oral, &error).unwrap();
-    assert!(
-        report.recommended_model == ModelCandidateType::OneCompZeroOrder
-            || report.recommended_model == ModelCandidateType::OneCompOral
-    );
-}
-
-#[test]
-fn test_double_peak_parallel_absorption_fim() {
-    let true_dp = PkManifoldModel::OneCompDoublePeak {
-        dose: 100.0,
-        cl: 3.5,
-        vc: 22.0,
-        ka1: 2.0,
-        ka2: 0.8,
-        f_fast: 0.60,
-        t_lag2: 3.0,
-    };
-    let times = vec![
-        0.25, 0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 5.0, 6.0, 8.0, 12.0, 24.0,
-    ];
-    let (concs, _) = true_dp
-        .evaluate_concentrations_and_jacobians(&times)
-        .unwrap();
-    let error = ResidualErrorStructure::Combined {
-        sigma_add: 0.02,
-        sigma_prop: 0.05,
-    };
-
-    let diag = evaluate_fim_diagnostics(&true_dp, &times, &error).unwrap();
-    assert_eq!(diag.parameter_dim, 6);
-    assert!(diag.condition_number > 0.0);
-    assert_eq!(concs.len(), times.len());
-}
-
-#[test]
-fn test_ehr_biliary_pulse_fim() {
-    let true_ehr = PkManifoldModel::OneCompEhr {
-        dose: 100.0,
-        cl: 3.5,
-        vc: 20.0,
-        ka: 1.5,
-        t_ehr: 6.0,
-        f_ehr: 0.30,
-        k_ehr: 1.2,
-    };
-    let times = vec![
-        0.25, 0.5, 1.0, 2.0, 4.0, 6.0, 7.0, 8.0, 10.0, 12.0, 16.0, 24.0,
-    ];
-    let (concs, _) = true_ehr
-        .evaluate_concentrations_and_jacobians(&times)
-        .unwrap();
-    let error = ResidualErrorStructure::Combined {
-        sigma_add: 0.02,
-        sigma_prop: 0.05,
-    };
-
-    let diag = evaluate_fim_diagnostics(&true_ehr, &times, &error).unwrap();
-    assert_eq!(diag.parameter_dim, 6);
-    assert!(diag.condition_number > 0.0);
-    assert_eq!(concs.len(), times.len());
-}
-
-#[test]
-fn test_three_comp_iv_bolus_fim() {
-    let true_3comp = PkManifoldModel::ThreeCompIvBolus {
-        dose: 100.0,
-        cl: 3.0,
-        v1: 10.0,
-        q2: 2.0,
-        v2: 20.0,
-        q3: 0.8,
-        v3: 40.0,
-    };
-    let times = vec![0.05, 0.15, 0.5, 1.0, 2.0, 4.0, 8.0, 12.0, 24.0, 36.0, 48.0];
-    let (concs, _) = true_3comp
-        .evaluate_concentrations_and_jacobians(&times)
-        .unwrap();
-    let error = ResidualErrorStructure::Combined {
-        sigma_add: 0.02,
-        sigma_prop: 0.05,
-    };
-
-    let diag = evaluate_fim_diagnostics(&true_3comp, &times, &error).unwrap();
-    assert_eq!(diag.parameter_dim, 6);
-    assert!(diag.condition_number > 0.0);
-    assert_eq!(concs.len(), times.len());
-}
-
-#[test]
-fn test_synthetic_corpus_fim_evaluation() {
-    let config = SyntheticCorpusConfig {
-        profiles: 48,
-        samples_per_profile: 16,
-        seed: 20_260_829,
+    let config = ModelSearchConfig {
+        candidate_pool: Some(vec![one_compartment, two_compartment]),
+        max_iterations: 20,
         ..Default::default()
     };
-    let corpus = generate_synthetic_corpus(&config).unwrap();
-    let report = evaluate_corpus_fim_analysis(&corpus).unwrap();
-    println!(
-        "Corpus FIM evaluation: acc={:.2}%, overparam_rej={:.2}%, ie_conv={:.2}%, avg_cond={:.1}",
-        report.disposition_identification_accuracy_pct,
-        report.overparameterization_rejection_rate_pct,
-        report.ie_convergence_rate_pct,
-        report.average_condition_number,
-    );
-
-    assert_eq!(report.total_profiles, 48);
-    assert!(report.disposition_identification_accuracy_pct > 40.0);
-    assert!(report.overparameterization_rejection_rate_pct > 70.0);
-    assert!(report.ie_convergence_rate_pct > 80.0);
-    assert!(!report.mechanism_selection_matrix.is_empty());
+    let report = identify_base_model(&profile, &config).unwrap();
+    assert_eq!(report.recommended_structure, two_compartment);
+    assert!(matches!(
+        report.recommended_fit.observation_error,
+        ResidualErrorStructure::LogNormal { .. }
+    ));
 }
 
-proptest! {
-    #![proptest_config(ProptestConfig::with_cases(30))]
+#[test]
+fn zero_observation_uses_censored_lognormal_likelihood() {
+    let target = structure(
+        OralAbsorptionStructure::FirstOrder,
+        DispositionStructure::OneCompartment,
+    );
+    let model = PkManifoldModel::new(target, 100.0, None, vec![4.0, 20.0, 1.2]).unwrap();
+    let times = [0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 24.0];
+    let mut profile = profile_from_model("censored", &model, &times);
+    profile.concentrations[6] = 0.0;
+    let report = identify_base_model(
+        &profile,
+        &ModelSearchConfig {
+            error_structure: ResidualErrorStructure::LogNormal {
+                sigma_log: 0.15,
+                lloq: Some(0.05),
+            },
+            candidate_pool: Some(vec![target]),
+            max_iterations: 10,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(report.recommended_fit.resolved_lloq, Some(0.05));
+    assert!(report.recommended_fit.log_likelihood.is_finite());
+}
 
-    #[test]
-    fn proptest_fim_eigenvalues_are_always_nonnegative(
-        cl in 0.5f64..20.0,
-        vc in 5.0f64..100.0,
-        ka in 0.2f64..5.0,
-    ) {
-        let model = PkManifoldModel::OneCompOral {
+#[test]
+fn lagged_two_compartment_is_a_first_class_candidate() {
+    let target = structure(
+        OralAbsorptionStructure::LaggedFirstOrder,
+        DispositionStructure::TwoCompartment,
+    );
+    let model =
+        PkManifoldModel::new(target, 100.0, None, vec![3.5, 18.0, 2.0, 30.0, 1.4, 0.6]).unwrap();
+    let times = [
+        0.1, 0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0, 8.0, 12.0, 24.0, 36.0,
+    ];
+    let profile = profile_from_model("lag-2c", &model, &times);
+    let config = ModelSearchConfig {
+        candidate_pool: Some(vec![
+            structure(
+                OralAbsorptionStructure::FirstOrder,
+                DispositionStructure::OneCompartment,
+            ),
+            structure(
+                OralAbsorptionStructure::LaggedFirstOrder,
+                DispositionStructure::OneCompartment,
+            ),
+            structure(
+                OralAbsorptionStructure::FirstOrder,
+                DispositionStructure::TwoCompartment,
+            ),
+            target,
+        ]),
+        max_iterations: 12,
+        ..Default::default()
+    };
+    let report = identify_base_model(&profile, &config).unwrap();
+    assert_eq!(report.recommended_structure, target);
+}
+
+#[test]
+fn fixed_infusion_duration_is_not_a_parameter() {
+    let target = ModelStructure {
+        route: AdministrationRoute::Infusion,
+        absorption: None,
+        disposition: DispositionStructure::TwoCompartment,
+        elimination: EliminationStructure::Linear,
+        ehr: EhrStructure::None,
+    };
+    assert_eq!(target.parameter_names(), vec!["CL", "V1", "Q2", "V2"]);
+    let model = PkManifoldModel::new(target, 100.0, Some(2.0), vec![4.0, 15.0, 2.0, 25.0]).unwrap();
+    let profile = profile_from_model(
+        "infusion",
+        &model,
+        &[0.25, 0.5, 1.0, 2.0, 3.0, 6.0, 12.0, 24.0],
+    );
+    assert_eq!(profile.administration.infusion_duration, Some(2.0));
+}
+
+#[test]
+fn sparse_candidates_are_reported_as_not_estimable() {
+    let simple = structure(
+        OralAbsorptionStructure::FirstOrder,
+        DispositionStructure::OneCompartment,
+    );
+    let complex = ModelStructure {
+        ehr: EhrStructure::MassBalancedReservoir,
+        disposition: DispositionStructure::ThreeCompartment,
+        absorption: Some(OralAbsorptionStructure::DoublePeak),
+        ..simple
+    };
+    let model = PkManifoldModel::new(simple, 100.0, None, vec![4.0, 20.0, 1.2]).unwrap();
+    let profile = profile_from_model("sparse", &model, &[0.25, 0.5, 1.0, 2.0, 8.0]);
+    let report = identify_base_model(
+        &profile,
+        &ModelSearchConfig {
+            candidate_pool: Some(vec![simple, complex]),
+            max_iterations: 5,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let failure = report
+        .candidate_failures
+        .iter()
+        .find(|failure| failure.structure == complex)
+        .unwrap();
+    assert!(!failure.structurally_eligible);
+}
+
+#[test]
+fn cohort_report_selects_shared_structure_and_emits_iiv_screening() {
+    let target = structure(
+        OralAbsorptionStructure::FirstOrder,
+        DispositionStructure::OneCompartment,
+    );
+    let times = [0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 12.0, 24.0];
+    let profiles: Vec<_> = (0..8)
+        .map(|index| {
+            let model = PkManifoldModel::new(
+                target,
+                100.0,
+                None,
+                vec![3.0 + index as f64 * 0.5, 20.0, 1.2],
+            )
+            .unwrap();
+            profile_from_model(&format!("subject-{index}"), &model, &times)
+        })
+        .collect();
+    let report = identify_cohort_base_model(
+        &profiles,
+        &ModelSearchConfig {
+            candidate_pool: Some(vec![target]),
+            max_iterations: 8,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(report.cohort_recommended_structure, target);
+    assert!(report
+        .screening_disclaimer
+        .contains("not a nonlinear mixed-effects"));
+    assert_eq!(report.cohort_parameters.len(), 3);
+    assert!(report
+        .cohort_parameters
+        .iter()
+        .any(|parameter| parameter.name == "CL_F"));
+}
+
+#[test]
+fn cohort_coverage_uses_every_subject_as_the_denominator() {
+    let simple = structure(
+        OralAbsorptionStructure::FirstOrder,
+        DispositionStructure::OneCompartment,
+    );
+    let dense_only = ModelStructure {
+        disposition: DispositionStructure::ThreeCompartment,
+        elimination: EliminationStructure::MichaelisMenten,
+        ehr: EhrStructure::MassBalancedReservoir,
+        ..simple
+    };
+    let generating = PkManifoldModel::new(simple, 100.0, None, vec![1.2, 18.0, 1.1]).unwrap();
+    let mut profiles = Vec::new();
+    for subject in 0..5 {
+        let times = if subject == 0 {
+            vec![
+                0.0, 0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0, 8.0, 12.0, 18.0,
+            ]
+        } else {
+            vec![0.0, 0.5, 1.0, 2.0, 4.0, 8.0]
+        };
+        profiles.push(FimProfile {
+            profile_id: format!("coverage-{subject}"),
+            concentrations: generating.evaluate_concentrations(&times).unwrap(),
+            times,
             dose: 100.0,
-            cl,
-            vc,
-            ka,
-            bioavailability: 1.0,
-        };
-        let times = vec![0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 12.0, 24.0];
-        let error = ResidualErrorStructure::Combined {
-            sigma_add: 0.05,
-            sigma_prop: 0.05,
-        };
-
-        let fim = evaluate_fisher_information_matrix(&model, &times, &error).unwrap();
-        let (evals, _) = compute_symmetric_eigenvalues(&fim).unwrap();
-
-        for &val in &evals {
-            prop_assert!(val >= -1e-12, "Negative eigenvalue: {val}");
-        }
-        prop_assert!(evals[0] >= evals[1]);
-        prop_assert!(evals[1] >= evals[2]);
+            administration: Administration::oral(),
+        });
     }
+    let report = identify_cohort_base_model(
+        &profiles,
+        &ModelSearchConfig {
+            candidate_pool: Some(vec![dense_only, simple]),
+            minimum_cohort_coverage: 0.80,
+            max_iterations: 4,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let support = report
+        .candidate_support
+        .iter()
+        .find(|candidate| candidate.structure == dense_only)
+        .unwrap();
+    assert_eq!(support.eligible_subjects, 1);
+    assert_eq!(support.successful_subjects, 1);
+    assert!((support.coverage - 0.2).abs() < 1e-12);
+    assert_eq!(report.cohort_recommended_structure, simple);
+}
+
+#[test]
+fn commutable_fixed_transit_winners_surface_savic_as_a_pooled_solution() {
+    let transit_two = structure(
+        OralAbsorptionStructure::Transit { stages: 2 },
+        DispositionStructure::OneCompartment,
+    );
+    let transit_four = structure(
+        OralAbsorptionStructure::Transit { stages: 4 },
+        DispositionStructure::OneCompartment,
+    );
+    let savic = structure(
+        OralAbsorptionStructure::SavicGammaTransit,
+        DispositionStructure::OneCompartment,
+    );
+    let times = [
+        0.1, 0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0, 8.0, 12.0, 18.0, 24.0,
+    ];
+    let profiles: Vec<_> = (0..8)
+        .map(|subject| {
+            let generating_structure = if subject % 2 == 0 {
+                transit_two
+            } else {
+                transit_four
+            };
+            let ktr = if subject % 2 == 0 { 1.8 } else { 3.2 };
+            let model =
+                PkManifoldModel::new(generating_structure, 100.0, None, vec![3.5, 20.0, ktr])
+                    .unwrap();
+            profile_from_model(&format!("commutable-{subject}"), &model, &times)
+        })
+        .collect();
+    let report = identify_cohort_base_model(
+        &profiles,
+        &ModelSearchConfig {
+            candidate_pool: Some(vec![transit_two, transit_four, savic]),
+            max_iterations: 10,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let pooled = report.pooled_transit_screening.unwrap();
+    assert_eq!(pooled.commutable_subjects, profiles.len());
+    assert_eq!(pooled.savic_structure, savic);
+    assert!(pooled.is_viable_pooled_solution);
+    assert_eq!(pooled.savic_successful_subjects, profiles.len());
+    assert!(pooled
+        .rationale
+        .contains("viable pooled screening alternative"));
+}
+
+#[test]
+fn robust_initial_estimates_preserve_target_structure() {
+    let target = structure(
+        OralAbsorptionStructure::Transit { stages: 3 },
+        DispositionStructure::OneCompartment,
+    );
+    let model = PkManifoldModel::new(target, 100.0, None, vec![4.0, 20.0, 2.5]).unwrap();
+    let profile = profile_from_model(
+        "transit",
+        &model,
+        &[0.1, 0.25, 0.5, 1.0, 2.0, 3.0, 4.0, 6.0, 8.0, 12.0, 24.0],
+    );
+    let report = provide_robust_initial_estimates(
+        &profile,
+        target,
+        &ModelSearchConfig {
+            max_iterations: 8,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(report.target_structure, target);
+    assert!(report
+        .nonmem_theta_block
+        .contains("screening initial values"));
 }
