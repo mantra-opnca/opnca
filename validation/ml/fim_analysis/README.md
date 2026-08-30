@@ -193,13 +193,13 @@ local geometry permits it.
 
 The Geometric Information Criterion is the existing issue-35 screening criterion:
 
-$$
+```math
 \mathrm{GIC}
 = \mathrm{AIC}
 + 2\max\!\left(0,\log\frac{\kappa(\mathrm{FIM})}{10^4}\right)
 + 4\max\!\left(0,\frac{\mathrm{RSE}_{\max}(\%)-50}{25}\right)
 + 10\max\!\left(0,\Gamma^{\mathrm{int}}-0.3\right).
-$$
+```
 
 Candidates are ranked by GIC with deterministic parsimony and structure tie-breaks.
 Likelihood-ratio p-values are emitted only when the selected model and a fitted
@@ -211,7 +211,7 @@ NCA anchors (`Cmax`, `Tmax`, `AUCinf`, terminal slope, clearance/volume anchors,
 and residual feathering) initialize each eligible structure. Natural-gradient
 refinement then runs in unconstrained log/logit coordinates $\boldsymbol{\eta}$:
 
-$$
+```math
 \widetilde{\nabla}_{\boldsymbol{\eta}}\mathcal{L}
 = \mathrm{FIM}_{\boldsymbol{\eta}}^{-1}
 \nabla_{\boldsymbol{\eta}}\mathcal{L},
@@ -219,7 +219,7 @@ $$
 \boldsymbol{\eta}_{m+1}
 = \boldsymbol{\eta}_{m}
 - \alpha_m\widetilde{\nabla}_{\boldsymbol{\eta}}\mathcal{L}.
-$$
+```
 
 NONMEM, Monolix, and Pumas blocks are labeled as screening initial values that must
 be confirmed in an NLME fit.
