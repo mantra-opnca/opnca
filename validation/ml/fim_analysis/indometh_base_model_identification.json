@@ -1,0 +1,492 @@
+{
+  "route": "iv_bolus",
+  "dose": 25.0,
+  "sample_count": 11,
+  "ranked_candidates": [
+    {
+      "model_type": "two_comp_iv_bolus",
+      "model": {
+        "model_type": "two_comp_iv_bolus",
+        "dose": 25.0,
+        "cl": 10.743535111511976,
+        "v1": 11.374027479211845,
+        "q": 7.618862322199739,
+        "v2": 27.45786505927203
+      },
+      "parameter_names": [
+        "CL",
+        "V1",
+        "Q",
+        "V2"
+      ],
+      "parameter_estimates": [
+        10.743535111511976,
+        11.374027479211845,
+        7.618862322199739,
+        27.45786505927203
+      ],
+      "sample_count": 11,
+      "wrss": 1.7969254352618218,
+      "residual_se": 0.5066592874988395,
+      "log_likelihood": 19.451838455587417,
+      "aic": -30.903676911174834,
+      "bic": -29.31209581998135,
+      "gic": -13.701216489993516,
+      "fim_diagnostics": {
+        "parameter_dim": 4,
+        "parameter_names": [
+          "CL",
+          "V1",
+          "Q",
+          "V2"
+        ],
+        "eigenvalues": [
+          2.394895848536756,
+          0.7149846808583075,
+          0.2894088903408785,
+          0.0008442498689391256
+        ],
+        "condition_number": 2836.714504375528,
+        "log_det_fim": -7.779131218302721,
+        "trace_inv_fim": 1189.7549579522374,
+        "standard_errors": [
+          3.1508964815014764,
+          1.4440011906035128,
+          2.690849279285748,
+          34.2125854040995
+        ],
+        "relative_standard_errors_pct": [
+          29.328302544710905,
+          12.69560138871384,
+          35.31825573806719,
+          124.60031153276616
+        ],
+        "max_rse_pct": 124.60031153276616,
+        "correlation_matrix": [
+          [
+            1.0,
+            -0.24023586844277942,
+            -0.8918114352514862,
+            -0.9476806925361748
+          ],
+          [
+            -0.24023586844277986,
+            1.0,
+            0.14481395676225015,
+            0.3849132549207941
+          ],
+          [
+            -0.891811435251486,
+            0.14481395676224976,
+            1.0,
+            0.808249833697444
+          ],
+          [
+            -0.9476806925361752,
+            0.3849132549207937,
+            0.8082498336974443,
+            1.0
+          ]
+        ],
+        "identifiability_status": "overparameterized"
+      },
+      "curvature_diagnostics": {
+        "max_intrinsic_curvature": 0.8266410575938732,
+        "max_parameter_effects_curvature": 9.39016764340007,
+        "is_intrinsic_curvature_acceptable": false,
+        "parameter_dim": 4,
+        "sample_count": 11,
+        "residual_se": 0.5066592874988395
+      },
+      "iterations": 2,
+      "converged": true
+    },
+    {
+      "model_type": "one_comp_iv_bolus",
+      "model": {
+        "model_type": "one_comp_iv_bolus",
+        "dose": 25.0,
+        "cl": 16.43368092782204,
+        "vc": 13.356176948405366
+      },
+      "parameter_names": [
+        "CL",
+        "Vc"
+      ],
+      "parameter_estimates": [
+        16.43368092782204,
+        13.356176948405366
+      ],
+      "sample_count": 11,
+      "wrss": 14.534604240689823,
+      "residual_se": 1.2708092015496715,
+      "log_likelihood": 13.11778502038656,
+      "aic": -22.23557004077312,
+      "bic": -21.439779495176378,
+      "gic": -6.30855283885392,
+      "fim_diagnostics": {
+        "parameter_dim": 2,
+        "parameter_names": [
+          "CL",
+          "Vc"
+        ],
+        "eigenvalues": [
+          1.5788392444825525,
+          0.6574024825948479
+        ],
+        "condition_number": 2.401632616674463,
+        "log_det_fim": 0.037231080281433404,
+        "trace_inv_fim": 2.1545148618276495,
+        "standard_errors": [
+          0.8193377511389935,
+          1.2178671977626074
+        ],
+        "relative_standard_errors_pct": [
+          4.985722643256776,
+          9.118381723057452
+        ],
+        "max_rse_pct": 9.118381723057452,
+        "correlation_matrix": [
+          [
+            0.9999999999999999,
+            0.1799437340194955
+          ],
+          [
+            0.1799437340194954,
+            1.0
+          ]
+        ],
+        "identifiability_status": "well_identified"
+      },
+      "curvature_diagnostics": {
+        "max_intrinsic_curvature": 1.8927017201919198,
+        "max_parameter_effects_curvature": 2.5416169891423803,
+        "is_intrinsic_curvature_acceptable": false,
+        "parameter_dim": 2,
+        "sample_count": 11,
+        "residual_se": 1.2708092015496715
+      },
+      "iterations": 6,
+      "converged": true
+    },
+    {
+      "model_type": "michaelis_menten",
+      "model": {
+        "model_type": "michaelis_menten_elimination",
+        "dose": 25.0,
+        "vm": 900095.3196803483,
+        "km": 54783.21386290964,
+        "vc": 13.363275635948153
+      },
+      "parameter_names": [
+        "Vm",
+        "Km",
+        "Vc"
+      ],
+      "parameter_estimates": [
+        900095.3196803483,
+        54783.21386290964,
+        13.363275635948153
+      ],
+      "sample_count": 11,
+      "wrss": 14.534742888128699,
+      "residual_se": 1.3479031348787966,
+      "log_likelihood": 13.117429874351988,
+      "aic": -20.234859748703975,
+      "bic": -19.041173930308865,
+      "gic": 732371.6080217413,
+      "fim_diagnostics": {
+        "parameter_dim": 3,
+        "parameter_names": [
+          "Vm",
+          "Km",
+          "Vc"
+        ],
+        "eigenvalues": [
+          0.6962416015560783,
+          1.3448652734446682e-7,
+          5.431102465066536e-20
+        ],
+        "condition_number": 1000000000000.0,
+        "log_det_fim": -60.54342007587746,
+        "trace_inv_fim": 143627191393104.4,
+        "standard_errors": [
+          11962320.709306624,
+          728062.2506330259,
+          1.2181795194328287
+        ],
+        "relative_standard_errors_pct": [
+          1329.0059894495191,
+          1328.9878400616294,
+          9.115875123879357
+        ],
+        "max_rse_pct": 1329.0059894495191,
+        "correlation_matrix": [
+          [
+            1.0,
+            0.9999929601814945,
+            0.0024919115200953456
+          ],
+          [
+            0.9999929601814945,
+            1.0,
+            0.001819378828676241
+          ],
+          [
+            0.002491911520467482,
+            0.0018193788290726042,
+            0.9999999999999999
+          ]
+        ],
+        "identifiability_status": "rank_deficient"
+      },
+      "curvature_diagnostics": {
+        "max_intrinsic_curvature": 73215.33605616902,
+        "max_parameter_effects_curvature": 179325.76714467886,
+        "is_intrinsic_curvature_acceptable": false,
+        "parameter_dim": 3,
+        "sample_count": 11,
+        "residual_se": 1.3479031348787966
+      },
+      "iterations": 10,
+      "converged": true
+    },
+    {
+      "model_type": "three_comp_iv_bolus",
+      "model": {
+        "model_type": "three_comp_iv_bolus",
+        "dose": 25.0,
+        "cl": 13.530478565713295,
+        "v1": 25.638777170036725,
+        "q2": 8.118287139427977,
+        "v2": 34.18503622671564,
+        "q3": 2.706095713142659,
+        "v3": 68.37007245343128
+      },
+      "parameter_names": [
+        "CL",
+        "V1",
+        "Q2",
+        "V2",
+        "Q3",
+        "V3"
+      ],
+      "parameter_estimates": [
+        13.530478565713295,
+        25.638777170036725,
+        8.118287139427977,
+        34.18503622671564,
+        2.706095713142659,
+        68.37007245343128
+      ],
+      "sample_count": 11,
+      "wrss": 40.84402267372129,
+      "residual_se": 2.8581120577654504,
+      "log_likelihood": 0.17302269632024903,
+      "aic": 11.653954607359502,
+      "bic": 14.041326244149726,
+      "gic": 16038000.09358657,
+      "fim_diagnostics": {
+        "parameter_dim": 6,
+        "parameter_names": [
+          "CL",
+          "V1",
+          "Q2",
+          "V2",
+          "Q3",
+          "V3"
+        ],
+        "eigenvalues": [
+          5.563861233892653,
+          0.32270315668059585,
+          0.0018397321263261197,
+          8.792594183684863e-19,
+          0.0,
+          0.0
+        ],
+        "condition_number": 1000000000000.0,
+        "log_det_fim": -139.3914760551191,
+        "trace_inv_fim": 69732014459095.91,
+        "standard_errors": [
+          3980041.981586908,
+          629292.2015833373,
+          1138919.820269608,
+          4649856.702223169,
+          2712499.303755103,
+          4818642.280543707
+        ],
+        "relative_standard_errors_pct": [
+          29415382.185168773,
+          2454454.818222658,
+          14029065.500014544,
+          13602023.620467313,
+          100236635.77682577,
+          7047882.366697528
+        ],
+        "max_rse_pct": 100236635.77682577,
+        "correlation_matrix": [
+          [
+            0.9999999999999999,
+            0.975874553703979,
+            0.05105836473033739,
+            -0.09985627479096716,
+            -0.9600582817362953,
+            0.006052267186994749
+          ],
+          [
+            0.9761577227612552,
+            1.0,
+            0.26426191551288614,
+            0.11595945125773083,
+            -0.9960432144575114,
+            0.04344690499263457
+          ],
+          [
+            0.052375199272548675,
+            0.2655326042753684,
+            1.0,
+            0.9884891108828461,
+            -0.3280786643833193,
+            0.0076830291950764126
+          ],
+          [
+            -0.09854421137428855,
+            0.11726822091797293,
+            0.988687610174075,
+            1.0,
+            -0.18232103879073966,
+            0.0008877164248412801
+          ],
+          [
+            -0.9604250370538154,
+            -0.9961292970987518,
+            -0.3268332060395448,
+            -0.18102480836411408,
+            1.0,
+            0.015772475905365374
+          ],
+          [
+            0.006063522668347338,
+            0.0434556878907158,
+            0.007673365038541846,
+            0.0008763906349752051,
+            0.01576452209489772,
+            0.9999999999999998
+          ]
+        ],
+        "identifiability_status": "rank_deficient"
+      },
+      "curvature_diagnostics": {
+        "max_intrinsic_curvature": 10.08739783519292,
+        "max_parameter_effects_curvature": 428.1227596076992,
+        "is_intrinsic_curvature_acceptable": false,
+        "parameter_dim": 6,
+        "sample_count": 11,
+        "residual_se": 2.8581120577654504
+      },
+      "iterations": 1,
+      "converged": false
+    }
+  ],
+  "recommended_model": "two_comp_iv_bolus",
+  "recommended_fit": {
+    "model_type": "two_comp_iv_bolus",
+    "model": {
+      "model_type": "two_comp_iv_bolus",
+      "dose": 25.0,
+      "cl": 10.743535111511976,
+      "v1": 11.374027479211845,
+      "q": 7.618862322199739,
+      "v2": 27.45786505927203
+    },
+    "parameter_names": [
+      "CL",
+      "V1",
+      "Q",
+      "V2"
+    ],
+    "parameter_estimates": [
+      10.743535111511976,
+      11.374027479211845,
+      7.618862322199739,
+      27.45786505927203
+    ],
+    "sample_count": 11,
+    "wrss": 1.7969254352618218,
+    "residual_se": 0.5066592874988395,
+    "log_likelihood": 19.451838455587417,
+    "aic": -30.903676911174834,
+    "bic": -29.31209581998135,
+    "gic": -13.701216489993516,
+    "fim_diagnostics": {
+      "parameter_dim": 4,
+      "parameter_names": [
+        "CL",
+        "V1",
+        "Q",
+        "V2"
+      ],
+      "eigenvalues": [
+        2.394895848536756,
+        0.7149846808583075,
+        0.2894088903408785,
+        0.0008442498689391256
+      ],
+      "condition_number": 2836.714504375528,
+      "log_det_fim": -7.779131218302721,
+      "trace_inv_fim": 1189.7549579522374,
+      "standard_errors": [
+        3.1508964815014764,
+        1.4440011906035128,
+        2.690849279285748,
+        34.2125854040995
+      ],
+      "relative_standard_errors_pct": [
+        29.328302544710905,
+        12.69560138871384,
+        35.31825573806719,
+        124.60031153276616
+      ],
+      "max_rse_pct": 124.60031153276616,
+      "correlation_matrix": [
+        [
+          1.0,
+          -0.24023586844277942,
+          -0.8918114352514862,
+          -0.9476806925361748
+        ],
+        [
+          -0.24023586844277986,
+          1.0,
+          0.14481395676225015,
+          0.3849132549207941
+        ],
+        [
+          -0.891811435251486,
+          0.14481395676224976,
+          1.0,
+          0.808249833697444
+        ],
+        [
+          -0.9476806925361752,
+          0.3849132549207937,
+          0.8082498336974443,
+          1.0
+        ]
+      ],
+      "identifiability_status": "overparameterized"
+    },
+    "curvature_diagnostics": {
+      "max_intrinsic_curvature": 0.8266410575938732,
+      "max_parameter_effects_curvature": 9.39016764340007,
+      "is_intrinsic_curvature_acceptable": false,
+      "parameter_dim": 4,
+      "sample_count": 11,
+      "residual_se": 0.5066592874988395
+    },
+    "iterations": 2,
+    "converged": true
+  },
+  "lrt_p_value": 0.001714147506489452,
+  "selection_rationale": "Selected 2-Comp IV Bolus as base model (GIC = -13.70, AIC = -30.90, WRSS = 1.80). Model displays signs of overparameterization (high FIM conditioning or large parameter uncertainty)."
+}

@@ -78,10 +78,18 @@ pub use evaluation::{
 };
 pub use geometry::{
     alpha_geodesic_mean, alpha_geodesic_mean_derivatives, compute_natural_gradient,
+    compute_symmetric_eigenvalues, default_fim_calibration_scenarios,
     evaluate_alpha_auc_and_sensitivity, evaluate_bates_watts_curvature,
-    evaluate_fisher_information_matrix, invert_symmetric_metric,
-    optimize_sampling_design_diffeomorphic, optimize_sampling_design_riemannian,
-    AlphaConnectionConfig, BatesWattsDiagnostics, PkManifoldModel, ResidualErrorStructure,
+    evaluate_corpus_fim_analysis, evaluate_fim_diagnostics, evaluate_fisher_information_matrix,
+    extract_nca_anchors, fit_model_natural_gradient, identify_base_model,
+    identify_cohort_base_model, invert_symmetric_metric, optimize_sampling_design_diffeomorphic,
+    optimize_sampling_design_riemannian, provide_robust_initial_estimates, run_fim_calibration,
+    AdministrationRoute, AlphaConnectionConfig, BaseModelIdentificationReport,
+    BatesWattsDiagnostics, CohortBaseModelReport, CohortParameterSummary,
+    CorpusFimEvaluationReport, FimCalibrationAssessment, FimCalibrationConfig,
+    FimCalibrationReport, FimCalibrationScenario, FimDiagnostics, IdentifiabilityStatus,
+    MacroConstants, MechanismSelectionSummary, ModelCandidateType, ModelFitResult, NcaAnchors,
+    PkManifoldModel, ResidualErrorStructure, RobustInitialEstimateReport, SamplingDensity,
     SamplingSimplexManifold,
 };
 pub use metabolite::{

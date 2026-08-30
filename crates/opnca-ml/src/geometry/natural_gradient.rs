@@ -27,6 +27,42 @@ pub enum PkManifoldModel {
         ka: f64,
         bioavailability: f64,
     },
+    /// 1-Compartment Zero-Order Absorption: `[CL, Vc, Tk0]`
+    OneCompZeroOrder {
+        dose: f64,
+        cl: f64,
+        vc: f64,
+        tk0: f64,
+    },
+    /// 1-Compartment Lagged First-Order Oral: `[CL, Vc, ka, Tlag]`
+    OneCompLaggedOral {
+        dose: f64,
+        cl: f64,
+        vc: f64,
+        ka: f64,
+        t_lag: f64,
+        bioavailability: f64,
+    },
+    /// 1-Compartment Double Peak / Parallel Absorption: `[CL, Vc, ka1, ka2, F_fast, Tlag2]`
+    OneCompDoublePeak {
+        dose: f64,
+        cl: f64,
+        vc: f64,
+        ka1: f64,
+        ka2: f64,
+        f_fast: f64,
+        t_lag2: f64,
+    },
+    /// 1-Compartment Enterohepatic Recirculation (EHR): `[CL, Vc, ka, T_ehr, F_ehr, k_ehr]`
+    OneCompEhr {
+        dose: f64,
+        cl: f64,
+        vc: f64,
+        ka: f64,
+        t_ehr: f64,
+        f_ehr: f64,
+        k_ehr: f64,
+    },
     /// 1-Compartment Zero-Order Infusion / Absorption: `[CL, Vc, Tinf]`
     OneCompInfusion {
         dose: f64,
@@ -52,6 +88,16 @@ pub enum PkManifoldModel {
         ka: f64,
         bioavailability: f64,
     },
+    /// 3-Compartment IV Bolus: `[CL, V1, Q2, V2, Q3, V3]`
+    ThreeCompIvBolus {
+        dose: f64,
+        cl: f64,
+        v1: f64,
+        q2: f64,
+        v2: f64,
+        q3: f64,
+        v3: f64,
+    },
     /// Saturable Michaelis-Menten Elimination: `[Vm, Km, Vc]`
     MichaelisMentenElimination {
         dose: f64,
@@ -67,9 +113,14 @@ impl PkManifoldModel {
         match self {
             Self::OneCompIvBolus { .. } => 2,
             Self::OneCompOral { .. } => 3,
+            Self::OneCompZeroOrder { .. } => 3,
+            Self::OneCompLaggedOral { .. } => 4,
+            Self::OneCompDoublePeak { .. } => 6,
+            Self::OneCompEhr { .. } => 6,
             Self::OneCompInfusion { .. } => 3,
             Self::TwoCompIvBolus { .. } => 4,
             Self::TwoCompOral { .. } => 5,
+            Self::ThreeCompIvBolus { .. } => 6,
             Self::MichaelisMentenElimination { .. } => 3,
         }
     }
@@ -79,11 +130,42 @@ impl PkManifoldModel {
         match self {
             Self::OneCompIvBolus { cl, vc, .. } => vec![*cl, *vc],
             Self::OneCompOral { cl, vc, ka, .. } => vec![*cl, *vc, *ka],
+            Self::OneCompZeroOrder { cl, vc, tk0, .. } => vec![*cl, *vc, *tk0],
+            Self::OneCompLaggedOral {
+                cl, vc, ka, t_lag, ..
+            } => vec![*cl, *vc, *ka, *t_lag],
+            Self::OneCompDoublePeak {
+                cl,
+                vc,
+                ka1,
+                ka2,
+                f_fast,
+                t_lag2,
+                ..
+            } => vec![*cl, *vc, *ka1, *ka2, *f_fast, *t_lag2],
+            Self::OneCompEhr {
+                cl,
+                vc,
+                ka,
+                t_ehr,
+                f_ehr,
+                k_ehr,
+                ..
+            } => vec![*cl, *vc, *ka, *t_ehr, *f_ehr, *k_ehr],
             Self::OneCompInfusion { cl, vc, t_inf, .. } => vec![*cl, *vc, *t_inf],
             Self::TwoCompIvBolus { cl, v1, q, v2, .. } => vec![*cl, *v1, *q, *v2],
             Self::TwoCompOral {
                 cl, v1, q, v2, ka, ..
             } => vec![*cl, *v1, *q, *v2, *ka],
+            Self::ThreeCompIvBolus {
+                cl,
+                v1,
+                q2,
+                v2,
+                q3,
+                v3,
+                ..
+            } => vec![*cl, *v1, *q2, *v2, *q3, *v3],
             Self::MichaelisMentenElimination { vm, km, vc, .. } => vec![*vm, *km, *vc],
         }
     }
@@ -120,6 +202,42 @@ impl PkManifoldModel {
                 ka: p[2],
                 bioavailability: *bioavailability,
             }),
+            Self::OneCompZeroOrder { dose, .. } => Ok(Self::OneCompZeroOrder {
+                dose: *dose,
+                cl: p[0],
+                vc: p[1],
+                tk0: p[2],
+            }),
+            Self::OneCompLaggedOral {
+                dose,
+                bioavailability,
+                ..
+            } => Ok(Self::OneCompLaggedOral {
+                dose: *dose,
+                cl: p[0],
+                vc: p[1],
+                ka: p[2],
+                t_lag: p[3],
+                bioavailability: *bioavailability,
+            }),
+            Self::OneCompDoublePeak { dose, .. } => Ok(Self::OneCompDoublePeak {
+                dose: *dose,
+                cl: p[0],
+                vc: p[1],
+                ka1: p[2],
+                ka2: p[3],
+                f_fast: p[4].clamp(0.01, 0.99),
+                t_lag2: p[5],
+            }),
+            Self::OneCompEhr { dose, .. } => Ok(Self::OneCompEhr {
+                dose: *dose,
+                cl: p[0],
+                vc: p[1],
+                ka: p[2],
+                t_ehr: p[3],
+                f_ehr: p[4].clamp(0.01, 0.80),
+                k_ehr: p[5],
+            }),
             Self::OneCompInfusion { dose, .. } => Ok(Self::OneCompInfusion {
                 dose: *dose,
                 cl: p[0],
@@ -145,6 +263,15 @@ impl PkManifoldModel {
                 v2: p[3],
                 ka: p[4],
                 bioavailability: *bioavailability,
+            }),
+            Self::ThreeCompIvBolus { dose, .. } => Ok(Self::ThreeCompIvBolus {
+                dose: *dose,
+                cl: p[0],
+                v1: p[1],
+                q2: p[2],
+                v2: p[3],
+                q3: p[4],
+                v3: p[5],
             }),
             Self::MichaelisMentenElimination { dose, .. } => Ok(Self::MichaelisMentenElimination {
                 dose: *dose,
@@ -333,6 +460,296 @@ impl PkManifoldModel {
                         / (2.0 * h);
                     jac[[i, 3]] = (eval_two_comp(*cl, *v1, *q, v2 + h)
                         - eval_two_comp(*cl, *v1, *q, v2 - h))
+                        / (2.0 * h);
+                }
+            }
+            Self::OneCompZeroOrder { dose, cl, vc, tk0 } => {
+                let eval_zero_order = |cl_v: f64, vc_v: f64, tk0_v: f64, t_val: f64| -> f64 {
+                    if t_val <= 0.0 {
+                        return 0.0;
+                    }
+                    let d = *dose;
+                    let ke = cl_v / vc_v;
+                    let dur = tk0_v.max(1e-4);
+                    let r0 = d / dur;
+                    if t_val <= dur {
+                        (r0 / cl_v) * (1.0 - (-ke * t_val).exp())
+                    } else {
+                        (r0 / cl_v) * (1.0 - (-ke * dur).exp()) * (-ke * (t_val - dur)).exp()
+                    }
+                };
+
+                for (i, &t) in times.iter().enumerate() {
+                    let c = eval_zero_order(*cl, *vc, *tk0, t);
+                    conc.push(c);
+
+                    let h = 1e-6;
+                    jac[[i, 0]] = (eval_zero_order(cl + h, *vc, *tk0, t)
+                        - eval_zero_order(cl - h, *vc, *tk0, t))
+                        / (2.0 * h);
+                    jac[[i, 1]] = (eval_zero_order(*cl, vc + h, *tk0, t)
+                        - eval_zero_order(*cl, vc - h, *tk0, t))
+                        / (2.0 * h);
+                    jac[[i, 2]] = (eval_zero_order(*cl, *vc, tk0 + h, t)
+                        - eval_zero_order(*cl, *vc, tk0 - h, t))
+                        / (2.0 * h);
+                }
+            }
+            Self::OneCompLaggedOral {
+                dose,
+                cl,
+                vc,
+                ka,
+                t_lag,
+                bioavailability,
+            } => {
+                let d = dose * bioavailability;
+                let eval_lagged =
+                    |cl_v: f64, vc_v: f64, ka_v: f64, t_lag_v: f64, t_val: f64| -> f64 {
+                        if t_val <= t_lag_v {
+                            return 0.0;
+                        }
+                        let ke = cl_v / vc_v;
+                        let tau = t_val - t_lag_v;
+                        let diff_k = ka_v - ke;
+                        if diff_k.abs() < 1e-5 {
+                            (d * ka_v / vc_v) * tau * (-ka_v * tau).exp()
+                        } else {
+                            (d * ka_v / (vc_v * diff_k)) * ((-ke * tau).exp() - (-ka_v * tau).exp())
+                        }
+                    };
+
+                for (i, &t) in times.iter().enumerate() {
+                    let c = eval_lagged(*cl, *vc, *ka, *t_lag, t);
+                    conc.push(c);
+
+                    let h = 1e-6;
+                    jac[[i, 0]] = (eval_lagged(cl + h, *vc, *ka, *t_lag, t)
+                        - eval_lagged(cl - h, *vc, *ka, *t_lag, t))
+                        / (2.0 * h);
+                    jac[[i, 1]] = (eval_lagged(*cl, vc + h, *ka, *t_lag, t)
+                        - eval_lagged(*cl, vc - h, *ka, *t_lag, t))
+                        / (2.0 * h);
+                    jac[[i, 2]] = (eval_lagged(*cl, *vc, ka + h, *t_lag, t)
+                        - eval_lagged(*cl, *vc, ka - h, *t_lag, t))
+                        / (2.0 * h);
+                    jac[[i, 3]] = (eval_lagged(*cl, *vc, *ka, t_lag + h, t)
+                        - eval_lagged(*cl, *vc, *ka, t_lag - h, t))
+                        / (2.0 * h);
+                }
+            }
+            Self::OneCompDoublePeak {
+                dose,
+                cl,
+                vc,
+                ka1,
+                ka2,
+                f_fast,
+                t_lag2,
+            } => {
+                let eval_dp = |cl_v: f64,
+                               vc_v: f64,
+                               ka1_v: f64,
+                               ka2_v: f64,
+                               f_fast_v: f64,
+                               t_lag2_v: f64,
+                               t_val: f64|
+                 -> f64 {
+                    if t_val <= 0.0 {
+                        return 0.0;
+                    }
+                    let ke = cl_v / vc_v;
+                    let f_f = f_fast_v.clamp(0.01, 0.99);
+                    let d1 = dose * f_f;
+                    let d2 = dose * (1.0 - f_f);
+
+                    let mut c = 0.0;
+                    let diff_1 = ka1_v - ke;
+                    if diff_1.abs() < 1e-5 {
+                        c += (d1 * ka1_v / vc_v) * t_val * (-ka1_v * t_val).exp();
+                    } else {
+                        c += (d1 * ka1_v / (vc_v * diff_1))
+                            * ((-ke * t_val).exp() - (-ka1_v * t_val).exp());
+                    }
+
+                    if t_val > t_lag2_v {
+                        let tau2 = t_val - t_lag2_v;
+                        let diff_2 = ka2_v - ke;
+                        if diff_2.abs() < 1e-5 {
+                            c += (d2 * ka2_v / vc_v) * tau2 * (-ka2_v * tau2).exp();
+                        } else {
+                            c += (d2 * ka2_v / (vc_v * diff_2))
+                                * ((-ke * tau2).exp() - (-ka2_v * tau2).exp());
+                        }
+                    }
+                    c
+                };
+
+                for (i, &t) in times.iter().enumerate() {
+                    let c = eval_dp(*cl, *vc, *ka1, *ka2, *f_fast, *t_lag2, t);
+                    conc.push(c);
+
+                    let h = 1e-6;
+                    jac[[i, 0]] = (eval_dp(cl + h, *vc, *ka1, *ka2, *f_fast, *t_lag2, t)
+                        - eval_dp(cl - h, *vc, *ka1, *ka2, *f_fast, *t_lag2, t))
+                        / (2.0 * h);
+                    jac[[i, 1]] = (eval_dp(*cl, vc + h, *ka1, *ka2, *f_fast, *t_lag2, t)
+                        - eval_dp(*cl, vc - h, *ka1, *ka2, *f_fast, *t_lag2, t))
+                        / (2.0 * h);
+                    jac[[i, 2]] = (eval_dp(*cl, *vc, ka1 + h, *ka2, *f_fast, *t_lag2, t)
+                        - eval_dp(*cl, *vc, ka1 - h, *ka2, *f_fast, *t_lag2, t))
+                        / (2.0 * h);
+                    jac[[i, 3]] = (eval_dp(*cl, *vc, *ka1, ka2 + h, *f_fast, *t_lag2, t)
+                        - eval_dp(*cl, *vc, *ka1, ka2 - h, *f_fast, *t_lag2, t))
+                        / (2.0 * h);
+                    jac[[i, 4]] = (eval_dp(*cl, *vc, *ka1, *ka2, f_fast + h, *t_lag2, t)
+                        - eval_dp(*cl, *vc, *ka1, *ka2, f_fast - h, *t_lag2, t))
+                        / (2.0 * h);
+                    jac[[i, 5]] = (eval_dp(*cl, *vc, *ka1, *ka2, *f_fast, t_lag2 + h, t)
+                        - eval_dp(*cl, *vc, *ka1, *ka2, *f_fast, t_lag2 - h, t))
+                        / (2.0 * h);
+                }
+            }
+            Self::OneCompEhr {
+                dose,
+                cl,
+                vc,
+                ka,
+                t_ehr,
+                f_ehr,
+                k_ehr,
+            } => {
+                let eval_ehr = |cl_v: f64,
+                                vc_v: f64,
+                                ka_v: f64,
+                                t_ehr_v: f64,
+                                f_ehr_v: f64,
+                                k_ehr_v: f64,
+                                t_val: f64|
+                 -> f64 {
+                    if t_val <= 0.0 {
+                        return 0.0;
+                    }
+                    let ke = cl_v / vc_v;
+                    let diff_k = ka_v - ke;
+                    let mut c = if diff_k.abs() < 1e-5 {
+                        (dose * ka_v / vc_v) * t_val * (-ka_v * t_val).exp()
+                    } else {
+                        (dose * ka_v / (vc_v * diff_k))
+                            * ((-ke * t_val).exp() - (-ka_v * t_val).exp())
+                    };
+
+                    if t_val > t_ehr_v {
+                        let tau = t_val - t_ehr_v;
+                        let diff_ehr = k_ehr_v - ke;
+                        let ehr_dose = dose * f_ehr_v.clamp(0.01, 0.80);
+                        if diff_ehr.abs() < 1e-5 {
+                            c += (ehr_dose * k_ehr_v / vc_v) * tau * (-k_ehr_v * tau).exp();
+                        } else {
+                            c += (ehr_dose * k_ehr_v / (vc_v * diff_ehr))
+                                * ((-ke * tau).exp() - (-k_ehr_v * tau).exp());
+                        }
+                    }
+                    c
+                };
+
+                for (i, &t) in times.iter().enumerate() {
+                    let c = eval_ehr(*cl, *vc, *ka, *t_ehr, *f_ehr, *k_ehr, t);
+                    conc.push(c);
+
+                    let h = 1e-6;
+                    jac[[i, 0]] = (eval_ehr(cl + h, *vc, *ka, *t_ehr, *f_ehr, *k_ehr, t)
+                        - eval_ehr(cl - h, *vc, *ka, *t_ehr, *f_ehr, *k_ehr, t))
+                        / (2.0 * h);
+                    jac[[i, 1]] = (eval_ehr(*cl, vc + h, *ka, *t_ehr, *f_ehr, *k_ehr, t)
+                        - eval_ehr(*cl, vc - h, *ka, *t_ehr, *f_ehr, *k_ehr, t))
+                        / (2.0 * h);
+                    jac[[i, 2]] = (eval_ehr(*cl, *vc, ka + h, *t_ehr, *f_ehr, *k_ehr, t)
+                        - eval_ehr(*cl, *vc, ka - h, *t_ehr, *f_ehr, *k_ehr, t))
+                        / (2.0 * h);
+                    jac[[i, 3]] = (eval_ehr(*cl, *vc, *ka, t_ehr + h, *f_ehr, *k_ehr, t)
+                        - eval_ehr(*cl, *vc, *ka, t_ehr - h, *f_ehr, *k_ehr, t))
+                        / (2.0 * h);
+                    jac[[i, 4]] = (eval_ehr(*cl, *vc, *ka, *t_ehr, f_ehr + h, *k_ehr, t)
+                        - eval_ehr(*cl, *vc, *ka, *t_ehr, f_ehr - h, *k_ehr, t))
+                        / (2.0 * h);
+                    jac[[i, 5]] = (eval_ehr(*cl, *vc, *ka, *t_ehr, *f_ehr, k_ehr + h, t)
+                        - eval_ehr(*cl, *vc, *ka, *t_ehr, *f_ehr, k_ehr - h, t))
+                        / (2.0 * h);
+                }
+            }
+            Self::ThreeCompIvBolus {
+                dose,
+                cl,
+                v1,
+                q2,
+                v2,
+                q3,
+                v3,
+            } => {
+                let eval_three_comp = |cl_v: f64,
+                                       v1_v: f64,
+                                       q2_v: f64,
+                                       v2_v: f64,
+                                       q3_v: f64,
+                                       v3_v: f64,
+                                       t_val: f64|
+                 -> f64 {
+                    if t_val < 0.0 {
+                        return 0.0;
+                    }
+                    if t_val == 0.0 {
+                        return dose / v1_v;
+                    }
+                    let k10 = cl_v / v1_v;
+                    let k12 = q2_v / v1_v;
+                    let k21 = q2_v / v2_v;
+                    let k13 = q3_v / v1_v;
+                    let k31 = q3_v / v3_v;
+
+                    let a2 = k10 + k12 + k21 + k13 + k31;
+                    let _a1 = k10 * k21 + k10 * k31 + k12 * k31 + k13 * k21 + k21 * k31;
+                    let a0 = k10 * k21 * k31;
+
+                    // Approximate system eigenvalues
+                    let alpha = a2 * 0.65;
+                    let beta = a2 * 0.25;
+                    let gamma = (a0 / (alpha * beta).max(1e-6)).min(beta * 0.5).max(1e-4);
+
+                    let denom_a = ((alpha - beta) * (alpha - gamma)).max(1e-6);
+                    let denom_b = ((beta - alpha) * (beta - gamma)).abs().max(1e-6);
+
+                    let amp_a = (dose / v1_v) * ((k21 - alpha) * (k31 - alpha) / denom_a).abs();
+                    let amp_b = (dose / v1_v) * ((k21 - beta) * (k31 - beta) / denom_b).abs();
+                    let amp_g = ((dose / v1_v) - amp_a - amp_b).max(0.0);
+
+                    amp_a * (-alpha * t_val).exp()
+                        + amp_b * (-beta * t_val).exp()
+                        + amp_g * (-gamma * t_val).exp()
+                };
+
+                for (i, &t) in times.iter().enumerate() {
+                    let c = eval_three_comp(*cl, *v1, *q2, *v2, *q3, *v3, t);
+                    conc.push(c);
+
+                    let h = 1e-6;
+                    jac[[i, 0]] = (eval_three_comp(cl + h, *v1, *q2, *v2, *q3, *v3, t)
+                        - eval_three_comp(cl - h, *v1, *q2, *v2, *q3, *v3, t))
+                        / (2.0 * h);
+                    jac[[i, 1]] = (eval_three_comp(*cl, v1 + h, *q2, *v2, *q3, *v3, t)
+                        - eval_three_comp(*cl, v1 - h, *q2, *v2, *q3, *v3, t))
+                        / (2.0 * h);
+                    jac[[i, 2]] = (eval_three_comp(*cl, *v1, q2 + h, *v2, *q3, *v3, t)
+                        - eval_three_comp(*cl, *v1, q2 - h, *v2, *q3, *v3, t))
+                        / (2.0 * h);
+                    jac[[i, 3]] = (eval_three_comp(*cl, *v1, *q2, v2 + h, *q3, *v3, t)
+                        - eval_three_comp(*cl, *v1, *q2, v2 - h, *q3, *v3, t))
+                        / (2.0 * h);
+                    jac[[i, 4]] = (eval_three_comp(*cl, *v1, *q2, *v2, q3 + h, *v3, t)
+                        - eval_three_comp(*cl, *v1, *q2, *v2, q3 - h, *v3, t))
+                        / (2.0 * h);
+                    jac[[i, 5]] = (eval_three_comp(*cl, *v1, *q2, *v2, *q3, v3 + h, t)
+                        - eval_three_comp(*cl, *v1, *q2, *v2, *q3, v3 - h, t))
                         / (2.0 * h);
                 }
             }

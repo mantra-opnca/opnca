@@ -1,0 +1,16 @@
+Dataset,Route,CandidateModel,Parameters,WRSS,AIC,GIC,ConditionNumber,MaxRsePct,IntrinsicCurvature,Recommended
+Theophylline,Oral,1-Comp Zero-Order,CL_F;Vc_F;Tk0,0.47,7.78,7.78,589.5,6.9%,0.033,YES
+Theophylline,Oral,1-Comp Oral,CL_F;Vc_F;ka,14.21,21.60,22.08,286.5,10.2%,0.347,NO
+Theophylline,Oral,1-Comp EHR,CL_F;Vc_F;ka;T_ehr;F_ehr;k_ehr,13.85,27.39,236.98,5884390.5,1280.2%,0.081,NO
+Theophylline,Oral,1-Comp Lagged Oral,CL_F;Vc_F;ka;Tlag,3226.97,3233.14,3278.12,220088.7,186.4%,1.998,NO
+Theophylline,Oral,2-Comp Oral,CL_F;V1_F;Q_F;V2_F;ka,32.71,43.68,4827.55,2231535357.4,29795.3%,0.062,NO
+Theophylline,Oral,Michaelis-Menten Elimination,Vm;Km;Vc,630.87,661.15,13709.62,4813.3,81603.0%,0.187,NO
+Theophylline,Oral,1-Comp Double Peak,CL_F;Vc_F;ka1;ka2;F_fast;Tlag2,40.90,52.78,2521002.80,1000000000000.0,15753553.5%,35.562,NO
+Indomethacin,IV Bolus,2-Comp IV Bolus,CL;V1;Q;V2,1.80,-30.90,-13.70,2836.7,124.6%,0.827,YES
+Indomethacin,IV Bolus,1-Comp IV Bolus,CL;Vc,14.53,-22.24,-6.31,2.4,9.1%,1.893,NO
+Indomethacin,IV Bolus,Michaelis-Menten Elimination,Vm;Km;Vc,14.53,-20.23,732371.61,1000000000000.0,1329.0%,73215.336,NO
+Indomethacin,IV Bolus,3-Comp IV Bolus,CL;V1;Q2;V2;Q3;V3,40.84,11.65,16038000.09,1000000000000.0,100236635.8%,10.087,NO
+Cefamandole,IV Bolus,2-Comp IV Bolus,CL;V1;Q;V2,70.03,95.82,95.82,24.4,12.3%,0.251,YES
+Cefamandole,IV Bolus,1-Comp IV Bolus,CL;Vc,433.25,456.47,456.47,19.5,3.6%,0.155,NO
+Cefamandole,IV Bolus,Michaelis-Menten Elimination,Vm;Km;Vc,397.13,424.13,3924722.85,1000000000000.0,28.3%,392426.488,NO
+Cefamandole,IV Bolus,3-Comp IV Bolus,CL;V1;Q2;V2;Q3;V3,3374.36,3388.13,23173977.44,1000000000000.0,144815956.8%,1.037,NO
