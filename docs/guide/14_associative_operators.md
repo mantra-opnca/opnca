@@ -56,23 +56,14 @@ uses. `ApsoExposureSummary` tracks barrier state at the *edge* of each block —
 unresolved run of unusable cells immediately before/after the block's first/last usable
 point — and a merge's bridge is suppressed only when the specific edge between the two
 merging blocks is barrier-blocked (`!(self.trailing_barrier || other.leading_barrier)`).
-This exactly matches Chapter 7's fused-kernel semantics (structural padding and explicit
+This matches Chapter 7's fused-kernel semantics (structural padding and explicit
 exclusions always break an edge; ordinary missing cells are barriers only under the
 no-bridge policy — resolved once, into `ApsoObservation.barrier`, before any merge runs),
 expressed algebraically instead of as batch masking.
 
-An earlier version of `merge_ordered` gated bridging on `policy.bridge_missing ||
-!has_barrier` against a whole-block *sticky* `has_barrier` flag — a real, previously-
-uncaught bug (found while wiring APSO into `opnca calculate`, below): it double-applied
-the already-resolved bridging policy, so under the common `bridge_missing = true`
-default it bridged unconditionally, silently crossing structural/excluded barriers it
-must never cross; and because `has_barrier` accumulated over a block's *entire* span, one
-early barrier could wrongly suppress an unrelated, later, barrier-free gap in the same
-profile. The differential test that would have caught this
-(`tests/associative_operators.rs`) had skipped every barrier-bearing case for exactly
-this reason. Both are fixed by the edge-scoped `leading_barrier`/`trailing_barrier`
-design above; the skip is gone, and the differential test now covers barrier cases
-unconditionally.
+Edge-scoped barrier state is important: a sticky whole-block barrier would either
+bridge across a hard exclusion or suppress an unrelated later gap. Differential tests
+cover hard and soft barriers under both missing-gap policies.
 
 ---
 
@@ -144,8 +135,8 @@ flowchart LR
     OCC2 -->|"completed, pushed"| OUT2["ApsoExposureSummary #2"]
 ```
 
-This is the mechanism that fills the gap Chapter 6 flags: Phase 5's steady-state metrics
-assume each input row is *already* one dosing interval's worth of data; this reset scan
+Chapter 6's steady-state metrics assume each input row already contains one dosing
+interval. This reset scan can instead segment a longer multi-dose profile upstream; it
 is what would segment a longer multi-dose profile into per-interval occasions upstream
 of that — still profile-wise associative merges, not a per-profile scalar loop, since
 `segmented_scan_batch` runs the same scan across every row of a `[profile, time]` batch.
@@ -157,11 +148,11 @@ of that — still profile-wise associative merges, not a per-profile scalar loop
 `StreamingNcaAccumulator`/`NcaSegmentTree`/`segmented_scan_*` remain implemented,
 tested (`tests/associative_operators.rs`), and benchmarked (`benches/associative.rs`)
 machinery for incremental ingestion, point correction, and multi-dose segmentation —
-still reachable directly from Rust (or via future CLI/R surfacing, not yet built) for
-those genuinely incremental use cases, and no different from before.
+reachable directly from Rust for incremental use cases. They are not currently exposed
+through the CLI or R interface.
 
-**The exposure-computation algebra itself is now wired into `opnca calculate`'s
-production gather path**, as an explicit, non-default alternative: `--exposure-engine
+The exposure-computation algebra is also available in `opnca calculate` as an explicit,
+non-default alternative: `--exposure-engine
 apso` (default `fused`) reduces each profile's Cmax/Tmax/Cmin/Tmin/AUC-last/AUMC-last
 through `TensorEngine::compute_exposure_metrics_apso`
 (`segmented_scan_batch` with one segment per profile), instead of the default
@@ -171,10 +162,10 @@ fused batch kernel Chapters 2-6 describe. Both produce the identical
 `bridge_missing` settings, and confirmed directly by a `TensorEngine`-vs-APSO CLI
 run on real data.
 
-**It's non-default because it measured slower, not because it's unfinished.** A
+It remains non-default because a
 dedicated head-to-head benchmark (`benches/exposure_apso.rs`) found APSO consistently
 ~2.0-2.3x *slower* than the fused kernel across N=8..2,048 (T=24) and T=12..96 (N=64)
-— see `benches/README.md`'s `exposure_apso.rs` results table for the full numbers.
+— see the [benchmark evidence](https://github.com/jprybylski/opnca/blob/main/validation/reports/benchmarks.md) for the measured values.
 This matches the expectation stated in `compute_exposure_metrics_apso`'s own doc
 comment going in: the associative-merge tree/recursion's per-node construction cost is
 built to amortize against *incremental* reuse (repeated appends, repeated point

@@ -6,7 +6,7 @@ description: "Concentration-QTc (C-QT) modeling, dose proportionality, and metab
 
 ## Overview
 
-Three `opnca-ml` research modules surface common regulatory/clinical-pharmacology
+Three experimental `opnca-ml` modules cover common clinical-pharmacology
 analyses that sit outside ordinary NCA: **Concentration-QTc (C-QT) modeling**,
 **dose proportionality**, and **metabolite / unbound (free-fraction) exposure**. Unlike
 `opnca calculate`, none of these three touch `BatchInput` or the tensor/reference
@@ -27,7 +27,7 @@ ways — a fixed-seed self-simulation calibration/coverage study
 (`validation/ml/{cqt,dose_proportionality,metabolite}/`), and, separately, an
 implementation-equivalence check against a standard external tool (R's `nlme`/`lm()`,
 or independent arithmetic/`numDeriv`) at
-[`validation/comparators/`](https://github.com/jprybylski/opnca/tree/main/validation/comparators).
+[`validation/comparators/`](https://github.com/jprybylski/opnca/tree/main/validation/comparators/).
 Both are real, both are documented with their actual achieved numbers, and neither is
 repeated in full here — see those directories for the details.
 
@@ -35,8 +35,8 @@ repeated in full here — see those directories for the details.
 
 ## 1. Concentration-QTc (C-QT) Modeling
 
-Implements the regulatory-standard Garnett et al. (2018) IQ-CSRC white paper linear
-mixed-effects model:
+Implements a concentration-QTc linear mixed-effects model based on the Garnett et al.
+(2018) IQ-CSRC white paper:
 
 $$\Delta\text{QTc}_{ij} = (\beta_0 + b_{0,i}) + \beta_1 C_{ij} + \varepsilon_{ij}$$
 
@@ -114,7 +114,7 @@ actually used via `se_method`), and evaluates two acceptance regions:
   bioequivalence-style bounds $[0.80, 1.25]$ on the geometric mean ratio at the
   observed dose ratio.
 - **Liberal** (`liberal_exploratory()`): Hummel et al. (2009)'s fixed $[0.5, 2.0]$
-  bounds for exploratory Phase 1 use — real, measured evidence for why these exist:
+  bounds for exploratory use; the accompanying calibration report shows why both are retained:
   at high between/residual variance the strict band can reject even a truly
   proportional compound, while the liberal preset retains power (see
   `validation/ml/dose_proportionality/`).

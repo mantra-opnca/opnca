@@ -6,7 +6,8 @@ description: "Trapezoidal integration methods, partial interval AUC reuse, and r
 
 ## Exposure Integration Methods
 
-`opnca` provides exact whole-batch implementations of exposure integration metrics ($AUC$ and $AUMC$) across all sampling intervals:
+`opnca` provides whole-batch implementations of the selected exposure integration
+policies for AUC and AUMC across sampling intervals:
 
 $$\Delta t_i = t_i - t_{i-1}, \qquad \Delta C_i = C_i - C_{i-1}$$
 
@@ -27,7 +28,7 @@ $$\Delta AUC_i = \frac{C_{i-1} - C_i}{\ln(C_{i-1} / C_i)} \Delta t_i$$
 $$\Delta AUMC_i = \frac{t_{i-1} C_{i-1} - t_i C_i}{\ln(C_{i-1} / C_i)} \Delta t_i + \frac{C_{i-1} - C_i}{(\ln(C_{i-1} / C_i))^2} \Delta t_i$$
 
 ### Stable Numerical Bridging Functions
-When $C_i \approx C_{i-1}$, the direct logarithmic quotient $\frac{C_{i-1} - C_i}{\ln(C_{i-1} / C_i)}$ suffers from floating-point division by near-zero. `opnca` uses numerically stable series expansions ($\phi_1, \phi_2$ bridges) to guarantee machine-precision evaluation across the entire domain.
+When $C_i \approx C_{i-1}$, the direct logarithmic quotient $\frac{C_{i-1} - C_i}{\ln(C_{i-1} / C_i)}$ suffers from floating-point division by near-zero. `opnca` uses stable series expansions ($\phi_1, \phi_2$ bridges) near that limit and tests the transition numerically.
 
 ---
 

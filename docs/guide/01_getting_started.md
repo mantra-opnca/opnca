@@ -9,11 +9,11 @@ description: "Installation, building from source, and running your first whole-b
 `opnca` is built in Rust (2021 edition) and can be used as a standalone high-performance command-line tool, as a Rust library, or through R package bindings.
 
 ### Prerequisites
-- **Rust Toolchain**: `rustc` and `cargo` (>= 1.75). Install via [rustup.rs](https://rustup.rs/):
+- **Rust toolchain**: install `rustc` and `cargo` via [rustup.rs](https://rustup.rs/):
   ```bash
   curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
   ```
-- **Operating System**: macOS, Linux, or Windows (x86_64 or ARM64 / Apple Silicon).
+- **R toolchain**: required only for the optional R package.
 
 ---
 

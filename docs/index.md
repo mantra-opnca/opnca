@@ -1,72 +1,63 @@
 ---
 layout: default
-title: "Tensor-Native Operator Noncompartmental Analysis"
-description: "High-performance, algebraically exact Noncompartmental Analysis (NCA) implemented as whole-batch tensor operations."
+title: "opnca user guide"
+description: "Using opnca for tensor-native pharmacokinetic noncompartmental analysis."
 ---
 
-## Welcome to opnca
+## opnca
 
-**`opnca`** implements pharmacokinetic Noncompartmental Analysis (NCA) as a composition of whole-batch tensor operators — scans, masked selections, reductions, gathers, and batched likelihood optimizations — over named multidimensional axes (study, subject, period, analyte, sampling time, imputation replicate), rather than as an outer loop over individual concentration-time profiles.
+`opnca` implements pharmacokinetic noncompartmental analysis as a batch computation
+over concentration, actual sampling time, observation-state masks, dose, route, and
+quantification metadata. The method is called **Tensor-Native Operator
+Noncompartmental Analysis (TNO-NCA)**.
 
-We call this methodology **Tensor-Native Operator Noncompartmental Analysis (TNO-NCA)**.
+The production engine composes masked reductions, scans, gathers, and small batched
+optimizations over whole arrays. An independently implemented profile-wise reference
+engine provides refit and rolling baselines for scientific and performance comparisons.
+This architecture does not imply that every NCA metric is linear or that a tensor
+backend is automatically faster.
 
-```
-       CONVENTIONAL NCA (Loop-Based)                     OPNCA (Tensor-Native)
- ┌──────────────────────────────────────┐     ┌──────────────────────────────────────┐
- │ for profile in dataset.profiles() {  │     │ Batch Input Tensors (N × T)          │
- │    clean_points(profile);            │     │    [Concentration, Time, Masks]      │
- │    cmax = find_max(profile);         │     │                  │                   │
- │    auc  = integrate_trapz(profile);  │     │                  ▼                   │
- │    for suffix in candidates {        │     │  Whole-Batch Tensor Operators:       │
- │       fit_ols(suffix);               │     │   • Masked Argmax (Cmax, Tmax)       │
- │    }                                 │     │   • Fused Trapezoidal Integration    │
- │ }                                    │     │   • Reverse Centered-Moment Scans    │
- │ (O(N · T²) profile iterations)       │     │   • Lexicographic Tensor Reductions  │
- └──────────────────────────────────────┘     │ (O(N · T) linear work, batch-wide)   │
-                                              └──────────────────────────────────────┘
-```
+## Production capabilities
 
----
+- Extrema, exposure, partial intervals, terminal slope, extrapolation, clearance,
+  volume, steady-state, and urine metrics.
+- Explicit actual-time, BLQ, missingness, exclusion, and structural-padding policies.
+- Observed-only, censored-likelihood, and multiple-imputation estimands with distinct
+  flags and provenance.
+- Built-in and custom-design bioequivalence, rBA summaries, and outlier/sensitivity
+  diagnostics.
+- CLI and R interfaces over the same batch-level Rust boundary.
 
-## Key Features
+The default backend is CPU `f64` with `ndarray`. Optional morphometry,
+information-geometry, reconstruction, C-QTc, dose-proportionality, and
+metabolite/unbound features are research modules and have narrower validation evidence.
 
-- **Whole-Batch Operator Algebra**: Computes $C_{\max}$, $T_{\max}$, $\text{AUC}_{\text{last}}$, $\text{AUMC}_{\text{last}}$, partial AUCs, and clearance/volume metrics across thousands of profiles simultaneously with zero profile iteration.
-- **Linear-Time Terminal Elimination**: Batch-wide reverse centered-moment scans evaluate all eligible terminal regression suffixes in $O(NT)$ work rather than naive $O(NT^2)$ repeated fits, with exact time-origin centering to prevent numerical cancellation.
-- **Strict PKNCA Rules Compatibility**: Fully reproduces PKNCA's documented two-stage adjusted-$R^2$ candidate selection rule, tolerance thresholds, and deterministic lexicographic tie-breaking.
-- **Dual Independently Implemented Engines**:
-  - **`TensorEngine`**: Production engine composing whole-batch tensor primitives.
-  - **`ReferenceEngine`**: Independent profile-wise reference engine providing both naive $O(T^2)$ refit and rolling $O(T)$ baseline modes for scientific verification.
-- **Rigorous Handling of BLQ and Missing Data**: Deterministic substitutions (`zero`, `half-lloq`, `lloq-over-sqrt2`), model-assisted censored-lognormal terminal likelihood (Tobit/AIC/BIC), and occasion-lognormal multiple imputation with retained replicate axes.
-- **Self-Describing Provenance & Quality Flags**: Explicit quality flags and deterministic execution plan hashes embedded in every result record, guaranteeing that model-assisted or imputed estimates are never silently confounded with observed-only data.
-- **Multi-Language Interfaces**: Native CLI (`opnca calculate`, `opnca bioequivalence`, `opnca outliers`, `opnca explain`, `opnca validate`, `opnca bundle`) and direct R package bindings (`opnca`, `opnca_bioequivalence`, `screen_outliers`).
-
----
-
-## User Guide Navigation
+## Guide
 
 | Chapter | Description |
-| :--- | :--- |
-| **[1. Getting Started]({{ '/guide/01_getting_started.html' | relative_url }})** | Quick installation guide for Rust CLI & R package; 5-minute Theophylline quickstart. |
-| **[2. Core Concepts & Architecture]({{ '/guide/02_core_concepts.html' | relative_url }})** | The TNO-NCA paradigm, tensor vs reference engines, execution plans, and axis layouts. |
-| **[3. Input Data Formats & Masks]({{ '/guide/03_data_formats.html' | relative_url }})** | Column naming standards (`USUBJID`, `ACTUAL_TIME`, `CONC`, etc.) and orthogonal observation masks. |
-| **[4. Terminal Slope ($\lambda_z$) Selection]({{ '/guide/04_terminal_slope.html' | relative_url }})** | Reverse scans, PKNCA 2-stage rules, sign-first rules, tolerance windows, and `opnca explain`. |
-| **[5. Exposure & Route Identifiability]({{ '/guide/05_exposure_and_pk.html' | relative_url }})** | Trapezoidal methods (linear vs linear-up/log-down), partial AUC reuse, and IV vs EV clearance. |
-| **[6. Steady State & Urinalysis]({{ '/guide/06_steady_state_urine.html' | relative_url }})** | Dosing intervals ($\tau$), accumulation ratios, steady-state fluctuation, and urinary excretion. |
-| **[7. BLQ & Missingness Handling]({{ '/guide/07_blq_and_missing.html' | relative_url }})** | Deterministic imputation, censored terminal lognormal models, and multiple imputation workflows. |
-| **[8. CLI Reference & Recipes]({{ '/guide/08_cli_reference.html' | relative_url }})** | Complete reference for all CLI subcommands, TOML configs, and pipeline recipes. |
-| **[9. R Package Guide]({{ '/guide/09_r_package.html' | relative_url }})** | Using `opnca` in R, tibble/data.frame workflows, and side-by-side PKNCA equivalence checks. |
-| **[10. Quality Flags & Diagnostics]({{ '/guide/10_quality_flags.html' | relative_url }})** | Taxonomy of `QualityFlag` and `ResultStatus` codes, explainability, and reproducibility bundles. |
-| **[11. Outlier Detection & Sensitivity]({{ '/guide/11_outlier_detection_and_sensitivity.html' | relative_url }})** | Multi-tiered outlier screening (point-level, curvature, trajectory Mahalanobis, dAUC/dCmax, and LOTO leverage). |
-| **[12. Bioequivalence & Statistical Engine]({{ '/guide/12_bioequivalence_and_statistical_engine.html' | relative_url }})** | Tensor-native TOST, proof of Mixed-Effects ANOVA equivalence, Joint Bivariate TOST, RSABE, and Studentized Bootstrap-t. |
-| **[13. Cohort Morphometry & Manifolds]({{ '/guide/13_cohort_morphometry_and_manifolds.html' | relative_url }})** | Continuous Riemannian geodesic flows on $\mathcal{M}$, Matérn-5/2 spatial covariance, functional MCMC, and feature attribution. |
-| **[14. Associative Operators (APSO)]({{ '/guide/14_associative_operators.html' | relative_url }})** | Ordered associative merge, O(1) streaming ingestion, O(log T) segment-tree corrections, and multi-dose reset scans. |
-| **[15. Regulatory Research Modules]({{ '/guide/15_regulatory_research_modules.html' | relative_url }})** | Concentration-QTc (C-QT) modeling, dose proportionality, and metabolite/unbound ($f_u$) exposure — CLI and R. |
+|---|---|
+| [1. Getting started]({{ '/guide/01_getting_started.html' | relative_url }}) | Build the CLI or R package and run a checked-in example. |
+| [2. Core concepts]({{ '/guide/02_core_concepts.html' | relative_url }}) | Batch operators, the two engines, named axes, and execution plans. |
+| [3. Input data and masks]({{ '/guide/03_data_formats.html' | relative_url }}) | CSV columns, profile identifiers, actual time, and observation state. |
+| [4. Terminal slope]({{ '/guide/04_terminal_slope.html' | relative_url }}) | Reverse sufficient-statistic scans and candidate-selection policies. |
+| [5. Exposure and PK]({{ '/guide/05_exposure_and_pk.html' | relative_url }}) | Integration policies, partial AUC, and route identifiability. |
+| [6. Steady state and urine]({{ '/guide/06_steady_state_urine.html' | relative_url }}) | Dosing-interval and urinary-excretion metrics. |
+| [7. BLQ and missingness]({{ '/guide/07_blq_and_missing.html' | relative_url }}) | Conventional policies, censored fitting, and multiple imputation. |
+| [8. CLI reference]({{ '/guide/08_cli_reference.html' | relative_url }}) | Commands, flags, configuration, and recipes. |
+| [9. R package]({{ '/guide/09_r_package.html' | relative_url }}) | Data-frame workflows and package interfaces. |
+| [10. Status and quality]({{ '/guide/10_quality_flags.html' | relative_url }}) | Result status, estimands, flags, and provenance. |
+| [11. Outliers and sensitivity]({{ '/guide/11_outlier_detection_and_sensitivity.html' | relative_url }}) | Exploratory point, trajectory, metric, and leverage diagnostics. |
+| [12. Bioequivalence]({{ '/guide/12_bioequivalence_and_statistical_engine.html' | relative_url }}) | Supported designs, TOST, RSABE, bootstrap, custom designs, and rBA. |
+| [13. Cohort morphometry]({{ '/guide/13_cohort_morphometry_and_manifolds.html' | relative_url }}) | Experimental profile reconstruction and uncertainty assessment. |
+| [14. Associative operators]({{ '/guide/14_associative_operators.html' | relative_url }}) | Streaming summaries, point correction, segmented scans, and measured tradeoffs. |
+| [15. Research modules]({{ '/guide/15_regulatory_research_modules.html' | relative_url }}) | Experimental C-QTc, dose-proportionality, and metabolite/unbound workflows. |
 
----
+## Technical background
 
-## Technical Specifications
-
-For full scientific definitions, operator algebras, complexity proofs, and validation protocols:
-- **[Tensor-Native Specification (spec §1–§18)]({{ '/opnca_tensor_native_specification.html' | relative_url }})**: Authoritative 2,300+ line technical specification.
-- **[Associative PK Summary Operators (APSO)]({{ '/opnca_associative_pharmacokinetic_operators.html' | relative_url }})**: Monoidal PK summaries, 2-cocycle exposure bridging, and segment-tree scan theory.
-- **[Information Geometry & PK Manifolds Research]({{ '/opnca_information_geometry_research.html' | relative_url }})**: Riemannian manifolds, $\alpha$-connections, and natural gradient optimization.
+The [tensor-native specification]({{ '/opnca_tensor_native_specification.html' | relative_url }})
+defines the scientific and execution contracts. The
+[APSO companion]({{ '/opnca_associative_pharmacokinetic_operators.html' | relative_url }})
+develops ordered associative summaries, and the
+[information-geometry report]({{ '/opnca_information_geometry_research.html' | relative_url }})
+documents the optional geometric research modules. These documents are technical
+references rather than setup prerequisites.

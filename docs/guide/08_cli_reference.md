@@ -134,10 +134,10 @@ opnca validate
 # Validate against external PKNCA comparison fixtures:
 opnca validate --fixtures validation/pknca-fixtures
 
-# Run Phase 8's fixed-seed assay-censoring simulation assessment:
+# Run the fixed-seed assay-censoring simulation assessment:
 opnca validate --censoring-simulation --simulation-replicates 256 --censoring-report validation/censoring/report.json
 
-# Run Phase 9's fixed-seed missing-data robustness assessment:
+# Run the fixed-seed missing-data sensitivity assessment:
 opnca validate --imputation-simulation --imputation-simulation-profiles 256 --imputation-report validation/imputation/report.json
 ```
 
@@ -363,10 +363,9 @@ cover which metrics to compute; `--metrics` is always a required CLI flag, and i
 token spelling matches the CSV/JSON output column names (lowercase, no underscore
 before a metric-name suffix — `auclast`, not `auc_last`; `cl_f`, not `ClOverF`). Every
 other value below must also match its parser's exact token spelling (lowercase,
-hyphenated where noted) — `AnalysisConfig` has no schema tolerance for alternate
-casing, and there is currently no `[numerical]` config section (`NumericalPolicy`'s
-`time_origin_centering` is always applied unconditionally and isn't configurable from
-`--config` at all — see `CLAUDE.md`'s "Known gaps left open on purpose"):
+hyphenated where noted). `AnalysisConfig` does not accept alternate casing. There is
+currently no `[numerical]` section; time-origin centering is applied unconditionally
+and is not configurable through `--config`:
 
 ```toml
 schema_version = 1
@@ -554,4 +553,3 @@ opnca metabolite --mode <MODE> --input <FILE> [OPTIONS]
 <summary>🎬 Watch a live run</summary>
 <img src="{{ '/assets/img/metabolite.gif' | relative_url }}" alt="Terminal recording of opnca metabolite --mode ratio computing MW-adjusted MPR and the MIST screen." width="700" loading="lazy">
 </details>
-

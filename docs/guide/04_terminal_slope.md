@@ -8,7 +8,10 @@ description: "Reverse centered-moment scans, PKNCA compatibility, two-stage sele
 
 Terminal elimination rate constant ($\lambda_z$) estimation is the most computationally demanding and scientifically nuanced component of Noncompartmental Analysis.
 
-In `opnca`, terminal slope rules and candidate selection are implemented via an **exact, rules-matched mathematical formulation** that replaces $O(T^2)$ per-profile refitting loops with $O(T)$ batch-wide reverse scans, while maintaining strict mathematical parity with standard tools such as PKNCA.
+For ordinary least-squares suffix selection, `opnca` replaces naïve $O(T^2)$ repeated
+refits with an $O(T)$ reverse scan of centered sufficient statistics. Compatibility
+mode implements PKNCA's documented candidate-selection policy; cross-tool agreement is
+validated on explicit fixtures rather than assumed for every possible policy or input.
 
 ---
 
@@ -125,7 +128,9 @@ A critical distinction in terminal slope algorithms is **the order in which the 
 ### Why PKNCA Compatibility Mode Matters
 In pharmacokinetic data, if the highest adjusted $R^2$ candidate occurs during a rising absorption phase (positive slope), PKNCA's documented rule treats the profile's terminal phase as contaminated/unreliable. It will **not** silently fall back to an inferior decaying tail if that tail is outside `adjusted_r2_tolerance` ($10^{-4}$).
 
-`opnca` defaults to `CompatibilityMode::Pknca` to guarantee exact numerical matching with validated R PKNCA workflows.
+`opnca` defaults to `CompatibilityMode::Pknca` so its eligibility and tie-breaking
+rules follow the documented PKNCA policy. Numerical agreement is assessed with the
+versioned PKNCA fixtures described under `validation/pknca-fixtures/`.
 
 ---
 

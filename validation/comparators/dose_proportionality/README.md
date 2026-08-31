@@ -28,7 +28,7 @@ Two scenarios, mirroring `fit_power_model`'s own two internal branches
   (`generate_dose_proportionality_cluster_robust_comparator.py`, no `statsmodels` —
   confirmed unavailable in this environment). Both agree with each other to `1e-6`.
 
-**A real, honest finding, not a bug**: on this fixed repeated-subject dataset, the
+On this fixed repeated-subject dataset, the
 naive-OLS floor actually binds — the raw cluster sandwich SE (0.004128) is *smaller*
 than the naive SE (0.010729), so opnca's reported `se_beta` equals the naive value,
 not the sandwich value. This was investigated, not assumed: a per-subject effect that

@@ -80,4 +80,7 @@ Every output row produced by `opnca` includes a `plan_hash` field. This is a det
 
 $$\text{PlanHash} = \text{SHA256}\left(\text{JSON}(\text{ExecutionPlan})\right)$$
 
-This guarantees 100% auditability: given the input dataset and the `plan_hash`, any regulatory reviewer can re-execute the exact scientific configuration and reproduce every floating-point number to machine precision.
+The hash identifies the serialized scientific plan and helps detect configuration
+drift. Reproducing a result also requires the original input, software version,
+toolchain, backend, and relevant external dependencies; `opnca bundle` records those
+additional materials.

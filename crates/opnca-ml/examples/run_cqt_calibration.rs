@@ -62,10 +62,8 @@ fn render_readme(report: &opnca_ml::cqt::calibration::CqtCalibrationReport) -> S
          `cargo run -p opnca-ml --example run_cqt_calibration --release`.\n\n",
     );
     out.push_str(&format!(
-        "Synthetic-ground-truth simulation in the style of Phase 8's \
-         `opnca_validation::censoring` and Phase 9's `opnca_validation::imputation` \
-         assessments, and this crate's own `morphometry::calibration` precedent: cohorts \
-         are generated from a *known* true intercept/slope/variance-component \
+        "Synthetic-ground-truth cohorts are generated from a known true \
+         intercept/slope/variance-component \
          random-intercept model, fit through the real production `fit_cqt_model`/\
          `predict_delta_delta_qtc` path, and coverage/decision-accuracy are computed \
          against the *known* truth (never the noisy simulated observations). Seed \
@@ -94,8 +92,7 @@ fn render_readme(report: &opnca_ml::cqt::calibration::CqtCalibrationReport) -> S
         report.config.seed, report.config.n_subjects, report.config.n_replications
     ));
     out.push_str(&format!(
-        "Nominal CI coverage target: {nominal_ci_pct:.0}%. Reported honestly — no number \
-         below was adjusted after the fact.\n\n"
+        "Nominal CI coverage target: {nominal_ci_pct:.0}%.\n\n"
     ));
     out.push_str(
         "| Scenario | True ΔΔQTc@Cmax (ms) | True label | CI coverage | Decision accuracy | Type I error | Power | Fit failures |\n",

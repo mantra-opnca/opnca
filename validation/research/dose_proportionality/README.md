@@ -112,7 +112,7 @@ $$\text{GMR}(r) = r^{\hat{\beta} - 1}, \quad 90\%\text{ CI} = [r^{\hat{\beta}_L 
 All values below are `opnca fit_power_model`/`evaluate_dose_proportionality`
 output on this file's three literal, deterministic cohorts (doses 5–200 mg, 6
 subjects/dose; see [`dose_proportionality_cohort_results.csv`](dose_proportionality_cohort_results.csv)).
-Reported honestly, including the strict-bounds FAIL outcomes, which are the
+The strict-bounds failure outcomes are retained because they are the
 correct decision for these cohorts' true generative slopes, not a defect.
 
 | Cohort | True $\beta$ | Estimated $\hat\beta$ | $p_{H_0: \beta=1}$ | Strict Decision | Liberal Decision |

@@ -1,21 +1,29 @@
-# crates/
+# Workspace crates
 
-Per spec §11.1 and §11.5, the workspace holds:
+The Rust workspace separates scientific policy, execution, presentation, and
+validation so the production tensor engine can be compared with an independently
+implemented reference engine.
 
-| Crate | Role | Status |
-|---|---|---|
-| `opnca-types` | Shared tensor/policy-independent types: `BatchInput`, `BatchMetadata`, result and quality-flag types (§11.2, §11.11). Phase 8 added explicit estimands and likelihood provenance; Phase 9 adds reproducible retained-axis `ImputationProvenance` and transparent between-/within-/total-variance fields. | **Phase 1-9: exists.** |
-| `opnca-policy` | Scientific handling policies: integration method, terminal-selection rules, BLQ/missingness policy, `ExecutionPlan` (§11.6). `RoutePolicy` (present since Phase 1) is applied for the first time in Phase 5. | **Phase 1: exists.** |
-| `opnca-backend-api` | The `TensorNcaBackend` trait contract — backend-agnostic (§11.3), plus `searchsorted_right_time` (§5.6), fused exposure/terminal kernels, and the `OrderedSummary` / `ApsoExposureSummary` associative algebra with exact 2-cocycle bridge evaluation. Terminal states use centered moments `n, mean_t, mean_y, m_tt, m_ty, m_yy` (see the associative-operators companion doc §14, §20, §30). | **Phase 1-7 plus APSO algebraic surface: exists.** |
-| `opnca-backend-ndarray` | CPU backend implementation using `ndarray`, `f64` (§11.7): broadcast, mask selection, time-axis difference, prefix/reverse scan, masked reduction/argmax, gather, bridging/search primitives, stable exposure numerics, fused exposure panels, eager terminal statistics, and staged terminal selection, plus peak-memory instrumentation (`memory` module). | **Phase 1-7 plus execution follow-ups: exists.** |
-| `opnca-tensor-engine` | The production `TensorEngine<B>` — whole-batch operator graph, no per-profile production loop (§10.1, §11.5). Phase 2-5 built the simple/exposure/terminal/dose surfaces. Phase 7 added `conventional` and `sparse`. Post-Phase 9 adds the `apso` module: `StreamingNcaAccumulator` ($O(1)$ progressive ingestion), `NcaSegmentTree` ($O(\log T)$ point updates / queries), `reduce_tree`, and `segmented_scan_profile`/`segmented_scan_batch` for multi-dose occasions. `compute_exposure_metrics_apso` (2026-08-28) reduces each profile's exposure panel through this same algebra and is reachable from `opnca calculate` via `--exposure-engine apso` — measured ~2.0-2.3x slower than the default fused kernel (`benches/exposure_apso.rs`), so it stays a real, tested, non-default alternative rather than the production default. `bioequivalence`/`crossover_anova` (issue #30, 2026-08-28) provide TOST/RSABE/joint/bootstrap/sensitivity BE decisions for the 4 built-in crossover designs plus a general fixed-effects crossover ANOVA for arbitrary (`Custom`) sequence/period/treatment designs and the corrected `WilliamsFourByFour`, and a conventional (rBA-style) difference-from-zero CI/p-value alongside the TOST decision. | **Phase 2-7 plus APSO and bioequivalence additions: exists.** |
-| `opnca-reference-engine` | Independently implemented profile-wise `ReferenceEngine`, with `RefitEachSuffix` and `RollingSufficientStatistics` terminal modes (§7.5, §11.5, §12). Phase 2-5 built independently written simple/exposure/terminal/dose surfaces; the rolling terminal path uses its own centered-moment update while refit remains the naive baseline. Phase 7 independently added conventional BLQ/missingness handling, barrier-aware exposure, and both supported sparse-composite variance designs. Phase 8 adds independently accumulated supplied-parameter likelihood controls plus derivative-free bounded local/occasion optimizers, sharing only permitted numerical primitives and public policy/data types with production. `bioequivalence`/`crossover_anova` (issue #30) independently mirror the tensor engine's BE decisions, including the general crossover-ANOVA path for `Custom`/`WilliamsFourByFour` designs. | **Phase 2-8: exists.** |
-| `opnca-validation` | Differential and analytical testing (§14). Phase 8 covers likelihood controls and assay censoring. Phase 9 adds a fixed-seed occasion-imputation robustness assessment under Gaussian MAR, heavy-tail MAR, and low-concentration MNAR across a retained delta axis, with explicit between-dispersion-only coverage limitations. | **Phase 2-9: exists.** |
-| `opnca-metric-graph` | Execution planner: dependency graph over requested metrics, shared-node evaluation, deterministic plan hashing, and unified `NcaEngine` execution (§6.1, §10.1, §11.5, §11.6). | **Exists.** Provides DAG dependency planning, pruned execution schedules avoiding redundant computation, deterministic SHA-256 plan hashing for provenance, and unified `NcaEngine` execution for both tensor and reference engines. |
-| `opnca-likelihood` | Censored likelihood and imputation machinery (§7.7, §8): Phase 8's stable likelihoods, bounded fits, and candidate tiling plus Phase 9's counter-addressed normal/truncated-normal draws and logical `[profile,sensitivity,replicate,time]` completed-data tiles. | **Phase 8-9: complete.** |
-| `opnca-io` | Shared CSV/R columns → `BatchInput`, TOML policy, result gathering, output, and validation. Phase 9 adds `[imputation]`, tiled whole-batch execution, online pooling, full uncertainty/axis provenance, and `opnca-results/v4`. Issue #30 adds `design.rs` (tolerant YAML loader for user-declared custom crossover designs, accepting the sibling `miepower` project's own `StudyDesign` schema), `read_custom_crossover_batch`, and `augment_with_difference_test` (the shared rBA difference-from-zero presentation-boundary step). | **Phase 6-9: exists.** |
-| `opnca-cli` | `calculate`, `validate`, `benchmark`, and `explain`. Phase 9 adds `--missing-policy multiple-imputation`, replicate/seed/tile/delta controls, occasion diagnostics, and deterministic misspecification assessment/reporting. `bioequivalence` gained `--design-file`/`--test-treatment`/`--rba-alpha` (issue #30). | **Phase 6-9: exists.** |
-| `opnca-ml` | Optional Rust-only model-assisted profile reconstruction and geometric learning. Includes information geometry, FIM diagnostics, Geometric Information Criteria (GIC), and NCA-anchored Riemannian natural-gradient structural screening and initial-estimate generation (Issue #35), alongside C-QTc modeling, dose proportionality, and metabolite/unbound exposure. Historical amortized, structural PK-ODE, decoder-fit, and V3-V5 experiments remain as negative diagnostics. It is outside the production engine dependency graph and has no default features. | **Issues #18/#19/#24/#34/#35 research slices: active.** Issue #35 searches a compositional 12-candidate IV-bolus pool, 12-candidate fixed-infusion pool, or 144-candidate oral pool (1–3 disposition compartments, linear/MM elimination, optional mass-balanced EHR, the full oral-input taxonomy, and both fixed-stage and Savic continuous-`NN`/`MTT` gamma transit), then provides coverage-aware shared-structure and conservative IIV screening. Positive concentrations use a lognormal likelihood by default; zero/BLQ observations use a censored likelihood with a supplied or explicitly resolved LLOQ, while normal likelihoods remain selectable. These are FIM-aware independent-profile recommendations and starting values, not an NLME population fit. |
+| Crate | Responsibility |
+|---|---|
+| `opnca-types` | Batch inputs, metadata, results, estimands, provenance, and quality flags. |
+| `opnca-policy` | Scientific policies and execution-plan configuration. |
+| `opnca-backend-api` | Backend contracts and ordered associative summary types. |
+| `opnca-backend-ndarray` | Default CPU `f64` tensor primitives and fused kernels. |
+| `opnca-tensor-engine` | Production whole-batch NCA operators and tensor-native statistical routines. |
+| `opnca-reference-engine` | Independent profile-wise calculations, including refit and rolling terminal baselines. |
+| `opnca-metric-graph` | Metric dependency planning, shared-node execution, and plan hashing. |
+| `opnca-likelihood` | Censored-likelihood fitting and multiple-imputation machinery. |
+| `opnca-io` | CSV/config parsing, batch construction, result gathering, output, and custom-design loading. |
+| `opnca-validation` | Analytical, differential, property, comparator, and simulation validation. |
+| `opnca-cli` | The `opnca` command-line application. |
+| `opnca-ml` | Optional research modules outside the production NCA dependency graph. |
 
-`bindings/r/` and `benches/` are separate top-level directories (see their own READMEs),
-not crates under this one.
+The top-level `benches/` package contains Criterion harnesses. The R package in
+`bindings/r/` is a separate submodule with a self-contained Rust workspace for source
+distribution.
+
+The architectural constraint is deliberate: production execution is expressed over
+whole batches, while the reference engine remains independently implemented and
+profile-wise. Shared public types and low-level numerical primitives are allowed;
+scientific algorithm implementations are not shared between the engines.

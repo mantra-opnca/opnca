@@ -201,7 +201,7 @@ to need a much looser tolerance.
 | Random-slope (EM) | SE(slope) | 0.0038517 | 0.0036624 | **4.9%** |
 | Plain OLS (sanity bound) | intercept / slope | 1.31619048 / 0.05040119 | (same as random-intercept row above) | $< 10^{-13}$ |
 
-**Reported honestly**: a priori, standard-error agreement within a wide (double-digit
+A priori, standard-error agreement within a wide (double-digit
 percent) band was expected, given the different variance-component estimation
 algorithms. The actually-achieved agreement (4.9-5.8% relative on this fixture) turned
 out tighter than that a-priori expectation — a genuinely favorable result, not one

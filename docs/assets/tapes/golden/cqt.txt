@@ -454,22 +454,22 @@ able
 ────────────────────────────────────────────────────────────────────────────────
 $ opnca cqt --input docs/assets/data/cqt_sample.csv --therapeutic-cmax 100 --supratherapeutic-cmax 150 --format t
 able
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+================================================================================
+CONCENTRATION-QTc (C-QT) LINEAR MIXED-EFFECTS MODEL
+================================================================================
+Observations           : 32 (8 subjects)
+Intercept              : 1.3489 ms  (SE 0.2442)
+Slope (concentration)  : 0.0819 ms/unit  (SE 0.0022)
+p-value (slope = 0)    : 7.9634e-27
+sigma_between / sigma  : 0.6207 / 0.3382 ms   R^2: 0.9232   df: 30
+--------------------------------------------------------------------------------
+At therapeutic Cmax=100.0000: predicted 9.5344 ms, 90% CI [9.0911, 9.9777], ICH E14 negative: YES
+At supratherapeutic Cmax=150.0000: predicted 13.6272 ms, 90% CI [13.0696, 14.1847], ICH E14 negative: NO
+--------------------------------------------------------------------------------
+Linearity check        : is_linear=true  p_curvature=8.8169e-1
+Hysteresis screen       : detected=false  p=8.5952e-1
+================================================================================
+$
 
 
 

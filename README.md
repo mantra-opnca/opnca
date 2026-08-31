@@ -1,29 +1,72 @@
 # opnca
 
-**Tensor-Native Operator Noncompartmental Analysis (TNO-NCA)** — a Rust engine that
-implements pharmacokinetic noncompartmental analysis (NCA) as a composition of
-whole-batch tensor operators (scans, masked selections, reductions, gathers) over named
-axes (subject, period, analyte, sampling time, imputation replicate), rather than as a
-loop over individual concentration-time profiles.
+`opnca` is a Rust implementation of pharmacokinetic noncompartmental analysis
+(NCA). It evaluates whole batches through tensor operations over concentration,
+actual sampling time, observation state, dose, route, and related metadata.
 
-The full design, scientific theory, execution architecture, and validation/benchmark
-protocol live in [`docs/opnca_tensor_native_specification.md`](docs/opnca_tensor_native_specification.md).
-[`CLAUDE.md`](CLAUDE.md) has the condensed working rules and current project status.
+The production engine is paired with an independently implemented profile-wise
+reference engine. The two implementations support differential validation, while
+the reference engine's refit and rolling terminal-slope modes provide distinct
+algorithmic baselines. Tensor notation itself is not treated as a performance
+guarantee; benchmarks compare equivalent workloads under matched conditions.
 
-A rendered user guide lives in `docs/` as a Jekyll site (`docs/index.md` +
-`docs/guide/*.md`), published via GitHub Pages' own "Deploy from a branch" build
-(Settings → Pages → Source: Deploy from a branch → Branch: `main`, folder: `/docs`) —
-deliberately not a GitHub Actions build, so no workflow file is needed or expected
-here. `docs/Gemfile` pins the same `github-pages` gem GitHub's builder uses, for local
-preview parity (`cd docs && bundle install && bundle exec jekyll serve`).
+## What it supports
 
-Status: The workspace contains independent tensor and profile-wise reference engines,
-conventional BLQ/missingness, censored terminal likelihood, explicitly labeled occasion-lognormal
-multiple imputation, clinical bioequivalence decision analysis (2x2, 2x4 with RSABE, parallel, Williams,
-joint bivariate TOST, wild bootstrap-t, decision sensitivities), and multi-tiered outlier screening
-(observation point rules, trajectory Mahalanobis distance, metric outliers, crossover deltas, LOTO leverage).
-Both the CLI (`opnca calculate`, `opnca bioequivalence`, `opnca outliers`) and the R package
-(`opnca()`, `opnca_bioequivalence()`, `screen_outliers()`) provide complete, no-recompilation access
-to these features over a unified batch-level I/O boundary. An optional, Rust-only [`opnca-ml`](crates/opnca-ml/README.md)
-research crate targets curve reconstruction. See [`AGENTS.md`](AGENTS.md) for the exact current
-surface, validation gates, honest benchmark/simulation results, and Phase 10 scope.
+- Exposure and extrema metrics, partial intervals, terminal slope, extrapolation,
+  clearance, volume, steady-state, and urine metrics.
+- Explicit policies for BLQ observations, missing samples, censored terminal
+  likelihoods, and multiple imputation.
+- Bioequivalence analysis for built-in and custom crossover designs, relative
+  bioavailability summaries, and outlier/sensitivity diagnostics.
+- A command-line interface and an R package over the same batch-level Rust core.
+- An optional `opnca-ml` crate for experimental reconstruction, morphometry,
+  C-QTc, dose-proportionality, and metabolite/unbound analyses. These research
+  modules are separate from the production NCA engine.
+
+The project is under active development and currently reports version `0.1.0`.
+Model-assisted results are labeled separately from observed-only estimates, and
+the default numerical backend is CPU `f64` via `ndarray`.
+
+## Build and run
+
+Install a Rust toolchain, clone the repository, and build the CLI:
+
+```bash
+cargo build --release
+./target/release/opnca --help
+```
+
+Run the checked-in Theophylline example:
+
+```bash
+./target/release/opnca calculate \
+  --input docs/assets/data/theoph_sample.csv \
+  --metrics cmax,tmax,auclast,lambda_z,half_life \
+  --integration linear-up-log-down \
+  --output results.csv \
+  --format csv
+```
+
+For installation details, input formats, scientific policies, and complete CLI
+examples, start with the [user guide](docs/index.md). The R interface is documented
+in [bindings/r](bindings/r/README.md).
+
+## Development and validation
+
+The workspace is organized by responsibility in the [crate map](crates/README.md).
+Validation includes analytical fixtures, randomized tensor/reference comparisons,
+external implementation comparators, and fixed-seed calibration studies; see
+[validation](validation/README.md). Benchmark design and reproduction commands are
+documented in [benches](benches/README.md).
+
+Run the main checks with:
+
+```bash
+cargo test --workspace
+cargo clippy --workspace --all-targets
+cargo fmt --check
+```
+
+`reproducibility/reproduce_all.sh` regenerates the principal validation and benchmark
+reports. Some external comparator fixtures additionally require R and their named R
+packages.

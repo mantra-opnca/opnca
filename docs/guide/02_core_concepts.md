@@ -19,9 +19,12 @@ for profile in dataset.profiles() {
 }
 ```
 
-While simple, this architecture suffers from two fundamental limitations:
-1. **Algorithmic Redundancy**: Terminal slope selection naively refits every suffix candidate from scratch, performing $O(T^2)$ work per profile for $T$ sampling points.
-2. **Execution Fragmentation**: Computing metrics across thousands of clinical or simulation profiles is fragmented into millions of tiny scalar operations, missing hardware vectorization and whole-batch memory bandwidth.
+This is a useful and common architecture. The comparison relevant to `opnca` is more
+specific: naïvely refitting every terminal suffix performs $O(T^2)$ work per profile,
+and profile-at-a-time execution does not expose a whole batch to the backend. A
+profile-wise implementation can still use rolling statistics, parallelism, and other
+optimizations; the reference engine includes a rolling $O(T)$ terminal mode for that
+reason.
 
 ### The Tensor Operator Graph
 
@@ -86,8 +89,8 @@ flowchart LR
     style GATHER fill:#fef3c7,stroke:#d97706
 ```
 
-Every arrow above is a whole-batch operator over the full `[N, T]` array at once — there
-is no per-profile branch anywhere in this graph. That's the entire content of the
+Every arrow above represents a whole-batch operator over the `[N, T]` array; the
+production engine does not use a profile as its outer execution unit. That is the
 "tensor-native" claim: not that any individual metric is a matrix multiplication (most
 aren't — AUMC is quadratic in time, log-AUC is nonlinear in concentration), but that the
 *execution unit* is always the whole batch, never one profile.
@@ -96,12 +99,14 @@ aren't — AUMC is quadratic in time, log-AUC is nonlinear in concentration), bu
 
 ## Two Independently Implemented Engines
 
-To preserve scientific rigor and separate algorithmic improvements from language runtime effects, `opnca` includes two completely independent execution engines:
+To support differential validation and matched performance comparisons, `opnca`
+includes two independently implemented scientific engines. They share public types
+and permitted low-level numerical helpers, but not the NCA algorithm implementations:
 
 ### 1. `TensorEngine` (Production Engine)
 - **Trait**: Operates against the [`FusedNcaKernels`]({{ '/opnca_tensor_native_specification.html#114-fused-kernel-trait' | relative_url }}) backend contract.
 - **Contract**: Never executes an outer loop over individual profiles. All reductions, scans, and gathers operate across the entire batch simultaneously.
-- **Default Backend**: `NdarrayBackend` (`opnca-backend-ndarray`), providing multi-threaded SIMD execution over 64-bit floating-point arrays (`f64`).
+- **Default Backend**: `NdarrayBackend` (`opnca-backend-ndarray`), using 64-bit floating-point arrays (`f64`) on CPU.
 
 ### 2. `ReferenceEngine` (Verification & Baseline Engine)
 - **Design**: Implemented independently as an explicit per-profile scalar iteration loop (mirroring conventional software architectures like PKNCA or Phoenix WinNonlin).
@@ -138,4 +143,6 @@ Every computation in `opnca` is driven by a serialized, self-describing [`Execut
 - Missingness bridging and BLQ substitution rules.
 - Route identifiability constraints.
 
-Every output row embeds a SHA-256 `plan_hash` of this configuration, guaranteeing end-to-end provenance and auditability.
+Every output row embeds a SHA-256 `plan_hash` of the serialized plan. The hash identifies
+the scientific configuration; input hashes and software/toolchain metadata are handled
+separately by reproducibility bundles.

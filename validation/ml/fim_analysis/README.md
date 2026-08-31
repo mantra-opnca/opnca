@@ -1,7 +1,7 @@
 # Compositional FIM structural and IIV screening
 
-This directory contains the research implementation and regenerated evidence for
-issue #35. The code treats a pharmacokinetic candidate as a composition of route,
+This directory documents the research implementation and regenerated evidence for
+compositional structural and IIV screening. The code treats a pharmacokinetic candidate as a composition of route,
 input, disposition, elimination, and enterohepatic-recirculation mechanisms. It
 then fits every estimable route-compatible structure, diagnoses its Fisher
 information geometry, and synthesizes independent subject fits into a cohort
@@ -29,8 +29,7 @@ estimated parameter. A candidate is rejected explicitly when its route is wrong,
 its structure is invalid, the ODE fit fails, or the sample count does not satisfy
 `K > P`.
 
-The former closed enum of hand-written models has been removed. The public API now
-uses:
+The public API represents a candidate compositionally:
 
 ```rust
 let profile = FimProfile {
@@ -45,8 +44,7 @@ let individual = identify_base_model(&profile, &ModelSearchConfig::default())?;
 let cohort = identify_cohort_base_model(&profiles, &ModelSearchConfig::default())?;
 ```
 
-This is an intentional breaking redesign; compatibility wrappers for the old model
-enum were not retained.
+Compatibility wrappers for the earlier closed model enum are not provided.
 
 ## Generic event-aligned evaluator
 

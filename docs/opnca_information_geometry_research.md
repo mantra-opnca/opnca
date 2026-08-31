@@ -1,22 +1,24 @@
-# Differential Geometry, Information-Geometric Metrics, and Riemannian Optimization for Tensor NCA
+# Differential geometry and Riemannian optimization research
 
-**Companion Research Report for Issue #24**  
-*Author:* Antigravity AI & opnca engineering  
-*Date:* 2026-08-27  
+This companion report documents experimental modules in `opnca-ml`. They are outside
+the production NCA engine and should be evaluated through their specific tests,
+benchmarks, and calibration reports.
 
 ---
 
 ## Executive Summary
 
-Noncompartmental Analysis (NCA) has traditionally been formulated as a set of discrete, empirical trapezoidal reductions over individual concentration-time series. With the advent of **Tensor-Native Operator NCA (TNO-NCA)** and **Differentiable NCA** (Issue #16), NCA estimands ($\text{AUC}$, $\text{AUMC}$, $\lambda_z$, bioequivalence decisions) can now be differentiated in closed form with respect to both continuous sampling schedules $\mathbf{t} = (t_1, \dots, t_K)$ and structural pharmacokinetic parameters $\boldsymbol{\theta} \in \Theta$.
+Selected smooth NCA estimands have analytical derivatives with respect to
+concentrations, sampling schedules, or structural parameters. Selection boundaries,
+ties, clipping, and other nonsmooth events still require explicit treatment.
 
 However, optimizing across these spaces in continuous domain workflows faces fundamental geometric bottlenecks when treated with naive Euclidean gradient descent:
 1. **The Sampling Simplex Geometry**: The space of valid sampling schedules $\Omega = \{ \mathbf{t} \in \mathbb{R}^K \mid 0 = t_0 < t_1 < \dots < t_K < t_{K+1} = \tau \}$ is a bounded, open convex simplex. Euclidean steps frequently cause point collisions ($t_k \approx t_{k+1}$) or boundary violations requiring ad-hoc clipping heuristics.
 2. **Ill-Conditioned Parameter Scales**: Pharmacokinetic parameters span disparate physical scales ($V \sim 10^3\text{--}10^5\text{ mL}$ vs $k_a \sim 0.1\text{--}1.0\text{ h}^{-1}$), causing Euclidean steepest descent to oscillate with extreme condition numbers.
 3. **Statistical Manifold Curvature**: Asymptotic normality and delta-method approximations in NCA and bioequivalence (TOST) break down when the expectation manifold possesses severe intrinsic non-linear curvature.
 
-This research report details the mathematical formulation, algorithmic implementation, and empirical validation of the four core areas of **Issue #24**:
-- **Riemannian Simplex Optimization**: Log-barrier Hessian metric with exact $O(K)$ Thomas-algorithm linear inversion (yielding up to **1,200x speedup** at $K=128$).
+This report covers four implemented research areas:
+- **Riemannian Simplex Optimization**: A log-barrier Hessian metric with an $O(K)$ Thomas-algorithm solve. A development-machine benchmark measured up to 1,203× lower latency than dense inversion at $K=128$ for this solve alone.
 - **Information Geometry & Natural Gradients**: Fisher Information Matrix (FIM) metric tensors on compartmental PK manifolds providing scale-invariant parameter optimization.
 - **Bates-Watts Intrinsic Curvature Diagnostics**: Tangent/normal acceleration decomposition on the expectation surface.
 - **Amari $\alpha$-Connection Dualism**: Unification of linear trapezoidal ($\alpha = 1$), log-trapezoidal ($\alpha = -1$), and self-dual Fisher-Rao ($\alpha = 0$) exposure operators.
@@ -44,13 +46,18 @@ $$ g_{ij}(\mathbf{t}) = 0 \quad \text{for } |i - j| > 1 $$
 As any two consecutive sampling points approach each other ($t_{i+1} - t_i = \epsilon \to 0$), the metric element diverges as $g_{ii} \sim \epsilon^{-2}$.
 The geodesic distance $d_g(\mathbf{t}, \partial \Omega)$ to the simplex boundary satisfies:
 $$ d_g(\mathbf{t}, \partial \Omega) \ge \int_0^\epsilon \sqrt{g_{ii}} dt \sim \int_0^\epsilon \frac{1}{t} dt = \infty $$
-Therefore, the simplex boundary $\partial \Omega$ lies at **infinite Riemannian distance**. Smooth geodesic trajectories and retracted natural gradient flows cannot reach or cross the boundary in finite time, naturally preventing point collision without artificial repulsive penalty terms.
+Therefore, the idealized metric places the simplex boundary at infinite Riemannian
+distance. The implemented discrete optimizer still checks ordering and numerical
+validity; finite-precision steps should not be assumed safe solely from the continuous
+argument.
 
 ### 1.3 Exact $O(K)$ Tridiagonal Thomas Metric Inversion
 
 Because $g(\mathbf{t})$ is strictly tridiagonal and diagonally dominant, solving for the Riemannian natural gradient direction $\mathbf{v} = g^{-1}(\mathbf{t}) \nabla \mathcal{L}(\mathbf{t})$ reduces to a tridiagonal linear system:
 $$ g(\mathbf{t}) \mathbf{v} = \nabla \mathcal{L}(\mathbf{t}) $$
-Using the Thomas algorithm (tridiagonal Gaussian elimination without pivoting), this is solved in exactly **$O(d)$ arithmetic operations** and $O(1)$ dynamic allocations, avoiding the $O(d^3)$ complexity of dense matrix inversion.
+Using the Thomas algorithm, this tridiagonal system requires $O(d)$ arithmetic rather
+than the $O(d^3)$ work of a generic dense inversion. Allocation behavior depends on
+the calling path and is measured separately.
 
 #### Benchmark Scaling ($O(K)$ Thomas vs $O(K^3)$ Dense Inversion):
 | Schedule Size ($K$) | Dense Matrix Inversion ($O(K^3)$) | Thomas Algorithm Solve ($O(K)$) | Speedup |
@@ -111,9 +118,10 @@ Following Bates & Watts (1980), for residual variance $s^2$, the relative intrin
 $$ \gamma_u^{\text{int}} = \frac{\| \mathbf{a}^\perp(\mathbf{u}) \|_2}{\mathbf{u}^T (J^T J) \mathbf{u}} \sqrt{P s^2}, \qquad \gamma_u^{\text{param}} = \frac{\| \mathbf{a}^\parallel(\mathbf{u}) \|_2}{\mathbf{u}^T (J^T J) \mathbf{u}} \sqrt{P s^2} $$
 Maximizing over the unit sphere $S^{P-1}$ yields the global diagnostics $\Gamma^{\text{int}}$ and $\Gamma^{\text{param}}$.
 
-**Diagnostic Rule**:
-- If $\Gamma^{\text{int}} \le 0.3$: The expectation surface is planar across the nominal 95% confidence ellipsoid. Asymptotic standard errors, delta-method AUC sensitivities, and TOST bioequivalence confidence intervals are statistically valid.
-- If $\Gamma^{\text{int}} > 0.3$: Intrinsic non-linearity causes significant distortion. Linear delta-method approximations degrade, indicating that profile likelihoods or non-parametric bootstrap resampling should be applied.
+The implementation reports a configurable curvature threshold (0.3 by default) as a
+screening diagnostic. Values below the threshold do not prove the validity of every
+Wald, delta-method, or TOST interval; values above it indicate that nonlinear behavior
+deserves further assessment with methods appropriate to the fitted model.
 
 ---
 
@@ -139,7 +147,7 @@ Integrating $\gamma_\alpha(s)$ over $s \in [0, 1]$ yields the exact $\alpha$-geo
 Near equal concentrations ($|C_2 - C_1| / C_1 = \delta < 10^{-5}$), catastrophic subtractive cancellation is prevented via the Taylor expansion:
 $$ \bar{C}_\alpha = C_1 \left( 1 + \frac{1}{2}\delta + \frac{1-\alpha}{12}\delta^2 - \frac{1-\alpha}{24}\delta^3 + O(\delta^4) \right) $$
 
-Exact analytical partial derivatives $\frac{\partial \bar{C}_\alpha}{\partial C_1}, \frac{\partial \bar{C}_\alpha}{\partial C_2}$ provide closed-form sensitivities $\frac{\partial \text{AUC}_\alpha}{\partial \mathbf{c}}$ and $\frac{\partial \text{AUC}_\alpha}{\partial \mathbf{t}}$ across the entire continuum $\alpha \in [-1, 1]$.
+Analytical partial derivatives $\frac{\partial \bar{C}_\alpha}{\partial C_1}, \frac{\partial \bar{C}_\alpha}{\partial C_2}$ provide closed-form sensitivities away from nonsmooth policy events; stable limiting branches handle near-equal positive concentrations.
 
 ---
 

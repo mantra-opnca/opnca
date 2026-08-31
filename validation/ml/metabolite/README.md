@@ -1,22 +1,8 @@
 # Metabolite/Unbound calibration/coverage assessment
 
-**What this file is, and isn't.** This project distinguishes two kinds of check:
-**implementation-equivalence validation** — a fixed input plus an independently
-generated expected output from a standard external tool, checked with a
-tolerance-documented differential test, which confirms opnca's *code* agrees with a
-standard implementation — versus **statistical-property research** (this file): a
-self-generated known-truth Monte Carlo simulation checking whether *the method* is a
-well-calibrated estimator. This file is the latter. It cannot, by construction, catch
-an implementation bug that is internally self-consistent, since it never runs an
-independent codebase. For the former, see
-[`../../comparators/metabolite/`](../../comparators/metabolite/), which checks
-`compute_metabolite_ratios`/`compute_constant_unbound_exposure_with_uncertainty`/
-`propagate_saturable_unbound_uncertainty` against independent R hand-arithmetic and
-`numDeriv` numerical differentiation.
-
 `calibration_assessment.json` is the fixed-seed output of `cargo run -p opnca-ml --example run_metabolite_calibration --release`.
 
-Synthetic-ground-truth simulation in the style of Phase 8's `opnca_validation::censoring`, Phase 9's `opnca_validation::imputation`, and this crate's own `morphometry::calibration`/`cqt::calibration` precedent: data are generated from *known* true parameters, evaluated through the real production estimators (`compute_metabolite_ratios`, `evaluate_mist_disproportionate_metabolite`, `compute_constant_unbound_exposure_with_uncertainty`, `propagate_saturable_unbound_uncertainty`), and bias/coverage/error rates are reported against the known truth — honestly, whatever the number turns out to be. Seed 20260829, 1000 replications/scenario. See `crates/opnca-ml/src/metabolite/calibration.rs` for the exact implementation and this report's own `assumptions` field for full caveats.
+Synthetic-ground-truth data are generated from known true parameters and evaluated through the real production estimators (`compute_metabolite_ratios`, `evaluate_mist_disproportionate_metabolite`, `compute_constant_unbound_exposure_with_uncertainty`, `propagate_saturable_unbound_uncertainty`), and bias/coverage/error rates are reported against the known truth. Seed 20260829, 1000 replications/scenario. See `crates/opnca-ml/src/metabolite/calibration.rs` for the exact implementation and this report's own `assumptions` field for full caveats.
 
 ## 1. Metabolite-to-parent ratio (MPR) and ICH M3(R2)/FDA-MIST disproportionate-metabolite flag
 

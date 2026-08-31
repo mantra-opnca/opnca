@@ -72,7 +72,7 @@ When internal scheduled samples are missing:
 
 When the terminal elimination phase contains multiple BLQ observations, ordinary least squares (OLS) on observed points alone introduces upward slope bias.
 
-`opnca` provides an exact **Censored Log-Normal Likelihood** estimator for the terminal phase:
+`opnca` provides a **censored log-normal likelihood** estimator for the terminal phase:
 
 $$\ln(C_j) \sim \mathcal{N}\left(\alpha - \lambda_z (t_j - t_{\text{anchor}}), \, \sigma^2\right)$$
 

@@ -20,7 +20,7 @@ Implemented comparator fixtures:
   --fixtures validation/pknca-fixtures`.
 - `tobit_censored_terminal.json`: **implementation-equivalence validation** (not a
   self-simulation calibration — see `validation/ml/{cqt,dose_proportionality,
-  metabolite}/README.md` for that distinction) for Phase 8's censored-lognormal
+  metabolite}/README.md` for that distinction) for the censored-lognormal
   local terminal regression (`opnca-likelihood::fit_local_censored`), against
   PKNCA's Tobit half-life method (`hl_method = "tobit"`, "equivalent to using
   Beal's M3 method" per PKNCA's own vignette). Both engines fit the identical

@@ -202,7 +202,7 @@ comparison <- inner_join(
 )
 
 print(comparison)
-# Results match to double-precision tolerance!
+# Compare the selected metrics under the same policies and units.
 ```
 
 ---
@@ -390,7 +390,5 @@ sat_fit$saturation_bias_pct  # % exposure a constant-fu approximation would have
 ```
 
 `opnca cqt --mode raw-qt` (rate-correction-method sensitivity) and
-`--mode assay-sensitivity` (positive-control assay sensitivity) are CLI-only for now
--- not yet exposed as `opnca_cqt()` arguments.
-
-
+`--mode assay-sensitivity` (positive-control assay sensitivity) are currently
+CLI-only and are not exposed as `opnca_cqt()` arguments.

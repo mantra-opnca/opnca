@@ -1,4 +1,4 @@
-# Phase 9 multiple-imputation assessment
+# Multiple-imputation assessment
 
 `phase9_assessment.json` is the fixed-seed output of:
 
@@ -44,7 +44,7 @@ The logical completed-data shape is `[profile, sensitivity, replicate, time]`.
 Replicate tiles are flattened to one whole-batch engine call and pooled online.
 Counter-addressed draws make the result independent of tile width/order. Live
 completed-data memory is `O(N T D R_tile)`, while arithmetic remains `O(N T D R)` plus
-metric work. Phase 8's terminal-candidate fitting independently remains bounded by its
+metric work. Terminal-candidate fitting independently remains bounded by its
 candidate tile, so selecting both mechanisms never requires a full candidate-by-
 replicate-by-time materialization.
 

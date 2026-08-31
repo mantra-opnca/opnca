@@ -227,4 +227,6 @@ head(outliers$sensitivity_leverage)
 ### Regulatory Best Practices:
 1. **Root-Cause Investigation**: Use Tier 1–4 screening to identify potential analytical assay contamination or sample mix-ups.
 2. **Sensitivity Scenarios Only**: Run outlier-masked evaluations as secondary sensitivity analyses alongside the primary unadjusted dataset.
-3. **Automatic Quality Flags**: Any calculation on an outlier-masked batch automatically receives [`QualityFlag::PostHocOutlierExclusion`](file:///Users/jprybylski/opnca/docs/guide/10_quality_flags.html), ensuring full transparency in regulatory submissions.
+3. **Automatic Quality Flags**: A calculation on an outlier-masked batch receives
+   [`QualityFlag::PostHocOutlierExclusion`]({{ '/guide/10_quality_flags.html' | relative_url }}),
+   making the post-hoc exclusion visible in the result.

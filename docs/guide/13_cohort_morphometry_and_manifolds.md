@@ -6,12 +6,14 @@ description: "Model-free Bayesian profile reconstruction, continuous Riemannian 
 
 # 13. Cohort Morphometry & Geodesic Shape Manifolds (TNO-Morph)
 
-`opnca` provides **Cohort Morphometry (`TNO-Morph`)**: a model-free, information-geometric framework that treats individual concentration-time profiles as **geodesic flows on the infinite-dimensional Riemannian manifold of positive exposure functions $\mathcal{M}$**.
+`opnca` includes the experimental **Cohort Morphometry (`TNO-Morph`)** module, which
+models concentration-time profiles with cohort-informed smooth functions and geometric
+diagnostics. It is separate from the production NCA engine.
 
-Unlike naive local smoothers that flatten sharp absorption peaks or empirical splines that merely interpolate raw noise, TNO-Morph:
+The implementation combines:
 1. **Borrows Geometric Strength Across Cohorts**: Aggregates continuous peak curvatures $\kappa_{\max}$, secondary rebound humps, and TMDD log-inflection breaks into a continuous Fisher evidence map $E_{\text{cohort}}(t) \in [0, 1]$.
 2. **Eliminates Asynchronous Timestamp Mismatch**: Employs a continuous Matérn-5/2 spatial covariance operator $\mathbf{K}_{\text{cohort}}(u, v)$ with tuneable correlation length scale $\rho$, allowing profiles with differing sample times ($t_{ik} \neq t_{jk}$) to borrow geometric support across continuous progress $u \in [0, 1]$.
-3. **Smooth Functional MCMC**: Proposes smooth perturbations $\delta \mathbf{y} = \epsilon \mathbf{L}_{\text{cohort}} \mathbf{z}$ along manifold tangent spaces, yielding strictly smooth $C^1/C^2$ continuous curves, posterior uncertainty envelopes, and robust noise filtration. See `validation/ml/morphometry/README.md` for a synthetic-ground-truth coverage assessment of these envelopes — calibration is uneven, not uniformly good, though a round-2 structural fix measurably improved it (issue #31).
+3. **Smooth Functional MCMC**: Proposes correlated perturbations $\delta \mathbf{y} = \epsilon \mathbf{L}_{\text{cohort}} \mathbf{z}$ and reports posterior trajectory intervals. The synthetic-ground-truth assessment in `validation/ml/morphometry/README.md` shows uneven coverage, especially for peak time; these intervals should not be described as uniformly calibrated.
 
 ---
 
@@ -51,7 +53,7 @@ For each profile, the Bayesian log-posterior energy is:
 $$
 \ln p(\mathbf{c}_i \mid \mathbf{c}_{i, \text{obs}}, \text{Cohort}) = \underbrace{\sum_{k \in \text{Observed}} -\frac{(\ln c_{ik} - \ln \hat{c}_{ik})^2}{2\sigma_{\text{assay}}^2} + \sum_{k \in \text{BLQ}} \ln \Phi\left(\frac{\ln \text{LLOQ} - \ln \hat{c}_{ik}}{\sigma_{\text{assay}}}\right)}_{\text{Data Likelihood}} \underbrace{-\frac{1}{2} \int_{t_0}^{t_{\text{last}}} \lambda_{\text{eff}}(t) \left(\frac{d^2 \ln \hat{c}_i}{dt^2}\right)^2 dt}_{\text{Cohort-Conditioned Smoothness Prior}}
 $$
-where, as of issue #31's round-2 calibration fix:
+where the current implementation uses:
 $$
 E_{\text{final}}(t) = \max\left(E_{\text{cohort}}(t), E_{\text{self}}(t)\right), \qquad
 g(t) = \frac{1}{1 + \exp\left(-\left(E_{\text{final}}(t) - \theta\right) / w\right)}, \qquad

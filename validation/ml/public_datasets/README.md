@@ -27,8 +27,9 @@ before redistributing them independently of this validation context.
 
 Each dataset has a verbatim `source.csv` (or `source_events.csv` for mavoglurant), an
 `opnca_input.csv`, and observed-only NCA outputs produced independently by the tensor
-and rolling reference engines. The run deliberately requests only dose-independent
-metrics:
+and rolling reference engines. Some directories also retain reconstruction-evaluation
+tables from separate experiments. The observed NCA reproduction command deliberately
+requests only dose-independent metrics:
 
 ```sh
 cargo run -p opnca-cli -- calculate \
@@ -47,11 +48,12 @@ Rscript scripts/run_opnca_ml_public_validation.R \
   validation/ml/public_datasets target/debug/opnca
 ```
 
-The machine-readable outcome is
-[`validation_summary.json`](validation_summary.json). These are ingestion and
-observed-NCA smoke tests, not model performance results; no trained reconstruction
-checkpoint is committed. No reconstruction inference was run, so these artifacts do
-not include model-performance plots.
+The machine-readable outcome of that observed-data check is
+[`validation_summary.json`](validation_summary.json). It is an ingestion and
+observed-NCA smoke test, not a reconstruction-performance report. Reconstruction
+tables and plots elsewhere in these directories came from separate experimental runs;
+no trained checkpoint is committed, so the extraction/check script alone cannot
+regenerate those inference results.
 
 The current generic CSV loader assigns default unit metadata instead of consuming
 source-unit columns. Consequently, the NCA values are on each source dataset's numeric

@@ -1,6 +1,7 @@
 # Statistical Tensor Formulation Validation: Bioequivalence & Outlier Detection
 
-This directory contains the formal specification, mathematical equivalence proofs, simulation reports, and empirical validation artifacts for the tensor-native Bioequivalence (BE) and multi-tiered Outlier Detection framework (Issues #25 & #27).
+This directory contains mathematical cross-checks, simulation reports, and empirical
+artifacts for bioequivalence and multi-tiered outlier diagnostics.
 
 ---
 

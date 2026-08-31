@@ -2545,88 +2545,27 @@ The correct question is not merely whether tensor code beats R. It is whether th
 
 ---
 
-## 34. Recommended development sequence
+## 34. Implementation status
 
-### Stage 1: Establish the observed-summary algebra
+The repository implements the observed exposure summary, edge-scoped missing-value
+barriers, centered terminal-regression states, streaming accumulation, segment-tree
+updates, and segmented occasion scans described above. Randomized tests cover merge
+associativity, alternative tree shapes, barrier semantics, and agreement with the
+ordinary exposure kernel.
 
-Implement and test:
+`opnca-tensor-engine::exposure::compute_exposure_metrics_apso` exposes the summary
+algebra through `opnca calculate --exposure-engine apso`. It computes the same exposure
+panel as the default fused kernel, subject to floating-point tolerance and the same
+policy masks. The path is non-default because a one-shot Criterion comparison found
+APSO about 2.0–2.3 times slower over the measured profile and time sweeps. The
+associative data structures remain useful for different workloads: repeated appends,
+point corrections, and range queries where prior summaries can be reused. Full values
+and workload details are retained in `validation/reports/benchmarks.md`.
 
-- One-observation lift.
-- Empty identity.
-- Ordered merge.
-- Exact bridge AUC.
-- AUMC bridge.
-- Max/time tie handling.
-- Randomized binary-tree equivalence.
-
-### Stage 2: Add explicit missing-state policies
-
-Implement:
-
-- Structural padding as identity.
-- Missing-as-delete-and-bridge.
-- Missing-as-barrier.
-- BLQ substitution as an explicitly selected lift.
-- Dose/period segment resets.
-
-### Stage 3: Add centered terminal-regression states
-
-Implement:
-
-- Count-zero identity.
-- Atomic centered-moment state.
-- Pairwise centered merges.
-- Reverse batched scans.
-- Stable slope, intercept, $R^2$, and adjusted $R^2$.
-- Large-offset numerical fixtures.
-
-### Stage 4: Implement exact terminal selection
-
-Implement:
-
-- Predose, infusion, BLQ, and Tmax eligibility masks.
-- PKNCA-compatible global score ordering.
-- Two-stage positive-elimination selection.
-- Deterministic tie and diagnostic behavior.
-
-### Stage 5: Explore execution strategies
-
-Compare:
-
-- Scalar rolling reference.
-- Eager tensors.
-- Fused summaries.
-- Recomputed versus materialized candidate statistics.
-- Subject-axis SIMD layouts.
-- Schedule bucketing.
-
-**Fused summaries vs. the production fused batch kernel — measured, 2026-08-28.**
-`opnca-tensor-engine::exposure::compute_exposure_metrics_apso` wires the merge-operator
-algebra from sections 1-20 into `opnca calculate`'s production gather path as a
-selectable, non-default exposure-computation strategy (`--exposure-engine apso`,
-`opnca_policy::ExposureStrategy`), computing the identical Cmax/Tmax/Cmin/Tmin/
-AUC-last/AUMC-last panel as the existing fused kernel via one `segmented_scan_batch`
-call per profile. A dedicated Criterion benchmark (`benches/exposure_apso.rs`) found it
-consistently ~2.0-2.3x slower than the fused kernel across N=8..2,048 (T=24) and
-T=12..96 (N=64) — see `benches/README.md`'s `exposure_apso.rs` table. The production
-default remains the fused kernel; the APSO path stays available and independently
-correctness-tested. This closes the "fused summaries" comparison item above for the
-one-shot whole-profile-reduction workload specifically; the remaining Stage 5
-comparisons (scalar rolling reference vs. eager tensors, recomputed vs. materialized
-candidate statistics, SIMD layouts, schedule bucketing) are unrelated axes and remain
-open.
-
-### Stage 6: Extend to research workflows
-
-Evaluate:
-
-- Streaming updates.
-- Segment-tree point corrections.
-- Imputation replicate axes.
-- Differentiable smooth metrics.
-- Accelerator-resident SSE/design simulations.
-
-The first three stages are useful even if later GPU or differentiation experiments never produce a practical speed advantage.
+Other execution questions remain independent empirical choices, including eager
+versus fused materialization, recomputation versus storage, layout conversion, SIMD
+packing, and schedule bucketing. Associativity makes these schedules possible; it does
+not select a universally best schedule or backend.
 
 ---
 

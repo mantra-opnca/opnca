@@ -69,9 +69,7 @@ fn render_readme(report: &DoseProportionalityCalibrationReport) -> String {
          `cargo run -p opnca-ml --example run_dose_proportionality_calibration --release`.\n\n",
     );
     out.push_str(&format!(
-        "Synthetic-ground-truth simulation in the style of Phase 8/9's calibration \
-         assessments and this crate's own `morphometry::calibration`/`cqt::calibration` \
-         precedent: cohorts are generated from a *known* true power-model alpha/beta (or, \
+        "Synthetic-ground-truth cohorts are generated from a known true power-model alpha/beta (or, \
          for the lack-of-fit scenarios, a known Michaelis-Menten saturable curve), fit \
          through the real production `fit_power_model`/`evaluate_dose_proportionality`/\
          `test_power_model_lack_of_fit` path, and coverage/error rates are computed \
@@ -84,8 +82,7 @@ fn render_readme(report: &DoseProportionalityCalibrationReport) -> String {
 
     out.push_str("## Proportionality scenarios: beta CI coverage and decision error rates\n\n");
     out.push_str(
-        "Reported honestly — no number below was adjusted after the fact. \
-         `declared_proportional_rate` is a **power** estimate (higher is better) when \
+        "`declared_proportional_rate` is a **power** estimate (higher is better) when \
          `true_beta_within_bounds=true`, and a **Type I error / false-positive-rate** \
          estimate (lower is better) when `true_beta_within_bounds=false` — determined \
          directly from each preset's bounds formula against the scenario's known true \

@@ -120,7 +120,7 @@ illustrative artifact.
 All values below are real `opnca-ml` output on this file's literal, deterministic
 profiles (parent + true-elimination-limited metabolite + formation-limited/flip-flop
 metabolite; a 30-pair synthetic MPR cohort; a Kd=10, Bmax=50 Langmuir binding
-scenario applied to the parent profile). Reported honestly.
+scenario applied to the parent profile).
 
 | Metric / Test | Value | Source |
 |---|:---:|---|

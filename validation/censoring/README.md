@@ -1,4 +1,4 @@
-# Phase 8 assay-censoring assessment
+# Assay-censoring assessment
 
 `phase8_assessment.json` is the fixed-seed output of:
 

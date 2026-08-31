@@ -86,16 +86,14 @@ fn render_readme(report: &MetaboliteCalibrationReport) -> String {
          `cargo run -p opnca-ml --example run_metabolite_calibration --release`.\n\n",
     );
     out.push_str(&format!(
-        "Synthetic-ground-truth simulation in the style of Phase 8's \
-         `opnca_validation::censoring`, Phase 9's `opnca_validation::imputation`, and \
-         this crate's own `morphometry::calibration`/`cqt::calibration` precedent: data \
-         are generated from *known* true parameters, evaluated through the real \
+        "Synthetic-ground-truth data are generated from known true parameters and \
+         evaluated through the real \
          production estimators (`compute_metabolite_ratios`, \
          `evaluate_mist_disproportionate_metabolite`, \
          `compute_constant_unbound_exposure_with_uncertainty`, \
          `propagate_saturable_unbound_uncertainty`), and bias/coverage/error rates are \
-         reported against the known truth — honestly, whatever the number turns out to \
-         be. Seed {seed}, {n_replications} replications/scenario. See \
+         reported against the known truth. Seed {seed}, {n_replications} \
+         replications/scenario. See \
          `crates/opnca-ml/src/metabolite/calibration.rs` for the exact implementation \
          and this report's own `assumptions` field for full caveats.\n\n",
         seed = report.config.seed,

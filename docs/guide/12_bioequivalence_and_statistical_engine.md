@@ -115,7 +115,9 @@ println!("Bioequivalent: {}", be_auc.is_be_regulatory);
 ```
 
 ### 2. Joint Bivariate TOST (Simultaneous $AUC$ and $C_{\max}$)
-Under regulatory rules, both $AUC$ and $C_{\max}$ must meet bioequivalence simultaneously. `evaluate_joint_bioequivalence` computes the joint bivariate confidence ellipse and Hotelling $T^2$ test:
+Many bioequivalence decisions require both AUC and $C_{\max}$ to meet their respective
+criteria. `evaluate_joint_bioequivalence` additionally computes a joint bivariate
+confidence ellipse and Hotelling $T^2$ diagnostic:
 
 ```rust
 use opnca_tensor_engine::bioequivalence::evaluate_joint_bioequivalence;
@@ -126,7 +128,9 @@ println!("AUC/Cmax Correlation: {:.3}", joint_be.correlation_auc_cmax);
 ```
 
 ### 3. Calibrated Studentized Wild Bootstrap-$t$
-For non-parametric, distribution-free confidence intervals, `wild_bootstrap_bioequivalence` implements whole-tensor Rademacher residual resampling with Studentized pivots ($T^* = \frac{\hat{\theta}^* - \hat{\theta}}{\text{SE}^*}$):
+`wild_bootstrap_bioequivalence` implements whole-tensor Rademacher residual resampling
+with Studentized pivots ($T^* = \frac{\hat{\theta}^* - \hat{\theta}}{\text{SE}^*}$). Its
+validity still depends on the fitted model and bootstrap assumptions:
 
 ```rust
 use opnca_tensor_engine::bioequivalence::wild_bootstrap_bioequivalence;
@@ -136,7 +140,7 @@ let boot_be = wild_bootstrap_bioequivalence(
     &design,
     &criteria,
     MetricId::AucLast,
-    10_000, // 10,000 bootstrap replicates (<10ms)
+    10_000, // 10,000 bootstrap replicates
     42,     // Seed
 )?;
 
@@ -150,7 +154,9 @@ println!("Bootstrap Passed: {}", boot_be.bootstrap_passed);
 
 When intra-subject variability exceeds $30\%$ ($CV_w > 0.30$), standard unscaled $80.00–125.00\%$ limits require impractically large sample sizes.
 
-`opnca` implements **Reference-Scaled Average Bioequivalence (RSABE)** per FDA and EMA guidelines:
+For the built-in replicated design, `opnca` implements a reference-scaled average
+bioequivalence criterion with configurable constants. Users are responsible for
+selecting the procedure and constants required by the applicable guidance:
 
 - **Scaled Acceptance Criterion**:
   $$(\bar{Y}_T - \bar{Y}_R)^2 - \theta_{\text{regulatory}} s_{wR}^2 \le 0$$
@@ -166,7 +172,8 @@ When intra-subject variability exceeds $30\%$ ($CV_w > 0.30$), standard unscaled
 
 ## 6. Practical Execution: CLI & R Interface
 
-Users do not need to write Rust code or recompile crates to perform bioequivalence analyses. Both the CLI and R package provide full turnkey bioequivalence decision analysis.
+The built-in bioequivalence workflows are available through both the CLI and R package;
+the limitations for custom designs are described below.
 
 ### 0. Expected Input Shape
 
@@ -385,4 +392,3 @@ Significantly Different (alpha=0.050): NO
 In R, `rba_alpha` is a parameter on `opnca_bioequivalence()` with the same default; the
 resulting `summaries` data frame carries the same additional columns as the CLI's CSV
 output.
-
