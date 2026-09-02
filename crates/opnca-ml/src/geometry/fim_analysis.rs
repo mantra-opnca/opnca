@@ -216,6 +216,7 @@ pub struct RobustInitialEstimateReport {
     pub nonmem_theta_block: String,
     pub monolix_block: String,
     pub pumas_block: String,
+    pub nlmixr2_block: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -1148,18 +1149,84 @@ pub fn provide_robust_initial_estimates(
         nonmem_theta_block: format_parameter_block(&fit, "NONMEM"),
         monolix_block: format_parameter_block(&fit, "Monolix"),
         pumas_block: format_parameter_block(&fit, "Pumas"),
+        nlmixr2_block: format_nlmixr2_block(&fit),
         refined_fit: fit,
     })
 }
 
-fn format_parameter_block(fit: &ModelFitResult, target: &str) -> String {
+pub fn format_parameter_block(fit: &ModelFitResult, target: &str) -> String {
     let mut lines = vec![format!(
         "; {target} screening initial values; confirm in an NLME fit"
     )];
-    for (name, value) in fit.parameter_names.iter().zip(&fit.parameter_estimates) {
-        lines.push(format!("{name} = {value:.6}"));
+    match target.to_uppercase().as_str() {
+        "NONMEM" => {
+            for (name, value) in fit.parameter_names.iter().zip(&fit.parameter_estimates) {
+                lines.push(format!("$THETA  {value:.6}  ; {name}"));
+            }
+        }
+        "PUMAS" => {
+            lines.push("@init begin".to_string());
+            for (name, value) in fit.parameter_names.iter().zip(&fit.parameter_estimates) {
+                lines.push(format!("    {name} = {value:.6}"));
+            }
+            lines.push("@end".to_string());
+        }
+        _ => {
+            for (name, value) in fit.parameter_names.iter().zip(&fit.parameter_estimates) {
+                lines.push(format!("{name} = {value:.6}"));
+            }
+        }
     }
     lines.join("\n")
+}
+
+pub fn format_nlmixr2_block(fit: &ModelFitResult) -> String {
+    let mut lines = vec![
+        "# nlmixr2 screening initial values (ini block); confirm in an NLME fit".to_string(),
+        "ini({".to_string(),
+    ];
+    for (name, value) in fit.parameter_names.iter().zip(&fit.parameter_estimates) {
+        let clean = name.to_lowercase();
+        lines.push(format!("  t_{clean} <- {value:.6}"));
+    }
+    lines.push("})".to_string());
+    lines.join("\n")
+}
+
+pub fn format_cohort_parameter_blocks(
+    parameters: &[CohortParameterSummary],
+) -> (String, String, String, String) {
+    let mut nonmem_lines =
+        vec!["; NONMEM screening initial values; confirm in an NLME fit".to_string()];
+    let mut monolix_lines =
+        vec!["; Monolix screening initial values; confirm in an NLME fit".to_string()];
+    let mut pumas_lines = vec![
+        "; Pumas screening initial values; confirm in an NLME fit".to_string(),
+        "@init begin".to_string(),
+    ];
+    let mut nlmixr2_lines = vec![
+        "# nlmixr2 screening initial values (ini block); confirm in an NLME fit".to_string(),
+        "ini({".to_string(),
+    ];
+
+    for param in parameters {
+        let name = &param.name;
+        let val = param.typical_value;
+        nonmem_lines.push(format!("$THETA  {val:.6}  ; {name}"));
+        monolix_lines.push(format!("{name} = {val:.6}"));
+        pumas_lines.push(format!("    {name} = {val:.6}"));
+        let clean = name.to_lowercase();
+        nlmixr2_lines.push(format!("  t_{clean} <- {val:.6}"));
+    }
+    pumas_lines.push("@end".to_string());
+    nlmixr2_lines.push("})".to_string());
+
+    (
+        nonmem_lines.join("\n"),
+        monolix_lines.join("\n"),
+        pumas_lines.join("\n"),
+        nlmixr2_lines.join("\n"),
+    )
 }
 
 pub fn identify_cohort_base_model(

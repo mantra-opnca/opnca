@@ -553,3 +553,41 @@ opnca metabolite --mode <MODE> --input <FILE> [OPTIONS]
 <summary>🎬 Watch a live run</summary>
 <img src="{{ '/assets/img/metabolite.gif' | relative_url }}" alt="Terminal recording of opnca metabolite --mode ratio computing MW-adjusted MPR and the MIST screen." width="700" loading="lazy">
 </details>
+
+## 12. `opnca fim` / `opnca compartmental`
+
+Information-geometric Fisher Information Matrix (FIM) diagnostics, compositional
+structural base model identification, and cohort IIV screening. See
+[Chapter 16]({{ '/guide/16_fim_compartmental_analysis.html' | relative_url }}).
+
+### Syntax
+```bash
+opnca fim --input <FILE> [OPTIONS]
+```
+
+### Options
+
+| Flag | Default | Description |
+|---|:---:|---|
+| `--input <PATH>` | required | Path to concentration-time CSV. |
+| `--mode <MODE>` | `cohort` | Analysis mode: `cohort`, `profile`, or `initial-estimates` (`ie`). |
+| `--id-col` / `--time-col` / `--conc-col` | `USUBJID` / `ACTUAL_TIME` / `CONC` | Observation column names. |
+| `--dose-col` / `--route-col` | `DOSE` / `ROUTE` | Metadata column names (with optional fallback `--dose` / `--route`). |
+| `--infusion-duration <F64>` | `None` | Infusion duration in hours (required for IV infusion). |
+| `--error-model <MODEL>` | `lognormal` | Error model: `lognormal` (with M3 BLQ censoring), `additive`, `proportional`, `combined`. |
+| `--sigma <F64>` | `0.10` | Log-residual standard deviation for lognormal error. |
+| `--model <SPEC>` | `None` | Filter candidate pool or specify target structure (e.g. `1-comp-oral`, `2-comp-iv`, `savic`). |
+| `--export-ie` | `false` | Export copy-paste-ready NONMEM, Monolix, Pumas, and nlmixr2 initial estimate syntax blocks. |
+| `--min-coverage <F64>` | `0.80` | Minimum cohort coverage fraction required for model selection. |
+| `--delta-gic <F64>` | `2.0` | Delta-GIC margin for alternative model consideration. |
+| `--iiv-min-subjects <USIZE>` | `6` | Minimum subjects with successful fits for IIV recommendation. |
+| `--iiv-alpha <F64>` | `0.05` | Cochran's Q test significance level for parameter heterogeneity. |
+| `--iiv-min-i-squared <F64>` | `25.0` | Minimum I-squared inconsistency percentage for IIV recommendation. |
+| `--output <PATH>` | `None` | Write to a file instead of stdout. |
+| `--format <FORMAT>` | `table` | `table`, `csv`, or `json`. |
+
+<details>
+<summary>🎬 Watch a live run</summary>
+<img src="{{ '/assets/img/fim.gif' | relative_url }}" alt="Terminal recording of opnca fim evaluating base model candidates and generating initial estimate syntax blocks." width="700" loading="lazy">
+</details>
+

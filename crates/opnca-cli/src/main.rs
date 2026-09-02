@@ -18,6 +18,7 @@ fn main() {
         cli::Command::Cqt(args) => commands::cqt::run(args),
         cli::Command::DoseProportionality(args) => commands::dose_proportionality::run(args),
         cli::Command::Metabolite(args) => commands::metabolite::run(args),
+        cli::Command::Fim(args) => commands::fim::run(args),
     };
     if let Err(e) = result {
         eprintln!("error: {e}");

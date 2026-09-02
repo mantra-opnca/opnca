@@ -60,6 +60,10 @@ navigation:
         url: "/guide/13_cohort_morphometry_and_manifolds.html"
       - title: "14. Associative Operators (APSO)"
         url: "/guide/14_associative_operators.html"
+      - title: "15. Regulatory Research Modules"
+        url: "/guide/15_regulatory_research_modules.html"
+      - title: "16. FIM Base Model Identification"
+        url: "/guide/16_fim_compartmental_analysis.html"
   - title: "Specifications & Theory"
     children:
       - title: "Tensor-Native Specification"

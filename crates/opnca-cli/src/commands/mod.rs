@@ -5,6 +5,7 @@ pub mod calculate;
 pub mod cqt;
 pub mod dose_proportionality;
 pub mod explain;
+pub mod fim;
 pub mod metabolite;
 pub mod morphometry;
 pub mod outliers;

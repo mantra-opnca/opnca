@@ -42,6 +42,10 @@ pub enum Command {
     /// screening, flip-flop kinetics, and linear/saturable unbound (fu) exposure
     #[command(alias = "metab")]
     Metabolite(MetaboliteArgs),
+    /// Information-geometric Fisher Information Matrix (FIM) diagnostics, compositional
+    /// structural base model identification, and cohort IIV screening
+    #[command(alias = "compartmental", alias = "base-model", alias = "fim-analysis")]
+    Fim(FimArgs),
 }
 
 #[derive(Clone, Copy, ValueEnum, Debug, PartialEq, Eq)]
@@ -844,6 +848,134 @@ pub struct MetaboliteArgs {
     pub kd_cv_percent: Option<f64>,
     #[arg(long)]
     pub bmax_cv_percent: Option<f64>,
+
+    #[arg(long)]
+    pub output: Option<PathBuf>,
+    #[arg(long, value_enum, default_value = "table")]
+    pub format: OutputFormatChoice,
+}
+
+#[derive(Clone, Copy, ValueEnum, Debug, PartialEq, Eq)]
+#[value(rename_all = "kebab-case")]
+pub enum FimModeChoice {
+    /// Whole-cohort structural base model identification, candidate support, and IIV screening (default)
+    Cohort,
+    /// Detailed profile-level candidate ranking and FIM diagnostics for an individual subject
+    Profile,
+    /// Model-free NCA-anchored Riemannian natural gradient initial estimate generation
+    #[value(alias = "ie")]
+    InitialEstimates,
+}
+
+#[derive(Clone, Copy, ValueEnum, Debug, PartialEq, Eq)]
+#[value(rename_all = "kebab-case")]
+pub enum FimErrorModelChoice {
+    /// Lognormal error on positive observations with left-censoring for BLQ/zero observations (default)
+    Lognormal,
+    /// Additive normal error on concentration
+    Additive,
+    /// Proportional normal error on concentration
+    Proportional,
+    /// Combined additive and proportional normal error
+    Combined,
+}
+
+#[derive(Clone, Copy, ValueEnum, Debug, PartialEq, Eq)]
+#[value(rename_all = "kebab-case")]
+pub enum FimRouteChoice {
+    /// Oral / extravascular administration (default)
+    Oral,
+    /// Intravenous bolus administration
+    #[value(alias = "iv")]
+    IvBolus,
+    /// Intravenous infusion administration (requires --infusion-duration)
+    Infusion,
+}
+
+#[derive(Parser)]
+pub struct FimArgs {
+    #[arg(long, value_enum, default_value = "cohort")]
+    pub mode: FimModeChoice,
+
+    /// Input concentration-time CSV
+    #[arg(long)]
+    pub input: PathBuf,
+    #[arg(long, default_value = "USUBJID")]
+    pub id_col: String,
+    #[arg(long, default_value = "ACTUAL_TIME")]
+    pub time_col: String,
+    #[arg(long, default_value = "CONC")]
+    pub conc_col: String,
+    #[arg(long, default_value = "DOSE")]
+    pub dose_col: String,
+    #[arg(long, default_value = "ROUTE")]
+    pub route_col: String,
+    #[arg(long)]
+    pub infusion_duration_col: Option<String>,
+    #[arg(long)]
+    pub lloq_col: Option<String>,
+
+    /// Override or fallback administration route
+    #[arg(long, value_enum)]
+    pub route: Option<FimRouteChoice>,
+    /// Fallback dose if missing from CSV
+    #[arg(long)]
+    pub dose: Option<f64>,
+    /// Fixed infusion duration in hours (required for IV infusion)
+    #[arg(long)]
+    pub infusion_duration: Option<f64>,
+    /// Fallback LLOQ for left-censored likelihood
+    #[arg(long)]
+    pub lloq: Option<f64>,
+
+    /// Observation error model structure
+    #[arg(long, value_enum, default_value = "lognormal")]
+    pub error_model: FimErrorModelChoice,
+    /// Log-scale residual standard deviation (for lognormal model, default: 0.10)
+    #[arg(long, default_value_t = 0.10)]
+    pub sigma: f64,
+    /// Additive residual standard deviation (for additive/combined models)
+    #[arg(long, default_value_t = 0.0)]
+    pub sigma_add: f64,
+    /// Proportional residual standard deviation (for proportional/combined models)
+    #[arg(long, default_value_t = 0.0)]
+    pub sigma_prop: f64,
+
+    /// Target model structure specification or filter (e.g. "1-comp-oral", "2-comp-iv", "1-comp-lag", "savic")
+    #[arg(long)]
+    pub model: Option<String>,
+    /// Maximum natural gradient optimization iterations per candidate
+    #[arg(long, default_value_t = 25)]
+    pub max_iterations: usize,
+    /// Convergence tolerance for natural gradient flow
+    #[arg(long, default_value_t = 1e-4)]
+    pub tolerance: f64,
+    /// Minimum cohort coverage fraction required for a model to be selected
+    #[arg(long, default_value_t = 0.80)]
+    pub min_coverage: f64,
+    /// Delta-GIC margin for alternative model consideration
+    #[arg(long, default_value_t = 2.0)]
+    pub delta_gic: f64,
+
+    /// Minimum subjects with successful fits required for IIV recommendation
+    #[arg(long, default_value_t = 6)]
+    pub iiv_min_subjects: usize,
+    /// Cochran's Q test significance level for parameter heterogeneity
+    #[arg(long, default_value_t = 0.05)]
+    pub iiv_alpha: f64,
+    /// Minimum I-squared inconsistency percentage for IIV recommendation
+    #[arg(long, default_value_t = 25.0)]
+    pub iiv_min_i_squared: f64,
+    /// Minimum practical between-subject CV percentage for IIV recommendation
+    #[arg(long, default_value_t = 10.0)]
+    pub iiv_min_variability: f64,
+
+    /// Profile ID to evaluate when running in profile or initial-estimates mode
+    #[arg(long)]
+    pub profile_id: Option<String>,
+    /// Export copy-paste-ready NONMEM, Monolix, Pumas, and nlmixr2 initial estimate syntax blocks
+    #[arg(long, default_value_t = false)]
+    pub export_ie: bool,
 
     #[arg(long)]
     pub output: Option<PathBuf>,

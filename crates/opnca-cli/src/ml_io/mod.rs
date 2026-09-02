@@ -15,4 +15,5 @@
 
 pub mod cqt;
 pub mod dose_proportionality;
+pub mod fim;
 pub mod metabolite;

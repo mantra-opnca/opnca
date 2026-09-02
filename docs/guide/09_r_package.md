@@ -392,3 +392,51 @@ sat_fit$saturation_bias_pct  # % exposure a constant-fu approximation would have
 `opnca cqt --mode raw-qt` (rate-correction-method sensitivity) and
 `--mode assay-sensitivity` (positive-control assay sensitivity) are currently
 CLI-only and are not exposed as `opnca_cqt()` arguments.
+
+---
+
+## 9. FIM Compartmental Base Model Identification & IIV Screening (`opnca_fim`)
+
+Perform automated information-geometric base model identification, FIM diagnostics,
+and Cochran's $Q$ / $I^2$ Inter-Individual Variability (IIV) screening with export
+to NONMEM, Monolix, Pumas, and nlmixr2. See
+[Chapter 16]({{ '/guide/16_fim_compartmental_analysis.html' | relative_url }}) for
+the full mathematical formulation.
+
+```r
+library(opnca)
+
+# Run whole-cohort structural synthesis and IIV screening:
+fim_fit <- opnca_fim(
+  cohort_data,
+  id = "USUBJID",
+  time = "ACTUAL_TIME",
+  concentration = "CONC",
+  dose = "DOSE",
+  route = "ROUTE",
+  mode = "cohort",
+  export_ie = TRUE
+)
+
+# Print candidate rankings, population parameters, and syntax blocks:
+print(fim_fit)
+
+# Inspect population parameters and Cochran Q / I^2 heterogeneity tests:
+fim_fit$cohort_parameters
+#   parameter typical_value ci_lower ci_upper  bsv_pct cochran_q i_squared_pct iiv_recommended
+# 1      CL_F        0.1455   0.1245   0.1701 19.21947    104.48      95.21440            TRUE
+# 2      V1_F        0.9107   0.7584   1.0935 22.21877     55.04      90.91587            TRUE
+# 3        KA        1.7998   1.2738   2.5430 40.32491     37.21      86.56337            TRUE
+
+# Access ready-to-run nlmixr2 initial estimate block:
+cat(fim_fit$initial_estimates$nlmixr2)
+
+# Access NONMEM $THETA block:
+cat(fim_fit$initial_estimates$nonmem)
+
+# Run profile candidate ranking for a single subject:
+prof_fit <- opnca_fim(theoph_data, mode = "profile")
+prof_fit$recommended_structure
+prof_fit$parameter_estimates
+```
+
