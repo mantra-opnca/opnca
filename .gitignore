@@ -16,9 +16,7 @@ validation/reports/*.json
 validation/reports/*.html
 !validation/reports/README.md
 
-# Jekyll (docs/ - built locally via `bundle exec jekyll serve`/`build`;
-# GitHub Pages builds this itself from the docs/ folder on push, no committed
-# build output needed)
+# Jekyll build output for docs/ (GitHub Pages builds via .github/workflows/pages.yml; not committed)
 docs/_site/
 docs/.jekyll-cache/
 docs/.jekyll-metadata

@@ -107,13 +107,16 @@ the code still "works":
   and a measured (not assumed) advantage including transfer/compile/tensorization cost.
 - **PKNCA is AGPL-3.** Don't vendor or redistribute its source in this repo; keep
   independently-generated comparison fixtures and independently-implemented `opnca`
-  formulas clearly separated from it (spec §12.7).
-- **No GitHub Actions until September 2026.** Don't create `.github/workflows/` files,
-  don't check CI/Actions run status, and don't propose "add CI" as a blocker for
-  anything in this window. Revisit after 2026-09-01 — this is a temporary account/tooling
-  limitation, not a decision about the project.
+- **GitHub Actions enabled (September 2026).** GitHub Actions workflows are now active
+  (`.github/workflows/pages.yml` manages documentation deployment to GitHub Pages).
 
 ## Current stage
+
+**GitHub Actions Docs Deployment, 2026-09-01.** Converted GitHub Pages deployment
+from legacy/local setup to GitHub Actions workflow deployment matching `~/datum` and
+`~/lengua` (`.github/workflows/pages.yml`). Configured GitHub Pages `build_type` to
+`workflow` and set repository homepage URL (`https://jprybylski.github.io/opnca/`)
+via the GitHub API (`gh api`).
 
 **Issue #30 (custom BE crossover designs + rBA difference-from-zero analysis)
 completed 2026-08-28.** Bioequivalence previously supported only 4 hardcoded

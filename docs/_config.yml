@@ -1,9 +1,9 @@
 title: "opnca Documentation"
 description: "Tensor-Native Operator Noncompartmental Analysis (TNO-NCA) User Guide and Technical Reference"
-# Conventional "Deploy from a branch" GitHub Pages project site: GitHub serves this
-# docs/ folder (on the main branch) at https://<owner>.github.io/opnca/, so baseurl
-# must carry the repo name. If this repo is ever moved behind a custom domain
-# (docs/CNAME), set url to that domain and baseurl back to "".
+# GitHub Pages project site: built and deployed via GitHub Actions (.github/workflows/pages.yml)
+# to https://<owner>.github.io/opnca/, so baseurl must carry the repo name.
+# If this repo is ever moved behind a custom domain (docs/CNAME), set url to that domain
+# and baseurl back to "".
 baseurl: "/opnca"
 url: "https://jprybylski.github.io"
 
