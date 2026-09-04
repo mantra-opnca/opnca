@@ -14,14 +14,14 @@ use super::{
     EmpiricalOdeReconstructor,
 };
 use crate::burn_model::{initialize_flex_f32, prepare_host_batch_for_model, sha256};
-use crate::clean_curve::reconstruct_clean_curves;
-use crate::data::{CorpusPartition, SyntheticCorpus};
-use crate::endpoints::EndpointConditioningBatch;
-use crate::evaluation::{
+use opnca_ml::clean_curve::reconstruct_clean_curves;
+use opnca_ml::data::{CorpusPartition, SyntheticCorpus};
+use opnca_ml::endpoints::EndpointConditioningBatch;
+use opnca_ml::evaluation::{
     evaluate_synthetic_robustness, RobustnessGateConfig, SyntheticRobustnessReport,
 };
-use crate::reconstruction::{QueryGridPolicy, ReconstructionRequest};
-use crate::{CleanCurveConfig, MlError};
+use opnca_ml::reconstruction::{QueryGridPolicy, ReconstructionRequest};
+use opnca_ml::{CleanCurveConfig, MlError};
 
 pub type TrainingBackend = Autodiff<Flex>;
 
@@ -732,7 +732,7 @@ fn training_loss<B: burn::tensor::backend::AutodiffBackend>(
 #[cfg(all(test, not(feature = "flex-nca-experiments")))]
 mod tests {
     use super::*;
-    use crate::data::{generate_synthetic_corpus, SyntheticCorpusConfig};
+    use opnca_ml::data::{generate_synthetic_corpus, SyntheticCorpusConfig};
 
     #[test]
     fn short_empirical_ode_training_is_finite_and_has_multi_states() {

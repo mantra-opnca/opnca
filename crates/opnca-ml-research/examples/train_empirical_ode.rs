@@ -1,10 +1,10 @@
 use std::path::Path;
 
 use opnca_ml::data::{generate_synthetic_corpus, SyntheticCorpusConfig};
-use opnca_ml::empirical_ode_model::training::{
+use opnca_ml_research::empirical_ode_model::training::{
     train_empirical_ode_synthetic, EmpiricalOdeTrainingConfig, EmpiricalOdeTrainingReport,
 };
-use opnca_ml::empirical_ode_model::EmpiricalOdeConfig;
+use opnca_ml_research::empirical_ode_model::EmpiricalOdeConfig;
 use serde::Serialize;
 
 #[derive(Serialize)]

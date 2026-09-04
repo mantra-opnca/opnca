@@ -16,7 +16,7 @@ use crate::burn_model::initialize_flex_f32;
 use crate::pk_ode::{
     PkOdeParameters, PkOdeSolverConfig, PkRouteBatch, StructuredPkOde, PK_PARAMETER_COUNT,
 };
-use crate::MlError;
+use opnca_ml::MlError;
 
 type TrainingBackend = Autodiff<Flex>;
 

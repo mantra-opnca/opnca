@@ -1,12 +1,12 @@
 use std::path::Path;
 
-use opnca_ml::burn_model::{BurnFlexReconstructor, LatentAttentiveNpConfig};
 use opnca_ml::data::{generate_synthetic_corpus, SyntheticCorpusConfig};
-use opnca_ml::empirical_ode_model::{EmpiricalOdeConfig, EmpiricalOdeReconstructor};
 use opnca_ml::{
     evaluate_synthetic_robustness, EndpointConditioningBatch, ProfileReconstructor,
     ReconstructionProvenance, ReconstructionRequest, ReconstructionTile, RobustnessGateConfig,
 };
+use opnca_ml_research::burn_model::{BurnFlexReconstructor, LatentAttentiveNpConfig};
+use opnca_ml_research::empirical_ode_model::{EmpiricalOdeConfig, EmpiricalOdeReconstructor};
 use serde::{Deserialize, Serialize};
 
 #[derive(Deserialize)]

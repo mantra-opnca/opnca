@@ -25,13 +25,13 @@ pub use adaptation::{adapt_latents_batched, AdaptationTelemetry, LatentAdaptatio
 use crate::burn_model::{
     initialize_flex_f32, prepare_host_batch_for_model, sha256, NpForwardInput, PreparedHostBatch,
 };
-use crate::endpoints::ENDPOINT_INPUT_FEATURES;
-use crate::reconstruction::{
+use opnca_ml::endpoints::ENDPOINT_INPUT_FEATURES;
+use opnca_ml::reconstruction::{
     completed_tile_from_draws, resolve_query_grid, EndpointConditioningProvenance,
     PointReliabilityDiagnostics, ProfileReconstructor, ReconstructionProvenance,
     ReconstructionRequest, ReconstructionTile,
 };
-use crate::MlError;
+use opnca_ml::MlError;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct EmpiricalOdeConfig {
@@ -976,8 +976,8 @@ pub mod training;
 #[cfg(all(test, not(feature = "flex-nca-experiments")))]
 mod tests {
     use super::*;
-    use crate::data::{generate_synthetic_corpus, SyntheticCorpusConfig};
-    use crate::reconstruction::QueryGridPolicy;
+    use opnca_ml::data::{generate_synthetic_corpus, SyntheticCorpusConfig};
+    use opnca_ml::reconstruction::QueryGridPolicy;
 
     #[test]
     fn multi_state_empirical_ode_initialization_and_forward() {

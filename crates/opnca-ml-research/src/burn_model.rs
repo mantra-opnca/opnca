@@ -22,15 +22,15 @@ use opnca_types::Route;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-use crate::endpoints::{
+use opnca_ml::endpoints::{
     EndpointEvidenceSource, EndpointMetric, ENDPOINT_COUNT, ENDPOINT_INPUT_FEATURES,
 };
-use crate::reconstruction::{
+use opnca_ml::reconstruction::{
     completed_tile_from_draws, resolve_query_grid, EndpointConditioningProvenance,
     PointReliabilityDiagnostics, ProfileReconstructor, ReconstructionDiagnostics,
     ReconstructionProvenance, ReconstructionRequest, ReconstructionTile,
 };
-use crate::MlError;
+use opnca_ml::MlError;
 
 const BASE_QUERY_FEATURES: usize = 7;
 const RELIABILITY_QUERY_FEATURES: usize = 5;
@@ -1303,8 +1303,8 @@ mod tests {
         )
         .unwrap();
         let batch = batch();
-        let endpoints = crate::EndpointConditioningBatch::from_observed_nca(&batch).unwrap();
-        let grid = crate::QueryGridPolicy::InputGrid;
+        let endpoints = opnca_ml::EndpointConditioningBatch::from_observed_nca(&batch).unwrap();
+        let grid = opnca_ml::QueryGridPolicy::InputGrid;
         let request = ReconstructionRequest::from_batch(&batch, &grid, 4, 4, 11)
             .with_endpoint_conditioning(&endpoints);
         let all = reconstructor.reconstruct_tile(&request, 0..4).unwrap();
@@ -1324,10 +1324,10 @@ mod tests {
                 second.batch.concentration.row(lane)
             );
         }
-        let clean = crate::reconstruct_clean_curves(
+        let clean = opnca_ml::reconstruct_clean_curves(
             &reconstructor,
             &request,
-            &crate::CleanCurveConfig {
+            &opnca_ml::CleanCurveConfig {
                 draws: 4,
                 draw_tile_size: 4,
                 seed: 11,
@@ -1367,8 +1367,8 @@ mod tests {
         let mut batch = batch();
         batch.concentration[[0, 0]] = 0.0;
         batch.metadata.route[0] = Route::Extravascular;
-        let endpoints = crate::EndpointConditioningBatch::from_observed_nca(&batch).unwrap();
-        let grid = crate::QueryGridPolicy::InputGrid;
+        let endpoints = opnca_ml::EndpointConditioningBatch::from_observed_nca(&batch).unwrap();
+        let grid = opnca_ml::QueryGridPolicy::InputGrid;
         let request = ReconstructionRequest::from_batch(&batch, &grid, 2, 2, 11)
             .with_endpoint_conditioning(&endpoints);
         let prepared = prepare_host_batch(&request, 0..1, 2).unwrap();

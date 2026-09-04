@@ -1,10 +1,10 @@
 use std::path::Path;
 
 use opnca_ml::data::{generate_synthetic_corpus, SyntheticCorpusConfig};
-use opnca_ml::pk_ode_model::training::{
+use opnca_ml_research::pk_ode_model::training::{
     train_pk_ode_synthetic, PkOdeTrainingConfig, PkOdeTrainingReport,
 };
-use opnca_ml::pk_ode_model::PkOdeModelConfig;
+use opnca_ml_research::pk_ode_model::PkOdeModelConfig;
 use serde::Serialize;
 
 #[derive(Serialize)]

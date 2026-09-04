@@ -9,7 +9,7 @@ use burn::nn::{Linear, LinearConfig};
 use burn::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use crate::MlError;
+use opnca_ml::MlError;
 
 pub const PK_STATE_COUNT: usize = 7;
 pub const PK_PARAMETER_COUNT: usize = 14;

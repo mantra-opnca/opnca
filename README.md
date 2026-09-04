@@ -19,9 +19,12 @@ guarantee; benchmarks compare equivalent workloads under matched conditions.
 - Bioequivalence analysis for built-in and custom crossover designs, relative
   bioavailability summaries, and outlier/sensitivity diagnostics.
 - A command-line interface and an R package over the same batch-level Rust core.
-- An optional `opnca-ml` crate for experimental reconstruction, morphometry,
-  C-QTc, dose-proportionality, and metabolite/unbound analyses. These research
-  modules are separate from the production NCA engine.
+- The `opnca-ml` crate: cohort morphometry, C-QTc, dose-proportionality, and
+  metabolite/unbound analyses used unconditionally by the CLI/R bindings. A
+  separate, feature-gated `opnca-ml-research` crate preserves Burn/Flex-based
+  neural-reconstruction and tensor-backend experiments as documented negative
+  results; it compiles to an empty stub unless explicitly opted into and is not
+  used by production code.
 
 The project is under active development and currently reports version `0.1.0`.
 Model-assisted results are labeled separately from observed-only estimates, and

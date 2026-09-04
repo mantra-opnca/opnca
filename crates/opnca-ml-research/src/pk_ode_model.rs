@@ -20,16 +20,16 @@ use serde::{Deserialize, Serialize};
 use crate::burn_model::{
     initialize_flex_f32, prepare_host_batch, sha256, NpForwardInput, PreparedHostBatch,
 };
-use crate::endpoints::ENDPOINT_INPUT_FEATURES;
 use crate::pk_ode::{
     PkOdeParameters, PkOdeSolverConfig, PkParameterHead, PkParameterHeadConfig, PkRouteBatch,
     StructuredPkOde,
 };
-use crate::reconstruction::{
+use opnca_ml::endpoints::ENDPOINT_INPUT_FEATURES;
+use opnca_ml::reconstruction::{
     completed_tile_from_draws, resolve_query_grid, EndpointConditioningProvenance,
     ProfileReconstructor, ReconstructionProvenance, ReconstructionRequest, ReconstructionTile,
 };
-use crate::MlError;
+use opnca_ml::MlError;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct PkOdeModelConfig {
@@ -497,8 +497,8 @@ mod tests {
     use opnca_types::{AxisLayout, BatchInput, BatchMetadata, ProfileId, UnitSpecification};
 
     use super::*;
-    use crate::endpoints::EndpointConditioningBatch;
-    use crate::reconstruction::QueryGridPolicy;
+    use opnca_ml::endpoints::EndpointConditioningBatch;
+    use opnca_ml::reconstruction::QueryGridPolicy;
 
     fn batch(route: Route) -> BatchInput {
         let times = array![[0.0, 0.5, 1.0, 2.0, 4.0]];
@@ -627,7 +627,7 @@ mod tests {
         let batch = batch(Route::Extravascular);
         let endpoints = EndpointConditioningBatch::from_observed_nca(&batch).unwrap();
         let grid = QueryGridPolicy::InputGrid;
-        let event = crate::reconstruction::DoseEvent {
+        let event = opnca_ml::reconstruction::DoseEvent {
             profile: 0,
             time: 0.0,
             amount: 100.0,

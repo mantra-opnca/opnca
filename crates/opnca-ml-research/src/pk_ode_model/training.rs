@@ -15,10 +15,10 @@ use super::{
 use crate::burn_model::{
     initialize_flex_f32, prepare_host_batch, sha256, stable_normal_log_cdf, PreparedHostBatch,
 };
-use crate::data::{CorpusPartition, SyntheticCorpus};
-use crate::endpoints::{EndpointConditioningBatch, EndpointMetric};
-use crate::reconstruction::{QueryGridPolicy, ReconstructionRequest};
-use crate::MlError;
+use opnca_ml::data::{CorpusPartition, SyntheticCorpus};
+use opnca_ml::endpoints::{EndpointConditioningBatch, EndpointMetric};
+use opnca_ml::reconstruction::{QueryGridPolicy, ReconstructionRequest};
+use opnca_ml::MlError;
 
 pub type TrainingBackend = Autodiff<Flex>;
 
@@ -604,8 +604,8 @@ fn counter_bits(seed: u64, a: usize, b: usize, c: usize) -> u64 {
 #[cfg(all(test, not(feature = "flex-nca-experiments")))]
 mod tests {
     use super::*;
-    use crate::data::{generate_synthetic_corpus, SyntheticCorpusConfig};
     use crate::pk_ode::PkOdeSolverConfig;
+    use opnca_ml::data::{generate_synthetic_corpus, SyntheticCorpusConfig};
 
     #[test]
     fn short_training_run_is_finite_and_reports_stratified_gates() {
