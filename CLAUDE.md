@@ -112,6 +112,80 @@ the code still "works":
 
 ## Current stage
 
+**CI, release automation, and an `opnca-ml` crate split, 2026-09-04 (issue #38).**
+Issue #38 asked for GitHub Actions CI testing "across various OSs." Scoping CI for
+`opnca-ml` surfaced that its optional `burn`/`burn-flex` dependency (already shown by
+issue #19's own benchmark to be a measured negative — Flex ran 2.4-4.5x slower than
+plain `ndarray`) would force every CI run to compile a heavy ML backend just to
+type-check code nothing in production touches. Rather than add a slow feature-gated
+CI job to the existing crate, `opnca-ml` was split in two.
+
+- **`opnca-ml`** keeps every module `opnca-cli`/the R bindings actually depend on
+  (C-QTc, dose-proportionality, metabolite/unbound, morphometry, geometry,
+  differentiable NCA, data/evaluation) and now has **no optional features and no
+  `burn` dependency at all** — confirmed via `cargo tree -p opnca-cli` showing no
+  `burn` line. Two `pub(crate)` methods on `EndpointConditioningBatch`
+  (`from_synthetic_observed`/`from_synthetic_truth`) that were gated behind a
+  `training` feature this crate no longer has were widened to `pub` (their only
+  callers are now in the sibling crate) rather than deleted, since they're real,
+  exercised code, not dead weight.
+- **`opnca-ml-research`** (new crate) holds the Burn/Flex-gated neural-reconstruction
+  modules (`burn_model`, `empirical_ode_model`, `pk_ode_model`, `pk_ode`,
+  `flex_experiments`) and their 9 example binaries, moved via `git mv` to preserve
+  history. It depends back on `opnca-ml` for the `ProfileReconstructor` trait and
+  shared production types. `default = []`: with no features enabled the crate
+  compiles to a near-empty stub with zero `burn` dependency (confirmed via
+  `cargo tree -p opnca-ml-research` — no `burn` line without `--features`); building
+  with `--features training` pulls in the full `burn`/`burn-flex` graph and all 21
+  of the crate's tests pass. `benches/flex_backend.rs` (the issue #19 Flex-vs-ndarray
+  harness) and its `flex-research` feature now point at `opnca-ml-research` instead
+  of `opnca-ml`.
+- **CI** (`.github/workflows/ci.yml`, new): `fmt`/`clippy` (ubuntu, `-D warnings`),
+  `test` (matrix `ubuntu-latest`/`macos-latest`/`windows-latest` — Windows added
+  specifically to satisfy issue #38's ask; `~/lengua`'s own template this was modeled
+  on only tests ubuntu/macos), and a new `ml-research` job (ubuntu only,
+  `cargo clippy`/`test -p opnca-ml-research --features training`) covering exactly
+  the crate the default jobs skip. `cargo fmt --all -- --check` and
+  `cargo clippy --workspace --all-targets -- -D warnings` were confirmed clean against
+  the full post-split tree before trusting the CI job definitions (fixing two
+  pre-existing clippy findings — a redundant closure and a field-reassign-outside-
+  `Default::default()` — in the moved `evaluate_admiral`/`evaluate_public_dataset`
+  examples, never caught before since no `-D warnings` clippy pass had ever run on
+  that feature combination).
+- **Release** (`.github/workflows/release.yml`, new): modeled on `~/lengua`'s
+  VERSION-file-triggered design (tag-and-build in one workflow run, since a tag
+  pushed with the default `GITHUB_TOKEN` doesn't itself trigger other workflows).
+  Builds the `opnca` binary (`opnca-cli`'s `[[bin]]`) for linux/darwin(x64+arm64)/
+  windows, packages as `opnca_<version>_<os>_<arch>` tar.gz/zip, and creates a GitHub
+  Release with notes sliced from `CHANGELOG.md`. No crates.io publish step (matches
+  the workspace's existing `publish = false`). `opnca-cli` doesn't depend on
+  `opnca-ml-research`, so this release build carries zero `burn` compile cost on any
+  target — confirmed via `cargo build --release -p opnca-cli` + `cargo tree`.
+- **Root project files, added for the first time**: `VERSION` (`0.1.0`, matching the
+  workspace's existing version), `CHANGELOG.md` (Keep a Changelog format, a `[0.1.0]`
+  section the release workflow's `awk` extraction reads verbatim), `LICENSE` (Apache
+  License 2.0, matching `bindings/r/DESCRIPTION`'s existing `License: Apache License
+  (== 2.0)` claim — previously the only license claim anywhere in the repo, with
+  nothing backing it). `license = "Apache-2.0"` added to `[workspace.package]`, and
+  `license.workspace = true` added to all 14 member crates' `Cargo.toml` (Cargo
+  workspace field inheritance requires the per-crate opt-in; it isn't automatic from
+  the workspace table alone). `Cargo.lock` is now committed — CLAUDE.md's own Setup
+  section previously flagged "revisit once `opnca-cli` exists" as the trigger for
+  this, and `opnca-cli` has existed since Phase 6; `.gitignore`'s `Cargo.lock` line
+  was removed accordingly.
+- **Known deferred gap**: `bindings/r/src/rust/crates/opnca-ml/` (a byte-identical
+  vendored copy per this file's established sync convention) is now stale relative to
+  this split — it still contains the burn-gated modules under the old single-crate
+  layout. R CI/release/sync was explicitly out of scope for this work; not fixed
+  here, following the same "documented, not silently dropped" precedent as
+  `AGENTS.md`'s already-noted drift below.
+- Verified end-to-end: `cargo build --workspace`, `cargo test --workspace`,
+  `cargo fmt --all -- --check`, and `cargo clippy --workspace --all-targets --
+  -D warnings` are all clean; `cargo test -p opnca-ml-research --features training`
+  (21 tests) and its matching clippy pass are clean; `cargo build --release -p
+  opnca-cli` produces a working `opnca` binary; `cargo bench -p opnca-benches --bench
+  flex_backend --features flex-research --no-run` compiles.
+
 **Issue #37 (outlier framework improvements: log-scale screening, BLQ/zero handling,
 design-independent bias sensitivity) completed 2026-09-03.** The issue raised two
 independent gaps: (1) Tier 1-3 outlier screening was identity-scale only, with no
@@ -2481,9 +2555,10 @@ opnca/
   AGENTS.md          # mirror of CLAUDE.md for non-Claude agent tooling; keep in sync
   README.md
   docs/opnca_tensor_native_specification.md   # authoritative spec
-  crates/            # 10 of 11 spec-planned crates + optional opnca-ml; see crates/README.md
+  crates/            # spec-planned crates plus opnca-ml (production extensions) and
+                     # opnca-ml-research (burn-gated research); see crates/README.md
   bindings/r/        # extendr R package (Phase 6-7); see bindings/r/README.md
-  benches/           # Criterion harness, 6 targets (5 default + Flex research)
+  benches/           # Criterion harness, 15 targets (14 default + 1 Flex research)
   validation/
     analytical/      # Layer 1 — exact closed-form fixtures (Phase 6 added 3 real ones)
     pknca-fixtures/  # Layer 3 — generated PKNCA comparison data; source not vendored

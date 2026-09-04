@@ -13,7 +13,7 @@ use burn::tensor::{
 };
 use ndarray::Array2;
 
-use crate::MlError;
+use opnca_ml::MlError;
 
 /// Linear trapezoidal AUC for adjacent usable cells, evaluated by Burn/Flex in `f64`.
 ///

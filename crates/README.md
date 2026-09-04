@@ -17,7 +17,8 @@ implemented reference engine.
 | `opnca-io` | CSV/config parsing, batch construction, result gathering, output, and custom-design loading. |
 | `opnca-validation` | Analytical, differential, property, comparator, and simulation validation. |
 | `opnca-cli` | The `opnca` command-line application. |
-| `opnca-ml` | Optional research modules outside the production NCA dependency graph. |
+| `opnca-ml` | C-QTc, dose-proportionality, metabolite/unbound, morphometry, and other model-assisted NCA extensions used unconditionally by `opnca-cli`. No optional features, no `burn` dependency. |
+| `opnca-ml-research` | Burn/Flex-gated neural-reconstruction and tensor-backend research; empty by default, documented negative results (issues #18/#19). |
 
 The top-level `benches/` package contains Criterion harnesses. The R package in
 `bindings/r/` is a separate submodule with a self-contained Rust workspace for source

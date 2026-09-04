@@ -10,14 +10,14 @@ use super::{
     prepare_host_batch_for_model, sha256, stable_normal_log_cdf, BurnFlexReconstructor,
     LatentAttentiveNp, LatentAttentiveNpConfig, NpForwardOutput, PreparedHostBatch,
 };
-use crate::data::{CorpusPartition, SyntheticCorpus, SyntheticCorruptionKind};
-use crate::endpoints::{EndpointConditioningBatch, EndpointMetric, ENDPOINT_COUNT};
-use crate::evaluation::{
+use opnca_ml::data::{CorpusPartition, SyntheticCorpus, SyntheticCorruptionKind};
+use opnca_ml::endpoints::{EndpointConditioningBatch, EndpointMetric, ENDPOINT_COUNT};
+use opnca_ml::evaluation::{
     evaluate_synthetic_robustness, RobustnessGateConfig, SyntheticRobustnessReport,
 };
-use crate::reconstruction::{QueryGridPolicy, ReconstructionRequest};
-use crate::CleanCurveConfig;
-use crate::MlError;
+use opnca_ml::reconstruction::{QueryGridPolicy, ReconstructionRequest};
+use opnca_ml::CleanCurveConfig;
+use opnca_ml::MlError;
 
 pub type TrainingBackend = Autodiff<Flex>;
 
@@ -816,7 +816,7 @@ impl PreparedHostBatch {
 #[cfg(all(test, not(feature = "flex-nca-experiments")))]
 mod tests {
     use super::*;
-    use crate::data::{generate_synthetic_corpus, SyntheticCorpusConfig};
+    use opnca_ml::data::{generate_synthetic_corpus, SyntheticCorpusConfig};
 
     #[test]
     fn short_deterministic_training_run_is_finite_and_improves_objective() {

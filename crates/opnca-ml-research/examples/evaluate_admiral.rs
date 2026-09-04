@@ -3,12 +3,12 @@ use std::path::Path;
 
 use opnca_ml::clean_curve::{reconstruct_clean_curves, CleanCurveConfig};
 use opnca_ml::data::external::extract_admiral_single_dose_batch;
-use opnca_ml::empirical_ode_model::{
-    EmpiricalOdeConfig, EmpiricalOdeReconstructor, LatentAdaptationConfig,
-};
 use opnca_ml::reconstruction::{QueryGridPolicy, ReconstructionRequest};
 use opnca_ml::{
     model_assisted_nca, EndpointConditioningBatch, ModelAssistedNcaConfig, ModelAssistedNcaOutput,
+};
+use opnca_ml_research::empirical_ode_model::{
+    EmpiricalOdeConfig, EmpiricalOdeReconstructor, LatentAdaptationConfig,
 };
 use opnca_policy::{
     BlqPolicy, BlqSubstitution, CompatibilityMode, IntegrationMethod, IntegrationPolicy,
@@ -155,7 +155,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let cfg = training
             .get("model")
             .cloned()
-            .map(|m| serde_json::from_value::<EmpiricalOdeConfig>(m))
+            .map(serde_json::from_value::<EmpiricalOdeConfig>)
             .transpose()?
             .unwrap_or_default();
         (cfg, manifest)

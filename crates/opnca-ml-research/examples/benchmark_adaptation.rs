@@ -6,10 +6,10 @@
 use std::time::Instant;
 
 use opnca_ml::data::{generate_synthetic_corpus, SyntheticCorpusConfig};
-use opnca_ml::empirical_ode_model::{
+use opnca_ml::reconstruction::{ProfileReconstructor, QueryGridPolicy, ReconstructionRequest};
+use opnca_ml_research::empirical_ode_model::{
     EmpiricalOdeConfig, EmpiricalOdeReconstructor, LatentAdaptationConfig,
 };
-use opnca_ml::reconstruction::{ProfileReconstructor, QueryGridPolicy, ReconstructionRequest};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("# Multi-State Empirical Neural ODE: Latent Adaptation Throughput Benchmark\n");

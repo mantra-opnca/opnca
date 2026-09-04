@@ -6,7 +6,7 @@ use opnca_ml::data::{
     generate_synthetic_corpus, load_theoph_csv, AbsorptionModel, CorpusPartition, DispositionModel,
     SyntheticCorpusConfig, SyntheticProfileTruth,
 };
-use opnca_ml::pk_ode_model::direct_fit::{
+use opnca_ml_research::pk_ode_model::direct_fit::{
     fit_direct_pk_ode, DirectFitConfig, DirectFitMode, DirectFitReport,
 };
 use opnca_types::{BatchInput, Route};

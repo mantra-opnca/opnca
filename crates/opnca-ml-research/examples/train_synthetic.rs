@@ -1,8 +1,8 @@
 use std::path::Path;
 
-use opnca_ml::burn_model::training::{train_synthetic, TrainingConfig};
-use opnca_ml::burn_model::LatentAttentiveNpConfig;
 use opnca_ml::data::{generate_synthetic_corpus, SyntheticCorpusConfig};
+use opnca_ml_research::burn_model::training::{train_synthetic, TrainingConfig};
+use opnca_ml_research::burn_model::LatentAttentiveNpConfig;
 use serde::Serialize;
 
 #[derive(Serialize)]
@@ -10,7 +10,7 @@ struct ArtifactReport<'a> {
     corpus: &'a SyntheticCorpusConfig,
     model: &'a LatentAttentiveNpConfig,
     training: &'a TrainingConfig,
-    result: opnca_ml::burn_model::training::TrainingReport,
+    result: opnca_ml_research::burn_model::training::TrainingReport,
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {

@@ -1,6 +1,5 @@
 # Rust (once Cargo.toml exists)
 /target
-Cargo.lock
 **/*.rs.bk
 *.pdb
 

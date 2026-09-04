@@ -3,13 +3,14 @@ name = "opnca-benches"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+license.workspace = true
 
 [features]
 default = []
-flex-research = ["dep:opnca-ml"]
+flex-research = ["dep:opnca-ml-research"]
 
 [dependencies]
-opnca-ml = { path = "../crates/opnca-ml", features = ["flex-nca-experiments"], optional = true }
+opnca-ml-research = { path = "../crates/opnca-ml-research", features = ["flex-nca-experiments"], optional = true }
 
 [dev-dependencies]
 opnca-types = { path = "../crates/opnca-types" }

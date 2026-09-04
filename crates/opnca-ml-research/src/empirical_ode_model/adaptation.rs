@@ -12,7 +12,7 @@ use burn::tensor::ElementConversion;
 use serde::{Deserialize, Serialize};
 
 use super::{EmpiricalNeuralOde, EmpiricalOdeInput};
-use crate::MlError;
+use opnca_ml::MlError;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct LatentAdaptationConfig {

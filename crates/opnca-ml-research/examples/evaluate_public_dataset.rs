@@ -3,11 +3,11 @@ use std::path::Path;
 
 use opnca_io::input::{batch_from_columns, read_csv, CsvColumns};
 use opnca_ml::clean_curve::{reconstruct_clean_curves, CleanCurveConfig};
-use opnca_ml::empirical_ode_model::{
-    EmpiricalOdeConfig, EmpiricalOdeReconstructor, LatentAdaptationConfig,
-};
 use opnca_ml::reconstruction::{QueryGridPolicy, ReconstructionRequest};
 use opnca_ml::{model_assisted_nca, EndpointConditioningBatch, ModelAssistedNcaConfig};
+use opnca_ml_research::empirical_ode_model::{
+    EmpiricalOdeConfig, EmpiricalOdeReconstructor, LatentAdaptationConfig,
+};
 use opnca_policy::{
     BlqPolicy, BlqSubstitution, CompatibilityMode, IntegrationMethod, IntegrationPolicy,
     MissingnessPolicy, RoutePolicy, TerminalEstimator, TerminalSelectionPolicy,
@@ -111,8 +111,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .unwrap_or("dataset")
         .to_string();
 
-    let mut cols = CsvColumns::default();
-    cols.infusion_duration = Some("INFUSION_DURATION_H".into());
+    let cols = CsvColumns {
+        infusion_duration: Some("INFUSION_DURATION_H".into()),
+        ..Default::default()
+    };
     let raw =
         read_csv(input_path, &cols).or_else(|_| read_csv(input_path, &CsvColumns::default()))?;
     let batch = batch_from_columns(&raw)?;
@@ -135,7 +137,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let cfg = training
             .get("model")
             .cloned()
-            .map(|m| serde_json::from_value::<EmpiricalOdeConfig>(m))
+            .map(serde_json::from_value::<EmpiricalOdeConfig>)
             .transpose()?
             .unwrap_or_default();
         (cfg, manifest)

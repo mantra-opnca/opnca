@@ -8,7 +8,7 @@ mod common;
 use common::synthetic_batch;
 use criterion::{criterion_group, criterion_main, BenchmarkId, Criterion};
 use ndarray::Array2;
-use opnca_ml::flex_experiments::{flex_linear_auc, ndarray_eager_linear_auc};
+use opnca_ml_research::flex_experiments::{flex_linear_auc, ndarray_eager_linear_auc};
 
 fn usable(batch: &opnca_types::BatchInput) -> Array2<bool> {
     Array2::from_shape_fn(batch.concentration.dim(), |index| {
