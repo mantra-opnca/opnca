@@ -585,7 +585,7 @@ opnca fim --input <FILE> [OPTIONS]
 | `--infusion-duration <F64>` | `None` | Infusion duration in hours (required for IV infusion). |
 | `--error-model <MODEL>` | `lognormal` | Error model: `lognormal` (with M3 BLQ censoring), `additive`, `proportional`, `combined`. |
 | `--sigma <F64>` | `0.10` | Log-residual standard deviation for lognormal error. |
-| `--model <SPEC>` | `None` | Filter candidate pool or specify target structure (e.g. `1-comp-oral`, `2-comp-iv`, `savic`). |
+| `--model <SPEC>` | `None` | Filter candidate pool or specify target structure. Composable keyword grammar — see [Chapter 16's full vocabulary]({{ '/guide/16_fim_compartmental_analysis.html#--model-spec-keyword-vocabulary' | relative_url }}) (e.g. `1-comp-oral`, `2-comp-iv`, `savic`). |
 | `--export-ie` | `false` | Export copy-paste-ready NONMEM, Monolix, Pumas, and nlmixr2 initial estimate syntax blocks. |
 | `--min-coverage <F64>` | `0.80` | Minimum cohort coverage fraction required for model selection. |
 | `--delta-gic <F64>` | `2.0` | Delta-GIC margin for alternative model consideration. |

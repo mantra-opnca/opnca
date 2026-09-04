@@ -12,19 +12,16 @@ Traditionally, pharmacokineticists compute scalar NCA metrics ($AUC, C_{\max}$) 
 
 `opnca` includes an integrated, **tensor-native statistical engine** that evaluates bioequivalence directly over whole-batch exposure tensors in microseconds without external software or iterative mixed-model fitting.
 
-```
-                    TENSOR BIOEQUIVALENCE PIPELINE
- ┌────────────────────────┐      ┌────────────────────────┐      ┌────────────────────────┐
- │ Concentration Tensor   │ ───► │ Exposure Integration   │ ───► │ Orthogonal Projection  │
- │ (N × T)                │      │ (AUC_last, Cmax)       │      │ Contrast d = ½(Y₁ - Y₀)│
- └────────────────────────┘      └────────────────────────┘      └───────────┬────────────┘
-                                                                             │
-    ┌────────────────────────────────────────────────────────────────────────┴──────────┐
-    ▼                                        ▼                                          ▼
- ┌────────────────────────┐               ┌────────────────────────┐                 ┌────────────────────────┐
- │ Standard 90% CI TOST   │               │ Joint Bivariate TOST   │                 │ Studentized Bootstrap  │
- │ (Exact LME Equivalence)│               │ (Simultaneous AUC+Cmax)│                 │ (Bootstrap-t Pivot)    │
- └────────────────────────┘               └────────────────────────┘                 └────────────────────────┘
+```mermaid
+flowchart LR
+    CONC["Concentration Tensor<br/>(N × T)"] --> EXP["Exposure Integration<br/>(AUC_last, Cmax)"] --> PROJ["Orthogonal Projection<br/>Contrast d = ½(Y₁ - Y₀)"]
+
+    PROJ --> TOST["Standard 90% CI TOST<br/>(Exact LME Equivalence)"]
+    PROJ --> JOINT["Joint Bivariate TOST<br/>(Simultaneous AUC+Cmax)"]
+    PROJ --> BOOT["Studentized Bootstrap<br/>(Bootstrap-t Pivot)"]
+
+    style CONC fill:#eef2ff,stroke:#6366f1
+    style PROJ fill:#fef3c7,stroke:#d97706
 ```
 
 ---
@@ -93,8 +90,8 @@ $$\text{SE}(\hat{\theta}) = \sqrt{s_d^2 \left(\frac{1}{n_0} + \frac{1}{n_1}\righ
 
 The degrees of freedom are $\nu = n_0 + n_1 - 2$.
 
-> [!NOTE]
-> Integration test `crates/opnca-validation/tests/lme_equivalence.rs` verifies that this closed-form tensor projection matches textbook ANOVA Sum-of-Squares decomposition and SAS/R output to $< 10^{-12}$ relative precision.
+> **Note:** Integration test `crates/opnca-validation/tests/lme_equivalence.rs` verifies that this closed-form tensor projection matches textbook ANOVA Sum-of-Squares decomposition and SAS/R output to $< 10^{-12}$ relative precision.
+{: .callout.callout-note}
 
 ---
 
@@ -166,7 +163,7 @@ selecting the procedure and constants required by the applicable guidance:
 
 ## 5. Decision Sensitivity & Leverage Heatmaps
 
-`compute_decision_sensitivity` computes analytical Jacobians $\frac{\partial \text{GMR}}{\partial C_{i,p,t}}$ and $\frac{\partial \text{CI}_{\text{width}}}{\partial C_{i,p,t}}$, generating decision leverage rankings that show which specific samples exerted the strongest influence on the trial's outcome.
+`compute_decision_sensitivity` computes analytical Jacobians $\frac{\partial \text{GMR}}{\partial C_{i,p,t}}$ and $\frac{\partial \text{CI}\_{\text{width}}}{\partial C\_{i,p,t}}$, generating decision leverage rankings that show which specific samples exerted the strongest influence on the trial's outcome.
 
 This is specifically the **crossover/GMR treatment-contrast** case — it requires a
 `CrossoverDesignSpec` (a 2-sequence paired design) and reports leverage on the treatment

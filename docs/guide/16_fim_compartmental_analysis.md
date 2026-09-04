@@ -13,7 +13,7 @@ Nonlinear mixed-effects (NLME) population pharmacokinetic modeling traditionally
 <details>
 <summary>🎬 Watch a live run</summary>
 
-![opnca fim live demo]({{ site.baseurl }}/assets/img/fim.gif)
+<img src="{{ '/assets/img/fim.gif' | relative_url }}" alt="Terminal recording of opnca fim evaluating base model candidates and generating initial estimate syntax blocks." width="700" loading="lazy">
 
 </details>
 
@@ -60,18 +60,41 @@ To evaluate whether the linear Fisher Information approximation is reliable for 
 
 `opnca` defines a flexible grammar of compartmental models spanning up to **144 oral** and **12 intravenous** model topologies:
 
-```
-                  ┌─ 1-Compartment ─────────┐   ┌─ Linear Clearance ──────┐
-Route ───────────►├─ 2-Compartment ─────────┼──►├─ Michaelis-Menten ──────┼──► Output
-(IV/Infusion/Oral)└─ 3-Compartment ─────────┘   └─ Mass-Balanced EHR ─────┘
-                          ▲
-                          │ (Oral absorption only)
-                  ┌───────┴─────────────────────────┐
-                  ├─ First-Order / Lagged           ┤
-                  ├─ Zero-Order / Mixed Zero-First  ┤
-                  ├─ Parallel / Saturable (MM)      ┤
-                  ├─ 1 to 4 Stage Transit Cascades  ┤
-                  └─ Savic Analytical Gamma Transit ┘
+```mermaid
+flowchart LR
+    ROUTE["Route<br/>(IV / Infusion / Oral)"] --> DISP
+
+    subgraph DISP["Disposition"]
+        direction TB
+        D1["1-Compartment"]
+        D2["2-Compartment"]
+        D3["3-Compartment"]
+    end
+
+    DISP --> ELIM
+
+    subgraph ELIM["Elimination / EHR"]
+        direction TB
+        E1["Linear Clearance"]
+        E2["Michaelis-Menten"]
+        E3["Mass-Balanced EHR"]
+    end
+
+    ELIM --> OUT["Output"]
+
+    subgraph ABS["Oral Absorption (route must be oral)"]
+        direction TB
+        A1["First-Order / Lagged"]
+        A2["Zero-Order / Mixed Zero-First"]
+        A3["Parallel / Saturable (MM)"]
+        A4["1 to 4 Stage Transit Cascades"]
+        A5["Savic Analytical Gamma Transit"]
+    end
+
+    ABS --> DISP
+
+    style ROUTE fill:#eef2ff,stroke:#6366f1
+    style OUT fill:#fef3c7,stroke:#d97706
 ```
 
 ### Supported Topologies
@@ -83,6 +106,40 @@ Route ───────────►├─ 2-Compartment ─────�
 | **Elimination Kinetics** | Linear Clearance ($CL$), Saturable Michaelis-Menten ($V_{\max}, K_m$) |
 | **Enterohepatic Recirculation** | Mass-balanced biliary reservoir ($k_{\text{bile}}, k_{\text{recirc}}, \tau_{\text{gallbladder}}$) |
 | **Oral Absorption** | First-order ($k_a$), Lagged first-order ($k_a, t_{\text{lag}}$), Zero-order ($T_{k0}$), Mixed zero/first-order ($f_{\text{zo}}, T_{k0}, k_a$), Parallel absorption ($f_1, k_{a1}, k_{a2}$), Saturable absorption ($V_{\max,a}, K_{m,a}$), 1–4 stage transit cascades ($k_{\text{tr}}, n$), Savic analytical gamma transit ($k_{\text{tr}}, \text{NNT}$) |
+
+### `--model <SPEC>` Keyword Vocabulary
+
+`--model`/`--target` is not a fixed enum — it's a case-insensitive, substring-matching
+grammar (`_` and `-` are interchangeable) that composes freely into one string, e.g.
+`2-comp-iv-mm` or `1-comp-oral-lag-savic`. Any axis left out of the string falls back
+to its default (or, for route, to the profile's/cohort's own recorded route). Every
+keyword below is matched directly against `opnca`'s model-spec parser:
+
+| Axis | Keywords | Selects |
+|---|---|---|
+| **Route** | `iv-bolus`, `ivbolus`, `-iv` | IV bolus |
+| | `infusion` | IV infusion |
+| | `oral`, `extravascular`, `-po` | Oral / extravascular |
+| **Disposition** | `3-comp`, `3c`, `three-comp` | 3-compartment |
+| | `2-comp`, `2c`, `two-comp` | 2-compartment |
+| | *(none of the above)* | 1-compartment (default) |
+| **Elimination** | `michaelis`, `mm`, `saturable-elim` | Michaelis-Menten |
+| | *(none of the above)* | Linear clearance (default) |
+| **Enterohepatic Recirculation** | `ehr`, `biliary`, `recirc` | Mass-balanced biliary reservoir |
+| | *(none of the above)* | None (default) |
+| **Oral Absorption** (route must be oral) | `lag` | Lagged first-order |
+| | `parallel` | Parallel first-order |
+| | `saturable-abs`, `saturable-absorption` | Saturable |
+| | `double-peak`, `doublepeak` | Double peak |
+| | `zero-order`, `zo` | Zero-order |
+| | `mixed` | Mixed zero/first-order |
+| | `transit-1`/`1-transit` … `transit-4`/`4-transit` | 1–4 stage transit cascade |
+| | `savic`, `gamma-transit`, `gamma` | Savic analytical gamma transit |
+| | *(none of the above)* | First-order (default) |
+
+For example, `--model "2-comp-oral-lag"` targets a 2-compartment oral model with
+lagged first-order absorption and linear elimination; `--model "iv-mm"` targets a
+1-compartment IV-bolus model with Michaelis-Menten elimination.
 
 ---
 
@@ -119,7 +176,7 @@ When run on a multi-subject dataset (`--mode cohort`), `opnca` performs whole-co
 
 Before running natural gradient iterations, `opnca` anchors parameters using model-free Noncompartmental Analysis (NCA):
 
-- **Clearance ($CL_{\text{anchor}}$)**: Computed from trapezoidal $D / \text{AUC}_{\infty}$ (or $D / \text{AUC}_{\text{last}}$).
+- **Clearance ($CL_{\text{anchor}}$)**: Computed from trapezoidal $D / \text{AUC}\_{\infty}$ (or $D / \text{AUC}\_{\text{last}}$).
 - **Volume of Distribution ($V_{z,\text{anchor}}$)**: Computed from $CL / \lambda_z$.
 - **Absorption Rate ($k_{a,\text{anchor}}$)**: Estimated from $C_{\max}, T_{\max}$, and $\lambda_z$ inversion.
 
@@ -157,7 +214,7 @@ opnca fim --input cohort_pk.csv --mode cohort --format json --output cohort_fim.
 | `--infusion-duration <F64>` | `None` | Infusion duration in hours (required for IV infusion) |
 | `--error-model <MODEL>` | `lognormal` | Error model: `lognormal`, `additive`, `proportional`, `combined` |
 | `--sigma <F64>` | `0.10` | Log-residual standard deviation for lognormal likelihood |
-| `--model <SPEC>` | `None` | Filter candidate pool or specify target structure (e.g. `1-comp-oral`, `2-comp-iv`, `savic`) |
+| `--model <SPEC>` | `None` | Filter candidate pool or specify target structure. Composable keyword grammar — see [§2's full vocabulary](#--model-spec-keyword-vocabulary) above (e.g. `1-comp-oral`, `2-comp-iv`, `savic`) |
 | `--export-ie` | `false` | Emit copy-paste-ready NONMEM, Monolix, Pumas, and nlmixr2 syntax blocks |
 | `--min-coverage <F64>` | `0.80` | Minimum cohort coverage fraction required for model selection |
 | `--delta-gic <F64>` | `2.0` | Delta-GIC margin for alternative model consideration |

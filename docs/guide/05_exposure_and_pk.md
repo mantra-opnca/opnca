@@ -55,25 +55,29 @@ This yields up to **12x higher throughput** over naive re-integration when evalu
 
 Primary clearance and volume metrics depend strictly on the **route of administration** and available systemic observations:
 
-```
-                            Dosing Route
-                                 │
-         ┌───────────────────────┴───────────────────────┐
-         ▼                                               ▼
-┌─────────────────────────────────┐     ┌─────────────────────────────────┐
-│        Intravenous (IV)         │     │     Extravascular (Oral, SC)    │
-├─────────────────────────────────┤     ├─────────────────────────────────┤
-│ Systemic Bioavailability F = 1  │     │ Systemic Bioavailability F < 1  │
-│                                 │     │                                 │
-│ • Systemic Clearance (CL):      │     │ • Apparent Clearance (CL/F):    │
-│   CL = Dose / AUC_inf           │     │   CL/F = Dose / AUC_inf         │
-│                                 │     │                                 │
-│ • Apparent Volume (Vz):         │     │ • Apparent Volume (Vz/F):       │
-│   Vz = CL / λz                  │     │   Vz/F = (CL/F) / λz            │
-│                                 │     │                                 │
-│ • Steady-State Volume (Vss):    │     │ • Systemic Vss:                 │
-│   Vss = CL · MRT_system         │     │   NOT IDENTIFIABLE (Rejected)   │
-└─────────────────────────────────┘     └─────────────────────────────────┘
+```mermaid
+flowchart TB
+    ROUTE["Dosing Route"]
+
+    subgraph IV["Intravenous (IV) — Systemic Bioavailability F = 1"]
+        direction TB
+        IV_CL["Systemic Clearance (CL):<br/>CL = Dose / AUC_inf"]
+        IV_VZ["Apparent Volume (Vz):<br/>Vz = CL / λz"]
+        IV_VSS["Steady-State Volume (Vss):<br/>Vss = CL · MRT_system"]
+    end
+
+    subgraph EXTRA["Extravascular (Oral, SC) — Systemic Bioavailability F < 1"]
+        direction TB
+        EX_CL["Apparent Clearance (CL/F):<br/>CL/F = Dose / AUC_inf"]
+        EX_VZ["Apparent Volume (Vz/F):<br/>Vz/F = (CL/F) / λz"]
+        EX_VSS["Systemic Vss:<br/>NOT IDENTIFIABLE (Rejected)"]
+    end
+
+    ROUTE --> IV
+    ROUTE --> EXTRA
+
+    style IV fill:#dcfce7,stroke:#16a34a
+    style EXTRA fill:#fee2e2,stroke:#dc2626
 ```
 
 ### Route-Dependent Identifiability Rules

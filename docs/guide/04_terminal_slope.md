@@ -32,8 +32,8 @@ $$\left(n, \mu_t, \mu_y, M_{tt}, M_{ty}, M_{yy}\right)$$
 Where:
 - $n$: Number of points in the suffix.
 - $\mu_t, \mu_y$: Running sample means of centered time $t'$ and log-concentration $y$.
-- $M_{tt} = \sum (t'_j - \mu_t)^2 = Q_{xx}$
-- $M_{ty} = \sum (t'_j - \mu_t)(y_j - \mu_y) = Q_{xy}$
+- $M_{tt} = \sum (t'\_j - \mu_t)^2 = Q\_{xx}$
+- $M_{ty} = \sum (t'\_j - \mu_t)(y_j - \mu_y) = Q\_{xy}$
 - $M_{yy} = \sum (y_j - \mu_y)^2 = Q_{yy}$
 
 From these centered moments, the ordinary least-squares parameters for any candidate suffix are obtained directly:
@@ -105,24 +105,32 @@ Before candidate selection, every suffix is evaluated against standard pharmacok
 
 A critical distinction in terminal slope algorithms is **the order in which the sign filter and the adjusted-$R^2$ filter are applied**. `opnca` explicitly supports two distinct modes:
 
-```
-                  All Candidate Suffixes (n ≥ min_points)
-                                     │
-           ┌─────────────────────────┴─────────────────────────┐
-           ▼                                                   ▼
-┌─────────────────────────────────────┐     ┌─────────────────────────────────────┐
-│ CompatibilityMode::Pknca (Default)  │     │   CompatibilityMode::SignFirst      │
-├─────────────────────────────────────┤     ├─────────────────────────────────────┤
-│ 1. Find global best R²adj (R*)      │     │ 1. Filter decaying slopes (λz > 0)  │
-│    across ALL candidates (even if   │     │    FIRST.                           │
-│    the slope is non-decaying!).     │     │                                     │
-│ 2. Keep candidates with:            │     │ 2. Find best R²adj (R*) among the   │
-│    - λz > 0 (decaying slope)        │     │    decaying candidates.             │
-│    - R²adj ≥ R* - ε_tol (ε = 1e-4)  │     │ 3. Keep candidates with:            │
-│ 3. If best fit was non-decaying and │     │    - R²adj ≥ R* - ε_tol             │
-│    no decaying fit is in tolerance, │     │ 4. Guarantees a decaying candidate  │
-│    λz is unreportable (NaN).        │     │    is chosen if any exists.         │
-└─────────────────────────────────────┘     └─────────────────────────────────────┘
+```mermaid
+flowchart TB
+    START["All Candidate Suffixes<br/>(n ≥ min_points)"]
+
+    subgraph PKNCA["CompatibilityMode::Pknca (Default)"]
+        direction TB
+        P1["1. Find global best R²adj (R*)<br/>across ALL candidates<br/>(even if the slope is non-decaying!)"]
+        P2["2. Keep candidates with:<br/>λz > 0 (decaying slope)<br/>R²adj ≥ R* − ε_tol (ε = 1e-4)"]
+        P3["3. If best fit was non-decaying and<br/>no decaying fit is in tolerance,<br/>λz is unreportable (NaN)"]
+        P1 --> P2 --> P3
+    end
+
+    subgraph SIGNFIRST["CompatibilityMode::SignFirst"]
+        direction TB
+        S1["1. Filter decaying slopes<br/>(λz > 0) FIRST"]
+        S2["2. Find best R²adj (R*)<br/>among the decaying candidates"]
+        S3["3. Keep candidates with:<br/>R²adj ≥ R* − ε_tol"]
+        S4["4. Guarantees a decaying candidate<br/>is chosen if any exists"]
+        S1 --> S2 --> S3 --> S4
+    end
+
+    START --> PKNCA
+    START --> SIGNFIRST
+
+    style PKNCA fill:#dcfce7,stroke:#16a34a
+    style SIGNFIRST fill:#eef2ff,stroke:#6366f1
 ```
 
 ### Why PKNCA Compatibility Mode Matters
@@ -136,7 +144,7 @@ versioned PKNCA fixtures described under `validation/pknca-fixtures/`.
 
 ## 4. Deterministic Lexicographic Tie-Breaking
 
-When multiple candidate suffixes fall within the tolerance band ($R^2_{\text{adj}} \ge R^*_{\text{adj}} - \varepsilon_{\text{tol}}$) and satisfy all filters, `opnca` selects the final candidate via a strict 3-tier deterministic ordering:
+When multiple candidate suffixes fall within the tolerance band ($R^2\_{\text{adj}} \ge R^*\_{\text{adj}} - \varepsilon_{\text{tol}}$) and satisfy all filters, `opnca` selects the final candidate via a strict 3-tier deterministic ordering:
 
 1. **Maximize Point Count ($n$)**: Longest terminal phase is preferred (highest degrees of freedom).
 2. **Maximize Adjusted $R^2$ ($R^2_{\text{adj}}$)**: Best goodness of fit among equal point counts.

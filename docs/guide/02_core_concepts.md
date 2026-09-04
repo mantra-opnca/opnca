@@ -41,25 +41,6 @@ Where:
 - $Y$: Calculated PK parameter values.
 - $G$: Structured status codes, quality flags, and provenance hashes.
 
-```
-                  ┌───────────────────────────────┐
-                  │ Concentration & Time Tensors  │
-                  └───────────────┬───────────────┘
-                                  │
-          ┌───────────────────────┼───────────────────────┐
-          ▼                       ▼                       ▼
-┌──────────────────┐    ┌──────────────────┐    ┌──────────────────┐
-│  Masked Argmax   │    │  Fused Exposure  │    │  Reverse Suffix  │
-│    Reductions    │    │  Segment Scans   │    │  Moment Scans    │
-└─────────┬────────┘    └─────────┬────────┘    └─────────┬────────┘
-          │ (Cmax, Tmax)          │ (AUClast)             │ (λz, R²adj)
-          ▼                       ▼                       ▼
-┌──────────────────────────────────────────────────────────────────┐
-│            Metric Dependency Graph & Quality Gathering           │
-│        CL, Vz, Vss, MRT, Steady-State, Urinary Recoveries        │
-└──────────────────────────────────────────────────────────────────┘
-```
-
 ### The Pipeline, End to End
 
 ```mermaid

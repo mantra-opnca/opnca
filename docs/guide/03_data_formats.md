@@ -85,26 +85,15 @@ A central tenet of `opnca` is the **Actual Sampling Time Principle**:
 
 Rather than encoding missing values or BLQ points as sentinel floating-point numbers (e.g. `-999.0` or `0.0`), `opnca` decomposes observations into five distinct, orthogonal boolean mask tensors:
 
-```
-                    Raw Observation Stream
-                              │
-    ┌─────────────────────────┼─────────────────────────┐
-    ▼                         ▼                         ▼
-┌───────────────┐     ┌───────────────┐     ┌───────────────┐
-│   observed    │     │      blq      │     │    missing    │
-│  Valid, finite│     │ Below limit of│     │ Sample missed │
-│ concentration │     │ quantification│     │ or unrecorded │
-└───────────────┘     └───────────────┘     └───────────────┘
-    ▲                         ▲                         ▲
-    └─────────────────────────┼─────────────────────────┘
-                              │
-    ┌─────────────────────────┴─────────────────────────┐
-    ▼                                                   ▼
-┌───────────────┐                               ┌───────────────┐
-│   excluded    │                               │  structural   │
-│ User-flagged  │                               │ Dense matrix  │
-│ manual exclude│                               │ grid padding  │
-└───────────────┘                               └───────────────┘
+```mermaid
+flowchart TB
+    RAW["Raw Observation Stream"] --> OBS["observed<br/>Valid, finite<br/>concentration"]
+    RAW --> BLQ["blq<br/>Below limit of<br/>quantification"]
+    RAW --> MISS["missing<br/>Sample missed<br/>or unrecorded"]
+    RAW --> EXCL["excluded<br/>User-flagged<br/>manual exclude"]
+    RAW --> STRUCT["structural<br/>Dense matrix<br/>grid padding"]
+
+    style RAW fill:#eef2ff,stroke:#6366f1
 ```
 
 1. **`observed`**: Indicates valid, quantifiable numerical observations ($C > LLOQ$).

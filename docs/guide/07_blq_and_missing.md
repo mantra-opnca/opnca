@@ -13,8 +13,8 @@ Handling values below the lower limit of quantification (BLQ) and missing observ
 2. **Censored Terminal Likelihood**: Model-assisted log-normal survival/Tobit estimation for $\lambda_z$.
 3. **Occasion-Lognormal Multiple Imputation**: Statistical imputation with retained replicate axes.
 
-> [!IMPORTANT]
 > **Scientific Integrity Constraint**: Model-assisted or imputed estimates are **never** silently substituted into standard output columns. They are labeled with explicit `Estimand` tags (`ModelAssisted`, `MultipleImputation`) and dedicated quality flags.
+{: .callout.callout-important}
 
 ---
 
@@ -48,7 +48,7 @@ flowchart LR
     POS -->|terminal| BLQ_TERM["exclude (default) / zero"]
 
     MISS["missing"] --> BRIDGE{"missingness policy?"}
-    BRIDGE -->|exclude-and-bridge (default)| BR["linear / log-linear<br/>interpolation across the gap"]
+    BRIDGE -->|"exclude-and-bridge (default)"| BR["linear / log-linear<br/>interpolation across the gap"]
     BRIDGE -->|exclude-no-bridge| NOBR["gap breaks the<br/>integration segment"]
     BRIDGE -->|multiple-imputation| IMP["drawn from the fitted<br/>occasion model (see below)"]
 

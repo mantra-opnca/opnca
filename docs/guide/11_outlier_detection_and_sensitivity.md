@@ -10,24 +10,15 @@ Pharmacokinetic datasets frequently exhibit anomalous data points resulting from
 
 `opnca` implements a **multi-tiered, tensor-native outlier and sensitivity framework** that evaluates anomalies at five distinct levels:
 
-```
-┌─────────────────────────────────────────────────────────────────────────┐
-│ TIER 1: POINT-LEVEL OBSERVATIONS                                        │
-│ Cross-subject distribution fences (Z-Score, MAD, IQR, Dixon Q, Grubbs)  │
-│ + Local continuous kinetic curvature (Δ²C_{i,p,t})                      │
-├─────────────────────────────────────────────────────────────────────────┤
-│ TIER 2: WHOLE-TRAJECTORY COVARIANCE                                     │
-│ Regularized Mahalanobis distance D_M(C_i, μ) across the sampling grid   │
-├─────────────────────────────────────────────────────────────────────────┤
-│ TIER 3: METRIC-LEVEL & PAIRED CROSSOVER DELTAS                          │
-│ Scalar exposure fences (AUC, Cmax) + Within-subject shifts (dAUC, dCmax)│
-├─────────────────────────────────────────────────────────────────────────┤
-│ TIER 4: DECISION LEVERAGE & SENSITIVITY GRADIENTS                       │
-│ Leave-One-Timepoint-Out (LOTO) ΔAUC(t) + Analytical Jacobians ∂GMR/∂C   │
-├─────────────────────────────────────────────────────────────────────────┤
-│ TIER 5: DESIGN-INDEPENDENT COHORT BIAS SENSITIVITY                      │
-│ ∂(cohort geometric/arithmetic mean)/∂C — no crossover design required   │
-└─────────────────────────────────────────────────────────────────────────┘
+```mermaid
+flowchart TB
+    T1["TIER 1: POINT-LEVEL OBSERVATIONS<br/>Cross-subject distribution fences (Z-Score, MAD, IQR, Dixon Q, Grubbs)<br/>+ Local continuous kinetic curvature (Δ²C_{i,p,t})"]
+    T2["TIER 2: WHOLE-TRAJECTORY COVARIANCE<br/>Regularized Mahalanobis distance D_M(C_i, μ) across the sampling grid"]
+    T3["TIER 3: METRIC-LEVEL & PAIRED CROSSOVER DELTAS<br/>Scalar exposure fences (AUC, Cmax) + Within-subject shifts (dAUC, dCmax)"]
+    T4["TIER 4: DECISION LEVERAGE & SENSITIVITY GRADIENTS<br/>Leave-One-Timepoint-Out (LOTO) ΔAUC(t) + Analytical Jacobians ∂GMR/∂C"]
+    T5["TIER 5: DESIGN-INDEPENDENT COHORT BIAS SENSITIVITY<br/>∂(cohort geometric/arithmetic mean)/∂C — no crossover design required"]
+
+    T1 --> T2 --> T3 --> T4 --> T5
 ```
 
 Tiers 1-3 accept an `OutlierScale` — `Identity` (default) or `Log` — as a run-level
@@ -116,7 +107,7 @@ for (idx, &flagged) in report.flagged_profiles.iter().enumerate() {
 Anomalies can also be evaluated directly on summary exposure metrics and within-subject treatment differences.
 
 ### 1. Population Metric Outlier Screening
-Screens summary metrics ($AUC_{\text{last}}, C_{\max}, \text{AUC}_{\infty}, \lambda_z, t_{1/2}, \text{CL}, V_z, T_{\max}$) across subjects:
+Screens summary metrics ($AUC_{\text{last}}, C_{\max}, \text{AUC}\_{\infty}, \lambda_z, t\_{1/2}, \text{CL}, V_z, T_{\max}$) across subjects:
 
 ```rust
 use opnca_tensor_engine::outliers::screen_metric_outliers;
@@ -321,9 +312,9 @@ head(outliers$sensitivity_leverage)
 
 ## Regulatory Governance & Scientific Warning
 
-> [!WARNING]
-> **Post-hoc removal of outlier samples deflates error variance and inflates Type 1 error.**
+> **Warning: Post-hoc removal of outlier samples deflates error variance and inflates Type 1 error.**
 > Removing data points based on post-hoc distance thresholds truncates the error distribution tails, deflating estimated intra-subject variance ($\hat{s}_w^2 < \sigma_w^2$) and artificially narrowing confidence intervals. At regulatory equivalence boundaries ($\text{GMR} = 1.25$), this causes false-positive bioequivalence inflation (~7–15%).
+{: .callout.callout-warning}
 
 ### Regulatory Best Practices:
 1. **Root-Cause Investigation**: Use Tier 1–5 screening to identify potential analytical assay contamination or sample mix-ups.

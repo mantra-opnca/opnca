@@ -586,10 +586,10 @@ An execution planner should compute only the graph nodes required by requested m
 | $\mathrm{AUMC}_{\mathrm{last}}$ | $\sum_t E_t^{\mathrm{mom}}$ |
 | $\lambda_z$ | Negative selected log-concentration slope |
 | $t_{1/2}$ | $\log(2)/\lambda_z$ |
-| $\mathrm{AUC}_{\infty,\mathrm{obs}}$ | $\mathrm{AUC}_{\mathrm{last}}+C_{\mathrm{last}}/\lambda_z$ |
-| $\mathrm{AUC}_{\infty,\mathrm{pred}}$ | $\mathrm{AUC}_{\mathrm{last}}+\widehat C_{\mathrm{last}}/\lambda_z$ |
-| $\%\mathrm{AUC}_{\mathrm{extra}}$ | $100(\mathrm{AUC}_\infty-\mathrm{AUC}_{\mathrm{last}})/\mathrm{AUC}_\infty$ |
-| $\mathrm{AUMC}_{\infty,\mathrm{obs}}$ | $\mathrm{AUMC}_{\mathrm{last}}+T_{\mathrm{last}}C_{\mathrm{last}}/\lambda_z+C_{\mathrm{last}}/\lambda_z^2$ |
+| $\mathrm{AUC}_{\infty,\mathrm{obs}}$ | $\mathrm{AUC}\_{\mathrm{last}}+C\_{\mathrm{last}}/\lambda_z$ |
+| $\mathrm{AUC}_{\infty,\mathrm{pred}}$ | $\mathrm{AUC}\_{\mathrm{last}}+\widehat C\_{\mathrm{last}}/\lambda_z$ |
+| $\%\mathrm{AUC}_{\mathrm{extra}}$ | $100(\mathrm{AUC}\_\infty-\mathrm{AUC}\_{\mathrm{last}})/\mathrm{AUC}_\infty$ |
+| $\mathrm{AUMC}_{\infty,\mathrm{obs}}$ | $\mathrm{AUMC}\_{\mathrm{last}}+T\_{\mathrm{last}}C_{\mathrm{last}}/\lambda_z+C_{\mathrm{last}}/\lambda_z^2$ |
 | $\mathrm{AUMC}_{\infty,\mathrm{pred}}$ | Same tail expression with $\widehat C_{\mathrm{last}}$ |
 | Terminal span | $T_{\mathrm{last}}-T_{\mathrm{first,terminal}}$ |
 | Number of terminal half-lives | Terminal span divided by $t_{1/2}$ |

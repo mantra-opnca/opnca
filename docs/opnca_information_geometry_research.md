@@ -147,7 +147,7 @@ Integrating $\gamma_\alpha(s)$ over $s \in [0, 1]$ yields the exact $\alpha$-geo
 Near equal concentrations ($|C_2 - C_1| / C_1 = \delta < 10^{-5}$), catastrophic subtractive cancellation is prevented via the Taylor expansion:
 $$ \bar{C}_\alpha = C_1 \left( 1 + \frac{1}{2}\delta + \frac{1-\alpha}{12}\delta^2 - \frac{1-\alpha}{24}\delta^3 + O(\delta^4) \right) $$
 
-Analytical partial derivatives $\frac{\partial \bar{C}_\alpha}{\partial C_1}, \frac{\partial \bar{C}_\alpha}{\partial C_2}$ provide closed-form sensitivities away from nonsmooth policy events; stable limiting branches handle near-equal positive concentrations.
+Analytical partial derivatives $\frac{\partial \bar{C}\_\alpha}{\partial C_1}, \frac{\partial \bar{C}\_\alpha}{\partial C_2}$ provide closed-form sensitivities away from nonsmooth policy events; stable limiting branches handle near-equal positive concentrations.
 
 ---
 

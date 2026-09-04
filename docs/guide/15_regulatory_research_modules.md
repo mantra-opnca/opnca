@@ -163,7 +163,7 @@ Molecular-weight adjusted exposure ratios:
 $$\text{MPR}_{\text{AUC}} = \left(\frac{\text{AUC}_M}{\text{AUC}_P}\right) \cdot \left(\frac{\text{MW}_P}{\text{MW}_M}\right)$$
 
 plus, when a parent dose is supplied, apparent metabolic formation clearance
-$\text{CL}_{\text{form}, M} = \text{Dose}_P \cdot \text{MPR}_{\text{AUC}} /
+$\text{CL}\_{\text{form}, M} = \text{Dose}_P \cdot \text{MPR}\_{\text{AUC}} /
 \text{AUC}_P$ — the closest quantity this module computes to a fraction-metabolized
 ($f_m$)-style metric; a true $f_m$ (fraction of an administered dose converted to a
 given metabolite) needs an IV metabolite reference arm this module doesn't assume is
@@ -220,9 +220,9 @@ opnca_metabolite(data, mode = "kinetics",
 
 ### 3.3 `unbound_linear` / `unbound_saturable` — free-fraction ($f_u$) exposure
 
-Linear (constant-$f_u$) unbound exposure $\text{AUC}_u = f_u \cdot
-\text{AUC}_{\text{total}}$, $\text{CL}_u = \text{Dose}/\text{AUC}_u$, $V_{ss,u} =
-V_{ss}/f_u$. When replicate assay precision is supplied (`fu_cv_percent` +
+Linear (constant-$f_u$) unbound exposure $\text{AUC}\_u = f_u \cdot
+\text{AUC}\_{\text{total}}$, $\text{CL}\_u = \text{Dose}/\text{AUC}\_u$, $V\_{ss,u} =
+V\_{ss}/f_u$. When replicate assay precision is supplied (`fu_cv_percent` +
 `fu_n_replicates` — per ICH M12's preference for demonstrated measurement precision
 over a conservative default), an exact (not delta-method-approximated — linear in
 $f_u$) confidence interval on unbound AUC/Cmax is also returned; without it, only the

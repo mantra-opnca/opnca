@@ -12,7 +12,7 @@ diagnostics. It is separate from the production NCA engine.
 
 The implementation combines:
 1. **Borrows Geometric Strength Across Cohorts**: Aggregates continuous peak curvatures $\kappa_{\max}$, secondary rebound humps, and TMDD log-inflection breaks into a continuous Fisher evidence map $E_{\text{cohort}}(t) \in [0, 1]$.
-2. **Eliminates Asynchronous Timestamp Mismatch**: Employs a continuous Matérn-5/2 spatial covariance operator $\mathbf{K}_{\text{cohort}}(u, v)$ with tuneable correlation length scale $\rho$, allowing profiles with differing sample times ($t_{ik} \neq t_{jk}$) to borrow geometric support across continuous progress $u \in [0, 1]$.
+2. **Eliminates Asynchronous Timestamp Mismatch**: Employs a continuous Matérn-5/2 spatial covariance operator $\mathbf{K}\_{\text{cohort}}(u, v)$ with tuneable correlation length scale $\rho$, allowing profiles with differing sample times ($t\_{ik} \neq t_{jk}$) to borrow geometric support across continuous progress $u \in [0, 1]$.
 3. **Smooth Functional MCMC**: Proposes correlated perturbations $\delta \mathbf{y} = \epsilon \mathbf{L}_{\text{cohort}} \mathbf{z}$ and reports posterior trajectory intervals. The synthetic-ground-truth assessment in `validation/ml/morphometry/README.md` shows uneven coverage, especially for peak time; these intervals should not be described as uniformly calibrated.
 
 ---
@@ -84,7 +84,7 @@ opnca morph \
 ```
 
 ### Generated Output Files
-1. **`morphometry_exposures.csv`**: Contains observed vs. reconstructed NCA parameters ($C_{\max}, T_{\max}, \text{AUC}_{\text{last}}, \lambda_z, t_{1/2}, \text{AUC}_{\infty}, \text{CL}/F, V_z/F$) with 95% credible intervals and reconstruction ratios. See `validation/ml/morphometry/README.md` for a coverage assessment of these intervals — calibration is uneven, not uniformly good.
+1. **`morphometry_exposures.csv`**: Contains observed vs. reconstructed NCA parameters ($C_{\max}, T_{\max}, \text{AUC}\_{\text{last}}, \lambda_z, t\_{1/2}, \text{AUC}_{\infty}, \text{CL}/F, V_z/F$) with 95% credible intervals and reconstruction ratios. See `validation/ml/morphometry/README.md` for a coverage assessment of these intervals — calibration is uneven, not uniformly good.
 2. **`morphometry_curves.csv`**: Contains dense 100-point continuous trajectories per profile (`reconstructed_mean`, `reconstructed_interval_lower`, `reconstructed_interval_upper`, `log_residual`, `contamination_probability`).
 3. **`morphometry_attributions.json`**: Detailed geometric feature detection report (interpolated true $T_{\max}^*$, peak dimensionless curvature $\kappa_{\max}$, transit lag, plateau detection, and rejected spikes).
 
