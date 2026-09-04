@@ -1,14 +1,14 @@
 ---
 layout: default
 title: "11. Outlier Detection & Metric Sensitivity"
-description: "Multi-tiered outlier detection across concentration observations, trajectory covariance, scalar metrics (dAUC, dCmax), and analytical decision leverage."
+description: "Multi-tiered outlier detection across concentration observations, trajectory covariance, scalar metrics (dAUC, dCmax), analytical decision leverage, and design-independent cohort bias sensitivity."
 ---
 
 ## Overview
 
 Pharmacokinetic datasets frequently exhibit anomalous data points resulting from assay interference, transcription errors, enterohepatic recirculation, or erratic gastric emptying. In noncompartmental analysis (NCA), treating all outliers as scalar univariate deviations at isolated time points misses kinetic context and risks severe regulatory non-compliance.
 
-`opnca` implements a **multi-tiered, tensor-native outlier and sensitivity framework** that evaluates anomalies at four distinct levels:
+`opnca` implements a **multi-tiered, tensor-native outlier and sensitivity framework** that evaluates anomalies at five distinct levels:
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────┐
@@ -24,8 +24,23 @@ Pharmacokinetic datasets frequently exhibit anomalous data points resulting from
 ├─────────────────────────────────────────────────────────────────────────┤
 │ TIER 4: DECISION LEVERAGE & SENSITIVITY GRADIENTS                       │
 │ Leave-One-Timepoint-Out (LOTO) ΔAUC(t) + Analytical Jacobians ∂GMR/∂C   │
+├─────────────────────────────────────────────────────────────────────────┤
+│ TIER 5: DESIGN-INDEPENDENT COHORT BIAS SENSITIVITY                      │
+│ ∂(cohort geometric/arithmetic mean)/∂C — no crossover design required   │
 └─────────────────────────────────────────────────────────────────────────┘
 ```
+
+Tiers 1-3 accept an `OutlierScale` — `Identity` (default) or `Log` — as a run-level
+setting: "Screen raw concentrations/metric values, or their natural log?" Log-scale
+screening is usually more informative for PK concentration and exposure data (which are
+typically approximately log-normal), and is what the rest of this chapter's examples use
+for concentration-shaped data. A value that can't be logged (a true zero, or a BLQ point)
+is excluded from that screening run's fence-fitting entirely — never flagged, never
+corrupting other points' statistics with `-inf`/`NaN` — rather than requiring the caller to
+pre-filter it. BLQ/missing/excluded/LLOQ columns must actually be supplied (`--blq-col`
+etc. on the CLI, `blq_col` etc. in R) for this exclusion to see anything beyond
+structural padding; omitting them means every observed point is screened as-is, on
+either scale, exactly as before this option existed.
 
 ---
 
@@ -49,12 +64,14 @@ Point-level screening evaluates concentration observations across subjects at ea
    Evaluates discrete acceleration / second differences along the actual time axis:
    $$\Delta^2 C_{i,p,t} = \frac{C_{t+1} - C_t}{t_{t+1} - t_t} - \frac{C_t - C_{t-1}}{t_t - t_{t-1}}$$
    Identifies physically implausible concentration spikes that violate terminal monoexponential decay, even when the absolute value is within population cross-sectional bounds.
+   Under `OutlierScale::Log`, this is evaluated on $\ln C$ instead — curvature relative to
+   the expected log-linear terminal decline, rather than raw concentration curvature.
 
 ### Running Point Screening
 
 ```rust
 use opnca_tensor_engine::outliers::screen_observation_outliers;
-use opnca_types::PointOutlierRule;
+use opnca_types::{OutlierScale, PointOutlierRule};
 
 let rules = vec![
     PointOutlierRule::ZScore { threshold: 2.5 },
@@ -62,7 +79,9 @@ let rules = vec![
     PointOutlierRule::DixonsQ { alpha: 0.05 },
 ];
 
-let report = screen_observation_outliers(&batch, &rules)?;
+// Screen on the log scale — a true-zero (predose) or BLQ point is excluded from
+// fence-fitting rather than logged, and can never be flagged.
+let report = screen_observation_outliers(&batch, &rules, OutlierScale::Log)?;
 println!("Flagged {} anomalous points", report.triggers.len());
 ```
 
@@ -72,16 +91,17 @@ println!("Flagged {} anomalous points", report.triggers.len());
 
 Individual points may fall within isolated timepoint cutoffs while the overall trajectory is severely abnormal (e.g. parallel shifts, delayed absorption lags).
 
-`opnca` computes regularized whole-trajectory Mahalanobis distance across the $T$-dimensional concentration coordinate space:
+`opnca` computes regularized whole-trajectory Mahalanobis distance across the $T$-dimensional concentration (or, under `OutlierScale::Log`, log-concentration) coordinate space:
 
 $$D_{M}(C_i) = \sqrt{(C_i - \bar{C})^T (\Sigma + \lambda I)^{-1} (C_i - \bar{C})}$$
 
-where $\Sigma$ is the sample covariance matrix and $\lambda = 10^{-6} \text{Tr}(\Sigma)/T$ provides Tikhonov regularization against collinear sampling times.
+where $\Sigma$ is the sample covariance matrix and $\lambda = 10^{-6} \text{Tr}(\Sigma)/T$ provides Tikhonov regularization against collinear sampling times. A point that can't be transformed under `Log` scale (a true zero or BLQ) contributes zero deviation — treated as if it sat exactly at the trajectory mean — rather than participating in the covariance sum.
 
 ```rust
 use opnca_tensor_engine::outliers::detect_trajectory_outliers;
+use opnca_types::OutlierScale;
 
-let report = detect_trajectory_outliers(&batch, 0.90)?; // 90th percentile threshold
+let report = detect_trajectory_outliers(&batch, 0.90, OutlierScale::Log)?; // 90th percentile threshold, log scale
 for (idx, &flagged) in report.flagged_profiles.iter().enumerate() {
     if flagged {
         println!("Profile {} has anomalous trajectory (D_M = {:.2})", idx, report.mahalanobis_distance[idx]);
@@ -96,16 +116,26 @@ for (idx, &flagged) in report.flagged_profiles.iter().enumerate() {
 Anomalies can also be evaluated directly on summary exposure metrics and within-subject treatment differences.
 
 ### 1. Population Metric Outlier Screening
-Screens summary metrics ($AUC_{\text{last}}, C_{\max}, \text{AUC}_{\infty}, \lambda_z, t_{1/2}, \text{CL}, V_z$) across subjects:
+Screens summary metrics ($AUC_{\text{last}}, C_{\max}, \text{AUC}_{\infty}, \lambda_z, t_{1/2}, \text{CL}, V_z, T_{\max}$) across subjects:
 
 ```rust
 use opnca_tensor_engine::outliers::screen_metric_outliers;
-use opnca_types::{MetricId, PointOutlierRule};
+use opnca_types::{MetricId, OutlierScale, PointOutlierRule};
 
 let rules = vec![PointOutlierRule::TukeyIqr { multiplier: 1.5 }];
-let auc_report = screen_metric_outliers(&auc_values, &profile_ids, MetricId::AucLast, &rules)?;
+let auc_report = screen_metric_outliers(
+    &auc_values,
+    &profile_ids,
+    MetricId::AucLast,
+    &rules,
+    OutlierScale::Log, // a metric value of 0.0 (e.g. an all-BLQ subject) is excluded, never flagged
+)?;
 println!("Outlier AUC subjects: {:?}", auc_report.outlier_indices);
 ```
+
+`Tmax` is also an accepted metric here, but by convention (and per Tier 5 below) is
+usually screened on the identity scale — it isn't an exposure quantity, so log-scale
+screening doesn't carry the same meaning it does for AUC/Cmax/lambda_z/Clast.
 
 ### 2. Within-Subject Crossover Delta Outliers ($d_{\text{AUC}}, d_{C\max}$)
 In a $2\times 2$ or $2\times 4$ crossover study, individual subject half-differences:
@@ -149,7 +179,60 @@ Computes the exact closed-form derivative of the trial Geometric Mean Ratio (GMR
 
 $$\frac{\partial \text{GMR}}{\partial C_{i,p,t}} = \text{GMR} \cdot \left( \pm \frac{1}{2 n_{\text{seq}}} \right) \cdot \frac{1}{Y_{i,p}} \cdot \frac{\partial Y_{i,p}}{\partial C_{i,p,t}}$$
 
-This generates the **Decision Sensitivity Heatmap**, identifying high-leverage points that control study pass/fail margins.
+This generates the **Decision Sensitivity Heatmap**, identifying high-leverage points that control study pass/fail margins. `compute_decision_sensitivity`
+(`opnca-tensor-engine::bioequivalence`, see [Chapter 12, §5]({{ '/guide/12_bioequivalence_and_statistical_engine.html' | relative_url }})) is specifically the
+**crossover/GMR treatment-contrast** case — it requires a `CrossoverDesignSpec`. For a
+single-arm cohort, a non-2-sequence design, or any metric whose natural summary isn't a
+treatment ratio, use Tier 5 below instead.
+
+---
+
+## Tier 5: Design-Independent Cohort Bias Sensitivity
+
+Tier 4's decision sensitivity answers "how much does this sample move the *treatment
+contrast*?" — a question that only makes sense for a paired crossover design. But the same
+underlying concern — *does an outlier, or a decision to exclude/impute it, materially bias
+the reported cohort result?* — applies just as well to a plain cohort summary, independent
+of study design. `compute_cohort_mean_sensitivity` answers that directly, for any batch:
+
+- For a metric conventionally summarized as a **geometric mean** (AUC, Cmax, lambda_z,
+  Clast — see [`default_mean_kind_for_metric`]):
+  $$\frac{\partial \,\text{GM}}{\partial C_{i,p,t}} = \text{GM} \cdot \frac{1}{N} \cdot \frac{1}{Y_{i,p}} \cdot \frac{\partial Y_{i,p}}{\partial C_{i,p,t}}$$
+  the direct generalization of Tier 4's GMR Jacobian, with the crossover-contrast weight
+  $\pm \frac{1}{2 n_{\text{seq}}}$ replaced by the design-independent $\frac{1}{N}$.
+- For a metric conventionally summarized as an **arithmetic mean** (Tmax):
+  $$\frac{\partial \,\text{AM}}{\partial C_{i,p,t}} = \frac{1}{N} \cdot \frac{\partial Y_{i,p}}{\partial C_{i,p,t}}$$
+
+```rust
+use opnca_tensor_engine::outliers::compute_cohort_mean_sensitivity;
+use opnca_types::MetricId;
+
+// No crossover design required — works on a single-arm cohort.
+let bias = compute_cohort_mean_sensitivity(&batch, MetricId::AucLast)?;
+println!("Cohort geometric mean AUC = {:.4}", bias.cohort_mean);
+for s in bias.top_influential_samples.iter().take(5) {
+    println!(
+        "  {} @ t={:.2}: d(GM)/d(C) = {:.6} (leverage {:.6})",
+        s.profile_id.0, s.actual_time, s.d_gmr_d_conc, s.leverage_score
+    );
+}
+```
+
+A real, worth-remembering property of this math: because $\frac{\partial \,\text{GM}}{\partial C_{i,p,t}}$
+is *inversely* proportional to the profile's own $Y_{i,p}$, a point that's already part of an
+unusually large profile has *smaller* leverage on the reported geometric mean than the same
+absolute concentration would have in a typical profile — the geometric mean dampens the
+influence of a contributor that's already large, proportionally. This is a genuine, if
+counter-intuitive, property of log-scale summaries, not an artifact.
+
+`Tmax`'s own per-point derivative is always `0.0` here (and `top_influential_samples` is
+correspondingly empty) — Tmax is a *selection* (the argmax time), not a smooth function of
+any single concentration, so there is no meaningful per-point sensitivity to report; the
+cohort arithmetic mean itself (`bias.cohort_mean`) is still computed and useful.
+
+Like Tier 1-3, this respects the batch's BLQ/missing/excluded masks (via the same
+`usable_mask` every other tier already uses) and requires at least 2 profiles; for a
+geometric-mean metric, every profile must have strictly positive quantifiable exposure.
 
 ---
 
@@ -160,9 +243,13 @@ Users do not need to write Rust code or recompile crates to screen outliers. Bot
 ### 1. Command-Line Interface (`opnca outliers`)
 
 ```bash
-# Multi-tiered screening with custom fences and LOTO sensitivity:
+# Multi-tiered screening with custom fences, log-scale statistics, BLQ handling, LOTO
+# sensitivity, and design-independent cohort bias sensitivity:
 opnca outliers \
   --input clinical_study.csv \
+  --blq-col BLQ \
+  --missing-col MISSING \
+  --scale log \
   --zscore-threshold 3.0 \
   --mad-threshold 3.0 \
   --iqr-multiplier 1.5 \
@@ -170,13 +257,20 @@ opnca outliers \
   --grubbs-alpha 0.05 \
   --max-curvature 50.0 \
   --trajectory-quantile 0.90 \
-  --metrics auclast,cmax \
+  --metrics auclast,cmax,tmax \
   --loto-sensitivity true \
+  --bias-sensitivity true \
   --format table
 
 # Export detailed screening reports as JSON or CSV:
 opnca outliers --input clinical_study.csv --format json --output outlier_audit.json
 ```
+
+`--scale` defaults to `identity` (unchanged prior behavior) — pass `--scale log` to screen
+Tiers 1-3 on log-concentration/log-metric values instead. `--blq-col`/`--missing-col`/
+`--excluded-col`/`--lloq-col` wire the same BLQ/missingness columns the rest of the CLI
+(`calculate`, `morphometry`, ...) already supports; omitting them means every observed
+point is treated as usable, exactly as before these flags existed.
 
 ### 2. R Package Interface (`screen_outliers`)
 
@@ -196,10 +290,14 @@ rules <- point_outlier_rules(
 # 2. Run multi-tiered screening in a single batch-level call:
 outliers <- screen_outliers(
   data = read.csv("clinical_study.csv"),
+  blq_col = "BLQ",
+  missing_col = "MISSING",
+  scale = "log",
   rules = rules,
   trajectory_quantile = 0.90,
-  metrics = c("auclast", "cmax"),
+  metrics = c("auclast", "cmax", "tmax"),
   loto_sensitivity = TRUE,
+  bias_sensitivity = TRUE,
   engine = "tensor"
 )
 
@@ -211,6 +309,9 @@ print(outliers$observation_outliers)
 
 # Inspect trajectory Mahalanobis flags:
 print(outliers$trajectory_outliers)
+
+# Inspect design-independent cohort bias sensitivity (Tier 5):
+print(outliers$bias_sensitivity)
 
 # Inspect high-leverage blood draws:
 head(outliers$sensitivity_leverage)
@@ -225,7 +326,7 @@ head(outliers$sensitivity_leverage)
 > Removing data points based on post-hoc distance thresholds truncates the error distribution tails, deflating estimated intra-subject variance ($\hat{s}_w^2 < \sigma_w^2$) and artificially narrowing confidence intervals. At regulatory equivalence boundaries ($\text{GMR} = 1.25$), this causes false-positive bioequivalence inflation (~7–15%).
 
 ### Regulatory Best Practices:
-1. **Root-Cause Investigation**: Use Tier 1–4 screening to identify potential analytical assay contamination or sample mix-ups.
+1. **Root-Cause Investigation**: Use Tier 1–5 screening to identify potential analytical assay contamination or sample mix-ups.
 2. **Sensitivity Scenarios Only**: Run outlier-masked evaluations as secondary sensitivity analyses alongside the primary unadjusted dataset.
 3. **Automatic Quality Flags**: A calculation on an outlier-masked batch receives
    [`QualityFlag::PostHocOutlierExclusion`]({{ '/guide/10_quality_flags.html' | relative_url }}),

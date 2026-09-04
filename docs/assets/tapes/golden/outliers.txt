@@ -1,4 +1,4 @@
-
+>
 
 
 
@@ -404,8 +404,52 @@ $
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 ────────────────────────────────────────────────────────────────────────────────
 $ opnca outliers --input docs/assets/data/cohort_sample.csv --metrics auclast,cmax --format table
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -462,7 +506,7 @@ cohort-06       0.500    66.2420 KineticCurvature(max_curvature=50)     207.9680
 ================================================================================
 
 ================================================================================
-TRAJECTORY OUTLIER DETECTION (Mahalanobis Distance > 0.90 quantile)
+TRAJECTORY OUTLIER DETECTION (Mahalanobis Distance > 0.90 quantile, scale=Identity)
 ================================================================================
 Flagged Profiles (N = 1): ["cohort-03"]
 ================================================================================
@@ -478,6 +522,28 @@ METRIC OUTLIERS (cmax): 1 subject(s) flagged | Clean Mean = 110.9447, SD = 75.49
   - Profile: cohort-03    | Value: 265.0560 | Rule: TukeyIqr(multiplier=1.5) | Stat: 322.4934 (Thresh: 1.5000)
   - Profile: cohort-03    | Value: 265.0560 | Rule: DixonsQ(alpha=0.05) | Stat: 0.9961 (Thresh: 0.5600)
   - Profile: cohort-03    | Value: 265.0560 | Rule: Grubbs(alpha=0.05) | Stat: 2.0412 (Thresh: 1.8213)
+
+================================================================================
+COHORT BIAS SENSITIVITY (design-independent; no crossover contrast required)
+================================================================================
+Metric: auclast    | Mean Kind: Geometric | Cohort Mean = 733.8297
+  - Profile: cohort-06    | t = 12.000 | C = 12.4680 | d(mean)/d(C) = 1.704701
+  - Profile: cohort-05    | t = 12.000 | C = 13.9560 | d(mean)/d(C) = 1.628156
+  - Profile: cohort-04    | t = 12.000 | C = 15.8580 | d(mean)/d(C) = 1.528678
+  - Profile: cohort-02    | t = 12.000 | C = 20.1600 | d(mean)/d(C) = 1.358944
+  - Profile: cohort-01    | t = 12.000 | C = 22.5570 | d(mean)/d(C) = 1.286244
+Metric: cmax       | Mean Kind: Geometric | Cohort Mean = 97.8022
+  - Profile: cohort-02    | t = 2.000 | C = 79.7730 | d(mean)/d(C) = 0.204334
+  - Profile: cohort-05    | t = 1.000 | C = 79.7920 | d(mean)/d(C) = 0.204286
+  - Profile: cohort-04    | t = 1.000 | C = 80.1880 | d(mean)/d(C) = 0.203277
+  - Profile: cohort-01    | t = 2.000 | C = 80.3670 | d(mean)/d(C) = 0.202824
+  - Profile: cohort-06    | t = 1.000 | C = 80.4920 | d(mean)/d(C) = 0.202509
+================================================================================
+$
+
+
+
+
 ────────────────────────────────────────────────────────────────────────────────
 $ opnca outliers --input docs/assets/data/cohort_sample.csv --metrics auclast,cmax --format table
 ================================================================================
@@ -499,7 +565,7 @@ cohort-06       0.500    66.2420 KineticCurvature(max_curvature=50)     207.9680
 ================================================================================
 
 ================================================================================
-TRAJECTORY OUTLIER DETECTION (Mahalanobis Distance > 0.90 quantile)
+TRAJECTORY OUTLIER DETECTION (Mahalanobis Distance > 0.90 quantile, scale=Identity)
 ================================================================================
 Flagged Profiles (N = 1): ["cohort-03"]
 ================================================================================
@@ -515,4 +581,26 @@ METRIC OUTLIERS (cmax): 1 subject(s) flagged | Clean Mean = 110.9447, SD = 75.49
   - Profile: cohort-03    | Value: 265.0560 | Rule: TukeyIqr(multiplier=1.5) | Stat: 322.4934 (Thresh: 1.5000)
   - Profile: cohort-03    | Value: 265.0560 | Rule: DixonsQ(alpha=0.05) | Stat: 0.9961 (Thresh: 0.5600)
   - Profile: cohort-03    | Value: 265.0560 | Rule: Grubbs(alpha=0.05) | Stat: 2.0412 (Thresh: 1.8213)
+
+================================================================================
+COHORT BIAS SENSITIVITY (design-independent; no crossover contrast required)
+================================================================================
+Metric: auclast    | Mean Kind: Geometric | Cohort Mean = 733.8297
+  - Profile: cohort-06    | t = 12.000 | C = 12.4680 | d(mean)/d(C) = 1.704701
+  - Profile: cohort-05    | t = 12.000 | C = 13.9560 | d(mean)/d(C) = 1.628156
+  - Profile: cohort-04    | t = 12.000 | C = 15.8580 | d(mean)/d(C) = 1.528678
+  - Profile: cohort-02    | t = 12.000 | C = 20.1600 | d(mean)/d(C) = 1.358944
+  - Profile: cohort-01    | t = 12.000 | C = 22.5570 | d(mean)/d(C) = 1.286244
+Metric: cmax       | Mean Kind: Geometric | Cohort Mean = 97.8022
+  - Profile: cohort-02    | t = 2.000 | C = 79.7730 | d(mean)/d(C) = 0.204334
+  - Profile: cohort-05    | t = 1.000 | C = 79.7920 | d(mean)/d(C) = 0.204286
+  - Profile: cohort-04    | t = 1.000 | C = 80.1880 | d(mean)/d(C) = 0.203277
+  - Profile: cohort-01    | t = 2.000 | C = 80.3670 | d(mean)/d(C) = 0.202824
+  - Profile: cohort-06    | t = 1.000 | C = 80.4920 | d(mean)/d(C) = 0.202509
+================================================================================
+$
+
+
+
+
 ────────────────────────────────────────────────────────────────────────────────

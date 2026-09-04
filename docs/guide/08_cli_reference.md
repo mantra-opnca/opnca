@@ -301,7 +301,7 @@ opnca bioequivalence \
 
 ## 7. `opnca outliers`
 
-Runs multi-tiered statistical, trajectory, scalar metric, crossover delta, and Leave-One-Timepoint-Out (LOTO) leverage outlier screening.
+Runs multi-tiered statistical, trajectory, scalar metric, crossover delta, Leave-One-Timepoint-Out (LOTO) leverage, and design-independent cohort bias-sensitivity outlier screening.
 
 ### Syntax
 ```bash
@@ -313,6 +313,11 @@ opnca outliers --input <FILE> [OPTIONS]
 | Option | Default | Description |
 | :--- | :---: | :--- |
 | `--input <PATH>` | *Required* | Path to input concentration-time dataset. |
+| `--lloq-col <COL>` | `None` | Optional lower limit of quantification column. |
+| `--blq-col <COL>` | `None` | Optional below-limit-of-quantification (boolean) column. |
+| `--missing-col <COL>` | `None` | Optional missing-observation (boolean) column. |
+| `--excluded-col <COL>` | `None` | Optional analytical-exclusion (boolean) column. |
+| `--scale <SCALE>` | `identity` | Scale for Tier 1/2/3 screening statistics: `identity` or `log`. Under `log`, a non-positive (true zero or BLQ) point is excluded from that run's fence-fitting, never flagged. |
 | `--zscore-threshold <VAL>` | `3.0` | Standard deviation fence threshold ($Z$-score). |
 | `--mad-threshold <VAL>` | `3.0` | Median Absolute Deviation robust fence multiplier. |
 | `--iqr-multiplier <VAL>` | `1.5` | Tukey boxplot interquartile range multiplier. |
@@ -320,8 +325,9 @@ opnca outliers --input <FILE> [OPTIONS]
 | `--grubbs-alpha <VAL>` | `0.05` | Grubbs maximum studentized residual test alpha. |
 | `--max-curvature <VAL>` | `50.0` | Discrete acceleration / kinetic curvature cutoff ($\Delta^2 C/\Delta t^2$). |
 | `--trajectory-quantile <VAL>` | `0.90` | Regularized Mahalanobis distance quantile threshold for whole curves. |
-| `--metrics <METRICS>` | `auclast,cmax` | Comma-separated list of metrics to screen across profiles. |
+| `--metrics <METRICS>` | `auclast,cmax` | Comma-separated list of metrics to screen across profiles (`auclast`, `cmax`, `aucinf_obs`, `lambda_z`, `clast`, `tmax`). |
 | `--loto-sensitivity <BOOL>`| `true` | Compute Leave-One-Timepoint-Out (LOTO) exposure impact and derivatives. |
+| `--bias-sensitivity <BOOL>`| `true` | Compute design-independent cohort geometric/arithmetic mean bias-sensitivity per metric (Tier 5) — requires no crossover design, unlike `opnca bioequivalence --sensitivity`. |
 | `--design <DESIGN>` | `None` | Optional crossover design (e.g. `two-by-two`) for within-subject delta screening. |
 | `--engine <ENGINE>` | `tensor` | Execution engine: `tensor` or `reference`. |
 | `--format <FORMAT>` | `table` | Output format: `table`, `csv`, `json`. |
@@ -333,15 +339,18 @@ opnca outliers --input <FILE> [OPTIONS]
 # Screen observations and trajectory Mahalanobis distances:
 opnca outliers --input study_data.csv --trajectory-quantile 0.95
 
-# Custom point fences and LOTO sensitivity impact:
+# Custom point fences, log-scale statistics with BLQ handling, and LOTO/bias sensitivity:
 opnca outliers \
   --input study_data.csv \
+  --blq-col BLQ \
+  --scale log \
   --zscore-threshold 2.5 \
   --mad-threshold 2.5 \
   --iqr-multiplier 1.5 \
   --max-curvature 30.0 \
-  --metrics auclast,cmax \
+  --metrics auclast,cmax,tmax \
   --loto-sensitivity true \
+  --bias-sensitivity true \
   --format table
 
 # Export flagged outlier summary to JSON:

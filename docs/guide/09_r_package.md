@@ -249,7 +249,10 @@ head(be_fit$sensitivity)
 
 ## Multi-Tiered Outlier Screening (`screen_outliers`)
 
-Screen pharmacokinetic observations, trajectory covariance, scalar metric distributions, and Leave-One-Timepoint-Out (LOTO) leverage:
+Screen pharmacokinetic observations, trajectory covariance, scalar metric distributions,
+Leave-One-Timepoint-Out (LOTO) leverage, and design-independent cohort bias sensitivity
+(see [Chapter 11]({{ '/guide/11_outlier_detection_and_sensitivity.html' | relative_url }})
+for the full statistical detail on every tier, `scale`'s BLQ/zero handling, and Tier 5):
 
 ```R
 library(opnca)
@@ -264,13 +267,17 @@ rules <- point_outlier_rules(
   max_curvature = 50.0
 )
 
-# Run screening:
+# Run screening on the log scale, with BLQ points excluded from fence-fitting, plus
+# design-independent cohort bias sensitivity (no crossover design required):
 outlier_fit <- screen_outliers(
   data = study_data,
+  blq_col = "BLQ",
+  scale = "log",
   rules = rules,
   trajectory_quantile = 0.90,
-  metrics = c("auclast", "cmax"),
+  metrics = c("auclast", "cmax", "tmax"),
   loto_sensitivity = TRUE,
+  bias_sensitivity = TRUE,
   engine = "tensor"
 )
 
@@ -282,6 +289,7 @@ obs_triggers <- outlier_fit$observation_outliers
 traj_outliers <- outlier_fit$trajectory_outliers
 metric_outliers <- outlier_fit$metric_outliers
 loto_leverage <- outlier_fit$sensitivity_leverage
+cohort_bias <- outlier_fit$bias_sensitivity
 ```
 
 ---

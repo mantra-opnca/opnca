@@ -168,6 +168,15 @@ selecting the procedure and constants required by the applicable guidance:
 
 `compute_decision_sensitivity` computes analytical Jacobians $\frac{\partial \text{GMR}}{\partial C_{i,p,t}}$ and $\frac{\partial \text{CI}_{\text{width}}}{\partial C_{i,p,t}}$, generating decision leverage rankings that show which specific samples exerted the strongest influence on the trial's outcome.
 
+This is specifically the **crossover/GMR treatment-contrast** case — it requires a
+`CrossoverDesignSpec` (a 2-sequence paired design) and reports leverage on the treatment
+ratio. It is *not* the only bias-sensitivity tool this project provides: for a single-arm
+cohort, a non-2-sequence design, or any metric whose natural summary isn't a treatment
+ratio (e.g. Tmax, summarized arithmetically), see
+`compute_cohort_mean_sensitivity` in [Chapter 11, Tier 5]({{ '/guide/11_outlier_detection_and_sensitivity.html' | relative_url }})
+— it answers the same "does this observation materially bias the reported result?"
+question, design-independently, for any batch.
+
 ---
 
 ## 6. Practical Execution: CLI & R Interface

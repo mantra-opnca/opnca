@@ -130,8 +130,12 @@ fn test_outlier_screening_detects_injected_anomalies() {
     let batch = opnca_io::input::batch_from_columns(&raw).unwrap();
 
     let rules = opnca_io::outliers::build_point_rules(&PointRuleConfig::default());
-    let obs_rep =
-        opnca_tensor_engine::outliers::screen_observation_outliers(&batch, &rules).unwrap();
+    let obs_rep = opnca_tensor_engine::outliers::screen_observation_outliers(
+        &batch,
+        &rules,
+        opnca_types::OutlierScale::Identity,
+    )
+    .unwrap();
 
     // S2 must have a triggered point at t=2.0
     let s2_idx = batch
@@ -143,7 +147,12 @@ fn test_outlier_screening_detects_injected_anomalies() {
     assert!(obs_rep.flags_per_profile[s2_idx] > 0);
 
     // Trajectory detection must flag S5 as the most extreme Mahalanobis distance
-    let traj_rep = opnca_tensor_engine::outliers::detect_trajectory_outliers(&batch, 0.85).unwrap();
+    let traj_rep = opnca_tensor_engine::outliers::detect_trajectory_outliers(
+        &batch,
+        0.85,
+        opnca_types::OutlierScale::Identity,
+    )
+    .unwrap();
     let s5_idx = batch
         .metadata
         .profile_ids

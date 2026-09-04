@@ -374,6 +374,22 @@ impl From<CrossoverDesignChoice> for opnca_types::CrossoverDesignType {
 
 #[derive(Clone, Copy, ValueEnum, Debug, PartialEq, Eq)]
 #[value(rename_all = "kebab-case")]
+pub enum OutlierScaleChoice {
+    Identity,
+    Log,
+}
+
+impl From<OutlierScaleChoice> for opnca_types::OutlierScale {
+    fn from(choice: OutlierScaleChoice) -> Self {
+        match choice {
+            OutlierScaleChoice::Identity => opnca_types::OutlierScale::Identity,
+            OutlierScaleChoice::Log => opnca_types::OutlierScale::Log,
+        }
+    }
+}
+
+#[derive(Clone, Copy, ValueEnum, Debug, PartialEq, Eq)]
+#[value(rename_all = "kebab-case")]
 pub enum OutputFormatChoice {
     Table,
     Csv,
@@ -466,6 +482,20 @@ pub struct OutlierArgs {
     pub dose_col: String,
     #[arg(long, default_value = "ROUTE")]
     pub route_col: String,
+    #[arg(long)]
+    pub lloq_col: Option<String>,
+    #[arg(long)]
+    pub blq_col: Option<String>,
+    #[arg(long)]
+    pub missing_col: Option<String>,
+    #[arg(long)]
+    pub excluded_col: Option<String>,
+
+    /// Scale on which Tier 1/2/3 screening statistics are computed. Under `log`, a
+    /// non-positive (true zero or BLQ) point is excluded from that run's fence-fitting
+    /// rather than logged, and never flagged.
+    #[arg(long, value_enum, default_value = "identity")]
+    pub scale: OutlierScaleChoice,
 
     #[arg(long, default_value_t = 3.0)]
     pub zscore_threshold: f64,
@@ -486,6 +516,11 @@ pub struct OutlierArgs {
     pub metrics: Vec<String>,
     #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
     pub loto_sensitivity: bool,
+    /// Design-independent cohort geometric/arithmetic mean bias-sensitivity per metric
+    /// (Tier 5) — how much each observation moves the reported cohort summary. Requires
+    /// no crossover design, unlike `opnca bioequivalence --sensitivity`.
+    #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
+    pub bias_sensitivity: bool,
 
     #[arg(long)]
     pub period_col: Option<String>,

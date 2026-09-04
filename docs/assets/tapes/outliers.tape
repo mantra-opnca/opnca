@@ -14,7 +14,7 @@ Require opnca
 Set Shell "bash"
 Set FontSize 15
 Set Width 1300
-Set Height 700
+Set Height 1100
 Set Theme "Dracula"
 Set Padding 20
 Set TypingSpeed 30ms

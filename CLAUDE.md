@@ -112,6 +112,121 @@ the code still "works":
 
 ## Current stage
 
+**Issue #37 (outlier framework improvements: log-scale screening, BLQ/zero handling,
+design-independent bias sensitivity) completed 2026-09-03.** The issue raised two
+independent gaps: (1) Tier 1-3 outlier screening was identity-scale only, with no
+option to screen on log-concentration/log-metric values, and no stated handling for
+true zero/BLQ points; (2) the only bias-sensitivity tool (`compute_decision_sensitivity`,
+`opnca-tensor-engine::bioequivalence`) is hardwired to a 2-sequence crossover
+`CrossoverDesignSpec` and the GMR treatment contrast, so it couldn't be run on a
+single-arm cohort or any metric whose natural summary isn't a treatment ratio.
+
+- **A real, deeper gap than a missing flag was found while scoping this work**: the
+  `opnca outliers` CLI command and R's `screen_outliers()` never wired a
+  BLQ/missing/excluded/LLOQ column at all (`commands/outliers.rs` hardcoded
+  `blq: None, missing: None, excluded: None`; the R binding's `rust_screen_outliers`
+  called `build_batch` with `Nullable::Null` for the same fields) — so BLQ points were
+  silently *not* excluded from screening, on any scale, even though every screening
+  function's own `usable_mask` was already fully capable of excluding them once
+  populated. Fixed by wiring the same four columns the rest of the CLI (`calculate`,
+  `morphometry`, ...) already supports.
+- **New `OutlierScale { Identity, Log }`** (`opnca-types`), a run-level setting (not
+  per-rule) threaded through `screen_observation_outliers[_reference]` (Tier 1),
+  `detect_trajectory_outliers[_reference]` (Tier 2), and `screen_metric_outliers[_reference]`
+  (Tier 3) in both engines, independently implemented per this file's reference/tensor
+  non-sharing rule. Under `Log`, a non-positive value (true zero or BLQ) is excluded
+  from that screening run's fence-fitting entirely — never flagged, never corrupting
+  other points' statistics with `-inf`/`NaN` — via a `screening_value`/
+  `screening_value_reference` helper in each engine. Trigger records keep reporting the
+  raw (untransformed) concentration/value for interpretability; only the fitted
+  statistics move to the log scale. Defaults to `Identity` everywhere (CLI `--scale`,
+  R `scale`), so every existing caller's behavior is unchanged unless it opts in.
+- **A second real pre-existing bug was found while adding a log-scale differential
+  test**: the reference engine's `KineticCurvature` rule (both the observation-level
+  triple check and, independently, `detect_trajectory_outliers_reference`'s usable
+  mask) checked only `observed && !excluded`, omitting `!structural`/`!blq`/`!missing`
+  — diverging from the tensor engine's `usable_mask` (which all five other reference
+  rules in the same file already used correctly). Invisible before this issue because
+  the CLI/R BLQ columns were never wired, so `blq` was always `false`; became a live
+  tensor-vs-reference mismatch the moment a BLQ point was actually exercised. Fixed to
+  use the same full 5-condition mask everywhere in that file.
+- **New `MeanKind { Geometric, Arithmetic }`** and `default_mean_kind_for_metric`
+  (`opnca-types`): AUC/Cmax/lambda_z/Clast are geometric-mean metrics by convention;
+  Tmax is arithmetic (it's a selection, not typically log-transformed).
+- **New `compute_cohort_mean_sensitivity[_reference]`** (Tier 5, both engines,
+  independently implemented): generalizes `compute_decision_sensitivity`'s
+  `d_gmr = GMR * subj_weight * d_log_m_d_c` by replacing the crossover-contrast weight
+  `subj_weight` (`±0.5/n_seq`) with the design-independent `1/N`, using
+  `compute_metric_sensitivity_and_loto`'s existing per-point derivatives rather than
+  re-deriving the per-metric Jacobian a third time. Requires no `CrossoverDesignSpec` —
+  works on any batch, including a single-arm cohort. `compute_decision_sensitivity`
+  itself is unchanged (still the crossover/GMR-specific tool); this is additive.
+  A real, worth-knowing property surfaced by this work and pinned in a differential
+  test: geometric-mean leverage `∂GM/∂C_{i,p,t}` is *inversely* proportional to the
+  profile's own metric value, so an already-large contributor (e.g. an injected spike
+  that inflates its own profile's AUC) has *smaller* leverage on the reported cohort
+  geometric mean than the same absolute concentration would have in a typical profile
+  — a correct, if counter-intuitive, property of log-scale summaries, not a bug.
+  Tmax's per-point derivative is always exactly `0.0` (it's a selection, not a smooth
+  function of any single concentration) — `top_influential_samples` is correspondingly
+  empty, but `cohort_mean` (the arithmetic mean Tmax) is still reported.
+- **`MetricId::Tmax` support added to outlier screening**, previously missing:
+  `opnca outliers --metrics` rejected it outright, and `compute_profile_metric_values`
+  (CLI)/`compute_profile_metric_values_r` (R)/`compute_metric_sensitivity_and_loto[_reference]`
+  (both engines) would have silently computed an AUC-shaped value for it via their
+  catch-all branch instead of erroring. Fixed with dedicated Tmax arms everywhere,
+  plus the same `usable_mask`-consistency fix (`observed && !structural && !blq &&
+  !missing && !excluded`, not just `!structural && !excluded`) applied to
+  `compute_profile_metric_values`/`compute_profile_metric_values_r`'s existing
+  Cmax/AucLast arms — the same live-once-BLQ-is-wired class of bug as above.
+- **A third small bug found while writing R tests**: `cohort_mean_sensitivity_to_csv`
+  and the R binding's `bias_list` construction both flattened
+  `CohortMeanSensitivityReport` to one row per `top_influential_samples` entry — for a
+  metric with zero influential samples (Tmax, always), this silently dropped
+  `cohort_mean`/`mean_kind` entirely rather than just omitting sample rows. Fixed by
+  always emitting at least one row per metric (blank/NaN sample fields when the list
+  is empty); the CLI's table output already handled this correctly (it prints the
+  metric-level line unconditionally) and JSON was unaffected (serde serializes the
+  whole struct including an empty vec).
+- **CLI** (`opnca outliers`): `--lloq-col`/`--blq-col`/`--missing-col`/`--excluded-col`
+  (mirroring `opnca morphometry`'s existing pattern), `--scale identity|log` (default
+  `identity`), `--bias-sensitivity` (default `true`, same `ArgAction::Set` pattern as
+  `--loto-sensitivity`). Table/CSV/JSON output all gained a Tier 5 section/formatter/field.
+- **R** (`screen_outliers()`): `lloq_col`/`blq_col`/`missing_col`/`excluded_col`,
+  `scale = c("identity", "log")`, `bias_sensitivity = TRUE`, matching R parameters and
+  roxygen docs, regenerated via `rextendr::document()`/`devtools::document()`. Synced
+  the touched core-crate files into `bindings/r/src/rust/crates/` (confirmed
+  byte-identical to top-level before syncing — no unrelated pre-existing drift
+  overwritten). New `testthat` cases for `scale = "log"` + BLQ exclusion and for
+  `bias_sensitivity` (including the Tmax placeholder-row fix), 173/173 R tests pass.
+- **Docs**: `docs/guide/11_outlier_detection_and_sensitivity.md` gained the `scale`
+  setting on Tiers 1-3, a full Tier 5 section, and updated CLI/R examples;
+  `docs/guide/12_bioequivalence_and_statistical_engine.md` §5 now states plainly that
+  `compute_decision_sensitivity` is the crossover/GMR-specific case and cross-references
+  Tier 5 for single-arm/non-crossover bias assessment — directly closing the issue's
+  "documentation implies only GMR..." complaint; `docs/guide/08_cli_reference.md`/
+  `09_r_package.md` updated with the new flags/params. `outliers.tape`/its golden
+  transcript and GIF regenerated via `scripts/tapes/verify.sh`.
+- Verified end-to-end: `cargo test --workspace`, `cargo clippy --workspace
+  --all-targets`, and `cargo fmt --check` are clean at the top level and (aside from
+  the R submodule's own pre-existing, unrelated, already-documented path-resolution
+  test failures — `opnca-io`'s `analytical_fixtures_pass`/`pknca_comparator_fixtures_pass`,
+  now joined by the same root cause in three `opnca-ml` comparator-equivalence test
+  files, all of which resolve a `../../validation/...`-relative path that only
+  resolves from the top-level repo, not from inside the vendored
+  `bindings/r/src/rust` tree, regardless of this change) in the R submodule's own
+  `src/rust` workspace too. Manually ran `opnca outliers --scale log --blq-col ...
+  --bias-sensitivity true` end-to-end against a small fixture with a true zero and a
+  BLQ point, confirming both are excluded from screening and the reported cohort
+  means/leverage match hand computation.
+- **Gaps left open on purpose**: `screen_crossover_delta_outliers[_reference]` is
+  deliberately untouched by `--scale` — it already always operates on
+  `0.5*(ln Y_1 - ln Y_0)` by construction, so there's nothing to make optional there.
+  `PointOutlierRule::KineticCurvature`'s log-scale interpretation (curvature relative
+  to expected log-linear terminal decline) is new and not independently validated
+  against a literature reference — flagged in the doc as a diagnostic, not a
+  regulatory-standard test.
+
 **GitHub Actions Docs Deployment, 2026-09-01.** Converted GitHub Pages deployment
 from legacy/local setup to GitHub Actions workflow deployment matching `~/datum` and
 `~/lengua` (`.github/workflows/pages.yml`). Configured GitHub Pages `build_type` to

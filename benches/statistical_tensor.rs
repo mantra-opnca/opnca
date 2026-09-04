@@ -16,7 +16,8 @@ use opnca_tensor_engine::bioequivalence::{evaluate_bioequivalence, wild_bootstra
 use opnca_tensor_engine::outliers::{detect_trajectory_outliers, screen_observation_outliers};
 use opnca_types::{
     AxisLayout, BatchInput, BatchMetadata, BioequivalenceCriteria, CrossoverDesignSpec,
-    CrossoverDesignType, MetricId, PointOutlierRule, ProfileId, Route, UnitSpecification,
+    CrossoverDesignType, MetricId, OutlierScale, PointOutlierRule, ProfileId, Route,
+    UnitSpecification,
 };
 
 fn generate_benchmark_batch(n_subjects: usize) -> (BatchInput, CrossoverDesignSpec) {
@@ -180,12 +181,20 @@ fn bench_outlier_screening(c: &mut Criterion) {
 
         group.bench_function(
             BenchmarkId::new("tensor_point_screening", n_subjects * 2),
-            |b| b.iter(|| screen_observation_outliers(&batch, &rules).unwrap()),
+            |b| {
+                b.iter(|| {
+                    screen_observation_outliers(&batch, &rules, OutlierScale::Identity).unwrap()
+                })
+            },
         );
 
         group.bench_function(
             BenchmarkId::new("reference_point_screening", n_subjects * 2),
-            |b| b.iter(|| screen_observation_outliers_reference(&batch, &rules)),
+            |b| {
+                b.iter(|| {
+                    screen_observation_outliers_reference(&batch, &rules, OutlierScale::Identity)
+                })
+            },
         );
     }
     group.finish();
@@ -199,12 +208,19 @@ fn bench_trajectory_mahalanobis(c: &mut Criterion) {
 
         group.bench_function(
             BenchmarkId::new("tensor_mahalanobis", n_subjects * 2),
-            |b| b.iter(|| detect_trajectory_outliers(&batch, 0.90).unwrap()),
+            |b| {
+                b.iter(|| detect_trajectory_outliers(&batch, 0.90, OutlierScale::Identity).unwrap())
+            },
         );
 
         group.bench_function(
             BenchmarkId::new("reference_mahalanobis", n_subjects * 2),
-            |b| b.iter(|| detect_trajectory_outliers_reference(&batch, 0.90).unwrap()),
+            |b| {
+                b.iter(|| {
+                    detect_trajectory_outliers_reference(&batch, 0.90, OutlierScale::Identity)
+                        .unwrap()
+                })
+            },
         );
     }
     group.finish();
