@@ -46,6 +46,10 @@ pub enum Command {
     /// structural base model identification, and cohort IIV screening
     #[command(alias = "compartmental", alias = "base-model", alias = "fim-analysis")]
     Fim(FimArgs),
+    /// Proposes optimal sampling times from prior PK expectations (CL/V/ka scaled from
+    /// preclinical/IVIVE), an explicit sample-count constraint, and exposure-metric weights
+    #[command(alias = "design", alias = "optimal-sampling")]
+    SamplingDesign(SamplingDesignArgs),
 }
 
 #[derive(Clone, Copy, ValueEnum, Debug, PartialEq, Eq)]
@@ -277,6 +281,18 @@ pub struct ValidateArgs {
     pub morphometry_simulation_seed: u64,
     #[arg(long)]
     pub morphometry_report: Option<PathBuf>,
+    /// Run the deterministic sampling-design self-simulation NCA-recovery
+    /// calibration study (optimized vs. naive evenly-spaced designs).
+    #[arg(long, default_value_t = false)]
+    pub sampling_design_simulation: bool,
+    #[arg(long, default_value_t = 200)]
+    pub sampling_design_simulation_replicates: usize,
+    #[arg(long, value_delimiter = ',', default_value = "4,6,8")]
+    pub sampling_design_simulation_n_samples: Vec<usize>,
+    #[arg(long, default_value_t = 20_260_904)]
+    pub sampling_design_simulation_seed: u64,
+    #[arg(long)]
+    pub sampling_design_report: Option<PathBuf>,
 }
 
 #[derive(Parser)]
@@ -772,6 +788,62 @@ pub struct DoseProportionalityArgs {
     /// Lack-of-fit F-test significance level (independent of `--alpha`'s TOST role).
     #[arg(long, default_value_t = 0.05)]
     pub lack_of_fit_alpha: f64,
+
+    #[arg(long)]
+    pub output: Option<PathBuf>,
+    #[arg(long, value_enum, default_value = "table")]
+    pub format: OutputFormatChoice,
+}
+
+#[derive(Parser)]
+pub struct SamplingDesignArgs {
+    /// CSV of prior PK scenarios (columns: dose, clearance, volume, ka, bioavailability;
+    /// blank/absent `ka` means IV bolus). Mutually exclusive with the single-scenario
+    /// flags below -- give exactly one of the two.
+    #[arg(long)]
+    pub priors_csv: Option<PathBuf>,
+
+    /// Single-scenario dose (mutually exclusive with --priors-csv).
+    #[arg(long)]
+    pub dose: Option<f64>,
+    /// Single-scenario clearance (mutually exclusive with --priors-csv).
+    #[arg(long)]
+    pub clearance: Option<f64>,
+    /// Single-scenario volume of distribution (mutually exclusive with --priors-csv).
+    #[arg(long)]
+    pub volume: Option<f64>,
+    /// Single-scenario absorption rate constant; omit for IV bolus.
+    #[arg(long)]
+    pub ka: Option<f64>,
+    /// Single-scenario bioavailability fraction.
+    #[arg(long, default_value_t = 1.0)]
+    pub bioavailability: f64,
+
+    /// Number of sampling times to propose (an explicit constraint -- the returned
+    /// design always has exactly this many points).
+    #[arg(long)]
+    pub n_samples: usize,
+    #[arg(long, default_value_t = 0.0)]
+    pub min_time: f64,
+    #[arg(long, default_value_t = 24.0)]
+    pub max_time: f64,
+    #[arg(long, default_value_t = 0.25)]
+    pub min_spacing: f64,
+
+    /// Weight on AUC-estimation-accuracy in the composite objective.
+    #[arg(long, default_value_t = 1.0)]
+    pub weight_auc: f64,
+    /// Weight on the Cmax/Tmax-capture proxy term; 0.0 (default) disables it.
+    #[arg(long, default_value_t = 0.0)]
+    pub weight_cmax: f64,
+    /// Weight on the terminal-phase sample-spread proxy term; 0.0 (default) disables it.
+    #[arg(long, default_value_t = 0.0)]
+    pub weight_terminal: f64,
+
+    #[arg(long, default_value_t = 100)]
+    pub max_iterations: usize,
+    #[arg(long, default_value_t = 0.05)]
+    pub learning_rate: f64,
 
     #[arg(long)]
     pub output: Option<PathBuf>,

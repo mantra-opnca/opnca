@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "comparator": {
+    "package": "scipy.optimize.minimize (L-BFGS-B)",
+    "version": "1.13.1",
+    "generated_by": "validation/comparators/sampling_design/generate_sampling_design_comparator.py",
+    "role": "secondary independent optimizer cross-check on the identical closed-form AUC-only + spacing-penalty objective -- not a comparison against a named optimal-design package (PFIM/PopED)"
+  },
+  "scenario": {
+    "dose": 100.0,
+    "clearance": 5.0,
+    "volume": 20.0,
+    "ka": 1.5,
+    "bioavailability": 1.0,
+    "true_auc": 20.0
+  },
+  "config": {
+    "min_time": 0.0,
+    "max_time": 24.0,
+    "spacing_penalty_weight": 0.01
+  },
+  "initial_times": [
+    0.0,
+    1.0,
+    5.0,
+    10.0,
+    24.0
+  ],
+  "initial_loss": 0.7144780395968062,
+  "optimal_times": [
+    0.0,
+    1.009301338628951,
+    6.995395832354724,
+    12.91916964666951,
+    24.0
+  ],
+  "final_loss": 0.010479305673449001,
+  "scipy_success": true,
+  "scipy_message": "CONVERGENCE: REL_REDUCTION_OF_F_<=_FACTR*EPSMCH"
+}

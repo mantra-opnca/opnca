@@ -8,6 +8,10 @@ use crate::cli::ValidateArgs;
 use opnca_ml::morphometry::{
     run_morphometry_calibration, MorphometryCalibrationConfig, MorphometryCalibrationReport,
 };
+use opnca_ml::{
+    run_sampling_design_calibration, SamplingDesignCalibrationConfig,
+    SamplingDesignCalibrationReport,
+};
 use opnca_validation::censoring::{
     run_censoring_simulation, CensoringSimulationConfig, CensoringSimulationReport,
 };
@@ -105,6 +109,25 @@ pub fn run(args: ValidateArgs) -> Result<(), String> {
             let json = serde_json::to_string_pretty(&assessment).map_err(|e| e.to_string())?;
             std::fs::write(path, json).map_err(|e| e.to_string())?;
             println!("wrote morphometry calibration report to {}", path.display());
+        }
+    }
+
+    if args.sampling_design_simulation || args.sampling_design_report.is_some() {
+        let assessment = run_sampling_design_calibration(&SamplingDesignCalibrationConfig {
+            replicates: args.sampling_design_simulation_replicates,
+            seed: args.sampling_design_simulation_seed,
+            n_samples_values: args.sampling_design_simulation_n_samples.clone(),
+            ..SamplingDesignCalibrationConfig::default()
+        })
+        .map_err(|error| error.to_string())?;
+        print_sampling_design_report(&assessment);
+        if let Some(path) = &args.sampling_design_report {
+            let json = serde_json::to_string_pretty(&assessment).map_err(|e| e.to_string())?;
+            std::fs::write(path, json).map_err(|e| e.to_string())?;
+            println!(
+                "wrote sampling-design calibration report to {}",
+                path.display()
+            );
         }
     }
 
@@ -208,6 +231,40 @@ fn print_morphometry_report(report: &MorphometryCalibrationReport) {
         );
     }
     println!("  coverage: {}", report.coverage_definition);
+}
+
+fn print_sampling_design_report(report: &SamplingDesignCalibrationReport) {
+    println!(
+        "sampling-design self-simulation NCA-recovery calibration (replicates={}, n_samples={:?})",
+        report.config.replicates, report.config.n_samples_values
+    );
+    println!(
+        "  {:>9} {:>18} {:>3} {:>11} {:>10} {:>10} {:>11} {:>11} {:>10}",
+        "route",
+        "weights",
+        "N",
+        "design",
+        "auc_bias",
+        "auc_rmse",
+        "cmax_bias",
+        "cmax_rmse",
+        "lz_valid"
+    );
+    for cell in &report.cells {
+        println!(
+            "  {:>9} {:>18} {:>3} {:>11} {:>10.4} {:>10.4} {:>11.4} {:>11.4} {:>6}/{}",
+            cell.route,
+            cell.weight_preset,
+            cell.n_samples,
+            cell.design_kind,
+            cell.auc_bias,
+            cell.auc_rmse,
+            cell.cmax_bias,
+            cell.cmax_rmse,
+            cell.lambda_z_n_valid,
+            cell.replicates,
+        );
+    }
 }
 
 fn print_report(report: &AgreementReport) {

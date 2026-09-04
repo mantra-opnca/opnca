@@ -6,7 +6,7 @@ description: "Comprehensive command-line interface documentation for calculate, 
 
 ## Command Overview
 
-The `opnca` CLI provides eleven subcommands:
+The `opnca` CLI provides thirteen subcommands:
 
 ```
 opnca <COMMAND> [OPTIONS]
@@ -23,6 +23,8 @@ Commands:
   cqt                   Concentration-QTc (C-QT) modeling and ICH E14 evaluation
   dose-proportionality  Gough/Smith/Hummel power-model dose proportionality analysis
   metabolite            Metabolite-to-parent ratio, MIST screening, kinetics, unbound (fu) exposure
+  fim                   Information-geometric FIM diagnostics and base model identification
+  sampling-design       Propose sampling times from prior PK expectations, N, and metric weights
 ```
 
 ---
@@ -156,6 +158,11 @@ opnca validate --imputation-simulation --imputation-simulation-profiles 256 --im
 | `--imputation-simulation-replicates <N>` | `32` | Imputation replicates per simulated profile. |
 | `--imputation-simulation-seed <SEED>` | `20260824` | Simulation seed. |
 | `--imputation-report <PATH>` | `None` | Write the imputation-simulation JSON report here. |
+| `--sampling-design-simulation` | `false` | Run the deterministic sampling-design self-simulation NCA-recovery calibration study (optimized vs. naive evenly-spaced designs). |
+| `--sampling-design-simulation-replicates <N>` | `200` | Simulated replicate profiles per (route, weight preset, N, design) cell. |
+| `--sampling-design-simulation-n-samples <LIST>` | `4,6,8` | Comma-separated sample-count values to sweep. |
+| `--sampling-design-simulation-seed <SEED>` | `20260904` | Simulation seed. |
+| `--sampling-design-report <PATH>` | `None` | Write the sampling-design calibration JSON report here. |
 
 <details>
 <summary>🎬 Watch a live run</summary>
@@ -598,5 +605,40 @@ opnca fim --input <FILE> [OPTIONS]
 <details>
 <summary>🎬 Watch a live run</summary>
 <img src="{{ '/assets/img/fim.gif' | relative_url }}" alt="Terminal recording of opnca fim evaluating base model candidates and generating initial estimate syntax blocks." width="700" loading="lazy">
+</details>
+
+## 13. `opnca sampling-design`
+
+Proposes optimal sampling times from prior PK expectations, an explicit
+sample-count constraint, and exposure-metric weights. See
+[Chapter 17]({{ '/guide/17_optimal_sampling_design.html' | relative_url }}).
+
+### Syntax
+```bash
+opnca sampling-design (--priors-csv <FILE> | --dose <F64> --clearance <F64> --volume <F64>) --n-samples <USIZE> [OPTIONS]
+```
+
+### Options
+
+| Flag | Default | Description |
+|---|:---:|---|
+| `--priors-csv <PATH>` | `None` | CSV of prior PK scenarios: `dose,clearance,volume,ka,bioavailability` (blank `ka` = IV bolus). Mutually exclusive with the single-scenario flags below. |
+| `--dose` / `--clearance` / `--volume` <F64> | `None` | Single-scenario PK parameters (mutually exclusive with `--priors-csv`). |
+| `--ka <F64>` | `None` | Single-scenario absorption rate constant; omit for IV bolus. |
+| `--bioavailability <F64>` | `1.0` | Single-scenario bioavailability fraction. |
+| `--n-samples <USIZE>` | required | Number of sampling times to propose. |
+| `--min-time` / `--max-time <F64>` | `0` / `24` | Sampling window bounds. |
+| `--min-spacing <F64>` | `0.25` | Minimum spacing between adjacent proposed sample times. |
+| `--weight-auc <F64>` | `1.0` | Weight on AUC-estimation accuracy. |
+| `--weight-cmax <F64>` | `0.0` | Weight on the Cmax/Tmax-capture proxy term; `0` disables it. |
+| `--weight-terminal <F64>` | `0.0` | Weight on the terminal-phase sample-spread proxy term; `0` disables it. |
+| `--max-iterations <USIZE>` | `100` | Adam optimizer iteration budget. |
+| `--learning-rate <F64>` | `0.05` | Adam optimizer learning rate. |
+| `--output <PATH>` | `None` | Write to a file instead of stdout. |
+| `--format <FORMAT>` | `table` | `table`, `csv`, or `json`. |
+
+<details>
+<summary>🎬 Watch a live run</summary>
+<img src="{{ '/assets/img/sampling_design.gif' | relative_url }}" alt="Terminal recording of opnca sampling-design proposing sample times from multiple prior PK scenarios with AUC, Cmax, and terminal-spread weights." width="700" loading="lazy">
 </details>
 

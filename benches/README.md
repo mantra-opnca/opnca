@@ -30,6 +30,7 @@ execution effect.
 | `simulation_resident` | Simulation-resident exposure, bioequivalence, and design optimization. |
 | `associative` | Streaming summaries, segment-tree updates, and segmented scans. |
 | `exposure_apso` | One-shot fused exposure versus APSO reduction. |
+| `sampling_design` | Analytical-gradient versus finite-difference composite sampling-design optimization. |
 | `statistical_tensor` | Bioequivalence, bootstrap, and outlier routines. |
 | `information_geometry` | Tridiagonal versus dense metric inversion. |
 | `morphometry` | Cohort morphometry workloads. |

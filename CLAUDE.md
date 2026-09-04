@@ -112,6 +112,151 @@ the code still "works":
 
 ## Current stage
 
+**Optimal sampling-time proposal surfaced in the CLI and R, with benches and
+validation, 2026-09-04 (issue #36).** Issue #36 asked for a utility that takes prior
+PK expectations (CL/V/Tmax, e.g. scaled from preclinical/IVIVE data), a
+sample-count constraint, and exposure-metric weights, and proposes sampling times.
+
+- **This was not a from-scratch feature.** `opnca-ml` already had a working
+  gradient-based sampling-design optimizer
+  (`crates/opnca-ml/src/optimization/design.rs`, from issue #16's differentiable-NCA
+  work) plus Riemannian/diffeomorphic manifold variants
+  (`crates/opnca-ml/src/geometry/simplex_manifold.rs`) and a 5D population PK
+  simulator with IIV/IOV (`crates/opnca-ml/src/simulation/batched_pk.rs`). None of it
+  was exposed via CLI/R, and — confirmed by grep, zero hits — **none of it was
+  documented anywhere**: no `docs/guide` page existed for it. It also fell short of
+  the issue's ask in three concrete ways: it took exactly one point-estimate
+  parameter set (not a "prior"), the sample count was only implicit in a
+  caller-invented initial-guess array's length, and the objective was AUC-only with
+  no way to weight Cmax or terminal-phase capture. This slice extends the existing
+  optimizer rather than replacing it, and documents the full existing capability
+  alongside the new additions.
+- **New closed-form helpers** `analytic_auc_inf`/`analytic_tmax_cmax`
+  (`optimization::design`): every prior caller of the optimizer had hardcoded a
+  literal `true_auc` rather than computing it, confirmed by grep with zero
+  exceptions. AUC(0-inf) = `dose*F/CL`, route-independent; Tmax/Cmax follow the
+  standard 1-compartment closed form (including the `|ka-ke|<1e-5` limiting case
+  already used elsewhere in the file), verified against fine-grid numerical
+  trapezoidal/argmax estimates.
+- **New `SamplingObjectiveWeights { auc, cmax, terminal_spread }`** and a composite
+  loss (`evaluate_composite_design_loss_and_gradient`): the Cmax term is a smooth
+  Gaussian-kernel soft-selection of the concentration nearest each scenario's
+  analytic Tmax, squared-error against true Cmax; the terminal-spread term is a
+  sigmoid-gated weighted variance of terminal-phase sample times, inverted so more
+  spread reduces loss (a D-optimality-flavored proxy: simple-linear-regression slope
+  variance is inversely proportional to regressor spread). Both are documented as
+  smooth *proxies*, not a unique or canonical formulation — the module doc comment
+  says so explicitly, citing D'Argenio & Katz (1983) and Hughes et al. (2019) as
+  alternative formulations not reproduced here. Every analytically-derived gradient
+  (including a nontrivial cancellation in the terminal-spread term's weighted-mean
+  cross-derivative) is cross-checked against central finite differences in
+  `design.rs`'s own tests — all pass.
+- **Multiple prior scenarios are averaged, not minimaxed**: `propose_sampling_design`
+  takes `&[OneCompParameters]` and minimizes *mean* composite loss across them — a
+  design robust to which scenario turns out closest to the truth, not tuned to one
+  guess or hedged against a worst case. A user-facing decision, confirmed up front:
+  the alternative (single point estimate only) would not have genuinely represented
+  a "prior" in the issue's sense.
+- **Refactor, scoped conservatively**: `auc_term_loss_and_gradient`/
+  `spacing_penalty_loss_and_gradient` were extracted from the original
+  `evaluate_design_loss_and_gradient` (now a thin wrapper, byte-identical output,
+  verified by a regression test comparing the composite evaluator at default weights
+  against the original function's output). A shared `adam_step_and_project` helper
+  now backs `optimize_sampling_design_gradient`, `_finite_difference`, and the new
+  `optimize_composite_sampling_design` — but the three optimizer *driver* functions'
+  own evaluation-counting/loop structure were deliberately left untouched (not
+  unified into one generic loop) to avoid risk to the finite-difference variant's
+  idiosyncratic evaluation-counting bookkeeping, which several existing
+  tests/benches depend on implicitly. `optimize_sampling_design_gradient`/
+  `_finite_difference` and the `simplex_manifold.rs` Riemannian/diffeomorphic
+  variants (which reuse `evaluate_design_loss_and_gradient` directly) are unchanged
+  in behavior — confirmed by the existing test suite passing unmodified.
+- **CLI**: `opnca sampling-design` (`crates/opnca-cli/src/commands/sampling_design.rs`,
+  `ml_io/sampling_design.rs`) — `--priors-csv <path>` (columns
+  `dose,clearance,volume,ka,bioavailability`, blank `ka` = IV bolus) or single-scenario
+  flags, `--n-samples` (explicit constraint — `propose_sampling_design` auto-generates
+  a log-spaced initial guess internally, closing the "N was implicit" gap),
+  `--weight-auc`/`--weight-cmax`/`--weight-terminal`, table/CSV/JSON output with
+  per-scenario diagnostics (achieved AUC/Cmax-proxy/terminal-spread vs. true values).
+- **R**: `rust_sampling_design`/`opnca_sampling_design()`
+  (`bindings/r/src/rust/src/lib.rs`, `bindings/r/R/opnca.R`), full roxygen, `priors` a
+  data.frame with the same column schema (R `NA` for IV bolus). Verified end-to-end:
+  R and CLI produce bit-identical `optimal_times`/diagnostics on the same input.
+  Synced `optimization/design.rs` (full file — self-contained, no dependency on the
+  burn-split divergence) and `design_calibration.rs` into the vendored
+  `bindings/r/src/rust/crates/opnca-ml/`, plus targeted (not whole-file) patches to
+  that copy's `lib.rs`/`optimization/mod.rs` re-export lists — the vendored copy
+  predates issue #38's crate split and is already known-stale for unrelated reasons
+  (documented in that entry below), so only the lines this issue actually touches
+  were changed, not the whole file.
+- **Benches** (`benches/sampling_design.rs`): analytical gradient vs. finite
+  differences on the composite objective, sweeping sample count and prior-scenario
+  count, equivalence-asserted before timing. Measured (2026-09-04, `--quick`): the
+  analytical gradient's advantage over finite differences grows from ~2.9x at 3
+  sample points to ~20x at 12 (matches the a priori expectation — FD re-evaluates the
+  whole objective twice per interior point per iteration); cost grows roughly
+  linearly in prior-scenario count; adding the Cmax+terminal terms roughly doubles
+  per-iteration cost vs. AUC-only. Full numbers in
+  `validation/reports/benchmarks.md`.
+- **Validation, two distinct checks per this project's own established distinction**:
+  - `validation/comparators/sampling_design/`: an independent
+    `scipy.optimize.minimize` (L-BFGS-B) re-implementation of the identical
+    closed-form AUC-only+spacing objective (re-derived from the math, not by reading
+    the Rust source) on a fixed scenario, checked against opnca's optimizer within a
+    documented `3x`-loss tolerance. Explicitly **not** a comparison against a named
+    optimal-design package (PFIM, PopED) — none is installed or trivial to add here;
+    the README states this limitation plainly.
+  - `validation/ml/sampling_design/`: a self-simulation NCA-recovery study — for
+    2 routes x 3 weight presets x {4,6,8} sample counts, an optimized design and a
+    naive evenly-spaced design of the same size are each used to simulate 200
+    replicate profiles (via `simulate_batched_population_pk`, IIV/IOV deliberately
+    disabled so ground truth stays exactly known — a documented v1 scope limit, not
+    an oversight) and scored by running the *real* production `TensorEngine`
+    kernels. **Result: the optimized design substantially outperforms naive even
+    spacing on AUC/Cmax recovery in every single one of the 24 comparison pairs** —
+    e.g. oral N=8 AUC RMSE 1.03 (optimized) vs. 4.46 (naive); IV-bolus N=4 AUC RMSE
+    4.76 vs. 13.75. Cmax weighting measurably helped oral-route Cmax recovery (e.g.
+    N=6 Cmax bias -0.56 → -0.29) but is inert for IV bolus by construction (Tmax=0 is
+    already the pinned first sample point — documented on `ScenarioDiagnostic`).
+    Terminal-slope (lambda_z) selection frequently failed entirely at N=4
+    (`lambda_z_n_valid=0/200` in every N=4 cell) — an honest, expected finding for a
+    very short sampling schedule under the reference two-stage selection rule's
+    `min_points`/decaying-slope requirements, reported as-is rather than hidden.
+- **Docs**: `docs/guide/17_optimal_sampling_design.md` (new — covers the full
+  existing+new capability, since none of it was documented before this slice,
+  including a "Comparison to other approaches" section grounded in
+  `publication/opnca_prior_art_audit_2026-08-28.md` §7's already-vetted citations and
+  honest-scoping language), `docs/guide/08_cli_reference.md`/`09_r_package.md`
+  updated (also fixed the CLI reference's already-stale "eleven subcommands" count,
+  which had never been updated for `fim`'s issue #35 addition either — a drive-by
+  fix, not scope creep, since the block was already being edited). New
+  `docs/assets/tapes/sampling_design.tape` +
+  `docs/assets/data/sampling_design_priors.csv`; regenerating via
+  `scripts/tapes/regenerate.sh` touched several unrelated tapes' golden transcripts
+  (stray capture-prompt characters, the same jitter class this file already
+  documents from issues #28/#29) — reverted to `HEAD`, keeping only the new
+  `sampling_design` tape/golden/GIF.
+- **Gaps left open on purpose**: no 2-compartment or nonlinear-elimination model
+  support; the terminal-phase gate time is one scalar shared across every prior
+  scenario in a call, not derived per-scenario from each prior's own predicted
+  half-life; no minimax/worst-case-robust variant (mean-loss averaging only); the
+  self-simulation study measures recovery of a *known* curve under measurement
+  noise, not robustness to population parameter uncertainty; `opnca validate
+  --sampling-design-simulation` has no R equivalent (matching the existing
+  `--morphometry-simulation`/`--censoring-simulation`/`--imputation-simulation`
+  precedent of CLI-only self-simulation studies).
+- Verified end-to-end: `cargo test --workspace`, `cargo clippy --workspace
+  --all-targets -- -D warnings`, and `cargo fmt --all -- --check` are all clean, at
+  both the top-level workspace and the R submodule's `src/rust` workspace (aside from
+  that submodule's pre-existing clippy findings and pre-existing `validate::tests`
+  path-resolution failures this file already documents, joined by this issue's own
+  new `sampling_design_comparator_equivalence.rs` test hitting the identical
+  documented `../../validation/...`-relative-path issue when run from inside the
+  vendored tree — not fixed here, same precedent). `opnca sampling-design` and
+  `opnca validate --sampling-design-simulation` were run end-to-end against real
+  fixtures; the R package reloaded via `devtools::load_all()` and its full
+  `testthat` suite (a new `test-sampling-design.R`, 13 assertions) passes.
+
 **CI, release automation, and an `opnca-ml` crate split, 2026-09-04 (issue #38).**
 Issue #38 asked for GitHub Actions CI testing "across various OSs." Scoping CI for
 `opnca-ml` surfaced that its optional `burn`/`burn-flex` dependency (already shown by

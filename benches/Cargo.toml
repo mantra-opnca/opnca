@@ -102,4 +102,9 @@ name = "exposure_apso"
 harness = false
 path = "exposure_apso.rs"
 
+[[bench]]
+name = "sampling_design"
+harness = false
+path = "sampling_design.rs"
+
 

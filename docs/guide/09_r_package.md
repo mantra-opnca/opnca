@@ -448,3 +448,46 @@ prof_fit$recommended_structure
 prof_fit$parameter_estimates
 ```
 
+## 10. Optimal Sampling Design (`opnca_sampling_design`)
+
+Proposes optimal sampling times from one or more prior PK parameter scenarios (e.g.
+CL/V/ka estimates scaled from preclinical or IVIVE data), an explicit sample-count
+constraint, and exposure-metric weights. See
+[Chapter 17]({{ '/guide/17_optimal_sampling_design.html' | relative_url }}) for the
+full objective, the multi-scenario-robustness semantics, and its comparison to
+established optimal-design literature (D'Argenio & Katz 1983; Hughes et al. 2019;
+PFIM/PopED).
+
+```r
+library(opnca)
+
+priors <- data.frame(
+  dose = c(100, 100, 100),
+  clearance = c(4.5, 5.5, 5.0),
+  volume = c(22, 24, 20),
+  ka = c(1.0, 1.4, 0.8),        # NA for a row means IV bolus
+  bioavailability = c(1.0, 1.0, 1.0)
+)
+
+res <- opnca_sampling_design(
+  priors,
+  n_samples = 8,
+  min_time = 0, max_time = 24,
+  weight_auc = 1.0, weight_cmax = 1.0, weight_terminal = 0.5
+)
+print(res)
+
+# Proposed sample times:
+res$optimal_times
+
+# Per-scenario diagnostics (true vs. achieved AUC, true Tmax/Cmax vs. the achieved
+# Cmax-proximity proxy, achieved terminal-phase sample spread):
+res$diagnostics
+```
+
+`opnca_sampling_design()` calls the same `propose_sampling_design` Rust entry point
+the CLI's `opnca sampling-design` calls, so R and CLI output are bit-identical on the
+same input. Multiple prior scenarios are optimized *jointly*: the returned design
+minimizes the mean composite loss across all supplied scenarios, not a per-scenario
+worst case.
+

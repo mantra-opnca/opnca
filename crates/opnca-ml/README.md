@@ -24,7 +24,7 @@ infrastructure.
 
 | Area | Main modules | Purpose |
 |---|---|---|
-| Differentiable NCA | `differentiable`, `design`, `optimization`, `simulation` | Analytical sensitivities, sampling-design optimization, and simulation-resident workflows. |
+| Differentiable NCA | `differentiable`, `design`, `optimization`, `simulation` | Analytical sensitivities, prior-driven multi-metric-weighted sampling-design proposal (`optimization::design::propose_sampling_design`, issue #36), and simulation-resident workflows. |
 | Reconstruction | `clean_curve`, `reconstruction` | The `ProfileReconstructor` trait and non-neural reconstruction helpers; neural implementations live in `opnca-ml-research`. |
 | Cohort geometry | `geometry`, `morphometry` | Information metrics, structural screening, initial estimates, and cohort trajectory analysis. |
 | C-QTc | `cqt` | Concentration-QTc models, prediction, diagnostics, and calibration simulations. |
@@ -63,8 +63,10 @@ cargo run -p opnca-ml --example run_cqt_calibration --release
 cargo run -p opnca-ml --example run_dose_proportionality_calibration --release
 cargo run -p opnca-ml --example run_metabolite_calibration --release
 cargo run -p opnca-ml --example run_fim_calibration --release
+cargo run -p opnca-ml --example run_sampling_design_calibration --release
 ```
 
 The command-line and R surfaces for selected research modules are documented in the
-[user guide](../../docs/guide/15_regulatory_research_modules.md). Availability at an
-interface does not change the modules' experimental status.
+[user guide](../../docs/guide/15_regulatory_research_modules.md) and, for the
+sampling-design proposal utility, [chapter 17](../../docs/guide/17_optimal_sampling_design.md).
+Availability at an interface does not change the modules' experimental status.

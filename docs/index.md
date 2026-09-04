@@ -51,6 +51,8 @@ metabolite/unbound features are research modules and have narrower validation ev
 | [13. Cohort morphometry]({{ '/guide/13_cohort_morphometry_and_manifolds.html' | relative_url }}) | Experimental profile reconstruction and uncertainty assessment. |
 | [14. Associative operators]({{ '/guide/14_associative_operators.html' | relative_url }}) | Streaming summaries, point correction, segmented scans, and measured tradeoffs. |
 | [15. Research modules]({{ '/guide/15_regulatory_research_modules.html' | relative_url }}) | Experimental C-QTc, dose-proportionality, and metabolite/unbound workflows. |
+| [16. FIM compartmental analysis]({{ '/guide/16_fim_compartmental_analysis.html' | relative_url }}) | Information-geometric FIM diagnostics and base model identification. |
+| [17. Optimal sampling design]({{ '/guide/17_optimal_sampling_design.html' | relative_url }}) | Propose sampling times from prior PK expectations, N, and exposure-metric weights. |
 
 ## Technical background
 

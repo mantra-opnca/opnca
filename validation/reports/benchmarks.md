@@ -26,6 +26,11 @@ estimate.
   and therefore do not isolate tensor execution.
 - APSO was beneficial for repeated point updates but slower for a one-shot exposure
   reduction, which is why the fused exposure engine remains the default.
+- The exact analytical gradient for the sampling-design composite objective (issue
+  #36) was substantially faster than central finite differences, with the advantage
+  growing with sample count (roughly 2.9x at 3 points, roughly 20x at 12 points), as
+  expected since finite differences re-evaluates the whole objective twice per
+  interior point per iteration while the analytical path evaluates it once.
 
 ## Representative measurements
 
@@ -73,6 +78,41 @@ before each group.
 The associative structure amortizes its construction cost when observations are
 appended or corrected repeatedly. A flat fused pass is better suited to this one-shot
 workload.
+
+### Sampling-design proposal, composite objective (issue #36)
+
+This `--quick` Criterion run was performed on 2026-09-04. Scenarios are 1-compartment
+oral priors; the composite objective weights AUC, Cmax-proximity, and terminal-spread
+terms unless noted. The same-result assertion (both optimizers reduce loss, and
+`propose_sampling_design` returns a valid bounded design) ran before each group.
+
+| Sample points (3 scenarios) | Analytical gradient | Finite difference | Analytical / FD |
+|---:|---:|---:|---:|
+| 3 | 113.9 µs | 327.6 µs | 0.35x (2.9x faster) |
+| 5 | 129.5 µs | 881.2 µs | 0.15x (6.8x faster) |
+| 8 | 123.8 µs | 1.842 ms | 0.067x (14.9x faster) |
+| 12 | 190.0 µs | 3.800 ms | 0.050x (20.0x faster) |
+
+| Prior scenarios (6 sample points, analytical gradient) | Time |
+|---:|---:|
+| 1 | 56.6 µs |
+| 3 | 135.5 µs |
+| 5 | 217.4 µs |
+| 10 | 415.8 µs |
+
+Cost grows roughly linearly in scenario count, as expected: each scenario contributes
+its own independent AUC/Cmax term evaluation, averaged (not reduced) across scenarios.
+
+| Weight preset (6 sample points, 2 scenarios, analytical gradient) | Time |
+|---|---:|
+| AUC only (default) | 49.1 µs |
+| AUC + Cmax + terminal-spread | 96.9 µs |
+
+Adding the Cmax-proximity and terminal-spread terms roughly doubles per-iteration
+cost, consistent with evaluating two additional smooth objective terms per scenario
+(the terminal-spread term is scenario-independent and evaluated once, not per
+scenario). This is a narrow, measured cost comparison for one workload, not a general
+claim about analytical-vs-finite-difference gradients or about tensor execution.
 
 ### Additional scoped results
 
