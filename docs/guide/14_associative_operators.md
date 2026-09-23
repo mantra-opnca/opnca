@@ -51,7 +51,11 @@ gets the same answer; `tests/associative_operators.rs` checks this directly.
 the *gap* between the left block's last point and the right block's first point (the
 "2-cocycle bridge" in the doc's terminology) is computed once, in `calculate_bridge`,
 using the same stable `phi1`/`phi2` log-integration helpers the ordinary exposure kernel
-uses. `ApsoExposureSummary` tracks barrier state at the *edge* of each block —
+uses, and the same `IntegrationPolicy.aumc_linear_rule` for the linear-segment first
+moment (trapezoid on the sampled `(t, t·C)` points by default; exact piecewise-linear
+moment as opt-in) — the one policy field `merge_ordered` reads, so the APSO and fused
+paths always select the same AUMC formula (`tests/associative_operators.rs` checks
+this under both rules). `ApsoExposureSummary` tracks barrier state at the *edge* of each block —
 `leading_barrier`/`trailing_barrier`, whether a barrier-flagged cell occurs in the still-
 unresolved run of unusable cells immediately before/after the block's first/last usable
 point — and a merge's bridge is suppressed only when the specific edge between the two

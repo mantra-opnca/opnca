@@ -155,6 +155,12 @@ pub struct CalculateArgs {
 
     #[arg(long, value_enum, default_value = "linear-up-log-down")]
     pub integration: IntegrationChoice,
+    /// Linear-segment AUMC formula: `trapezoid-on-moment` (trapezoid applied to the
+    /// sampled t*C points, the Phoenix WinNonlin / PKNCA convention; default) or
+    /// `exact-piecewise-linear` (exact integral of t*C(t) for linearly interpolated C).
+    /// Log-integrated segments are unaffected.
+    #[arg(long, value_enum, default_value = "trapezoid-on-moment")]
+    pub aumc_linear_rule: AumcLinearRuleChoice,
 
     #[arg(long, value_delimiter = ',', required = true)]
     pub metrics: Vec<String>,
@@ -203,6 +209,13 @@ pub enum IntegrationChoice {
     Linear,
     LogDown,
     LinearUpLogDown,
+}
+
+#[derive(Clone, Copy, ValueEnum, Debug)]
+#[value(rename_all = "kebab-case")]
+pub enum AumcLinearRuleChoice {
+    TrapezoidOnMoment,
+    ExactPiecewiseLinear,
 }
 
 #[derive(Clone, Copy, ValueEnum, Debug)]

@@ -446,12 +446,36 @@ where $g$ is the arithmetic midpoint for a linear segment and the logarithmic me
 
 ### 5.5 First temporal moment and AUMC
 
-For piecewise-linear concentration, integrate the actual time-weighted concentration exactly:
+Two linear-segment moment rules are defined; which one a run uses is the explicit
+`IntegrationPolicy.aumc_linear_rule` setting, recorded in the execution plan.
+
+**Default — trapezoid on the sampled moment curve** (`trapezoid-on-moment`). Standard
+NCA tools (Phoenix WinNonlin, PKNCA's `aumcintegrate_linear`) apply the ordinary linear
+trapezoid to the sampled points $(A, A\,C)$:
+
+$$
+E^{\mathrm{mom,trap}}
+=\frac H2\left[A^-C^-+A^+C^+\right].
+$$
+
+This is the rule that makes $\mathrm{AUMC}$, $\mathrm{MRT}$, and $V_{ss}$ reproduce
+those tools on the same data (`validation/pknca-fixtures/aumc_*.json`), and is the
+default for that reason.
+
+**Opt-in — exact moment of the piecewise-linear interpolant**
+(`exact-piecewise-linear`). For piecewise-linear concentration, integrate the actual
+time-weighted concentration exactly:
 
 $$
 E^{\mathrm{mom,lin}}
 =\frac H6\left[(2A^-+A^+)C^-+(A^-+2A^+)C^+\right].
 $$
+
+The two rules differ per segment by exactly $H^2\,(C^+-C^-)/6$, so they agree only
+across constant-concentration segments. Under linear-up/log-down integration the
+choice affects every rising segment. The remainder of this section is written for
+$E^{\mathrm{mom,lin}}$; the trapezoid rule's algebra (linear in $C$, quadratic in $A$,
+bilinear per segment, associative under block merging) is identical in form.
 
 Then
 

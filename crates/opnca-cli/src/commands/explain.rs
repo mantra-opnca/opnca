@@ -62,6 +62,7 @@ pub fn run(args: ExplainArgs) -> Result<(), String> {
         method: IntegrationMethod::LogDown,
         bridge_missing: true,
         actual_time_required: true,
+        aumc_linear_rule: opnca_policy::AumcLinearRule::default(),
     };
     let policy = TerminalSelectionPolicy {
         min_points: args.terminal_min_points,

@@ -20,7 +20,7 @@ use opnca_backend_ndarray::layout::{
     to_time_major_bool,
 };
 use opnca_backend_ndarray::NdarrayBackend;
-use opnca_policy::{CompatibilityMode, TerminalEstimator, TerminalSelectionPolicy};
+use opnca_policy::{AumcLinearRule, CompatibilityMode, TerminalEstimator, TerminalSelectionPolicy};
 
 fn terminal_policy() -> TerminalSelectionPolicy {
     TerminalSelectionPolicy {
@@ -67,7 +67,13 @@ fn add_layout_conditions(
         |b, batch| {
             b.iter(|| {
                 let exp = backend
-                    .exposure_metrics(&batch.actual_time, &batch.concentration, &usable, &barrier)
+                    .exposure_metrics(
+                        &batch.actual_time,
+                        &batch.concentration,
+                        &usable,
+                        &barrier,
+                        AumcLinearRule::default(),
+                    )
                     .unwrap();
                 let term = backend
                     .select_terminal_candidate(
@@ -91,8 +97,14 @@ fn add_layout_conditions(
         batch,
         |b, _| {
             b.iter(|| {
-                let exp = exposure_metrics_time_major(&time_tm, &conc_tm, &usable_tm, &barrier_tm)
-                    .unwrap();
+                let exp = exposure_metrics_time_major(
+                    &time_tm,
+                    &conc_tm,
+                    &usable_tm,
+                    &barrier_tm,
+                    AumcLinearRule::default(),
+                )
+                .unwrap();
                 let term = select_terminal_candidate_time_major(
                     &time_tm,
                     &conc_tm,
@@ -120,7 +132,14 @@ fn add_layout_conditions(
                 let b_tm = to_time_major_bool(&barrier);
                 let e_tm = to_time_major_bool(&eligible);
 
-                let exp = exposure_metrics_time_major(&t_tm, &c_tm, &u_tm, &b_tm).unwrap();
+                let exp = exposure_metrics_time_major(
+                    &t_tm,
+                    &c_tm,
+                    &u_tm,
+                    &b_tm,
+                    AumcLinearRule::default(),
+                )
+                .unwrap();
                 let term = select_terminal_candidate_time_major(
                     &t_tm,
                     &c_tm,
@@ -142,8 +161,15 @@ fn add_layout_conditions(
         batch,
         |b, _| {
             b.iter(|| {
-                exposure_metrics_blocked_aosoa::<8>(&time_b, &conc_b, &usable_b, &barrier_b, orig_n)
-                    .unwrap()
+                exposure_metrics_blocked_aosoa::<8>(
+                    &time_b,
+                    &conc_b,
+                    &usable_b,
+                    &barrier_b,
+                    orig_n,
+                    AumcLinearRule::default(),
+                )
+                .unwrap()
             })
         },
     );
@@ -158,7 +184,15 @@ fn add_layout_conditions(
                 let (cb, _) = to_blocked_aosoa::<8>(&batch.concentration);
                 let (ub, _) = to_blocked_aosoa_bool::<8>(&usable);
                 let (bb, _) = to_blocked_aosoa_bool::<8>(&barrier);
-                exposure_metrics_blocked_aosoa::<8>(&tb, &cb, &ub, &bb, on).unwrap()
+                exposure_metrics_blocked_aosoa::<8>(
+                    &tb,
+                    &cb,
+                    &ub,
+                    &bb,
+                    on,
+                    AumcLinearRule::default(),
+                )
+                .unwrap()
             })
         },
     );

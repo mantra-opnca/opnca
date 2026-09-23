@@ -18,6 +18,22 @@ $$\Delta AUC_i = \frac{C_{i-1} + C_i}{2} \Delta t_i$$
 
 $$\Delta AUMC_i = \frac{t_{i-1} C_{i-1} + t_i C_i}{2} \Delta t_i$$
 
+That AUMC form is the ordinary trapezoid applied to the sampled $(t, t\,C)$ points —
+the convention Phoenix WinNonlin and PKNCA (`aumcintegrate_linear`) use, and
+`opnca`'s default (`--aumc-linear-rule trapezoid-on-moment`, R `aumc_linear_rule`,
+TOML `[integration] aumc_linear_rule`). It is *not* the exact integral of $t\,C(t)$ for
+a linearly interpolated $C$; that is available as the opt-in
+`exact-piecewise-linear` rule:
+
+$$\Delta AUMC_i^{\text{exact}} = \frac{\Delta t_i}{6}\left[(2t_{i-1}+t_i)\,C_{i-1} + (t_{i-1}+2t_i)\,C_i\right]$$
+
+The two differ per segment by exactly $\Delta t_i^2\,\Delta C_i / 6$, so they agree
+only across constant-concentration segments; under linear-up/log-down the choice
+affects every *rising* (absorption-phase) segment, and therefore $AUMC$, $MRT$, and
+$V_{ss}$. `validation/pknca-fixtures/aumc_linear_extravascular.json` pins the default
+against PKNCA and is documented to fail under the exact rule by that exact gap.
+Log-integrated segments are unaffected by this setting.
+
 ### 2. Linear-Up / Log-Down Rule (`linear-up-log-down`, Hybrid Default)
 Pharmacokinetic standard rule (e.g. PKNCA, Phoenix WinNonlin):
 - **Rising or Flat Segments ($C_i \ge C_{i-1}$)**: Integrated using the linear trapezoidal rule.
@@ -25,7 +41,11 @@ Pharmacokinetic standard rule (e.g. PKNCA, Phoenix WinNonlin):
 
 $$\Delta AUC_i = \frac{C_{i-1} - C_i}{\ln(C_{i-1} / C_i)} \Delta t_i$$
 
-$$\Delta AUMC_i = \frac{t_{i-1} C_{i-1} - t_i C_i}{\ln(C_{i-1} / C_i)} \Delta t_i + \frac{C_{i-1} - C_i}{(\ln(C_{i-1} / C_i))^2} \Delta t_i$$
+$$\Delta AUMC_i = \frac{t_{i-1} C_{i-1} - t_i C_i}{\ln(C_{i-1} / C_i)} \Delta t_i + \frac{C_{i-1} - C_i}{(\ln(C_{i-1} / C_i))^2} \Delta t_i^2$$
+
+This log-segment AUMC is the exact first moment of an exponentially declining segment
+and is algebraically identical to PKNCA's `aumcintegrate_log`; it does not depend on
+`aumc_linear_rule`.
 
 ### Stable Numerical Bridging Functions
 When $C_i \approx C_{i-1}$, the direct logarithmic quotient $\frac{C_{i-1} - C_i}{\ln(C_{i-1} / C_i)}$ suffers from floating-point division by near-zero. `opnca` uses stable series expansions ($\phi_1, \phi_2$ bridges) near that limit and tests the transition numerically.

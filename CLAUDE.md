@@ -112,6 +112,102 @@ the code still "works":
 
 ## Current stage
 
+**Linear-segment AUMC default switched to the Phoenix/PKNCA trapezoid-on-moment
+convention; the exact piecewise-linear moment kept as an opt-in; AUMC/MRT/Vss pinned
+against PKNCA for the first time, 2026-09-23.** User-raised: "our default AUMC for
+linear segments is based on the integration, whereas Phoenix uses trapezoidal rule on
+the tCt curve … not sure if we validated against PKNCA … might be good to change that
+default."
+
+- **Confirmed true, and never validated.** Every production site (fused
+  `exposure_metrics`, `integrate_segments`, both `layout.rs` variants, the APSO
+  bridge, and the independently written reference engine) formed a linear
+  segment's AUMC as spec §5.5's exact `H/6·[(2A⁻+A⁺)C⁻+(A⁻+2A⁺)C⁺]`; PKNCA
+  (`aumcintegrate_linear`, verified by reading the installed dev build
+  `0.12.1.9000`/`e11248199f52…`) and Phoenix use the trapezoid on the sampled
+  `(t, t·C)` points, `H/2·(A⁻C⁻+A⁺C⁺)`. Per-segment difference is exactly
+  `H²(C⁺−C⁻)/6`, zero only for constant segments — so every existing
+  constant-concentration unit test was blind to it, and under the default
+  `linear-up-log-down` every rising (absorption) segment diverged from PKNCA.
+  Log-segment AUMC (`A⁻·E_log + H²C⁻φ₂`) and the `aumc_inf` tail already matched
+  PKNCA algebraically; unchanged. The only PKNCA fixture requested
+  auclast/cmax/tmax/clast/tlast; no analytical JSON fixture pinned AUMC either. The
+  one Rust test pinning linear AUMC (`analytical_exposure.rs`'s linear ramp) pinned
+  the *exact* form. `docs/opnca_associative_pharmacokinetic_operators.md` §5.3 had
+  already flagged the two as different policies needing comparator reproduction.
+- **New `opnca_policy::AumcLinearRule { TrapezoidOnMoment (default),
+  ExactPiecewiseLinear }`**, a new `IntegrationPolicy.aumc_linear_rule` field
+  (`#[serde(default)]`, so older serialized plans/configs still parse), threaded as a
+  scalar through `FusedNcaKernels::exposure_metrics` (new parameter; `integrate_segments`
+  reads it from its existing `&IntegrationPolicy`), a shared `numerics::linear_moment`
+  helper used by the ndarray kernels and layout variants, the APSO bridge
+  (`merge_ordered` now genuinely reads one policy field — its long "policy-free"
+  comment was rewritten), and an independently written trapezoid arm in the reference
+  engine's `segment_exposure_and_moment`. Exposed as CLI `--aumc-linear-rule`, TOML
+  `[integration] aumc_linear_rule`, and R `opnca(aumc_linear_rule = …)`. The ~96
+  `IntegrationPolicy { .. }` struct literals across crates/benches/R were updated
+  mechanically. **User decision, confirmed up front:** keep the exact form as opt-in
+  rather than delete it, because spec §5.5's actual-time-deviation identity is built on
+  it; spec §5.5 now defines both rules and names the default.
+- **Two real, previously untested bugs fixed in `opnca-ml::differentiable::exposure`**:
+  `log_aumc_derivatives` computed `term1 − term2` where the exact exponential moment
+  (and PKNCA's `aumcintegrate_log`) is `term1 + term2`, and used `c_i` in place of
+  `c_ip1` in two of the `c_ip1` partials. Invisible because the only finite-difference
+  test covered the linear function against a local trapezoid helper, never the
+  log branch, and never against the production kernel. `linear_aumc_sensitivity`/
+  `hybrid_aumc_sensitivity` now take the rule; new tests finite-difference both
+  against the real `TensorEngine::compute_exposure_metrics` value under both rules
+  (the old code fails them on every declining segment). Also fixed while here:
+  `docs/guide/05_exposure_and_pk.md` documented the trapezoid formula (contradicting
+  the code at the time) and had `Δt` where `Δt²` belongs in the log-AUMC formula; the
+  APSO field doc said "linear trapezoidal AUMC" over the exact form.
+- **Validation (the user's actual ask).** Two new PKNCA comparator fixtures,
+  `validation/pknca-fixtures/aumc_linear_extravascular.json` (`method: linear`,
+  rise-then-fall extravascular profile with an exact monoexponential tail so both
+  engines' PKNCA-style terminal selection is unambiguous) and
+  `aumc_hybrid_extravascular_and_iv.json` (`linear-up-log-down`; the extravascular
+  profile's rising segments exercise the new default under the production default
+  method, plus an IV-bolus profile pinning `cl`/`vz`/`vss`/`mrt_inf` against PKNCA for
+  the first time). Tolerance `1e-8` relative-or-absolute stated before the numbers
+  were seen; achieved agreement is well inside it, both engines, all 15 fixture-runner
+  cases. **Demonstrated discrimination:** the `linear` fixture run under
+  `exact-piecewise-linear` fails on exactly the four AUMC-derived values, `aumclast`
+  off by 23.712 = the predicted `Σ H²ΔC/6`, every non-moment metric still agreeing
+  (documented in `validation/pknca-fixtures/README.md`). A fixture-runner bug found
+  while doing this: `opnca validate --fixtures` built its metric list from the *first*
+  profile's expected keys only, so route-gated metrics pinned on a later profile were
+  silently never requested — now the union across profiles.
+- **Tests updated to match:** the linear-ramp analytical test is now two tests (exact
+  closed form under the opt-in rule; hand-summed piecewise trapezoid under the default,
+  asserting the gap identity); the APSO unit test pins both rules (8 vs 12) and their
+  `−4` difference; `exposure_vs_reference.rs` and `associative_operators.rs`'s
+  fused-vs-APSO proptest both draw the rule as a proptest parameter. R gained a
+  `testthat` case asserting the default equals the hand-computed trapezoid and the two
+  rules differ by exactly `Σ h²ΔC/6` on both engines (491/491 R tests pass).
+- **Artifacts regenerated:** `reproducibility/bundle_manifest.json` (plan hashes change
+  because the plan now records the rule; it also picked up ~6 comparator files added
+  since its 2026-08-26 generation — self-verification PASSED), the `bundle` VHS
+  golden/GIF (fixture count 118→124), and the `validation/ml/public_datasets/*/
+  {nca,reference_nca}_results.csv` observed-only NCA outputs (only `aumclast` rows
+  moved — verified by diff before copying). Unrelated tape drift (`explain`/`cqt`/
+  `dose_proportionality` stray capture prompts, `benchmark` wall-clock) reverted to
+  `HEAD` per this file's precedent. `CHANGELOG.md` `[Unreleased]` carries the
+  behavior-change notice. Vendored `bindings/r/src/rust/crates/` copies of every
+  touched crate file were confirmed byte-identical to `HEAD` before syncing.
+- Verified end-to-end: `cargo test --workspace --no-fail-fast`, `cargo clippy
+  --workspace --all-targets -- -D warnings`, and `cargo fmt --all -- --check` clean at
+  the top level; the R submodule's `src/rust` workspace fmt-clean, clippy showing only
+  its three already-documented pre-existing warnings, and its `cargo test --workspace`
+  reporting no failures; `opnca validate --fixtures` passes on both
+  `validation/analytical` and `validation/pknca-fixtures`; `scripts/tapes/verify.sh`
+  run.
+- **Gaps left open on purpose:** `opnca-ml-research`'s Burn training surrogates
+  already used the trapezoid form and were left alone; the ML `exposure_sensitivity`
+  policy dispatcher still returns only AUC sensitivities (pre-existing); the PKNCA
+  fixtures pin the unambiguous-selection case only — they deliberately do not probe
+  terminal-selection heuristic differences, same scoping as the Tobit fixture;
+  `AGENTS.md` still not reconciled with this file (pre-existing, unchanged).
+
 **Optimal sampling-time proposal surfaced in the CLI and R, with benches and
 validation, 2026-09-04 (issue #36).** Issue #36 asked for a utility that takes prior
 PK expectations (CL/V/Tmax, e.g. scaled from preclinical/IVIVE data), a

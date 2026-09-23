@@ -20,6 +20,7 @@ fn integration(bridge_missing: bool) -> IntegrationPolicy {
         method: IntegrationMethod::LinearUpLogDown,
         bridge_missing,
         actual_time_required: true,
+        aumc_linear_rule: opnca_policy::AumcLinearRule::default(),
     }
 }
 

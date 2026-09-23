@@ -3,8 +3,9 @@ use std::path::Path;
 use opnca_backend_ndarray::NdarrayBackend;
 use opnca_likelihood::{CensoredTerminalConfig, LikelihoodCriterion, MultipleImputationConfig};
 use opnca_policy::{
-    BlqPolicy, BlqSubstitution, CompatibilityMode, IntegrationMethod, IntegrationPolicy,
-    MemoryPolicy, MissingnessPolicy, RoutePolicy, TerminalEstimator, TerminalSelectionPolicy,
+    AumcLinearRule, BlqPolicy, BlqSubstitution, CompatibilityMode, IntegrationMethod,
+    IntegrationPolicy, MemoryPolicy, MissingnessPolicy, RoutePolicy, TerminalEstimator,
+    TerminalSelectionPolicy,
 };
 use opnca_reference_engine::{ReferenceEngine, ReferenceTerminalMode};
 use opnca_tensor_engine::TensorEngine;
@@ -15,8 +16,8 @@ use opnca_io::output;
 use opnca_io::{gather, metric_id};
 
 use crate::cli::{
-    BlqAnalysisChoice, BlqChoice, CalculateArgs, CompatibilityChoice, EngineChoice,
-    IntegrationChoice, LikelihoodCriterionChoice, MissingnessChoice,
+    AumcLinearRuleChoice, BlqAnalysisChoice, BlqChoice, CalculateArgs, CompatibilityChoice,
+    EngineChoice, IntegrationChoice, LikelihoodCriterionChoice, MissingnessChoice,
 };
 
 pub fn run(args: CalculateArgs) -> Result<(), String> {
@@ -168,6 +169,14 @@ pub fn run(args: CalculateArgs) -> Result<(), String> {
                     },
                     bridge_missing: true,
                     actual_time_required: true,
+                    aumc_linear_rule: match args.aumc_linear_rule {
+                        AumcLinearRuleChoice::TrapezoidOnMoment => {
+                            AumcLinearRule::TrapezoidOnMoment
+                        }
+                        AumcLinearRuleChoice::ExactPiecewiseLinear => {
+                            AumcLinearRule::ExactPiecewiseLinear
+                        }
+                    },
                 },
                 TerminalSelectionPolicy {
                     min_points: args.terminal_min_points,

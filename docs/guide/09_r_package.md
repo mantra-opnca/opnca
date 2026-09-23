@@ -47,7 +47,12 @@ fit <- opnca(
   dose = "DOSE",
   route = "ROUTE",
   metrics = c("cmax", "tmax", "auclast", "lambda_z", "half_life", "cl_f"),
-  integration = "linear-up-log-down"
+  integration = "linear-up-log-down",
+  # Linear-segment AUMC formula. "trapezoid-on-moment" (default) applies the
+  # trapezoid to the sampled t*C points, matching Phoenix WinNonlin and PKNCA;
+  # "exact-piecewise-linear" uses the exact integral of t*C(t) for linearly
+  # interpolated C. Only matters for aumclast / aumcinf / mrt_inf / vss.
+  aumc_linear_rule = "trapezoid-on-moment"
 )
 
 # Convert to tidy long-format data.frame:

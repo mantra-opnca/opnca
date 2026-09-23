@@ -18,7 +18,7 @@ use opnca_backend_ndarray::layout::{
 use opnca_backend_ndarray::NdarrayBackend;
 use opnca_metric_graph::execute::{execute_reference_plan, execute_tensor_plan};
 use opnca_policy::{
-    BlqPolicy, BlqSubstitution, CompatibilityMode, DiagnosticPolicy, ExecutionPlan,
+    AumcLinearRule, BlqPolicy, BlqSubstitution, CompatibilityMode, DiagnosticPolicy, ExecutionPlan,
     IntegrationMethod, IntegrationPolicy, IntervalPolicy, MissingnessPolicy, NumericalPolicy,
     OutOfSupportPolicy, RoutePolicy, TerminalEstimator, TerminalSelectionPolicy,
 };
@@ -35,6 +35,7 @@ fn integration_policy() -> IntegrationPolicy {
         method: IntegrationMethod::LogDown,
         bridge_missing: true,
         actual_time_required: true,
+        aumc_linear_rule: opnca_policy::AumcLinearRule::default(),
     }
 }
 
@@ -76,6 +77,7 @@ fn full_plan() -> ExecutionPlan {
             method: IntegrationMethod::LinearUpLogDown,
             bridge_missing: true,
             actual_time_required: true,
+            aumc_linear_rule: opnca_policy::AumcLinearRule::default(),
         },
         terminal: TerminalSelectionPolicy {
             min_points: 3,
@@ -199,7 +201,13 @@ fn run_layout_condition(condition: &str, batch: &BatchInput, iterations: usize) 
             let backend = NdarrayBackend;
             time_it(iterations, || {
                 backend
-                    .exposure_metrics(&batch.actual_time, &batch.concentration, &usable, &barrier)
+                    .exposure_metrics(
+                        &batch.actual_time,
+                        &batch.concentration,
+                        &usable,
+                        &barrier,
+                        AumcLinearRule::default(),
+                    )
                     .unwrap();
             })
         }
@@ -209,7 +217,14 @@ fn run_layout_condition(condition: &str, batch: &BatchInput, iterations: usize) 
             let usable_tm = to_time_major_bool(&usable);
             let barrier_tm = to_time_major_bool(&barrier);
             time_it(iterations, || {
-                exposure_metrics_time_major(&time_tm, &conc_tm, &usable_tm, &barrier_tm).unwrap();
+                exposure_metrics_time_major(
+                    &time_tm,
+                    &conc_tm,
+                    &usable_tm,
+                    &barrier_tm,
+                    AumcLinearRule::default(),
+                )
+                .unwrap();
             })
         }
         "layout:blocked_aosoa" => {
@@ -219,7 +234,12 @@ fn run_layout_condition(condition: &str, batch: &BatchInput, iterations: usize) 
             let (barrier_b, _) = to_blocked_aosoa_bool::<8>(&barrier);
             time_it(iterations, || {
                 exposure_metrics_blocked_aosoa::<8>(
-                    &time_b, &conc_b, &usable_b, &barrier_b, orig_n,
+                    &time_b,
+                    &conc_b,
+                    &usable_b,
+                    &barrier_b,
+                    orig_n,
+                    AumcLinearRule::default(),
                 )
                 .unwrap();
             })

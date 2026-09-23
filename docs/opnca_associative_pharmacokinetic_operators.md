@@ -419,7 +419,9 @@ m_{\mathrm{moment\text{-}trapezoid}}
 =\frac{t_1-t_0}{2}(t_0c_0+t_1c_1).
 $$
 
-Both kernels admit the same associative block-merging construction, but they represent different numerical integration policies. Therefore, validation against a particular PKNCA version or another comparator must determine and reproduce that comparator's actual AUMC policy; mathematical exactness under one interpolation assumption is not, by itself, cross-tool equivalence. The PKNCA documentation distinguishes integration policies, while standard NCA documentation defines AUMC as $\int tC(t)\,dt$. [PKNCA AUC calculation vignette](https://cran.r-project.org/web/packages/PKNCA/vignettes/v05-auc-calculation-with-PKNCA.html); [MathWorks SimBiology NCA documentation](https://es.mathworks.com/help/simbio/ug/non-compartmental-analysis.html).
+Both kernels admit the same associative block-merging construction, but they represent different numerical integration policies. Therefore, validation against a particular PKNCA version or another comparator must determine and reproduce that comparator's actual AUMC policy; mathematical exactness under one interpolation assumption is not, by itself, cross-tool equivalence.
+
+*Status (2026-09-23):* this was done. PKNCA (`aumcintegrate_linear`) and Phoenix WinNonlin use $m_{\mathrm{moment\text{-}trapezoid}}$; `opnca` now exposes both as `IntegrationPolicy.aumc_linear_rule` with the moment-trapezoid as the default, and `validation/pknca-fixtures/aumc_*.json` pin `aumclast`, `aumcinf`, MRT and $V_{ss}$ against PKNCA under that default (with the exact rule documented to fail those fixtures by exactly $\sum h^2\,\Delta c/6$). The logarithmic moment kernel is algebraically identical in both tools and needs no such choice. The PKNCA documentation distinguishes integration policies, while standard NCA documentation defines AUMC as $\int tC(t)\,dt$. [PKNCA AUC calculation vignette](https://cran.r-project.org/web/packages/PKNCA/vignettes/v05-auc-calculation-with-PKNCA.html); [MathWorks SimBiology NCA documentation](https://es.mathworks.com/help/simbio/ug/non-compartmental-analysis.html).
 
 The merged AUMC is:
 

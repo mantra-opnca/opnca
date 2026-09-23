@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "description": "PKNCA comparator for AUMC / MRT / Vss under linear-up/log-down integration: rising extravascular absorption segments take PKNCA's trapezoid-on-(t, t*C) linear AUMC rule (opnca default); declining and IV-bolus segments take the exact log-linear moment both tools share; cl / vz / vss pinned on the IV profile.",
+  "comparator": {
+    "package": "PKNCA",
+    "version": "0.12.1.9000",
+    "commit": "e11248199f52b52c2977ed873b95a12266176233",
+    "generated_by": "generate_aumc_hybrid_extravascular_and_iv.R",
+    "role": "scientific correctness comparator, never a speed baseline"
+  },
+  "integration": {
+    "method": "linear-up-log-down",
+    "bridge_missing": true,
+    "actual_time_required": true,
+    "aumc_linear_rule": "trapezoid-on-moment"
+  },
+  "terminal": {
+    "min_points": 3,
+    "adjusted_r2_tolerance": 0.0001,
+    "exclude_tmax": true,
+    "require_positive_lambda": true,
+    "min_adjusted_r2": null,
+    "min_half_life_span": null,
+    "max_auc_extrapolated_pct": null,
+    "estimator": "ols",
+    "compatibility": "pknca"
+  },
+  "route": {
+    "require_identifiable_systemic_volume": true
+  },
+  "tolerance": 1e-08,
+  "profiles": [
+    {
+      "id": "S1",
+      "dose": 100,
+      "route": "extravascular",
+      "times": [0, 0.5, 1, 2, 3, 4, 6, 8, 12, 16, 24],
+      "concentrations": [0, 3.2000000000000002, 6.0999999999999996, 9.4000000000000004, 9.9000000000000004, 9.0999999999999996, 8, 5.5814106085999997, 2.7167642052000001, 1.3223911058, 0.31331116079999999],
+      "expected": {
+        "auclast": 89.799597364738773,
+        "aumclast": 619.33938130755314,
+        "aucinf_obs": 91.540214924752448,
+        "aumcinf_obs": 670.78430030358891,
+        "aumcinf_pred": 670.78430030373465,
+        "lambda_z": 0.17999999999858554,
+        "half_life": 3.8508176698077339,
+        "mrt_inf": 7.3277553570852394
+      }
+    },
+    {
+      "id": "S2",
+      "dose": 50,
+      "route": "iv-bolus",
+      "times": [0, 0.25, 0.5, 1, 2, 4, 8, 12, 24],
+      "concentrations": [20, 19.024588489999999, 18.096748360700001, 16.3746150616, 13.406400920699999, 8.9865792822999992, 4.0379303598999998, 1.8143590657999999, 0.16459494099999999],
+      "expected": {
+        "auclast": 99.177025295386457,
+        "aumclast": 476.1337335640568,
+        "aucinf_obs": 100.00000000040517,
+        "aumcinf_obs": 500.00000000969305,
+        "aumcinf_pred": 500.00000000911797,
+        "lambda_z": 0.19999999999545223,
+        "half_life": 3.4657359028785333,
+        "mrt_inf": 5.000000000076672,
+        "cl": 0.49999999999797418,
+        "vz": 2.5000000000467182,
+        "vss": 2.5000000000282068
+      }
+    }
+  ]
+}

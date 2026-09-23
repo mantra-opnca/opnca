@@ -7,6 +7,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-09-23
+
+### Changed
+
+- **Linear-segment AUMC now defaults to the trapezoid on the sampled `(t, t·C)`
+  points** (`IntegrationPolicy.aumc_linear_rule = trapezoid-on-moment`; CLI
+  `--aumc-linear-rule`, TOML `[integration] aumc_linear_rule`, R
+  `aumc_linear_rule`), the Phoenix WinNonlin / PKNCA convention. Every prior
+  release used the exact integral of `t·C(t)` for a linearly interpolated `C`,
+  which differs by `dt²·(C₂−C₁)/6` per linear segment — so `aumclast`,
+  `aumcinf_obs/pred`, `mrt_inf`, `mrt_system`, and `vss` change on any profile
+  with a non-constant linearly-integrated segment (every rising segment under
+  the default `linear-up-log-down`). The previous formula remains available as
+  `exact-piecewise-linear`. Log-integrated segments are unaffected. New PKNCA
+  comparator fixtures (`validation/pknca-fixtures/aumc_*.json`) pin
+  AUMC/MRT/Vss against PKNCA for the first time. Execution-plan hashes (and
+  therefore `reproducibility/bundle_manifest.json`) change because the plan
+  now records the rule. The pinned observed-only NCA outputs under
+  `validation/ml/public_datasets/*/` were regenerated (only `aumclast` rows
+  changed).
+
+### Fixed
+
+- `opnca-ml::differentiable::exposure::log_aumc_derivatives` (the log-down AUMC
+  Jacobian) subtracted its second term instead of adding it and used `C₁` in
+  place of `C₂` in two partials; the linear-segment Jacobians now take the same
+  `aumc_linear_rule` as the engine. Both are pinned by finite differences
+  against the production `TensorEngine` value.
+- `opnca validate --fixtures` now requests the union of every profile's expected
+  metrics, not just the first profile's, so route-gated metrics can be pinned on
+  a subset of a fixture's profiles.
+
 ## [0.1.0] - 2026-09-04
 
 Initial release.

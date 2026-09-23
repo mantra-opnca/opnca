@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "description": "PKNCA comparator for AUMC / MRT under strictly linear integration: PKNCA forms linear-segment AUMC as the trapezoid on the sampled (t, t*C) points, which opnca's default aumc_linear_rule = trapezoid-on-moment reproduces; the opt-in exact-piecewise-linear rule is expected to fail this fixture.",
+  "comparator": {
+    "package": "PKNCA",
+    "version": "0.12.1.9000",
+    "commit": "e11248199f52b52c2977ed873b95a12266176233",
+    "generated_by": "generate_aumc_linear_extravascular.R",
+    "role": "scientific correctness comparator, never a speed baseline"
+  },
+  "integration": {
+    "method": "linear",
+    "bridge_missing": true,
+    "actual_time_required": true,
+    "aumc_linear_rule": "trapezoid-on-moment"
+  },
+  "terminal": {
+    "min_points": 3,
+    "adjusted_r2_tolerance": 0.0001,
+    "exclude_tmax": true,
+    "require_positive_lambda": true,
+    "min_adjusted_r2": null,
+    "min_half_life_span": null,
+    "max_auc_extrapolated_pct": null,
+    "estimator": "ols",
+    "compatibility": "pknca"
+  },
+  "route": {
+    "require_identifiable_systemic_volume": true
+  },
+  "tolerance": 1e-08,
+  "profiles": [
+    {
+      "id": "S1",
+      "dose": 100,
+      "route": "extravascular",
+      "times": [0, 0.5, 1, 2, 3, 4, 6, 8, 12, 16, 24],
+      "concentrations": [0, 3.2000000000000002, 6.0999999999999996, 9.4000000000000004, 9.9000000000000004, 9.0999999999999996, 8, 5.5814106085999997, 2.7167642052000001, 1.3223911058, 0.31331116079999999],
+      "expected": {
+        "auclast": 91.923879924599987,
+        "aumclast": 625.86095404959997,
+        "aucinf_obs": 93.664497484613662,
+        "aumcinf_obs": 677.30587304563574,
+        "aumcinf_pred": 677.30587304578148,
+        "lambda_z": 0.17999999999858554,
+        "half_life": 3.8508176698077339,
+        "mrt_inf": 7.231191019381674
+      }
+    }
+  ]
+}

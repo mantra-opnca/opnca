@@ -48,6 +48,7 @@ opnca calculate --input <FILE> --metrics <LIST> --output <FILE> [OPTIONS]
 | `--metrics <METRICS>` | *Required* | Comma-separated metric list (e.g. `cmax,tmax,auclast,lambda_z,cl_f`). |
 | `--engine <ENGINE>` | `tensor` | Execution engine: `tensor` (production) or `reference` (scalar loop). |
 | `--integration <METHOD>`| `linear-up-log-down` | Exposure method: `linear`, `linear-up-log-down`, `log-down`. |
+| `--aumc-linear-rule <RULE>` | `trapezoid-on-moment` | Linear-segment AUMC formula: `trapezoid-on-moment` (trapezoid on the sampled $t\,C$ points; Phoenix/PKNCA convention) or `exact-piecewise-linear` (exact $\int t\,C(t)\,dt$ of the linear interpolant). Log segments unaffected. |
 | `--config <PATH>` | `None` | Optional path to a TOML configuration file. |
 | `--diagnostics <PATH>` | `None` | Optional path to write detailed JSON diagnostics. |
 
@@ -393,6 +394,7 @@ name = "tensor"
 method = "linear-up-log-down"
 bridge_missing = true
 actual_time_required = true
+aumc_linear_rule = "trapezoid-on-moment"  # or "exact-piecewise-linear"
 
 [terminal]
 min_points = 3
