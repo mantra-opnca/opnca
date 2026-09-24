@@ -2,6 +2,8 @@
 layout: default
 title: "6. Steady State & Urinalysis"
 description: "Multiple dosing intervals, accumulation ratios, steady-state metrics, and urinary excretion parameters."
+parent: "User Guide"
+nav_order: 6
 ---
 
 ## Multiple Dosing & Steady-State Metrics

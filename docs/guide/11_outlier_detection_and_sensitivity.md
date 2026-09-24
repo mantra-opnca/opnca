@@ -2,6 +2,8 @@
 layout: default
 title: "11. Outlier Detection & Metric Sensitivity"
 description: "Multi-tiered outlier detection across concentration observations, trajectory covariance, scalar metrics (dAUC, dCmax), analytical decision leverage, and design-independent cohort bias sensitivity."
+parent: "User Guide"
+nav_order: 11
 ---
 
 ## Overview
@@ -314,7 +316,7 @@ head(outliers$sensitivity_leverage)
 
 > **Warning: Post-hoc removal of outlier samples deflates error variance and inflates Type 1 error.**
 > Removing data points based on post-hoc distance thresholds truncates the error distribution tails, deflating estimated intra-subject variance ($\hat{s}_w^2 < \sigma_w^2$) and artificially narrowing confidence intervals. At regulatory equivalence boundaries ($\text{GMR} = 1.25$), this causes false-positive bioequivalence inflation (~7–15%).
-{: .callout.callout-warning}
+{: .warning }
 
 ### Regulatory Best Practices:
 1. **Root-Cause Investigation**: Use Tier 1–5 screening to identify potential analytical assay contamination or sample mix-ups.

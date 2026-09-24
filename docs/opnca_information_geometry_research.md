@@ -1,3 +1,11 @@
+---
+layout: default
+title: "Information Geometry & Manifolds"
+description: "Differential geometry and Riemannian optimization research for smooth NCA estimand submanifolds."
+parent: "Specifications & Theory"
+nav_order: 3
+---
+
 # Differential geometry and Riemannian optimization research
 
 This companion report documents experimental modules in `opnca-ml`. They are outside

@@ -2,6 +2,8 @@
 layout: default
 title: "17. Optimal Sampling Design"
 description: "Propose sampling times from prior PK expectations, an explicit sample-count constraint, and exposure-metric weights -- CLI and R."
+parent: "User Guide"
+nav_order: 17
 ---
 
 ## Overview

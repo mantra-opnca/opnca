@@ -2,6 +2,8 @@
 layout: default
 title: "9. R Package Guide"
 description: "High-performance R bindings for opnca, data.frame workflows, and side-by-side PKNCA parity checks."
+parent: "User Guide"
+nav_order: 9
 ---
 
 ## Overview

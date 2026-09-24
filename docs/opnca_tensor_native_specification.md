@@ -2,6 +2,8 @@
 layout: default
 title: "Tensor-Native Specification"
 description: "Authoritative scientific theory, operator algebra, tensor execution design, Rust architecture, and validation protocol."
+parent: "Specifications & Theory"
+nav_order: 1
 ---
 
 # opnca: Tensor-Native Operator Noncompartmental Analysis

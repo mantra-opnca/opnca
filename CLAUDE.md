@@ -112,6 +112,116 @@ the code still "works":
 
 ## Current stage
 
+**Docs site migrated from a hand-rolled Jekyll theme to `just-the-docs`, closing
+issue #46, 2026-09-23.** Issue #46 ("Chapter 17 of the user guide isn't in the
+sidebar") traced to `docs/_config.yml`'s hand-maintained `navigation:` YAML
+array being fully decoupled from the real files under `docs/guide/` —
+`17_optimal_sampling_design.md` built and was reachable by direct URL, but
+nobody had added it to that list, so it was invisible in nav. The issue called
+a reminder-hook fix a "bandage"; the actual fix needed to be structural. The
+sibling project `~/lengua` already solves this the right way via the
+`just-the-docs` theme, whose sidebar is generated entirely from each page's own
+front matter (`nav_order`/`parent`/`has_children`) — there is no separate list
+to forget to update, ever again.
+
+- **Adopted `remote_theme: just-the-docs/just-the-docs@v0.12.0`** (pinned, unlike
+  lengua's unpinned `HEAD` — deliberate: opnca wants reproducible builds; the two
+  repos are not required to match on this point). Confirmed via rubygems.org
+  dependency data that the `github-pages` gem this repo's `docs/Gemfile` already
+  pulls in already depends on `jekyll-remote-theme` — no Gemfile change needed,
+  and `.github/workflows/pages.yml` needed zero changes (confirmed byte-identical
+  to lengua's already-working production workflow; `actions/jekyll-build-pages@v1`
+  doesn't care which theme `_config.yml` names).
+- **Not a plain adoption of the theme's stock look, per explicit instruction**:
+  opnca's existing color identity (the CSS custom properties in the now-deleted
+  `assets/css/style.css` — sky-blue `#0284c7` primary, slate text/background,
+  amber/red/blue callout tints) was ported into just-the-docs' own theming hooks
+  rather than accepting the default purple-tinted scheme or lengua's plain
+  unmodified `color_scheme: dark`: `_sass/custom/setup.scss` re-points the
+  theme's named `blue`/`red`/`yellow` color slots at opnca's real hex values;
+  `_sass/color_schemes/opnca.scss` (referenced via `color_scheme: opnca`) sets
+  the semantic body/link/sidebar/code variables from the old palette;
+  `_sass/custom/custom.scss` restores the old callout background tints that
+  just-the-docs' own built-in callout CSS doesn't provide (border/shadow only).
+  All three SCSS hook locations and the exact callout IAL class syntax
+  (`{: .important }`, not `.callout.callout-important`) were confirmed by reading
+  the actual just-the-docs v0.12.0 source (`_includes/css/just-the-docs.scss.liquid`,
+  `_includes/css/callouts.scss.liquid`), not just its docs prose.
+- MathJax and Mermaid support (both load-bearing — 11 guide chapters plus the
+  main spec doc use ` ```mermaid ` fences; several chapters use `$...$`/`$$...$$`
+  LaTeX) were carried over **verbatim** into a new `_includes/head_custom.html`
+  (the theme's own documented local-override hook, confirmed at the exact
+  `{% include head_custom.html %}` line in its `_includes/head.html`).
+  Deliberately did *not* switch to just-the-docs' own native `site.mermaid`
+  support — its `.language-mermaid` selector reads raw `textContent` and hadn't
+  been verified against Rouge's exact DOM shape here; kept the existing working
+  dual-shape-handling script instead, and left `site.mermaid` unset so the
+  theme's own mermaid include never fires.
+- **A real, independent gap found during verification**:
+  `docs/opnca_information_geometry_research.md` had **no front matter at all**
+  (confirmed — the file started straight at its `#` heading). It was rendering
+  correctly on the live site anyway, evidently carried by GitHub Pages' own
+  always-on plugin set (`jekyll-optional-front-matter` etc., not anything in this
+  repo's own `plugins:` list) — exactly the kind of implicit, undocumented
+  behavior this migration exists to get rid of. Given a full front-matter block
+  (`title`/`description`/`parent: "Specifications & Theory"`/`nav_order: 3`) from
+  scratch, matching its two sibling spec docs.
+- Two new section-landing pages were added — `docs/guide/index.md` ("User Guide",
+  `has_children: true`) and `docs/specifications.md` ("Specifications & Theory",
+  `has_children: true`) — since just-the-docs requires a `parent:` value to name
+  a real page, and neither section previously existed as an actual page (only as
+  a label inside the old `navigation:` array).
+- All 20 existing content pages got `nav_order`/`parent` front matter added (no
+  other content changed): the 17 guide chapters' `nav_order` mechanically reuses
+  each file's own existing numeric filename prefix; the 3 top-level spec docs got
+  `parent: "Specifications & Theory"` plus `nav_order: 1`/`2`/`3`.
+  `docs/index.md` kept its existing `title: "opnca user guide"` unchanged (a
+  confirmed decision — the old sidebar's separate, shorter "Overview" label goes
+  away, since just-the-docs has no separate short-nav-label field; renaming the
+  page's real `title:` would have changed the visible on-page H1 banner, which
+  was out of scope for a front-matter-only migration).
+- Deleted as fully superseded: `_layouts/default.html`, `_includes/{head,header,
+  sidebar,footer}.html`, `assets/js/search.js` (133 lines — replaced by
+  `search_enabled: true`), `assets/css/style.css` (489 lines — its palette, fonts,
+  and callout tints were all ported forward into the three new `_sass/` files
+  above; everything else is the theme's job now). No sidebar subtitle ("TNO-NCA
+  Engine") was carried forward — a confirmed decision to accept a single-line
+  "opnca" sidebar title rather than add a further `_includes/title.html`
+  override for a two-line brand just-the-docs' title slot doesn't natively
+  support.
+- **Local preview environment note, not a repo change**: this machine's system
+  Ruby (2.6.10) can't satisfy the `Gemfile.lock`'s bundler requirement, and a
+  Homebrew Ruby (4.0.6) can install the `github-pages` gem bundle fine but hits
+  a well-known incompatibility — `github-pages`/Jekyll 3.9's pinned `liquid`
+  gem calls the long-removed `Object#tainted?`, which Ruby 3.2+ deleted
+  entirely. Worked around locally by patching that one no-op safety check in
+  the installed gem cache (`~/.gem`/Homebrew gem path, never part of this repo)
+  to skip cleanly when `tainted?` doesn't exist. `actions/jekyll-build-pages@v1`
+  runs its own pinned, compatible Ruby/gem environment in CI and is unaffected —
+  this is purely a local-machine quirk, not a repo or CI concern, but worth
+  knowing if a future session tries `bundle exec jekyll serve` here again.
+- **Verified end-to-end**: `bundle exec jekyll build` (via the Homebrew Ruby
+  above) succeeds cleanly; all 17 guide chapters, 3 spec docs, and the 2 new
+  landing pages appear correctly nested and ordered in the generated sidebar
+  with **zero entries anywhere in `_config.yml`** (confirmed — the file no
+  longer has a `navigation:` key at all); MathJax/Mermaid script tags and
+  `.language-mermaid` content are present in the built HTML for chapters that
+  use them; the 3 existing callouts render with the migrated `{: .important }`/
+  `.warning`/`.note` IAL syntax as `<blockquote class="important">` etc.
+  (matching, with the `custom.scss` addition, their original red/amber/blue
+  tinted look); `assets/js/search-data.json` is generated (built-in search).
+  **The actual issue #46 acceptance test**: added a throwaway
+  `18_throwaway_test.md` guide chapter with ordinary front matter, rebuilt, and
+  confirmed it appeared in the sidebar with **no `_config.yml` edit at all** —
+  then deleted it and rebuilt again to confirm a clean state. This is what
+  structurally forecloses issue #46's failure mode, not just a visual refresh.
+- **Not yet done, flagged rather than silently skipped**: an actual GitHub
+  Actions build of this branch (pushing and letting the real
+  `.github/workflows/pages.yml` run `actions/jekyll-build-pages@v1` against the
+  pinned `remote_theme: just-the-docs/just-the-docs@v0.12.0`) — lengua's own
+  working proof-of-life used the *unpinned* form, so the pinned form specifically
+  hasn't been proven in CI yet, only via local `bundle exec jekyll build`.
+
 **Linear-segment AUMC default switched to the Phoenix/PKNCA trapezoid-on-moment
 convention; the exact piecewise-linear moment kept as an opt-in; AUMC/MRT/Vss pinned
 against PKNCA for the first time, 2026-09-23.** User-raised: "our default AUMC for

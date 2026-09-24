@@ -2,6 +2,8 @@
 layout: default
 title: "3. Input Data Formats & Masks"
 description: "Column naming specifications, actual vs nominal time handling, and orthogonal observation-state masks."
+parent: "User Guide"
+nav_order: 3
 ---
 
 ## Input Data Standards

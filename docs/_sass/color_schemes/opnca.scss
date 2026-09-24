@@ -1,0 +1,29 @@
+// opnca's custom just-the-docs color scheme.
+//
+// Ports the palette previously defined as CSS custom properties in the old
+// hand-rolled assets/css/style.css (:root { --color-bg, --color-primary,
+// --color-text, ... }, now removed) into just-the-docs' SCSS variable slots, so
+// the site keeps opnca's existing visual identity -- white background, slate
+// text, sky-blue links/accents -- instead of the theme's default purple-tinted
+// "light" scheme, and instead of lengua's plain, unmodified default "dark"
+// scheme, which this deliberately does not resemble.
+//
+// Implicitly layers on top of the theme's "light" scheme (just-the-docs always
+// @imports color_schemes/light first -- see _includes/css/just-the-docs.scss.liquid
+// in the just-the-docs source). $blue-*/$red-*/$yellow-* are opnca's real brand
+// colors, already redefined in _sass/custom/setup.scss (loaded before this file).
+
+$body-background-color: #ffffff; // opnca --color-bg
+$body-heading-color: #0f172a; // opnca --color-text
+$body-text-color: #0f172a; // opnca --color-text
+$link-color: $blue-200; // opnca --color-primary
+$nav-child-link-color: #475569; // opnca --color-text-muted
+$sidebar-color: #f8fafc; // opnca --color-bg-alt
+$base-button-color: #f1f5f9; // opnca --color-bg-subtle
+$btn-primary-color: $blue-200;
+$code-background-color: #f8fafc; // opnca --color-code-bg
+$feedback-color: darken($sidebar-color, 3%);
+$table-background-color: #ffffff;
+$search-background-color: #ffffff;
+$search-result-preview-color: #475569;
+$border-color: #e2e8f0; // opnca --color-border

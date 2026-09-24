@@ -2,6 +2,8 @@
 layout: default
 title: "7. BLQ & Missingness Handling"
 description: "Deterministic substitutions, model-assisted censored likelihood, and occasion-lognormal multiple imputation."
+parent: "User Guide"
+nav_order: 7
 ---
 
 ## Overview
@@ -14,7 +16,7 @@ Handling values below the lower limit of quantification (BLQ) and missing observ
 3. **Occasion-Lognormal Multiple Imputation**: Statistical imputation with retained replicate axes.
 
 > **Scientific Integrity Constraint**: Model-assisted or imputed estimates are **never** silently substituted into standard output columns. They are labeled with explicit `Estimand` tags (`ModelAssisted`, `MultipleImputation`) and dedicated quality flags.
-{: .callout.callout-important}
+{: .important }
 
 ---
 

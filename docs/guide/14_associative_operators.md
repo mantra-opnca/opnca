@@ -2,6 +2,8 @@
 layout: default
 title: "14. Associative Operators (APSO)"
 description: "Ordered associative PK summary merges, O(1) streaming ingestion, O(log T) segment-tree corrections, and multi-dose reset scans."
+parent: "User Guide"
+nav_order: 14
 ---
 
 ## Overview

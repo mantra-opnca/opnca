@@ -2,6 +2,8 @@
 layout: default
 title: "10. Quality Flags & Diagnostics"
 description: "Complete taxonomy of ResultStatus codes, QualityFlag variants, estimand tags, and provenance metadata."
+parent: "User Guide"
+nav_order: 10
 ---
 
 ## Overview

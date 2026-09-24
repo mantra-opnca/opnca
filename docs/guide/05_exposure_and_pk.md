@@ -2,6 +2,8 @@
 layout: default
 title: "5. Exposure & Route Identifiability"
 description: "Trapezoidal integration methods, partial interval AUC reuse, and route-conditioned clearance/volume identifiability."
+parent: "User Guide"
+nav_order: 5
 ---
 
 ## Exposure Integration Methods

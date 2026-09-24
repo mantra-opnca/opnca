@@ -1,0 +1,14 @@
+// Arbitrary extra CSS (just-the-docs' documented "override and completely custom
+// styles" hook -- loaded last, after everything including callouts).
+//
+// just-the-docs' own callout CSS (_includes/css/callouts.scss.liquid in the theme
+// source) only emits a colored border/left-accent/drop-shadow for .important/
+// .warning/.note -- no background fill. opnca's old hand-rolled
+// blockquote.callout-* classes (assets/css/style.css, now removed) did fill the
+// background. These three rules restore that exact tinted look on top of the
+// theme's built-in callout styling; border/title colors come from _config.yml's
+// callouts: block plus the slot overrides in custom/setup.scss.
+
+.important { background-color: #fef2f2; }
+.warning { background-color: #fffbeb; }
+.note { background-color: #e0f2fe; }

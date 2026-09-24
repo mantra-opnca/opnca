@@ -2,6 +2,8 @@
 layout: default
 title: "13. Cohort Morphometry & Geodesic Shape Manifolds"
 description: "Model-free Bayesian profile reconstruction, continuous Riemannian geodesic flows, information-geometric MCMC, and feature attribution."
+parent: "User Guide"
+nav_order: 13
 ---
 
 # 13. Cohort Morphometry & Geodesic Shape Manifolds (TNO-Morph)

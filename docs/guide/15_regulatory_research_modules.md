@@ -2,6 +2,8 @@
 layout: default
 title: "15. Regulatory Research Modules"
 description: "Concentration-QTc (C-QT) modeling, dose proportionality, and metabolite/unbound (fu) exposure -- CLI and R."
+parent: "User Guide"
+nav_order: 15
 ---
 
 ## Overview

@@ -2,6 +2,8 @@
 layout: default
 title: "2. Core Concepts & Architecture"
 description: "The Tensor-Native Operator Noncompartmental Analysis (TNO-NCA) paradigm, execution engines, and declarative plans."
+parent: "User Guide"
+nav_order: 2
 ---
 
 ## The TNO-NCA Paradigm

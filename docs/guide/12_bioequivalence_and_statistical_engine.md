@@ -2,6 +2,8 @@
 layout: default
 title: "12. Bioequivalence & Statistical Engine"
 description: "Direct tensor-native TOST bioequivalence, algebraic equivalence to Linear Mixed-Effects (LME) ANOVA, Joint Bivariate TOST, RSABE, and Studentized Wild Bootstrap-t."
+parent: "User Guide"
+nav_order: 12
 ---
 
 ## Overview
@@ -91,7 +93,7 @@ $$\text{SE}(\hat{\theta}) = \sqrt{s_d^2 \left(\frac{1}{n_0} + \frac{1}{n_1}\righ
 The degrees of freedom are $\nu = n_0 + n_1 - 2$.
 
 > **Note:** Integration test `crates/opnca-validation/tests/lme_equivalence.rs` verifies that this closed-form tensor projection matches textbook ANOVA Sum-of-Squares decomposition and SAS/R output to $< 10^{-12}$ relative precision.
-{: .callout.callout-note}
+{: .note }
 
 ---
 

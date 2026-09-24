@@ -1,0 +1,47 @@
+<!-- MathJax for Pharmacometrics LaTeX Formulas -->
+<script>
+  MathJax = {
+    tex: {
+      inlineMath: [['$', '$'], ['\\(', '\\)']],
+      displayMath: [['$$', '$$'], ['\\[', '\\]']],
+      processEscapes: true
+    },
+    svg: {
+      fontCache: 'global'
+    }
+  };
+</script>
+<script type="text/javascript" id="MathJax-script" async
+  src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js">
+</script>
+
+<!-- Mermaid for diagrams-as-code concept visuals. Kramdown+Rouge renders
+     ```mermaid fences as <div class="language-mermaid highlighter-rouge">
+     ...<pre class="highlight"><code>...</code></pre>...</div> (plain
+     kramdown without Rouge would instead produce <pre><code
+     class="language-mermaid">). Handle both shapes and convert to the
+     <pre class="mermaid"> shape mermaid.js scans for before running it.
+     Carried over verbatim from the old (deleted) _includes/head.html --
+     deliberately NOT using just-the-docs' own built-in site.mermaid support,
+     whose `.language-mermaid` querySelector reads raw textContent and hasn't
+     been verified against Rouge's exact DOM shape here. site.mermaid is left
+     unset so the theme's own mermaid include never fires. -->
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  const seen = new Set();
+  document.querySelectorAll('code.language-mermaid, div.language-mermaid pre code').forEach((code) => {
+    if (seen.has(code)) return;
+    seen.add(code);
+    const container = code.closest('div.language-mermaid') || code.closest('pre');
+    const div = document.createElement('pre');
+    div.className = 'mermaid';
+    div.textContent = code.textContent;
+    container.replaceWith(div);
+  });
+  mermaid.initialize({
+    startOnLoad: true,
+    theme: 'neutral',
+    securityLevel: 'strict',
+    flowchart: { htmlLabels: true }
+  });
+</script>

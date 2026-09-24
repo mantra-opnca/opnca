@@ -2,6 +2,8 @@
 layout: default
 title: "4. Terminal Slope (λz) Selection"
 description: "Reverse centered-moment scans, PKNCA compatibility, two-stage selection rules, and explainability."
+parent: "User Guide"
+nav_order: 4
 ---
 
 ## Overview

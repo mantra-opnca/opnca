@@ -14,61 +14,42 @@ kramdown:
   syntax_highlighter: rouge
   math_engine: mathjax
 
-# Plugins compatible with GitHub Pages
+# just-the-docs (pinned for reproducibility; see docs/_sass/ for opnca's own color
+# scheme layered on top -- this is not the theme's stock look). Sidebar navigation
+# is generated entirely from each page's own front matter (nav_order/parent/
+# has_children) -- there is no separate list to keep in sync, which is the whole
+# point: see issue #46.
+remote_theme: just-the-docs/just-the-docs@v0.12.0
+
 plugins:
+  - jekyll-remote-theme
   - jekyll-feed
   - jekyll-seo-tag
   - jekyll-sitemap
+
+color_scheme: opnca
+search_enabled: true
+heading_anchors: true
+
+aux_links:
+  "opnca on GitHub":
+    - "https://github.com/jprybylski/opnca"
+aux_links_new_tab: true
+
+# Matches the coloring of the old hand-rolled .callout-important/-warning/-note
+# classes (assets/css/style.css, now removed) -- see docs/_sass/custom/custom.scss
+# for the background-tint restoration and docs/_sass/custom/setup.scss for the
+# color values themselves.
+callouts:
+  important:
+    color: red
+  warning:
+    color: yellow
+  note:
+    color: blue
 
 # Exclude list
 exclude:
   - Gemfile
   - Gemfile.lock
   - vendor
-
-# Navigation structure
-navigation:
-  - title: "Overview"
-    url: "/"
-  - title: "User Guide"
-    children:
-      - title: "1. Getting Started"
-        url: "/guide/01_getting_started.html"
-      - title: "2. Core Concepts & Architecture"
-        url: "/guide/02_core_concepts.html"
-      - title: "3. Input Data Formats & Masks"
-        url: "/guide/03_data_formats.html"
-      - title: "4. Terminal Slope (λz) Selection"
-        url: "/guide/04_terminal_slope.html"
-      - title: "5. Exposure & Route Identifiability"
-        url: "/guide/05_exposure_and_pk.html"
-      - title: "6. Steady State & Urinalysis"
-        url: "/guide/06_steady_state_urine.html"
-      - title: "7. BLQ & Missingness Handling"
-        url: "/guide/07_blq_and_missing.html"
-      - title: "8. CLI Reference & Recipes"
-        url: "/guide/08_cli_reference.html"
-      - title: "9. R Package Guide"
-        url: "/guide/09_r_package.html"
-      - title: "10. Quality Flags & Diagnostics"
-        url: "/guide/10_quality_flags.html"
-      - title: "11. Outlier Detection & Sensitivity"
-        url: "/guide/11_outlier_detection_and_sensitivity.html"
-      - title: "12. Bioequivalence & Statistical Engine"
-        url: "/guide/12_bioequivalence_and_statistical_engine.html"
-      - title: "13. Cohort Morphometry & Manifolds"
-        url: "/guide/13_cohort_morphometry_and_manifolds.html"
-      - title: "14. Associative Operators (APSO)"
-        url: "/guide/14_associative_operators.html"
-      - title: "15. Regulatory Research Modules"
-        url: "/guide/15_regulatory_research_modules.html"
-      - title: "16. FIM Base Model Identification"
-        url: "/guide/16_fim_compartmental_analysis.html"
-  - title: "Specifications & Theory"
-    children:
-      - title: "Tensor-Native Specification"
-        url: "/opnca_tensor_native_specification.html"
-      - title: "Associative PK Operators (APSO)"
-        url: "/opnca_associative_pharmacokinetic_operators.html"
-      - title: "Information Geometry & Manifolds"
-        url: "/opnca_information_geometry_research.html"

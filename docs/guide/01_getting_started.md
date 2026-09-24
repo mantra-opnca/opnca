@@ -2,6 +2,8 @@
 layout: default
 title: "1. Getting Started"
 description: "Installation, building from source, and running your first whole-batch NCA in 5 minutes."
+parent: "User Guide"
+nav_order: 1
 ---
 
 ## Installation & Setup

@@ -2,6 +2,8 @@
 layout: default
 title: "8. CLI Reference & Recipes"
 description: "Comprehensive command-line interface documentation for calculate, explain, validate, benchmark, and bundle."
+parent: "User Guide"
+nav_order: 8
 ---
 
 ## Command Overview

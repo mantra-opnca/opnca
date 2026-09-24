@@ -2,6 +2,7 @@
 layout: default
 title: "opnca user guide"
 description: "Using opnca for tensor-native pharmacokinetic noncompartmental analysis."
+nav_order: 1
 ---
 
 ## opnca

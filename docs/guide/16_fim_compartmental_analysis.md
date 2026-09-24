@@ -2,6 +2,8 @@
 layout: default
 title: "16. FIM Compartmental Analysis & Base Model Identification"
 description: "Information-geometric FIM diagnostics, compositional structural base model identification, and cohort IIV screening."
+parent: "User Guide"
+nav_order: 16
 ---
 
 ## Overview
