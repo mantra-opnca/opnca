@@ -1,14 +1,13 @@
 name: Release
 
-# Bumping VERSION and merging that into main is what triggers a release. Tagging and building
-# happen in the same workflow run (not two chained ones): a tag pushed using the default
-# GITHUB_TOKEN does not itself trigger other workflows, so an "on tag push" build workflow fed
-# by a separate "create the tag" workflow would never fire.
+# Runs on every push or merge to main, and on manual workflow_dispatch.
+# - When VERSION is new: creates a new tag, publishes a new GitHub Release with
+#   compiled binaries and release notes from CHANGELOG.md.
+# - When VERSION is the same: updates the release tag to the current commit,
+#   rebuilds the binaries, updates release metadata, and clobbers/replaces existing assets.
 on:
   push:
     branches: [main]
-    paths:
-      - VERSION
   workflow_dispatch:
 
 permissions:
@@ -20,7 +19,7 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
       tag: ${{ steps.version.outputs.tag }}
-      should_release: ${{ steps.check.outputs.release_exists == 'false' }}
+      release_exists: ${{ steps.check.outputs.release_exists }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,10 +32,11 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "tag=v$version" >> "$GITHUB_OUTPUT"
 
-      - name: Check what's already done
+      - name: Check if release exists
         id: check
         run: |
-          if gh release view "v$(tr -d '[:space:]' < VERSION)" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+          tag="v$(tr -d '[:space:]' < VERSION)"
+          if gh release view "$tag" --repo "${{ github.repository }}" >/dev/null 2>&1; then
             echo "release_exists=true" >> "$GITHUB_OUTPUT"
           else
             echo "release_exists=false" >> "$GITHUB_OUTPUT"
@@ -45,7 +45,6 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Extract release notes from CHANGELOG.md
-        if: steps.check.outputs.release_exists == 'false'
         run: |
           awk -v ver="${{ steps.version.outputs.version }}" '
             $0 ~ ("^## \\[" ver "\\]") {flag=1; next}
@@ -53,19 +52,21 @@ jobs:
             flag {print}
           ' CHANGELOG.md > release_notes.md
           if [ ! -s release_notes.md ]; then
-            echo "::error::CHANGELOG.md has no '## [${{ steps.version.outputs.version }}]' section - add one (release notes are pulled from it) before bumping VERSION."
-            exit 1
+            if [ "${{ steps.check.outputs.release_exists }}" = "false" ]; then
+              echo "::error::CHANGELOG.md has no '## [${{ steps.version.outputs.version }}]' section - add one (release notes are pulled from it) before releasing a new version."
+              exit 1
+            else
+              echo "Release ${{ steps.version.outputs.tag }} (updated at commit ${{ github.sha }})" > release_notes.md
+            fi
           fi
 
       - uses: actions/upload-artifact@v4
-        if: steps.check.outputs.release_exists == 'false'
         with:
           name: release-notes
           path: release_notes.md
 
   build:
     needs: prepare
-    if: needs.prepare.outputs.should_release == 'true'
     strategy:
       matrix:
         include:
@@ -120,23 +121,43 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
 
-      - name: Create and push tag
+      - name: Configure Git
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag -a "${{ needs.prepare.outputs.tag }}" -m "Release ${{ needs.prepare.outputs.tag }}"
-          git push origin "${{ needs.prepare.outputs.tag }}"
 
-      - name: Create release
+      - name: Update git tag to current commit
+        run: |
+          git tag -f -a "${{ needs.prepare.outputs.tag }}" -m "Release ${{ needs.prepare.outputs.tag }}"
+          git push origin "${{ needs.prepare.outputs.tag }}" --force
+
+      - name: Create new GitHub release
+        if: needs.prepare.outputs.release_exists == 'false'
         run: |
           gh release create "${{ needs.prepare.outputs.tag }}" \
             --repo "${{ github.repository }}" \
             --title "${{ needs.prepare.outputs.tag }}" \
             --notes-file artifacts/release-notes/release_notes.md \
+            artifacts/opnca_*/*
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Update existing GitHub release assets and metadata
+        if: needs.prepare.outputs.release_exists == 'true'
+        run: |
+          gh release edit "${{ needs.prepare.outputs.tag }}" \
+            --repo "${{ github.repository }}" \
+            --target "${{ github.sha }}" \
+            --notes-file artifacts/release-notes/release_notes.md
+          gh release upload "${{ needs.prepare.outputs.tag }}" \
+            --repo "${{ github.repository }}" \
+            --clobber \
             artifacts/opnca_*/*
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
