@@ -95,6 +95,9 @@ jobs:
         with:
           targets: ${{ matrix.target }}
       - uses: Swatinem/rust-cache@v2
+      - name: Sync workspace version from VERSION pre-build
+        shell: bash
+        run: ./scripts/sync_version.sh
       - run: cargo build --release --package opnca-cli --target ${{ matrix.target }}
       - name: Package binary
         shell: bash

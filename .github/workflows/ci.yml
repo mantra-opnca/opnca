@@ -19,6 +19,8 @@ jobs:
         with:
           components: rustfmt
       - run: cargo fmt --all -- --check
+      - name: Check version consistency
+        run: ./scripts/sync_version.sh --check
 
   clippy:
     name: clippy

@@ -33,7 +33,7 @@ The compiled binary will be located at `target/release/opnca`. You can verify th
 
 ```bash
 ./target/release/opnca --version
-# Output: opnca 0.1.0
+# Output: opnca 0.1.1
 ```
 
 Optionally, copy or link it to your `$PATH` (e.g. `~/.cargo/bin` or `/usr/local/bin`):

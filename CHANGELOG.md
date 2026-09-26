@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Fixed workspace package version desynchronization where `opnca --version` reported `0.1.0` despite `VERSION` being `0.1.1` (issue #47).
+- Added pre-build version synchronization step (`scripts/sync_version.sh`) in release workflow (`.github/workflows/release.yml`) so binaries built by CI always match `VERSION`.
+- Added automated CI check and integration test `version_consistency` verifying `VERSION` matches `Cargo.toml`'s `[workspace.package]`.
+- Updated version references and command outputs in `README.md` and `docs/guide/01_getting_started.md`.
+
 ## [0.1.1] - 2026-09-23
 
 ### Changed
