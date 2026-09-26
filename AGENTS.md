@@ -45,15 +45,14 @@ drifts toward any of these, stop and rephrase:
 
 ## Source of truth
 
-`docs/opnca_tensor_native_specification.md` (2,325 lines) is authoritative for anything
-this file doesn't cover. This file is a map and a set of standing rules, not a
-substitute. Section pointers for what comes up most often:
+`docs/opnca_tensor_native_specification.md` is authoritative for anything this file
+doesn't cover. This file is a map and a set of standing rules, not a substitute.
+Section pointers for what comes up most often:
 
-`docs/opnca_associative_pharmacokinetic_operators.md` (added 2026-08-24, issue #12) is
-a companion research/design doc, not a replacement for the spec above — it formalizes
-NCA summaries as ordered associative merge operators ("Associative Pharmacokinetic
-Summary Operators", APSO) and lays out a 6-stage adoption roadmap. See "Current stage"
-below for which stage has actually been implemented so far.
+`docs/opnca_associative_pharmacokinetic_operators.md` is a companion research/design
+doc formalizing NCA summaries as ordered associative merge operators ("Associative
+Pharmacokinetic Summary Operators", APSO) and laying out its streaming/segment-tree
+implementation.
 
 | Need | Spec section |
 |---|---|
@@ -106,1378 +105,188 @@ the code still "works":
   support — any alternative backend must prove masked-scan/gather/reduction correctness
   and a measured (not assumed) advantage including transfer/compile/tensorization cost.
 - **PKNCA is AGPL-3.** Don't vendor or redistribute its source in this repo; keep
-  independently-generated comparison fixtures and independently-implemented `opnca`
-- **GitHub Actions enabled (September 2026).** GitHub Actions workflows are now active
-  (`.github/workflows/pages.yml` manages documentation deployment to GitHub Pages).
+  independently-generated comparison fixtures and independently-implemented `opnca`.
+- **Automated CI/CD and release workflows are active.** Multi-OS testing, formatting,
+  clippy, documentation deployment to GitHub Pages (`.github/workflows/pages.yml`),
+  and automated cross-platform releases (`.github/workflows/release.yml`) are configured.
 
-## Current stage
+## Current stage: Project status & mature capabilities
 
-**GitHub Actions Docs Deployment, 2026-09-01.** Converted GitHub Pages deployment
-from legacy/local setup to GitHub Actions workflow deployment matching `~/datum` and
-`~/lengua` (`.github/workflows/pages.yml`). Configured GitHub Pages `build_type` to
-`workflow` and set repository homepage URL (`https://jprybylski.github.io/opnca/`)
-via the GitHub API (`gh api`).
+All planned developmental phases (Phases 0–10 from spec §15) have been completed, verified,
+and consolidated. The codebase is at v0.1.1 and mature for production release.
 
-**Issue #30 (custom BE crossover designs + rBA difference-from-zero analysis)
-completed 2026-08-28.** Bioequivalence previously supported only 4 hardcoded
-`CrossoverDesignType` variants (`TwoByTwo`, `ReplicatedTwoByFour`, `Parallel`,
-`WilliamsFourByFour`), each a closed-form formula hardcoding literal `"R"`/`"T"`
-string comparisons and 2-sequence/2-period assumptions; there was no way to
-analyze an arbitrary sequence/period/treatment design, and no "relative
-bioavailability" (rBA) conventional difference-from-zero output alongside the
-existing TOST equivalence decision.
+Key implemented capabilities across the workspace:
 
-- **A real pre-existing bug was found and fixed while scoping this work**:
-  `CrossoverDesignType::WilliamsFourByFour` silently fell into the exact same
-  branch as `Parallel` in both engines, discarding all period/sequence
-  structure and running a plain 2-arm t-test instead of a genuine 4x4 Williams
-  square — untested anywhere (`bioequivalence_differential.rs` only ever
-  exercised `TwoByTwo`). Fixed by routing it through the new general engine
-  below (`reference_treatment="R", test_treatment="T"`, matching its existing
-  call contract). `crossover_anova::tests::williams_four_by_four_fix_uses_...`
-  in the new differential test file demonstrates the fix two ways: the
-  corrected residual degrees of freedom now properly reflect subject-level
-  repeated-measures clustering (much smaller than the naive per-row count a
-  Parallel collapse would use), and, under an unbalanced sequence allocation
-  with a real period effect present, the point estimate itself now differs
-  from the old parallel-collapse behavior.
-- **Custom designs** (`opnca-types::CustomCrossoverDesign`,
-  `CrossoverDesignType::Custom`): a new YAML design-file loader
-  (`opnca-io::design`, new `serde_yaml` dependency) is a *tolerant superset
-  reader* of the sibling `miepower` project's own `StudyDesign` simulation
-  schema (`schema_version`, `name`, `treatments`, `sequences: [{name,
-  treatments, allocation}]`) — unknown/simulation-only fields (`subjects`,
-  `dosing`, `washout_hours`, `sampling`, `dropout`, `missing_samples`) are
-  accepted and ignored, so an existing miepower design YAML can be pointed at
-  directly. `reference_treatment` is the one opnca-specific addition
-  (defaults to the first listed treatment). `read_custom_crossover_batch`
-  (`opnca-io::stats`) validates each subject's realized period-ordered
-  treatment sequence against the declared sequences instead of
-  auto-inferring one (a data error, not silently mis-binned, when no
-  declared sequence matches).
-- **General fixed-effects crossover ANOVA** (`crossover_anova` module,
-  independently implemented in both `opnca-tensor-engine` and
-  `opnca-reference-engine`, per this file's own established BE-differential-
-  testing pattern): `log(y) = intercept + treatment + subject-within-sequence
-  (only for subjects contributing >=2 comparison-relevant rows) + period +
-  error`, fit by OLS via Gauss-Jordan elimination on the normal equations,
-  with rank-revealing column dropping (an exactly-redundant column, e.g. no
-  subject ever repeats — a plain parallel design — is fixed at zero rather
-  than dividing by ~0) so the same code path degrades correctly to a plain
-  two-sample comparison. This is the literature-standard "conventional ANOVA
-  method" (Chow & Liu) generalized from the existing hand-written 2x2 formula,
-  not new statistics; validated by reproducing the existing closed-form
-  2x2/replicate/parallel numeric results through the general engine as a
-  correctness cross-check (not a replacement — those four branches are
-  numerically untouched). RSABE is out of scope for this path; it always
-  reports standard ABE. `evaluate_custom_crossover_bioequivalence[_reference]`
-  take an explicit `reference_treatment`/`test_treatment` pair per call, so a
-  design with more than 2 treatments needs one call per comparison (CLI/R
-  loop over all non-reference treatments by default).
-- **rBA difference-from-zero fields**, computed purely from numbers every
-  design branch (old and new) already has in scope
-  (`log_difference`/`se_log_difference`/`degrees_of_freedom`), so this needed
-  no new modeling: `BioequivalenceSummary` gained `reference_treatment`,
-  `test_treatment`, `rba_alpha`, `rba_ci_lower`, `rba_ci_upper`,
-  `p_value_difference`, `is_significantly_different`. Both engines populate
-  the five rBA-labeled fields with inert placeholders (0.0/false) when
-  constructing a summary — this is deliberately a presentation-boundary step,
-  mirroring this file's own established pattern (masks/statistics computed in
-  the engine, gathered into presentation fields only at the CLI/R boundary):
-  `opnca_io::stats::augment_with_difference_test` fills in the real values
-  from an independent two-sided Student-t helper, using a new
-  `BioequivalenceCriteria.rba_alpha` field (default 0.05 → 95% two-sided CI,
-  intentionally decoupled from `alpha`'s TOST 90%-CI role since a two-sided
-  test at the same alpha needs a different critical value). Any direct caller
-  of an engine's `evaluate_*` function (as the differential tests are) must
-  call this augmentation step before trusting those five fields — documented
-  on the struct itself.
-- **CLI**: `opnca bioequivalence` gained `--design-file <PATH>` (overrides
-  `--design`), `--test-treatment <CODE>` (repeatable, defaults to all
-  non-reference treatments), and `--rba-alpha <F64>` (default 0.05).
-  `--joint`/`--bootstrap`/`--sensitivity` are explicitly rejected in
-  combination with `--design-file` (v1 scope limit, not silent fallback) —
-  none of the three (`evaluate_joint_bioequivalence`,
-  `wild_bootstrap_bioequivalence`, `compute_decision_sensitivity`) generalize
-  to arbitrary designs yet. `bioequivalence_summaries_to_csv`'s CSV header and
-  `format_bioequivalence_table`'s text output both gained the new
-  reference/test-treatment and rBA columns/section; the JSON path is
-  automatic (`BioequivalenceSummary` fields alone).
-- **R bindings** (`bindings/r`, a separate git submodule with its own
-  self-contained vendored copy of the core crates under `src/rust/crates/` —
-  confirmed already out of sync with the top-level `crates/` in unrelated
-  files, e.g. `opnca-io::gather`/`opnca-tensor-engine::exposure`, from earlier
-  work never having been propagated there; left that pre-existing drift
-  untouched and synced only the files this issue actually changed):
-  `rust_bioequivalence` gained `design_file`/`test_treatments`/`rba_alpha`
-  parameters and the same custom-design dispatch as the CLI;
-  `opnca_bioequivalence()` gained matching R parameters. Regenerated via
-  `rextendr::document()`/`devtools::document()`, which also caught up
-  pre-existing unrelated documentation drift (`opnca()`'s already-added
-  `infusion_duration` parameter had never had its `.Rd` regenerated, and
-  several man pages for already-shipped functions like `opnca_morphometry`/
-  `screen_outliers` didn't exist yet) — left that regenerated output in place
-  rather than reverting it, since stale/missing docs are themselves a gap,
-  not something introduced here. Added `tests/testthat/test-bioequivalence.R`
-  (previously zero testthat coverage existed for bioequivalence at all).
-  Verified end-to-end: `opnca_bioequivalence()` produces bit-identical output
-  to the CLI on the same input, for both the legacy 2x2 path and the new
-  `design_file` path.
-- **Docs**: new guide sections (`docs/guide/12_bioequivalence_and_statistical_
-  engine.md` §7-8: custom design YAML schema + example, rBA output fields),
-  updated CLI reference flag table, updated `crates/README.md` (bioequivalence
-  had no crate-catalog mention at all before this). New fixture
-  (`docs/assets/data/be_partial_replicate_sample.csv` +
-  `be_partial_replicate_design.yaml`, generated by the new
-  `scripts/generate_be_custom_partial_replicate_sample.py`, following the
-  same fixed-seed/documented-noise-model precedent as
-  `scripts/generate_be_2x2_sample.py` from issue #28) and a new VHS tape
-  (`bioequivalence_custom.tape`) demonstrating `--design-file`. Regenerating
-  tapes via `scripts/tapes/regenerate.sh` again touched unrelated tapes
-  (`calculate`/`outliers`/`benchmark` — the same VHS capture-jitter/wall-clock
-  noise this file already documents from issue #28/#29's slice); those were
-  reverted to `HEAD`, keeping only the real `bioequivalence`
-  golden/GIF change and the new `bioequivalence_custom` pair.
-- **Tests**: new `crates/opnca-validation/tests/bioequivalence_custom_
-  differential.rs` — a proptest comparing tensor vs. reference general-engine
-  output across four hand-verified-estimable design shapes (2x2, 2x4
-  replicate, 3-sequence partial replicate, parallel) with randomized
-  GMR/subject-count/seed (500 cases run explicitly, not just the 256
-  default); a fixed regression case cross-checking the general engine against
-  the existing closed-form 2x2 formula; the two-part Williams-fix
-  demonstration described above; and a 3-treatment (R/T/X) case confirming
-  independent per-comparison output. Unit tests in each new `crossover_anova`
-  module (hand-computed small cases, a degenerate-parallel-design case, an
-  absent-treatment error case) and in `opnca-io::design` (YAML validation,
-  including tolerating a real miepower-shaped file with simulation-only
-  fields). `cargo test --workspace`, `cargo clippy --workspace --all-targets`,
-  and `cargo fmt --check` are all clean, at both the top-level workspace and
-  the `bindings/r/src/rust` submodule workspace (aside from clippy/fmt
-  findings in pre-existing code this issue didn't touch, e.g.
-  `compute_profile_metric_values_r` in the R binding's `src/lib.rs`, left as
-  found).
-- **Gaps left open on purpose**: RSABE for custom/Williams designs;
-  `--joint`/`--bootstrap`/`--sensitivity` for custom designs; a `--config`
-  TOML surface for bioequivalence (still doesn't exist, matching its
-  pre-existing state); reconciling the R submodule's broader pre-existing
-  drift from the top-level `crates/` (out of scope — a sync-tooling gap, not
-  a bioequivalence one).
+- **Dual-Engine Architecture**:
+  - `opnca-tensor-engine`: Whole-batch tensor operators executing scans, reductions,
+    and masked gathers over contiguous memory with no per-profile iteration.
+  - `opnca-reference-engine`: Profile-wise reference implementation providing both
+    naive $O(N^2)$ `RefitEachSuffix` and linear-time `RollingSufficientStatistics`
+    baselines for differential validation and fair benchmarking.
+  - `opnca-metric-graph`: Dependency-directed acyclic graph (DAG) planner, shared-node
+    pruning, execution plan hashing, and unified `NcaEngine` trait abstraction.
+- **Exposure & Extrema**:
+  - Linear, log, and linear-up/log-down trapezoidal integration for AUC and AUMC.
+  - Default linear-segment AUMC convention matches Phoenix WinNonlin / PKNCA
+    trapezoid-on-moment (`trapezoid-on-moment`), with `exact-piecewise-linear`
+    retained as a configurable policy.
+  - Extrema metrics ($C_{\max}$, $T_{\max}$, $C_{\min}$, $C_{\text{last}}$,
+    $T_{\text{last}}$), partial intervals, and concentration-threshold durations.
+- **Terminal Elimination & Extrapolation**:
+  - Linear-time suffix scans via batch-wide reverse sufficient statistics.
+  - Automated suffix selection via adjusted $R^2$ / minimum-points criteria.
+  - Elimination rate $\lambda_z$, half-life $t_{1/2}$, $AUC_{\text{last}}$,
+    $AUC_{\infty}$ (observed and predicted), percent extrapolation, clearance ($CL$,
+    $CL/F$), volume of distribution ($V_z$, $V_z/F$, $V_{\text{ss}}$).
+- **Steady-State & Urine Excretion**:
+  - Steady-state accumulation ratios ($R_{\text{ac}}$, $R_{\text{ac},C_{\max}}$),
+    peak-trough fluctuation, swing, $AUC_{\tau}$, $C_{\max,\text{ss}}$, $C_{\min,\text{ss}}$.
+  - Urine PK: amount excreted ($Ae$), fraction excreted ($fe$), renal clearance ($CL_r$).
+- **Scientific Policies & Censoring**:
+  - Full BLQ rule taxonomy (rules M1–M7) and explicit observation barriers.
+  - Missingness handling distinguishing structural padding, scheduled missing, and
+    unbridgeable barriers.
+  - Censored-likelihood terminal fitting (interval-censored regression / Tobit) via
+    `opnca-likelihood`.
+  - Rubin-compliant multiple imputation over replicate batches with explicit
+    `MultipleImputationEstimate` flagging.
+- **Associative PK Operators (APSO)**:
+  - Exposure metrics formalized as ordered associative monoids (`ApsoExposureSummary`).
+  - Streaming accumulation (`StreamingNcaAccumulator`), segment trees (`NcaSegmentTree`),
+    and segmented scans, selectable via `opnca calculate --exposure-engine apso`.
+- **Bioequivalence & Statistical Engine**:
+  - Standard closed-form designs: 2x2 crossover, 2x4 replicate, parallel, and 4x4
+    Williams square.
+  - General fixed-effects crossover ANOVA via OLS with rank-revealing column dropping,
+    supporting arbitrary multi-sequence/multi-period study designs loaded from YAML
+    (`--design-file`, schema-compatible with `miepower`).
+  - Two One-Sided Tests (TOST) for Average Bioequivalence (ABE, 80.00%–125.00%).
+  - Conventional Relative Bioavailability (rBA) difference-from-zero hypothesis tests
+    with configurable $\alpha$, confidence intervals, and p-values.
+  - Hotelling's $T^2$ joint bioequivalence ($C_{\max}$ + $AUC$), wild cluster bootstrap,
+    and sample-size decision sensitivity.
+- **Outlier Diagnostics & Screening**:
+  - Multi-tier screening: Tier 1 observation fences, Tier 2 trajectory kinetic
+    curvature, Tier 3 metric fences.
+  - Identity and Log scale screening with rigorous non-positive / BLQ exclusion rules.
+  - Tier 5 design-independent cohort-mean sensitivity analysis alongside crossover
+    GMR sensitivity.
+- **Morphometry & Optimal Sampling Design**:
+  - Information-geometric structural screening, robust initial parameter estimation,
+    and SRVF shape-space trajectory analysis (`opnca morphometry`).
+  - Prior-driven, metric-weighted optimal sampling-time proposal (`opnca sampling-design`,
+    `opnca_sampling_design`).
+- **Regulatory PK Extensions**:
+  - Concentration-QTc (C-QTc) linear mixed-effects modeling and diagnostics (`opnca cqt`).
+  - Dose-proportionality power model assessment with Hummel criteria and lack-of-fit
+    testing (`opnca dose-proportionality`).
+  - Metabolite and unbound PK analysis (MIST screening, free-fraction propagation)
+    (`opnca metabolite-pk`).
+- **Crate Architecture & Negative-Result Isolation**:
+  - Production code in `opnca-ml` has zero external machine learning framework
+    dependencies.
+  - Deliberately negative-result research (neural reconstruction models V1-V5 and
+    Flex tensor backends evaluated as 2.4-4.5x slower than `ndarray`) is isolated in
+    `crates/opnca-ml-research`, feature-gated under `--features training` / `burn-flex`
+    and excluded from the default build graph.
+- **Interfaces & Documentation**:
+  - CLI: `opnca` binary with subcommands for calculation, bioequivalence, diagnostics,
+    validation, and benchmarking.
+  - R Package: `bindings/r` extendr package providing native R functions over the Rust core.
+  - Documentation: Just-the-docs Jekyll documentation site on GitHub Pages with executable
+    guides and VHS-recorded terminal demo tapes.
 
-**Doc/tape fixture fixes for issues #28 and #29, 2026-08-28 — docs/tooling
-only, no crate source touched.** User-filed: the `calculate` GIF looked like
-every metric came back `0`, and the `bioequivalence` example produced a
-90%-CI with ~0 width. Investigated first (two independent read-only Explore
-passes) specifically to rule out either tracing back to code shared with a
-real correctness test before touching anything — confirmed both are
-documentation/fixture-only: no crate, benchmark, or `opnca-validation` test
-reads `docs/assets/data/theoph_sample.csv` or `be_2x2_sample.csv`, and the
-underlying engine math (CSV→BatchInput parsing in `opnca-io::input`; the TOST
-SE/CI formula in `opnca-tensor-engine::bioequivalence::evaluate_bioequivalence`)
-is correct and independently exercised elsewhere
-(`bioequivalence_differential.rs`, `lme_equivalence.rs`) with differently-
-shaped synthetic generators.
+## Known limitations & deliberately deferred items
 
-- **Issue #29.** `calculate.tape` actually wrote and correctly computed all 7
-  requested metrics with real nonzero values — confirmed against the prior
-  golden transcript and `docs/guide/01_getting_started.md`'s own independently
-  written CSV example, which already matched. Two real capture-only defects:
-  `Set Height 500` was too short, so the golden transcript itself proved the
-  7th row (`cl_f`) never scrolled into view before the recording ended even
-  though the CLI's own summary line said 7 rows were written; and the visible
-  `cat` of the full `opnca-results/v4` CSV led with each real value immediately
-  followed by ~40 legitimately-blank trailing provenance columns
-  (`structural_cells` … `uncertainty_kind`), which in a fast terminal
-  recording reads as "everything is 0." Fixed by raising `calculate.tape`'s
-  `Set Height` to 900, and swapping the display step from `cat` to
-  `cut -d, -f1-6` so the recording shows just
-  `profile_id,metric,estimand,value,unit,status` — the real values — instead
-  of the blank provenance tail. The command that actually produces the file
-  (`--format csv`) is unchanged, and so is `01_getting_started.md`'s own full
-  CSV example. Regenerated `calculate.gif`/`golden/calculate.txt`; the new
-  golden shows all 7 metrics with their real values.
-- **Issue #28.** `docs/assets/data/be_2x2_sample.csv` was a hand-authored
-  fixture containing only two distinct concentration-time curves (one "R"
-  shape, one "T" shape) copy-pasted near-verbatim across all 6 subjects with
-  <1% jitter — near-zero intra-subject variance by construction, so
-  `evaluate_bioequivalence`'s standard TOST formula correctly computed
-  `SE ≈ 0` and a degenerate `CI ≈ [0.9501, 0.9501]`. The math wasn't wrong;
-  the input was degenerate. Replaced the hand-authored CSV with one generated
-  by a new, checked-in, documented, fixed-seed script
-  (`scripts/generate_be_2x2_sample.py`, seed 20260828): a one-compartment
-  oral (Bateman) mean curve for R, a test curve at a true GMR of 0.92 (well
-  inside 80–125%), a per-subject log-scale random effect (cancels exactly in
-  the paired TOST contrast, kept only for between-subject realism), a
-  per-occasion log-scale random effect (the actual driver of reported
-  intra-subject variability), and small per-timepoint measurement noise — so
-  the fixture can't silently drift back to a degenerate shape again. The
-  regenerated fixture (verified by actually running `opnca bioequivalence`
-  against it) now yields a realistic, non-degenerate result: GMR 0.9666/0.9696
-  (AUC/Cmax), 90% CIs of [82.67%, 113.01%] / [82.13%, 114.46%], intra-subject
-  CV 12.75%/13.55%, both a clean regulatory PASS — regenerated
-  `bioequivalence.gif`/`golden/bioequivalence.txt` accordingly. Also added the
-  requested small CSV-structure preview (one subject's two periods) to
-  `docs/guide/12_bioequivalence_and_statistical_engine.md`'s CLI section, and
-  noted the new generator script in `bioequivalence.tape`'s header comment.
-- Regenerating tapes via `scripts/tapes/regenerate.sh` reruns every tape, not
-  just the changed ones — it also touched `benchmark.gif`/`.txt` (expected
-  wall-clock jitter, structural-only check) and produced a one-byte-of-noise
-  diff on `outliers.txt` (a stray leading `>` from VHS's own capture, unrelated
-  to anything touched here). Those unrelated regenerations were reverted to
-  `HEAD` rather than folded into this change, per this file's own preference
-  for not bundling unrelated fixes; `outliers.tape`/its fixture were not
-  otherwise touched.
-- `cargo test --workspace` reconfirmed all passing post-change, as expected
-  for a docs/tooling-only change.
+- **Multi-dose profile segmentation**: Current implementation assumes each input profile
+  row represents one dosing interval. Automated multi-interval splitting from continuous
+  multi-dose profiles is deferred.
+- **Parent/metabolite and period-to-period exposure ratios (spec §6.7)**: Awaiting an
+  explicit multi-analyte/multi-period join axis.
+- **Custom crossover designs**: General crossover ANOVA handles standard ABE; RSABE,
+  joint BE, wild bootstrap, and sample-size sensitivity for custom designs are deferred.
+- **Manual terminal windows**: Automated suffix selection is fully supported; manual
+  user-specified override masks and windows (spec §7.6) are deferred.
+- **Inert policy fields**: `NumericalPolicy::time_origin_centering` (centering is applied
+  unconditionally) and `deterministic_reduction`; `DiagnosticPolicy::include_terminal_candidates`
+  and `include_rejection_reasons` (diagnostics are gathered unconditionally). Documented in
+  `opnca-policy/src/lib.rs`.
+- **Standalone R package distribution**: `bindings/r/` currently installs in-tree from
+  monorepo source; portable CRAN-style packaging with vendored Rust crates is deferred.
 
-**APSO wired into `opnca calculate` as a selectable exposure engine; a real
-pre-existing bridging bug found and fixed, 2026-08-28 (issue #12 follow-up).**
-Prompted by a chapter 14 audit request — confirmed true by grep: zero
-occurrences of apso/Apso/StreamingNcaAccumulator/NcaSegmentTree/segmented_scan
-existed anywhere in `opnca-metric-graph`/`opnca-io`/`opnca-cli` before this
-slice.
+## Workflow & contribution guidelines
 
-- **Blocking correctness fix, found before any wiring work.**
-  `ApsoExposureSummary::merge_ordered`'s bridge gate
-  (`crates/opnca-backend-api/src/apso.rs`) computed
-  `can_bridge = policy.bridge_missing || !has_barrier` against a whole-block
-  *sticky* `has_barrier` flag. `barrier_mask`
-  (`opnca-tensor-engine::barrier_mask`) already resolves `bridge_missing` into
-  each cell's `barrier` value before any `ApsoObservation` is built —
-  structural padding and explicit exclusions are unconditional hard barriers,
-  ordinary missing cells are barriers only under the no-bridge policy — so the
-  fused kernel's own bridge check (`opnca-backend-ndarray`) never re-consults
-  the policy. APSO's re-consultation double-applied it: under the common
-  `bridge_missing = true` default, `can_bridge` became unconditionally `true`,
-  silently bridging across cells that must never bridge; and because
-  `has_barrier` accumulated over a block's *entire* span (not just its
-  edges), one early barrier could wrongly suppress an unrelated, later,
-  barrier-free gap in the same profile. The one differential test that would
-  have caught this (`tests/associative_operators.rs`) instead skipped every
-  barrier-bearing case entirely — meaning APSO's barrier/bridging semantics,
-  the exact thing chapter 14 claimed matched Chapter 7 "exactly," had never
-  actually been checked. Fixed by replacing the sticky flag with edge-scoped
-  `leading_barrier`/`trailing_barrier` fields (gating strictly on
-  `!(self.trailing_barrier || other.leading_barrier)` at each merge, with
-  `policy.bridge_missing` no longer consulted inside `merge_ordered` at all —
-  it's already baked into whichever `barrier` value was fed in upstream). The
-  proptest's barrier skip was removed (now compares unconditionally, 100
-  cases), and five new fixtures pin the failure mode directly: a hard
-  (excluded) barrier blocking a bridge under the default policy, a soft
-  (ordinary-missing) barrier blocking/not-blocking under each `bridge_missing`
-  setting, and an early hard barrier *not* suppressing a later, unrelated,
-  barrier-free gap (the non-local staleness half of the bug). Also found and
-  fixed while writing that regression test: the proptest's own
-  `arbitrary_observations` strategy had generated `usable=true, barrier=true`
-  states that a real `BatchInput` can never actually produce (production
-  `usable_mask`/`barrier_mask` are always mutually exclusive) — constrained to
-  stay representable.
-- **A second, independent quiet divergence, caught by the differential test
-  itself once the barrier skip was removed**: the production fused kernel
-  reports AUC/AUMC-last as `NaN` (not `0.0`) whenever a profile's usable
-  points exist but never actually connect across a barrier-free gap — a
-  sticky per-lane `has_segment` flag in `opnca-backend-ndarray::exposure_metrics`
-  that `ApsoExposureSummary` had no equivalent of. `Cmax`/`Cmin`/`Clast`/etc.
-  stay well-defined in this case; only the integral fields are undefined.
-  Added a matching `has_segment: bool` field (propagated the same
-  associative way as the barrier flags: true once any usable-to-usable bridge
-  has ever formed anywhere in the block) so `ApsoExposureSummary`'s own raw
-  accumulator stays a correct zero (the right representation for the monoid
-  itself) while the presentation-boundary mapping into `ExposureMetricsBatch`
-  converts to `NaN` exactly where production does.
-- **Wiring.** New `opnca_policy::ExposureStrategy` (`Fused` default / `Apso`)
-  and an `ExecutionPlan.exposure_strategy` field (8 existing construction
-  sites updated); `TensorEngine::compute_exposure_metrics_apso`
-  (`opnca-tensor-engine::exposure`) builds `ApsoObservation`s from the same
-  `usable_mask`/`barrier_mask` the fused path uses and reduces each profile
-  via `segmented_scan_batch` (one segment per row — no occasion boundaries in
-  this wiring); `execute_tensor_plan` (`opnca-metric-graph`) dispatches on the
-  new field — `execute_reference_plan` never reads it, preserving the
-  reference/tensor independence constraint. `opnca-io::gather` gained
-  `gather_tensor_with_strategy`/`gather_tensor_chunked_with_strategy`
-  alongside the existing `gather_tensor`/`gather_tensor_chunked` (now thin
-  `Fused`-defaulting wrappers, so none of their ~8 existing call sites
-  needed to change). `opnca-cli` gained `--exposure-engine fused|apso`
-  (default `fused`); `calculate` rejects `apso` combined with `--engine
-  reference` or with censored-lognormal/multiple-imputation modes (v1 scope
-  limit, not silent fallback) and labels the output envelope
-  `tensor+exposure-apso` when selected. Verified end-to-end: `opnca calculate
-  --exposure-engine fused` and `--exposure-engine apso` produce byte-identical
-  CSV output on real data (`docs/assets/data/theoph_sample.csv`).
-- **Extended correctness coverage.** A new differential proptest
-  (`tests/associative_operators.rs`) compares
-  `compute_exposure_metrics_apso` against `compute_exposure_metrics`'s actual
-  `ExposureMetricsBatch` output field-for-field (prior coverage only checked
-  `ApsoExposureSummary`'s own fields via `reduce_tree` on one profile) —
-  multi-profile batches, both `bridge_missing` settings, NaN-aware
-  equality. 241 `cargo test` cases now pass across the workspace,
-  `cargo clippy --workspace --all-targets` is clean, `cargo fmt --check` is
-  clean.
-- **Benchmark and decision (the actual "keep if advantageous" gate).** New
-  `benches/exposure_apso.rs`: head-to-head `compute_exposure_metrics` vs
-  `compute_exposure_metrics_apso` at N=8..2,048 (T=24) and T=12..96 (N=64),
-  same-result equivalence asserted before every timed group, single-threaded,
-  full (non-`--quick`) run. **Result: APSO measured consistently ~2.0-2.3x
-  slower than the fused kernel at every tested scale** — not a borderline or
-  noise-level difference. This matches the a priori expectation stated before
-  running it: the associative-merge tree amortizes construction cost against
-  *incremental* reuse (repeated appends/point corrections — exactly what
-  issue #12's original streaming/segment-tree benchmarks measure), which a
-  one-shot whole-profile batch reduction has none of, while the fused kernel
-  is already a single flat `O(N·T)` pass with no per-point object
-  construction. The "clear win" gate was not met, so **`ExposureStrategy::default()`
-  stays `Fused`** and `--exposure-engine` still defaults to `fused` — no
-  change to the production default. Per this file's own §18 constraint, this
-  is reported as one narrow, measured, single-workload result, not a general
-  claim that a tensor-execution or associative-algebra strategy is faster or
-  slower in general.
-- **Documentation updated to match, in both directions.** `docs/guide/
-  14_associative_operators.md`'s bridge-semantics section now describes the
-  fixed edge-scoped design (and states plainly that the earlier "matches
-  Chapter 7 exactly" claim wasn't true before this fix); its Scope section
-  now describes the real wiring and the measured negative result instead of
-  "not yet wired in." `docs/opnca_associative_pharmacokinetic_operators.md`'s
-  Stage 5 gained a dated note that the "fused summaries" comparison item is
-  now measured for the one-shot-reduction workload specifically (other Stage
-  5 items remain open). `crates/README.md`'s `opnca-tensor-engine` row and
-  `benches/README.md` (new `exposure_apso.rs` bullet, results table, and
-  fixed the "Result-equivalence discipline" paragraph's pre-existing
-  inaccuracy that vacuously described `associative.rs` — which never touches
-  `MemoryPolicy` — as "unlimited working memory") were updated too. Two
-  small, independently-confirmed pre-existing documentation bugs were fixed
-  as drive-bys while in this neighborhood: `benches/README.md`'s bench
-  invocation list was missing `memory_chunking`/`morphometry`/`flex_backend`;
-  `benches/memory_chunking.rs`'s header comment said `budget_64mb`/
-  `chunk_size_512` when the actual code uses a 256 KB budget
-  (`budget_constrained`) and a 256-profile chunk size (`chunk_size_256`).
-- **Gaps left open on purpose.** `gather_tensor_censored(_chunked)`/
-  `gather_tensor_imputed(_chunked)` still don't accept `--exposure-engine`
-  (always `Fused`) — a stated v1 scope limit, not a silent drop.
-  `opnca_tensor_engine::apso`'s streaming/segment-tree capabilities remain
-  exactly where they were (no CLI/R surfacing) — only the exposure-summary
-  *algebra* itself gained a production caller this slice. Stage 5's other
-  execution-strategy comparisons (scalar rolling reference vs. eager tensors,
-  recomputed vs. materialized candidate statistics, SIMD layouts, schedule
-  bucketing) remain unexplored. `--exposure-engine` is CLI-flag-only in v1,
-  matching the existing precedent that `--engine`/`--reference-terminal` are
-  also not exposed through the `--config` TOML schema.
+### Resuming work or checking tasks
 
-**GitHub Pages setup correction, 2026-08-28.** The docs/ Jekyll site had a
-`.github/workflows/docs.yml` (added in the same commit as the guide itself,
-`fa46043`, "resolves #26") that built and deployed it via GitHub Actions — both the
-opposite of the project's original intent (docs meant to publish directly via GitHub
-Pages' own "Deploy from a branch" build, unlike `~/datum`/`~/lengua`'s Actions-based
-setup) and a live violation of this file's own "No GitHub Actions until September
-2026" rule above. Removed it (and the now-empty `.github/`). `docs/_config.yml`'s
-`baseurl`/`url` were also blank, which is wrong for a project-pages deployment (this
-repo, served at `https://jprybylski.github.io/opnca/`, not a `<user>.github.io` root
-repo) — set to `/opnca` and `https://jprybylski.github.io`. That exposed a real,
-pre-existing bug: every internal cross-reference link in the guide content
-(`docs/index.md` and several `docs/guide/*.md` chapters, plus the two I'd just added
-myself) was written as a plain Markdown absolute path (`[text](/guide/x.html)`)
-instead of the Liquid `{{ '/guide/x.html' | relative_url }}` the site's own
-layout/include chrome already used correctly — meaning every one of those links
-would have 404'd once actually deployed under a `/opnca` baseurl. Fixed all ~23
-occurrences across 7 files the same way. `docs/Gemfile` already correctly pinned the
-`github-pages` gem (right choice for local preview parity with GitHub's own builder,
-no change needed); added a `docs/` section to the root `.gitignore` for local Jekyll
-build artifacts (`_site/`, `.jekyll-cache/`, `Gemfile.lock`, etc. — this repo already
-doesn't commit `Cargo.lock` for the same non-reproducibility-critical reason). Added
-a short publishing note to `README.md`. GitHub Pages itself was deliberately **not**
-enabled via the API in this pass — the repo is private, which needs a paid plan for
-Pages, and the user asked to prep files only and flip Settings → Pages themselves.
-
-**User guide enrichment + evergreen VHS-verified CLI tapes, 2026-08-28** — docs/
-tooling only, no crate source changed.
-
-- `docs/guide/08_cli_reference.md` had three real staleness bugs, found and fixed:
-  a documented `opnca benchmark --quick` example (no such flag exists), three wrong
-  `morphometry` defaults (`base-smoothing-penalty` 12.0→16.0,
-  `mcmc-step-size` 0.15→0.12, `assay-cv` 0.05→0.10), and an `opnca bundle` example
-  using `--input`/`--metrics` flags that don't exist on that subcommand at all
-  (`bundle` operates on the whole workspace, not one file). `docs/guide/
-  07_blq_and_missing.md` had two more: `--blq-policy censored-likelihood` (the real
-  value is `censored-lognormal`) and `--blq-policy multiple-imputation` (multiple
-  imputation is actually selected via `--missing-policy multiple-imputation`, not
-  `--blq-policy`). All fixed against `crates/opnca-cli/src/cli.rs` read directly,
-  not against the prior doc text. `08_cli_reference.md` also gained the flag tables
-  Phase 8/9 never got: BLQ policy, censored-lognormal tuning, and multiple-imputation
-  tuning on `calculate`, plus full `validate`/`benchmark`/`bundle` option tables.
-- Added Mermaid-as-code concept diagrams (CDN-loaded via `docs/_includes/head.html`,
-  which converts kramdown's `<code class="language-mermaid">` fences into the
-  `<pre class="mermaid">` shape mermaid.js scans for) to `docs/guide/
-  02_core_concepts.md` (the tensor-operator pipeline), `04_terminal_slope.md` (the
-  reverse centered-moment scan vs. naive per-candidate refit), and `07_blq_and_
-  missing.md` (the BLQ/missing/excluded/structural mask taxonomy, and the multiple-
-  imputation workflow) — diagrams-as-code so they can't independently drift the way
-  the ASCII art already in `docs/index.md`/`02_core_concepts.md` can't either.
-- Added `docs/guide/14_associative_operators.md`, the first guide coverage for the
-  completed APSO work (issue #12): the `OrderedSummary`/`ApsoExposureSummary` merge
-  operator, `O(1)` streaming ingestion (`StreamingNcaAccumulator`), `O(log T)` point
-  correction/range queries (`NcaSegmentTree`), and multi-dose occasion segmentation
-  (`segmented_scan_profile`/`_batch`) — written directly against `crates/
-  opnca-backend-api/src/apso.rs` and `crates/opnca-tensor-engine/src/apso.rs`, not
-  paraphrased from the companion design doc. Linked from `docs/index.md`'s nav table
-  and from `docs/opnca_associative_pharmacokinetic_operators.md`.
-- Built a VHS tape system deliberately stronger than `~/datum`'s (which is GIF-only,
-  no content verification): `docs/assets/tapes/*.tape` (one per CLI subcommand —
-  `calculate`, `explain`, `validate`, `benchmark`, `bundle`, `bioequivalence`,
-  `outliers`, `morphometry`) each emit **two** outputs — a GIF for guide embedding
-  (`docs/assets/img/`) and a golden text transcript (`docs/assets/tapes/golden/`,
-  VHS's own documented CI/integration-testing pattern) for real diffing. New small,
-  deterministic fixtures live in `docs/assets/data/` (`theoph_sample.csv` promoted
-  from the inline quickstart example so guide prose and tapes can't drift apart;
-  `cohort_sample.csv` and `be_2x2_sample.csv` synthesized for outliers/morphometry
-  and bioequivalence). `scripts/tapes/regenerate.sh` rebuilds the CLI and reruns
-  every tape; `scripts/tapes/verify.sh` does the same then diffs each golden
-  transcript against `HEAD` (not the working tree — a file with no committed
-  baseline yet reports `NEW`, not a failure) and exits non-zero on drift, except
-  `benchmark.txt`, which is checked structurally (`reference:refit`/`:rolling`/
-  `terminal` rows present) since wall-clock timing is never byte-reproducible.
-  Confirmed working end-to-end against the real CLI: all 8 tapes captured real
-  (not hand-typed) output, and the diff mechanism was verified by deliberately
-  corrupting a staged golden and confirming `verify.sh` reported `FAIL` before being
-  restored. Hand-typed example output in `01_getting_started.md` and
-  `04_terminal_slope.md` was replaced with the real captured `calculate`/`explain`
-  transcripts for the same reason.
-- Added `.claude/skills/opnca-tapes/SKILL.md` (verify-first workflow, mirroring
-  `~/datum`'s `regenerate-tapes` skill shape but with a real pass/fail verdict
-  instead of an eyeball-the-GIF step) and `.claude/settings.json` (new file — opnca
-  had none before this) with a `PostToolUse` hook nudging to run it whenever
-  `crates/opnca-cli/src/`, `crates/opnca-io/src/(output|gather)`, or `docs/guide/`
-  changes. This is explicitly a local nudge, not enforcement — no GitHub Actions
-  are available until 2026-09-01 per this file's standing constraint above; revisit
-  turning this into a real CI gate after that date.
-- Scope decisions: the golden `.txt` transcripts are VHS's literal multi-frame
-  terminal capture (padded/bordered per-frame, per VHS's own `.txt`/`.ascii` output
-  format) — useful for diffing, too noisy to embed directly in prose, so the guide
-  shows real command output captured by running the CLI directly instead, and the
-  GIF is what's embedded for the visual demo. `verify.sh` intentionally does not
-  require a clean working tree before running (an early version did; that blocked
-  it entirely before these tapes' first commit, since staged-but-uncommitted goldens
-  are a normal state) — it diffs against `HEAD` unconditionally instead. Nothing in
-  this slice has been committed yet; the tape/golden/GIF files exist in the working
-  tree only, so `verify.sh` currently reports every non-benchmark tape as `NEW` —
-  that will start reporting real `PASS`/`FAIL` once they're committed.
-
-**Issue #12 (Associative Pharmacokinetic Summary Operators: Streaming, Segment Trees, Segmented Scans) was completed 2026-08-26.**
-The `OrderedSummary` trait and `ApsoExposureSummary` algebraic monoid with exact 2-cocycle bridge evaluation
-(linear and stable logarithmic $\phi_1, \phi_2$), $O(1)$ progressive sample ingestion via `StreamingNcaAccumulator` (~4.2 ns/point),
-$O(\log T)$ interactive point correction and range queries via `NcaSegmentTree` (yielding ~85.5x speedup at $T=1024$),
-multi-dose occasion segmentation via associative semiring reset scans `(a, f_a) ⋆ (b, f_b)`, binary-tree reductions,
-algebraic property and differential tests (`tests/associative_operators.rs`), and the Criterion benchmark
-`benches/associative.rs` are implemented and verified.
-
-**Issue #16 (Differentiable NCA and accelerator-resident simulation workflows) was completed 2026-08-25.**
-Closed-form analytical Jacobians for linear/log AUC and AUMC w.r.t. concentrations and times,
-smooth terminal slope sensitivities ($\lambda_z, \text{AUC}_\infty$) under frozen selection,
-compartmental PK parameter sensitivities $\frac{\partial \text{AUC}}{\partial \theta}$, smooth
-surrogate objectives (`SoftCmax`, `SoftTmax`, `SoftBlqGate`) with strict `SurrogateEvaluation` typing,
-5D batched population PK simulation `[sim, design, subject, period, time]`, whole-tensor TOST
-bioequivalence decisions, continuous gradient-based sampling-design optimization, and the
-Criterion benchmark `benches/simulation_resident.rs` (~3.4–4.8x simulation speedup, ~7.0x optimization speedup)
-are implemented and verified.
-
-**Phase 10 (fused runtime, reproducibility bundle, and publication scaffolding, issue #11) was completed 2026-08-26.**
-The backend and layout differential testing suite (`crates/opnca-validation/tests/backend_differential.rs`),
-the comprehensive multi-suite benchmark runner emitting machine-readable reports (`validation/reports/benchmark_report.json`),
-the formal reproducibility manifest generator and verification engine (`opnca bundle`, `opnca-io::bundle`, `reproducibility/bundle_manifest.json`),
-the master end-to-end audit runner (`reproducibility/reproduce_all.sh`), and the Quarto publication project
-scaffold (`publication/_quarto.yml`, `publication/index.qmd`, chapters 1–6, figures/tables, and render scripts)
-are implemented and verified. All 118 workspace tests pass cleanly.
-
-**Phase 9 (multiple imputation and sensitivity scenarios) was completed 2026-08-24**
-(issue #10, spec §15). Counter-addressed occasion-lognormal draws, retained replicate
-and MNAR-shift axes, tiled whole-batch execution, transparent pooling, CLI/config/R
-wiring, and the fixed-seed misspecification assessment are implemented.
-
-**Phase 0** (issue #1): independent-reviewer sign-off against the existing spec text
-(no spec edits needed) confirmed every performance/correctness claim is either a
-closed-form proof, an explicit architectural contract, or hedged as requiring
-measurement. Carried-forward note: spec §1.2 hypothesis 2 (actual-time irregularity
-needs no tensor-native departure) is really an implementation-verification claim,
-worth remembering during actual-time-handling code review.
-
-**Phase 1** (issue #2) built the Cargo workspace and its first four crates —
-`opnca-types`, `opnca-policy`, `opnca-backend-api`, `opnca-backend-ndarray` — with
-`NdarrayBackend` implementing `TensorNcaBackend` (spec §11.3) over dense
-`[profile, time]` arrays.
-
-**Phase 2** (issue #3) added `opnca-reference-engine` and `opnca-tensor-engine`
-(Cmax/Tmax/linear-AUC-last on both, plus real terminal-slope candidate selection —
-spec §7.1-§7.4 — on the reference engine in both `RefitEachSuffix` and
-`RollingSufficientStatistics` modes), `opnca-validation` (differential-testing
-harness), and the `opnca-benches` Criterion package (`auc.rs`, `terminal.rs`). See
-`crates/README.md` for current per-crate status and issues #2/#3's closing comments
-for the full write-ups.
-
-**Phase 3** (issue #4) added the fused exposure kernel
-(`FusedNcaKernels::integrate_segments`, linear and linear-up/log-down, plus
-`opnca-backend-ndarray::numerics`'s stable `phi1`/`phi2` helpers) and
-`searchsorted_right_time`, then built Cmin/Tmin/Clast/Tlast, AUC/AUMC-last in both
-integration methods, and `L=0`-only partial-interval AUC (both a cumulative-reuse
-and a naive-reintegration form) independently on `opnca-tensor-engine::exposure` and
-`opnca-reference-engine::exposure`. Gate met via analytical closed-form fixtures,
-cross-engine differential proptests (which caught and fixed a real tensor-side
-bridging bug in partial-AUC boundary snapping), algebraic property tests, and
-`benches/partial_interval.rs` (~12x reuse-vs-naive win at K=64). See issue #4's
-closing comment for the full write-up.
-
-**Phase 4** (issue #5) added the terminal-slope/extrapolation surface.
-
-- `opnca-backend-api`/`opnca-backend-ndarray` gained
-  `FusedNcaKernels::reverse_terminal_statistics` (spec §7.2/§11.4): one backward pass
-  updating all six running sufficient-statistic accumulators (`n, S_x, S_y, S_xx,
-  S_xy, S_yy`) together, retained at every raw time position as that position's
-  terminal-suffix candidate.
-- `opnca-tensor-engine::terminal` and `opnca-reference-engine::terminal` both gained
-  candidate scoring (Qxx/Qxy/Qyy, OLS slope/intercept, R²/adjusted R²), the PKNCA
-  two-stage selection rule (best-adjusted-R² first, then a decaying-slope-and-near-
-  best mask) with both `CompatibilityMode::Pknca` and `SignFirst` variants, and
-  half-life/AUC∞/AUMC∞ diagnostics (both `_obs` and fitted-line `_pred` variants) plus
-  percent-AUC-extrapolated — independently written (the tensor side composes
-  `reverse_terminal_statistics` plus elementwise tensor ops and a composite-score
-  `masked_argmax_time` reduction for the lexicographic selection; the reference side
-  extends its existing per-profile `select_terminal`/`terminal_diagnostics`
-  functions). `TerminalSelectionPolicy.min_adjusted_r2`, `.min_half_life_span`, and
-  `.max_auc_extrapolated_pct` — a documented gap carried forward from Phase 2/3 — are
-  now applied as candidate-eligibility filters in both engines.
-- Gate ("All terminal candidates are produced by batch scans, and measured scaling
-  distinguishes quadratic naïve behavior from linear sufficient-statistic behavior")
-  is met by: `opnca-backend-ndarray`'s own `reverse_terminal_statistics` unit tests
-  (hand-computed suffix sums); `opnca-tensor-engine::terminal`'s unit tests (exact
-  monoexponential lambda_z/half-life/AUC∞ recovery, a `min_adjusted_r2`-rejection
-  case); `opnca-validation/tests/analytical_terminal.rs` (the exact
-  `AUC_last + Clast/lambda_z = C0/lambda_z` identity, both engines);
-  `opnca-validation/tests/terminal_vs_reference.rs` (200-case proptest: tensor vs
-  reference agreement on selected-candidate existence and every diagnostic when one
-  is selected); and `benches/terminal.rs`'s completed three-condition comparison
-  (`reference:refit`/`reference:rolling`/`tensor`, T=12..96, N=64) — a `--quick` run
-  showed `refit` growing ~10.8x over T=12→96 (trending toward the predicted `O(T²)`)
-  against `rolling`'s ~5.8x and `tensor`'s ~8.0x (both closer to linear); see
-  `benches/README.md`'s "Latest measured results" for the full table, including the
-  honest finding that `tensor` carries a higher constant-factor overhead than
-  `rolling` at this N despite matching its asymptotic order — not claimed as a tensor
-  speed win, per spec §18.
-- `terminal_vs_reference.rs`'s proptest caught a real fixed-tolerance test bug (not an
-  engine bug): near a decaying-but-nearly-flat candidate, `1/lambda_z`-scaled
-  quantities (half-life, AUC∞) can legitimately swing by large absolute amounts from
-  a `lambda_z` difference that's tiny in both absolute and relative terms — exactly
-  the cancellation sensitivity spec §7.3 warns about. Fixed by asserting relative-or-
-  absolute agreement (`close_enough`, relative once magnitude exceeds 1.0) instead of
-  a fixed absolute tolerance for `half_life`/`auc_inf_obs`/`pct_auc_extrapolated_obs`.
-- 51 `cargo test` cases pass across the workspace (several are `proptest` suites at
-  200 cases each), `cargo clippy --workspace --all-targets` is clean, `cargo fmt
-  --check` is clean, and all three bench targets build and run under `cargo bench
-  --bench <name> -- --test`.
-- `benches/README.md` now carries a dated "Latest measured results" table for all
-  three bench targets (not just `terminal.rs`) — keep it updated whenever a change
-  could plausibly move these numbers, rather than letting it drift stale.
-
-**Phase 5** (issue #6) added the dose/route, steady-state, and urine surface.
-
-- `opnca-tensor-engine::dose` and `opnca-reference-engine::dose` both gained CL/Vz
-  (IV) or CL/F, Vz/F (extravascular), MRT∞, the infusion-duration-corrected
-  MRT_system/Vss (spec §6.4); AUCtau (reusing Phase 3's `partial_auc_reuse`
-  machinery, `BatchMetadata.interval_bounds` read as each profile's own dosing
-  interval `tau`), steady-state Cmax/Cmin/Cavg, fluctuation/swing/peak-trough ratio,
-  and the accumulation ratio via an explicit `BatchMetadata.first_dose_profile_index`
-  join (spec §6.5); urinary amount/fraction excreted and renal clearance (spec §6.6,
-  new `BatchMetadata.urine: Option<UrineCollectionData>`); and dose-normalized
-  Cmax/AUC-last (spec §6.7, new `MetricId::CmaxDoseNormalized`/
-  `::AucLastDoseNormalized`) — independently written per CLAUDE.md's non-negotiable
-  constraint (the tensor side reduces urine-interval completeness via
-  `masked_sum_time` with no per-profile loop at all; the reference side uses a direct
-  per-profile `all(...)`-style check).
-- Every route- or completeness-gated value carries a companion `Array2<bool>`
-  (tensor) / `Option<f64>` (reference) identifiability signal computed the same
-  batch-first way as every value itself (spec §11.11: "quality masks should be
-  computed in batch ... gathered or expanded into output records only at the
-  presentation boundary") — `QualityFlag::RouteMetricNotIdentifiable`/
-  `::UrineCollectionIncomplete` (the latter new this phase) are what a Phase 6
-  presentation layer would gather these into; that gathering step itself isn't
-  implemented yet (no phase has wired `MetricResult`/`QualityFlag` output records to
-  either engine so far — Phase 5 is the first phase to actually compute the
-  underlying masks the gate's "useful quality flags" language calls for).
-- Gate ("Route-specific identifiability rules are correct and unsupported metrics
-  fail with useful quality flags") is met by: per-engine unit tests covering IV
-  bolus (CL/Vz/Vss identifiable, CL/F not), extravascular (the reverse), IV infusion
-  (MRT_system's duration correction), the `RoutePolicy.require_identifiable_
-  systemic_volume` opt-out switch, steady-state AUCtau/extrema/ratios on a hand-
-  computed linear ramp, the accumulation-ratio join, and urine completeness gating
-  (both engines; 9 new tensor-side, 5 new reference-side); `opnca-validation/tests/
-  analytical_dose.rs` (closed-form CL/Vz/Vss on a one-compartment IV-bolus
-  monoexponential decline, both engines: `MRT_inf = 1/lambda_z` exactly, so
-  `CL = dose·lambda_z/C0`, `Vz = Vss = dose/C0`); and `opnca-validation/tests/
-  dose_vs_reference.rs` (five proptest suites: dose metrics under each of the three
-  routes, steady-state metrics, and urine metrics — tensor/reference agreement on
-  both identifiability and value). 71 `cargo test` cases now pass across the
-  workspace (up from 51 at Phase 4 close), `cargo clippy --workspace --all-targets`
-  is clean, and `cargo fmt --check` is clean.
-- While writing `dose_vs_reference.rs`, `exposure_vs_reference.rs`'s
-  `aumc_last_hybrid`/`aumc_last_linear` assertions were caught failing on a
-  previously-unexplored random case (a fixed `1e-5` absolute tolerance is too tight
-  once AUMC reaches magnitudes in the thousands) — the same cancellation-sensitivity
-  class Phase 4 already fixed once for terminal quantities, not a Phase 5 change
-  itself. Fixed the same way: relative-or-absolute agreement instead of a fixed
-  absolute tolerance. Carried-forward note in case a similar scale-sensitive
-  assertion surfaces again elsewhere.
-
-Interpretive/scope decisions made during Phase 5, worth knowing before touching this
-code:
-- `BatchMetadata.interval_bounds` (`[profile, 1]`) is read as each profile's own
-  dosing-interval duration `tau`, not given any other interpretation.
-- Each profile is assumed to already hold exactly one steady-state dosing interval's
-  worth of data for Cmax,ss/Cmin,ss — segmenting a longer multi-dose profile into
-  per-interval occasions itself is not implemented (later-phase surface).
-- Renal clearance uses `AUC_last` (plasma) as spec §6.6's `AUC_plasma,matched` —
-  matching the urine collection window to an arbitrary plasma partial-AUC interval is
-  deferred; only the common case (urine collection spans the whole observed plasma
-  profile) is supported.
-- `RoutePolicy.require_identifiable_systemic_volume` is read as an opt-out switch for
-  whether `Vss` is ever computed at all, not as a relaxation of route identifiability
-  — spec §6.4's ban on an identifiable systemic `Vss` under extravascular dosing is
-  unconditional and always enforced regardless of this flag's value.
-- Cross-analyte parent/metabolite ratios and period-to-period exposure ratios (spec
-  §6.7) need an analyte/period join axis the dense `[profile, time]` representation
-  doesn't yet materialize — deferred, not attempted. Dose-normalized Cmax/AUC, needing
-  no join, are implemented.
-- No new `benches/` target was added this phase — dose/steady-state/urine metrics are
-  all `O(N)` elementwise-or-single-reduction computations with no complexity claim to
-  demonstrate (unlike Phase 3's partial-AUC reuse or Phase 4's terminal scan). As a
-  post-close follow-up (2026-08-24), `benches/auc.rs` gained a second bench group
-  (`exposure_metrics`, alongside the original `simple_metrics`) closing a
-  Phase-3-through-4 documentation gap noted below, and `benches/README.md`'s "Latest
-  measured results" were refreshed for all three existing targets — see that file.
-
-**Interlude between Phase 5 and Phase 6, 2026-08-24 (issue #12)** — not a new phase;
-phases stay sequential per spec §15, and Phase 6 is still next.
-
-- Added `docs/opnca_associative_pharmacokinetic_operators.md`, a companion doc
-  formalizing NCA summaries as ordered associative merge operators (APSO) with a
-  6-stage adoption roadmap (see "Source of truth" above). Reviewed and judged sound:
-  appropriately hedged, doesn't drift into any of the "claims to actively avoid" list
-  above, and largely formalizes what Phase 3-5 already built (the exposure
-  bridge-merge machinery already *is* this algebra; the reverse sufficient-statistic
-  scan already *is* a reverse associative scan).
-- Implemented the doc's **Stage 3 only** ("centered terminal-regression states"):
-  `TerminalStatistics` (`opnca-backend-api`/`opnca-backend-ndarray`) and the reference
-  engine's `RollingSufficientStatistics` mode (`opnca-reference-engine::terminal`,
-  `candidates_rolling`) both switched from raw sufficient-statistic sums
-  `(n, S_x, S_y, S_xx, S_xy, S_yy)` to numerically stable centered-moment pairwise
-  merges `(n, mean_t, mean_y, M_tt, M_ty, M_yy)`, via an online (Welford/Chan/Pébay)
-  update — independently written in each crate, per the reference/tensor
-  non-sharing constraint. `RefitEachSuffix` intentionally kept raw sums as the
-  naive/complexity baseline. Both `opnca-tensor-engine::terminal` and
-  `opnca-reference-engine::terminal`'s `ols_from_*` helpers were updated to consume
-  the new fields; `Qxx/Qxy/Qyy` are now read directly as `M_tt/M_ty/M_yy` rather than
-  computed via `S_xx - S_x^2/n`-style conversion. All prior terminal tests
-  (hand-computed unit tests, the 200-case tensor-vs-reference differential proptest,
-  the monoexponential analytical fixture) still pass; the two ndarray unit tests that
-  hand-asserted raw sums were rewritten for the centered-moment fields, and a new
-  `opnca-validation/tests/analytical_terminal.rs` fixture exercises a large
-  log-concentration offset.
-- **Honest scope caveat, worth remembering before citing this as a stability win**:
-  the design doc's own motivating example (§13) is large *absolute timestamp*
-  cancellation. That specific failure mode was already structurally prevented before
-  this change — Phase 4's time-origin centering (spec §7.3) anchors every terminal
-  candidate at the same last-eligible-time point, so an epoch offset cancels out
-  regardless of sufficient-statistic representation; it was never a live bug here. The
-  log-concentration axis has no analogous centering and was the honest target of this
-  change, but empirically (`analytical_terminal.rs`'s new fixture, verified against a
-  raw-sum simulation) the achievable magnitude-to-spread ratio on that axis is bounded
-  by `f64`'s exponent range (`y = ln(C)` stays roughly within `[-700, 700]`), so the
-  measured improvement over raw sums is a modest single-digit-to-low-hundreds factor,
-  not orders of magnitude, and no fixture in this codebase demonstrates raw sums
-  actually failing outright. Adopted anyway because it's the literature-standard,
-  more-robust idiom the design doc recommends and removes the one axis with zero
-  existing safeguard — not because it fixes a demonstrated bug.
-- `benches/terminal.rs` was rerun (`--quick`) and `benches/README.md`'s table
-  refreshed; new numbers are within normal run-to-run noise of the prior table (a few
-  extra flops per accumulated point for online mean-tracking, not a complexity
-  change) — see that file's "Latest measured results".
-- Filed [issue #17](https://github.com/jprybylski/opnca/issues/17) for an unrelated
-  pre-existing bug noticed while running the full test suite for this work: a
-  proptest-discovered `aumc_last_hybrid` tensor-vs-reference tolerance mismatch in
-  `exposure_vs_reference.rs`, confirmed (via `git stash`) to reproduce on unmodified
-  `main` — not a regression from this change, not fixed here, out of scope.
-- Doc stages deliberately **not** implemented here. Audited against currently open
-  issues (2026-08-24) so this doesn't need re-deriving next time: Stage 2 (missing-
-  value identity/barrier states, bridge vs. no-bridge) is substantively #8 (Phase 7).
-  Stage 4's remaining piece (retaining a full PKNCA candidate frontier beyond the
-  existing two-stage selection rule, which is already correct) isn't separately
-  tracked but is low-priority per the doc's own "two-stage is likely simpler" framing.
-  Stage 5 (execution-strategy exploration) is #13 (I/O-fusion)/#14 (SIMD)/#15
-  (benchmark matrix). Stage 6's imputation-replicate axis is #10; differentiation/
-  accelerator-resident work is #16. **Not tracked anywhere**: streaming updates (doc
-  §23), segment-tree local point-correction (doc §24), and multi-dose segmented-scan
-  resets for per-interval steady-state occasions (doc §21 — the mechanism for the gap
-  already flagged in the Phase 5 notes above). Issue #12 was reopened 2026-08-24 to
-  hold these three as next steps rather than opening a near-duplicate issue.
-
-**Phase 6** (issue #7) added the CLI, the I/O/config/schema layer, the
-`MetricResult`/`QualityFlag` presentation-boundary gather step every prior phase
-deferred, and the R package — gate ("Non-R users can run the CLI; R users submit a
-complete dataset through a batch interface; engine selection and benchmark controls
-are explicit") is met by all of the below.
-
-- New `opnca-io` crate: `input::batch_from_columns` (the shared "columns → tensor"
-  boundary both the CLI's CSV reader and the R binding call — no shared plasma
-  sampling grid required, since `actual_time` is `[profile, T]` with each profile's
-  own row independent; `T = max(observations per profile)`, shorter profiles padded
-  with `missing = true`), `input::load_config` (TOML, spec §13.5's shape plus a
-  required `schema_version` key — "versioned configuration" per the issue), the
-  `gather::gather_tensor`/`gather_reference` pair (calls all 7 per-engine methods
-  unconditionally and filters to the requested `--metrics` list only at final
-  `MetricResult` assembly — no `opnca-metric-graph` dependency-graph optimizer exists
-  yet, a documented deferred efficiency gap, not a Phase 6 gate requirement),
-  `output::{write_csv,write_json}` (a versioned `opnca-results/v1` envelope), and
-  `validate.rs` (a built-in tensor-vs-reference differential battery over
-  `opnca-validation::strategies`, plus a JSON-fixture-file runner).
-- New `opnca-cli` binary crate (`opnca`): `calculate`, `validate`, `benchmark`,
-  `explain` — flag names match spec §13.2-13.4 wherever the underlying policy is
-  actually wired to an engine. BLQ/imputation flags from spec §13.3's second example
-  are deliberately **not** exposed: no engine consumes `BlqPolicy`/`MissingnessPolicy`
-  until Phase 7/8/9, and exposing an inert flag would violate the "model-assisted
-  estimates must always be distinguishable" constraint by implying functionality that
-  isn't there. `--config` TOML, when given, fully replaces CLI-flag policy values
-  (no field-level merge — clap's derive defaults make "was this flag explicitly
-  passed" ambiguous without `ArgMatches` inspection).
-- Confirmed during this phase: `MetricId::C0` and `MetricId::Tlag` have **zero**
-  computed source anywhere in either engine (not merely unwired — grepped confirmed
-  `c0`/`tlag` only ever appear as unrelated local variable names in test fixtures).
-  `MetricId::AucPartial` needs an explicit per-interval upper-bound array that
-  doesn't fit the plain per-profile-scalar gather model. All three are rejected as
-  unsupported at both CLI argument-parsing time and defensively inside
-  `gather_tensor`/`gather_reference`, rather than silently returning a wrong or
-  fabricated value.
-- `explain`'s candidate table is sourced from the **reference engine** (rolling
-  mode, matching production numbers), via a new `pub fn
-  ReferenceEngine::terminal_candidate_frontier` (a thin wrapper around the
-  already-private `eligible_points`/`candidates` `compute_terminal` itself uses
-  internally — not new algorithm code). This is a deliberate, labeled deviation from
-  spec §13.7's literal "generated from tensor results, not by re-executing a separate
-  subject-level algorithm" preference, forced by a real gap: the tensor engine has no
-  public per-candidate-frontier type yet, only the final selected
-  `TerminalMetricsBatch`. The command's own output states this plainly
-  ("candidate frontier via reference-engine ... enumeration for display;
-  `calculate`'s production numbers always come from the tensor engine").
-- `benches/common.rs::synthetic_batch` moved into `opnca_io::input::synthetic_batch`;
-  `benches/common.rs` now just re-exports it, so `opnca-cli`'s `benchmark` command and
-  the Criterion `benches/` targets build batches identically rather than maintaining
-  two copies.
-- `opnca benchmark` is an `Instant`-based wall-clock harness (repeated runs, mean ±
-  simple spread) across the three conditions
-  (`reference:refit`/`reference:rolling`/`tensor`) at CLI-specified profile/sample
-  sizes — explicitly not a Criterion replacement; `benches/README.md` remains the
-  source of the rigorous statistical claims.
-- Three real fixture files were written into `validation/analytical/`
-  (`iv_bolus_monoexponential.json`, `linear_ramp_auc.json`, `duplicate_tmax_tie.json`
-  — transcribed from existing `opnca-validation/tests/analytical_*.rs` closed-form
-  math), giving `opnca validate --fixtures` something real to run against (Layer 1).
-  `validation/pknca-fixtures/` (Layer 3 — needs R + PKNCA installed and a generation
-  script) stays empty — a documented, not silently dropped, known gap.
-- `bindings/r/` was built for real: an `extendr` package (`rextendr::use_extendr`
-  scaffold; `src/rust/` is its own Cargo workspace, path-depending on the opnca
-  crates, deliberately **not** an `opnca` workspace member) with four `#[extendr]`
-  entry points (`rust_calculate`, `rust_validate_engines`, `rust_terminal_candidates`,
-  `rust_benchmark_opnca`), each making exactly one batch-level call into
-  `batch_from_columns`/`gather_tensor`/`gather_reference` — the same functions
-  `opnca-cli` calls, not a separately-maintained reimplementation. R wrappers
-  (`opnca()`, `as.data.frame.opnca_fit()`, `diagnostics()`, `terminal_candidates()`,
-  `terminal_rules()`, `validate_engines()`, `benchmark_opnca()`) mirror `opnca-cli`'s
-  own flag vocabulary. Installed via `devtools::load_all("bindings/r")`/`R CMD
-  INSTALL` and independently verified (not just "compiles"): results are
-  bit-identical to `opnca-cli calculate` on the same input for both engines;
-  `terminal_candidates()` matches `explain`'s candidate table exactly.
-  **Known packaging limitation**: only installs correctly in place from the monorepo
-  checkout — a portable `R CMD build` tarball would fail to reinstall elsewhere
-  because `src/rust`'s path dependencies (`../../../../crates/opnca-*`) don't
-  resolve outside this repo tree. Vendoring the Rust sources would fix this for real
-  CRAN-style redistribution but is out of scope — local monorepo development is the
-  only use case so far. `DESCRIPTION`'s `License:` field is still `usethis`'s
-  placeholder text, since the repo has no `LICENSE` file or license decision to draw
-  from.
-- 82 `cargo test` cases pass across the workspace (up from 71 at Phase 5 close),
-  `cargo clippy --workspace --all-targets` is clean, `cargo fmt --check` is clean, and
-  the R package's own `src/rust` crate (a separate Cargo workspace) is independently
-  clippy/fmt-clean too.
-- **Correction to a prior-phase note**: Phase 4's "Known gaps" section said manual
-  override masks (spec §7.6) were "later-phase surface (Phase 6/7)" — Phase 6 did
-  **not** implement manual/hybrid terminal override masks or a restricted manual
-  terminal window; that was never in this phase's scope decisions and remains open,
-  now carried forward without a specific phase attached (see below).
-
-**Phase 7** (issue #8) added conventional BLQ, missingness barriers, observation
-provenance, and sparse-design estimators.
-
-- `BatchInput` now has an explicit `structural` mask. Dense padding is structural,
-  not mislabeled as a genuinely missing scheduled sample; CSV/R inputs can supply
-  independent BLQ, missing, and excluded columns plus optional LLOQ and nominal time.
-- `opnca-tensor-engine::conventional` applies predose/postdose/terminal deterministic
-  BLQ rules in one batch reverse scan plus element transforms/reductions;
-  `opnca-reference-engine::conventional` implements the same rules independently as
-  ordinary profile-wise reference code. Supported lifts are exclude, zero, LLOQ/2,
-  and LLOQ/sqrt(2). Missing and BLQ are rejected as simultaneous raw states.
-- `FusedNcaKernels::integrate_segments` now accepts a semantic barrier mask. Ordinary
-  missing cells are bridgeable only under `ExcludeAndBridge`; structural padding and
-  explicit exclusions always break an edge. No production path compacts a profile or
-  re-enters a per-profile algorithm. The reference exposure path independently resets
-  its predecessor at the same barriers.
-- `ObservationProvenance` records structural/missing/excluded/BLQ counts, substituted
-  and excluded BLQ counts, and bridged/unbridged gap counts per profile. Gathered
-  results add the existing `BlqSubstituted`/`MissingSegmentBridged`/
-  `MissingSegmentNotBridged` flags, JSON nests the counts, CSV and R flatten them, and
-  the result envelope advanced from `opnca-results/v1` to `/v2`.
-- Both engines gained independently implemented scheduled-occasion composite sparse
-  AUC plus the two explicitly supported variance designs from spec §9.1:
-  independent occasions (`sum w_t^2 s_t^2/n_t`) and repeated-subject complete cases
-  (`w' Sigma_mean w`, evaluated equivalently as the variance of complete subject AUCs
-  divided by subject count). Outputs include nominal occasion times and observed
-  actual-time mean/min/max so schedule-based and actual-time estimands stay distinct.
-- `validation/pknca-fixtures/conventional_blq_missing.json` is the first real Layer 3
-  comparator fixture, generated independently with PKNCA 0.12.1 and reproducible via
-  its adjacent R script (PKNCA remains a correctness comparator, never a speed
-  baseline). `conventional_and_sparse.rs` adds exact and cross-engine tests for all
-  new paths. 86 workspace tests pass; workspace and separate R crates are clippy- and
-  fmt-clean; the R package was installed and exercised end-to-end on the comparator
-  scenario.
-- Added `benches/missingness.rs` (bridged/no-bridge exposure and deterministic BLQ
-  transforms) and reran all four Criterion targets with `--quick`. The dated tables
-  and honest constant-factor results are in `benches/README.md`; the reference path
-  remains faster on the fixed missingness workload, and no tensor speed claim is made.
-
-Interpretive/scope decisions made during Phase 7:
-- A postdose BLQ is classified as terminal when it occurs after the last original
-  quantifiable observation; predose (`actual_time <= 0`) takes precedence. Terminal
-  zero values do not silently extend `Tlast` under the default policy because the
-  default terminal rule is exclusion, matching the pinned PKNCA comparator.
-- An explicit analytical exclusion takes precedence over a simultaneous BLQ state;
-  deterministic substitution never silently re-includes an explicitly excluded cell.
-- `MissingnessPolicy` is authoritative at gather time and sets the effective
-  `IntegrationPolicy.bridge_missing`; the duplicated integration field remains for
-  direct engine API compatibility.
-- The repeated-subject sparse variance estimator deliberately requires at least two
-  complete subjects. Pairwise-incomplete covariance estimators need additional design
-  assumptions and are not fabricated; variance is `None` when its stated design is
-  unsupported by the data.
-- Sparse results are engine APIs, not per-profile `MetricResult` variants: their
-  estimand is cohort-level and forcing them into the current per-profile gather schema
-  would be misleading. A future cohort-result presentation surface may expose them.
-
-**Post-Phase-7 execution follow-up, 2026-08-24 (issues #13-#15)** — not a new phase;
-at that point Phase 8 remained next.
-
-- Added `FusedNcaKernels::select_terminal_candidate`, a memory-light staged OLS suffix
-  selector. The caller forms the batch eligibility/Tmax mask; the backend finds each
-  profile's centering anchor, scans for the policy-eligible best adjusted R², rescans
-  to apply PKNCA-vs-SignFirst sign ordering plus the near-best/lexicographic rule, and
-  returns only one `[profile,1]` centered-moment state. Detailed half-life/AUC∞/AUMC∞
-  diagnostics are now evaluated only for that selected state.
-- `TensorEngine::compute_terminal_metrics` is the staged production path.
-  `compute_terminal_metrics_eager` retains the full-frontier tensor expression as a
-  causal benchmark and validation control; the independently implemented reference
-  engine is unchanged. Both tensor paths are still time-major whole-batch operations,
-  never per-profile scientific dispatch.
-- The eager control's old bounded composite key was replaced with an exact
-  lexicographic frontier reduction. This avoids collapsing distinct adjusted R²
-  values below -1 while preserving point-count/adjusted-R²/earliest-start ordering.
-- The terminal differential proptest now covers staged/eager/rolling-reference
-  agreement across both compatibility modes, Tmax exclusion, and optional adjusted-
-  R²/half-life-span/AUC-extrapolation filters. A separate adversarial fixture makes
-  the best-R² suffix rise while an inferior suffix decays, verifying that PKNCA and
-  SignFirst stage the sign rule differently without changing their documented
-  semantics.
-- `benches/terminal.rs` now has four conditions (`reference:refit`,
-  `reference:rolling`, `tensor:eager`, `tensor:staged`) in orthogonal T and N sweeps.
-  Full Criterion measurements show staged 24-31% faster than eager and 19-37% faster
-  than rolling across T=12..96 at N=64; the advantage persists across N=8..2,048 at
-  T=24. At N=512/T=96, allocator instrumentation measured 12,447,744 incremental peak
-  bytes eager versus 246,272 staged (~50.5x lower). These are narrow
-  recomputation-vs-materialization results on one machine, not a general claim that a
-  tensor backend guarantees speed; `benches/README.md` holds the full tables.
-
-**Phase 8 in progress — first likelihood slice, 2026-08-24 (issue #9).**
-
-- Created `opnca-likelihood`. Its public numerical foundation includes an
-  extreme-negative-tail-stable `normal_log_cdf` (Cephes rational approximations,
-  rearranged to stay in log space) and spec §8.7's exact lognormal left-censoring
-  conditional mean, with the CDF ratio evaluated in log space.
-- Added batch-native supplied-parameter evaluators for spec §8.4's local log-linear
-  censored normal model (`[profile,1]` intercept/slope/sigma; time-major scan across
-  the retained profile axis) and spec §8.5's cohort occasion model (`[1,time]`
-  mean/sigma; profile-axis reduction). Occasion evaluation requires explicit common
-  nominal labels per retained column; actual times are never reconstructed at nominal
-  occasions. Both return observed/BLQ counts, finite-state flags, and deliberately
-  conservative structural-identifiability masks based on quantifiable information.
-- `opnca-reference-engine::likelihood` independently implements mask handling, model
-  construction, accumulation, and diagnostics profile-wise; it shares only the stable
-  scalar normal log-CDF, which is an allowed low-level numerical helper under the
-  reference-independence rule. A 200-case differential proptest covers both models,
-  and a closed-form fixture checks exact normal-density and `log Phi(0)` terms.
-- Added `benches/likelihood.rs`. Every same-model reference/tensor pair is asserted
-  equivalent before timing. On the development machine's `--quick` N sweep at T=24,
-  the batch-native evaluator was about 2-10% slower for the local model and 2-5%
-  slower for the occasion model; both are `O(NT)` supplied-parameter evaluations, so
-  no speed advantage is claimed. Local-profile and cohort-occasion likelihoods are
-  different statistical models and do not return the same result; their timings are
-  explicitly not compared as a speedup. `benches/README.md` now states the same-result
-  rule and identifies all deliberately non-equivalent benchmark conditions.
-- This was not yet a model-assisted NCA output surface: no fitted value was gathered
-  into `MetricResult`, so nothing could bypass the required
-  `ModelAssistedEstimate`/`BlqCensoredLikelihood` labeling.
-
-**Phase 8 in progress — bounded optimization and tiled terminal fitting slice,
-2026-08-24 (issue #9).**
-
-- `opnca-likelihood` now has configurable, bounded projected batched BFGS fitting for
-  both local-profile `(intercept, slope, sigma)` and aligned occasion `(mean, sigma)`
-  models. Optimization steps and backtracking are global iteration axes; objective and
-  analytic-score evaluation scans every retained lane as a batch, and per-lane masks
-  freeze converged fits without dispatching profile-specific optimizers.
-- Diagnostics distinguish convergence, iteration count, projected-gradient norm,
-  finite state, structural insufficiency, any boundary-limited parameter, and
-  censoring separation. Separation is deliberately narrower than "at a bound": it
-  requires a censored fit with an outward location/regression score stopped by a
-  bound. Residual-scale collapse is reported as boundary-limited but is not mislabeled
-  separation. A failed line search remains nonconverged rather than masquerading as a
-  small-step termination.
-- `prescreen_terminal_candidates` performs a reverse time scan of centered OLS
-  moments and retains only a configurable top-K adjusted-R² shortlist per profile.
-  `fit_censored_terminal_candidates` fits that shortlist in configurable candidate
-  tiles, so the full `[profile, all candidates, time]` tensor is never materialized.
-  Final eligibility requires convergence, finiteness, structural identifiability, no
-  separation, and a decaying censored-model slope; selection minimizes an explicitly
-  configured AIC/AICc/BIC score. Adjusted R² is prescreen provenance only and is not
-  presented as the censored model's final comparison criterion.
-- Complexity remains honest: OLS moments use one `O(NT)` reverse scan; bounded top-K
-  retention is `O(NTK)` if K is treated as variable; and exact shortlist fitting is
-  `O(N K T I)` for I optimizer iterations. Candidate tiling bounds live memory but
-  does not change that arithmetic order or recreate the ordinary OLS suffix scan's
-  linear all-candidate result.
-- `opnca-reference-engine::likelihood` independently implements bounded derivative-
-  free coordinate-search controls for local and occasion models. Differential tests
-  compare fitted objectives for both model families and re-fit each production-
-  selected terminal suffix through the reference path. Unit coverage additionally
-  checks the analytic score against central differences, exact uncensored occasion
-  MLEs, insufficient-information behavior, separation, and tile-width invariance.
-- `benches/likelihood.rs` now separates supplied-parameter evaluation, bounded local
-  optimization, and terminal candidate tile-width groups, with same-result guards
-  before timing. The optimizer algorithms differ, so their runtime ratio is not
-  claimed as isolated tensor-execution evidence. At N=64/T=24/K=4, a `--quick` run
-  measured similar runtimes for tile widths 1/2/4 (~290-297 ms), consistent with
-  tiling changing working-set shape rather than `O(N K T I)` work.
-- 107 `cargo test` cases pass across the workspace; workspace and separate R Rust
-  crates are fmt/clippy-clean; `cargo bench --bench likelihood -- --test` passes.
-- This still is not a model-assisted presentation surface: fitted estimates are not
-  gathered into `MetricResult`, CLI, or R output. Remaining Phase 8 work is explicitly
-  labeled presentation/CLI/R wiring and simulation-based censoring assessment.
-
-**Phase 8 completed — presentation and assay-censoring assessment, 2026-08-24
-(issue #9).**
-
-- `MetricResult` now has an explicit `Estimand` (`ObservedOnly`, `ModelAssisted`, or
-  `MultipleImputation`) in addition to the load-bearing quality flags. Censored rows
-  always carry both `ModelAssistedEstimate` and `BlqCensoredLikelihood`; conventional
-  rows remain separate and are retained by default rather than overwritten. Output
-  schema `opnca-results/v3` adds fitted model identity, the left-censoring assumption,
-  selected suffix/criterion, observed and censored counts, sigma/log-likelihood,
-  convergence iterations/projected-gradient norm, boundary/separation, and
-  insufficient-quantifiable-information provenance to JSON, CSV, and R.
-- `opnca-io::gather_tensor_censored` runs the existing whole-batch tiled optimizer on
-  the original BLQ mask, then performs only the allowed presentation-boundary gather.
-  It emits model-assisted lambda-z, half-life, AUC-infinity/AUMC-infinity observed- and
-  predicted-Clast variants, percent extrapolated, terminal span, and number of terminal
-  half-lives. The exposure basis remains the separately labeled conventional
-  observed-only result. Censored mode is intentionally production-tensor-only;
-  reference coordinate search remains an independent validation control rather than
-  being mislabeled as the selected production engine.
-- Config accepts an explicit `[censored]` section. CLI adds `--blq-policy
-  censored-lognormal`, shortlist/tile/criterion/iteration controls,
-  `--include-observed-only`, and candidate-level censored diagnostics. R adds
-  `blq_model("censored_lognormal")`; one dataset still crosses the R/Rust boundary in
-  one batch call, and `diagnostics()` exposes the same optimizer/model provenance.
-  `validation/censoring/terminal_blq.csv` and `phase8.toml` are executable CLI/R
-  examples; CLI and R return the same fitted values and explicit dual estimands.
-- `opnca-validation::censoring` adds a deterministic whole-batch monoexponential
-  lognormal simulation. `opnca validate --censoring-simulation` reports OLS and
-  censored-MLE estimation rates, bias, RMSE, conditional nominal-95% Wald coverage,
-  selection/convergence, boundary, separation, insufficient-information, selected
-  point, and iteration summaries; `validation/censoring/phase8_assessment.json` pins a
-  256-replicate, seed-20260824 assessment across five LLOQs.
-- The pinned assessment is deliberately mixed, not a performance or superiority
-  claim. As censoring rose from 0% to 52.5%, the highest-censoring scenario reduced
-  absolute lambda-z bias from 0.0168 (OLS) to 0.0058 (censored MLE) and RMSE from
-  0.0619 to 0.0588, but censored selection fell to 94.1%. Post-selection asymptotic
-  Wald coverage was poor throughout (55.1% at zero censoring and 64.7% at the highest
-  LLOQ), so it must not be read as calibrated inferential coverage. The simulation is
-  correctly specified and excludes non-assay missingness, correlation, and model
-  misspecification; robustness scenarios remain Phase 9.
-- Complexity reporting remains unchanged and explicit: `O(NT)` reverse moments,
-  `O(NTK)` bounded top-K retention when K varies, and `O(NKTI)` tiled fitting per
-  LLOQ scenario. Simulation replicates are the profile batch axis; tiling bounds the
-  live working set without changing arithmetic order.
-- 110 workspace test cases pass; workspace and separate R Rust crates are
-  fmt/clippy-clean; the model-assisted CLI JSON/CSV and diagnostics paths, TOML config,
-  installed R batch call, and fixed-seed simulation report were exercised end to end.
-
-**Phase 9 completed — multiple imputation and sensitivity scenarios, 2026-08-24
-(issue #10).**
-
-- `opnca-likelihood::imputation` fits the existing bounded common-nominal-occasion
-  censored-normal model once across the cohort, then creates logical
-  `[profile, sensitivity, replicate, time]` completed-data tensors. Observed values
-  are bit-for-bit preserved; genuinely missing cells receive lognormal draws plus the
-  declared log-scale delta; opted-in BLQ cells receive exact univariate upper-
-  truncated lognormal draws below their per-cell LLOQ. Missing and BLQ states remain
-  distinct, and actual sample times remain the integration times.
-- Randomness is counter-addressed by seed/profile/time/absolute-replicate rather than
-  consumed from a mutable generator. Sensitivity scenarios deliberately reuse common
-  random numbers. Unit tests request the same absolute replicates through different
-  tile boundaries/order and obtain exact equality; the full pooled metric test is
-  exactly invariant to replicate tile width. Neither production engine currently
-  spawns worker threads, so thread-setting invariance is immediate today; indexed
-  draws preserve it if scheduling is added later.
-- `opnca-io::gather_tensor_imputed` flattens one bounded replicate tile to a single
-  expanded `[lane,time]` batch and invokes the ordinary production tensor graph once
-  per tile — never once per profile or replicate. Online Welford pooling emits one
-  `Estimand::MultipleImputation` row per profile/metric/sensitivity scenario with the
-  load-bearing `MultipleImputationEstimate` flag. Conventional observed-only rows are
-  retained by default and never overwritten.
-- `ImputationProvenance` records model and missingness/censoring assumptions, seed,
-  requested/usable replicates, replicate tile width, sensitivity index/shift, modified
-  missing/BLQ counts, occasion-fit status, and between-imputation variance/SD. Current
-  scalar NCA metrics provide no defensible complete-data `U_r`; therefore
-  within-imputation and total variance are explicitly `None`, and output states that
-  dispersion is not a full Rubin inferential variance. The JSON/CSV schema advanced to
-  `opnca-results/v4`; R exposes the same columns.
-- CLI accepts `--missing-policy multiple-imputation`, replicate/seed/tile/shift/fit
-  controls, common-nominal-time input, and occasion-fit diagnostics. TOML adds an
-  `[imputation]` section. R adds `imputation_model("occasion_lognormal")`; the full
-  dataset still crosses the R/Rust boundary once, and the Rust side calls the same
-  `gather_tensor_imputed` function as CLI. Multiple imputation remains tensor-
-  production-only; reference likelihood fits remain validation controls.
-- Peak completed-data memory is `O(N T D R_tile)` for `D` sensitivity scenarios,
-  rather than `O(N T D R)`; arithmetic remains `O(N T D R)` plus metric work.
-  Phase 8 censored candidates retain their independent `O(N K T I)` candidate tiling,
-  while complete-data OLS terminal selection uses the still-smaller staged selector;
-  no candidate-by-replicate-by-time frontier is materialized.
-- `opnca-validation::imputation` and `validation/imputation/phase9_assessment.json`
-  pin a 256-profile/32-imputation assessment for Gaussian MAR, 10% four-scale
-  heavy-tail-contaminated MAR, and preferentially-low-concentration MNAR, each at
-  delta `-0.5/0/0.5`. At delta 0, AUC-last bias was -0.52 under Gaussian MAR and
-  +0.37 under heavy-tail MAR, but +13.15 under MNAR; delta -0.5 changed the MNAR bias
-  to -25.83. This is a sensitivity demonstration, not identification or a uniform
-  robustness claim. Reported coverage uses between-imputation dispersion only and is
-  explicitly not called calibrated Rubin coverage.
-- 114 workspace test cases pass; workspace and separate R Rust crates are
-  fmt/clippy-clean; CLI JSON/diagnostics/config and fixed-seed report regeneration are
-  exercised end to end. `validation/imputation/occasion_missing.csv` and
-  `phase9.toml` are the executable CLI/R fixture.
-
-Interpretive/scope decisions made during Phase 9:
-- The first implemented imputation model is common-nominal-occasion lognormal. Every
-  occasion that contains a target cell must have at least two quantifiable cohort
-  observations and a converged finite non-separated bounded fit. Rich temporal
-  covariance, covariate adjustment, and mask-pattern bucketing from spec §8.6 remain
-  later research rather than silently assumed capability.
-- Delta shifts apply only to genuinely missing cells, not assay-censored BLQ cells.
-  BLQ imputation is an explicit opt-in and uses the assay event `C < L`; otherwise BLQ
-  follows the declared conventional policy.
-- Replicate-level estimates are not serialized in the ordinary result envelope; the
-  replicate axis is retained through scientific execution and pooled online at the
-  presentation boundary to enforce the requested memory bound. Seed/index/model and
-  dispersion provenance make the pooled result reproducible and auditable.
-
-**Issues #18/#19 research slice implemented — optional ML reconstruction and Flex
-backend assessment, 2026-08-25.**
-
-- Added `opnca-ml` as an optional, no-default-feature crate outside the production
-  engine dependency graph. Its `ProfileReconstructor` boundary declares dose history,
-  covariates, explicit input/per-profile/regular query grids, coherent draw count and
-  tile width, and a counter-addressed seed. Completed draw tiles preserve a reversible
-  `[draw,profile,time]` lane layout and repeat/remap dose metadata and joins before
-  invoking the existing batch engine.
-- The `burn-flex` feature provides a latent attentive neural process in Burn 0.21/Flex:
-  masked cross-attention over quantifiable/BLQ context, a profile-level latent shared
-  across all query times, separate clean-profile and observation-noise heads, stable
-  censored-normal likelihood, KL regularization, and an exact differentiable linear-AUC
-  training term. Training is full-batch with holdout profiles zero-weighted, and emits
-  SafeTensors plus a checksum-bearing JSON manifest/report. ML execution is `f32`, but
-  every NCA draw is explicitly converted to `f64` and evaluated by
-  `TensorEngine<NdarrayBackend>`.
-- `model_assisted_nca` supports every metric accepted by the current gather layer,
-  retains the coherent draw axis through exact NCA calculation, then pools empirical
-  intervals/dispersion. Output is always `Estimand::ModelAssisted` with
-  `ModelAssistedEstimate`; conventional rows remain separately available. Model,
-  checkpoint/config/training/grid hashes, seed, precision boundary, draw/tile controls,
-  and reconstruction diagnostics are recorded.
-- Deterministic synthetic data cover one-/two-compartment oral, IV-bolus, and
-  IV-infusion profiles with compound, parameter, schedule, and lag-structure holdouts
-  plus orthogonal BLQ/MAR/MNAR states. External evaluation loads a checksum-recorded
-  local extraction of R's public `datasets::Theoph` data (not vendored), uses fixed
-  internal-point masking folds, and compares point and downstream-endpoint error with
-  linear interpolation and conventional observed-only NCA. The existing
-  occasion-lognormal multiple-imputation path is attempted and reports itself
-  unavailable rather than changing Theoph's observed zero predose concentrations to
-  satisfy its strictly-positive likelihood. Posterior-variance sampling-time ranking
-  is exposed only as a transparent heuristic, not an optimal-design claim.
-- The pinned 512-profile/200-epoch, five-fold/50-draw Theoph assessment is a negative
-  result. Reconstruction log RMSE/MAE were 1.170/1.012 versus interpolation's
-  0.214/0.135; nominal 90% draw intervals covered 0.9% of held-out concentrations.
-  Reconstruction endpoint MARE was 47.0% for Cmax, 66.1% for AUC-last, 68.4% for
-  AUC-infinity-observed, and 25.6% for half-life, versus 0.8-1.6% for conventional
-  observed-only NCA on the same folds. Even when conditioned on each complete measured
-  profile, reconstructed AUC-last was only 19.7-48.6% of observed AUC-last (mean
-  36.9%), with zero observed values inside the reconstructed 90% intervals. This
-  systematic exposure collapse rejects production adoption of the
-  current synthetic-only prototype; it is not a universal claim against neural
-  processes. Compact artifacts live under `validation/ml/`.
-- The replacement `pk_ode_model` now implements `ProfileReconstructor`: a masked raw-
-  observation plus endpoint encoder produces a variational subject representation,
-  a constrained head produces positive/bounded/simplex PK parameters, and a
-  whole-batch differentiable RK4 solver produces coherent bolus, constant-rate-
-  infusion, or extravascular profiles. Synthetic training combines quantifiable/BLQ
-  likelihood, clean-curve and AUC/Cmax/AUMC/Clast targets, KL regularization, and a
-  weak raw-parameter population prior. Reports gate held-out log-RMSE by route,
-  absorption, disposition, and partition before any new Theoph run. Positive
-  transforms are centered on representative PK scales so the zero-centered prior is
-  not an accidental sub-liter volume prior. The expanded 1,024-profile/200-epoch run
-  covered every required stratum but failed its aggregate gate: oral log-RMSE was
-  2.456 and lagged-first-order absorption was worst at 3.373. A user-requested
-  exploratory Theoph run was also rejected (held-out log-RMSE 17.046; mean complete-
-  profile AUC-last 2.245 times observed). V0 deliberately supports one dose at time
-  zero and rejects explicit multidose/variable-rate events.
-- A subsequent decoder diagnostic bypasses the encoder by optimizing a whole-batch
-  profile/restart parameter table. On 40 clean held-out synthetic oral profiles, the
-  original-corpus decoder diagnostic reached log-RMSE 0.024 versus the amortized oral
-  gate's 2.456; a `lag=0`, `F=1` apparent-parameter ablation reached 0.052. Theoph postdose log-RMSE
-  was 0.077 and 0.082 respectively, versus 16.270 for the amortized complete-profile
-  curve. Direct fits are in-sample diagnostics, not predictions. Parameter recovery
-  remained poor (known synthetic lag median relative error 99.9%), confirming that
-  curve expressivity coexists with absorption/disposition non-identifiability. Theoph
-  subjects 1, 7, and 10 have positive concentration at declared time zero, which the
-  single-dose oral initial condition cannot reproduce; those points are retained and
-  explicitly reported. The dominant deployed failure is the amortized encoder, but
-  the decoder should still be simplified rather than accepted unchanged.
-- The synthetic truth corpus now also treats Michaelis-Menten absorption,
-  Michaelis-Menten elimination, independently delayed double peaks, and mechanistic
-  three-compartment disposition as distinct factors. The 1,024-profile/200-epoch run
-  became non-finite at learning rate 0.001 even with norm clipping; 0.0005 completed
-  but still failed its aggregate gate (oral 2.325, parallel absorption 5.684,
-  three-compartment 2.477, and selected joint gates as high as 8.008 log-RMSE). Direct
-  optimization fit these expanded held-out curves at 0.0216 log-RMSE, but compatible
-  parameter recovery remained poor (58.8% clearance, 47.6% central volume, 536.5%
-  intercompartmental clearance, and 99.9% lag median relative error). This remains
-  evidence of curve approximation, not learned nonlinear mechanisms or a usable
-  predictor. R-generated Theoph and mechanism-gate figures are embedded in
-  `crates/opnca-ml/README.md`.
-- Public data are now audited without discarding event semantics. `nlme::Phenobarb`
-  has 59 infants, 589 dose-event rows, 155 concentrations, multiple doses in 56
-  infants, and no declared route; Admiral's public simulated xanomeline PC/EX example
-  has repeated transdermal patch exposure. Both are retained as future event-aware
-  model gates, not misreported as single-dose oral PK-ODE v0 assessments. Extraction
-  scripts and checksum-bearing compatibility reports live under `scripts/` and
-  `validation/ml/`.
-- The feature target was subsequently narrowed from masked prediction and PK-parameter
-  inference to robust, complete-profile reconstruction strictly inside observed
-  support. V3 adds temporal self-attention, robust within-profile concentration
-  centering, a learned ordinary/broad-contamination mixture, explicit per-point raw /
-  clean / residual / reliability output, and synthetic spike/drop/timing-error labels.
-  `reconstruct_clean_curves` requires the input grid; shared query validation rejects
-  extrapolation. Observed-derived endpoint summaries are optional features, not hard
-  robust targets. The 512-profile/200-epoch development gate remains negative:
-  corrupted-point log-RMSE improved 1.261→1.199, but ordinary-point log-RMSE was 1.111,
-  median AUC error 27.1%, and contamination sensitivity at 0.5 was 0.09%. This is the
-  correct research contract and acceptance test, not an adopted checkpoint; see
-  `validation/ml/robust_reconstruction/robust_reconstruction_v3_summary.json`.
-- V4 added an interpretable reliability blend between each raw query value and a
-  leave-one-out local expectation, plus zero-aware interpolation, positive-boundary
-  log extrapolation, quantifiable predose-zero training, stricter sensitivity/FPR/ROC
-  gates, and checkpoint-only threshold assessment. The final 512-profile/200-epoch
-  gate passed at threshold 0.45: corrupted-point log-RMSE 1.261→0.735 (41.7%
-  reduction), ordinary-point log-RMSE 0.198, median AUC error 5.5%, sensitivity 50.8%,
-  FPR 2.8%, ROC AUC 0.795. On complete-profile Theoph, nine in-domain profiles retain
-  99.35–100.03% of observed AUC-last and one point is flagged; subjects 1/7/10 are
-  `recommended_for_use=false` because positive oral time-zero concentration is outside
-  trained semantics. The Theoph plot then exposed that this was an identity-like
-  observation-retention rule, not a smooth latent reconstruction; masked log-RMSE was
-  also worse than interpolation (0.321 vs 0.214). V4 is rejected, including for
-  research review use. See `validation/ml/robust_reconstruction/robust_reconstruction_v4_summary.json`.
-- V5 removes V4's raw-output bypass and separates a diagnostic-only raw/local residual
-  head from a dense-query continuous neural field anchored by a Gaussian
-  log-concentration profile summary. `reconstruct_clean_curves` now supports any
-  validated within-support query grid, with optional input indices on exact source
-  times. The synthetic gate adds ordinary-noise improvement and normalized-curvature
-  requirements and is calculated on validation plus compound-holdout partitions.
-  The deterministic 512-profile/300-epoch candidate fails: ordinary log-RMSE worsens
-  0.150→0.164, corrupted log-RMSE improves only 1.277→1.097 (14.1%), curvature RMSE is
-  0.232, and FPR is 27.8%. Dense Theoph masked log-RMSE is 0.473 versus interpolation's
-  0.214, coverage is 7.4%, and 83/132 observations are flagged. The curve shows
-  nonphysiological plateaus. No ML candidate is recommended or production-integrated;
-  see `validation/ml/robust_reconstruction/smooth_reconstruction_v5_failed_summary.json`.
-- The next candidate is a genuinely empirical, one-state neural ODE. A complete-profile
-  encoder conditions one shared non-autonomous derivative field over relative
-  log-concentration; IV bolus, IV infusion, extravascular route, dose, and infusion
-  timing enter as context rather than selecting structural PK equations. It has no CL,
-  V, F, lag, absorption, depot, peripheral, or intercompartmental parameters. One
-  robust multiplicative profile-scale adaptation uses all positive observations but
-  cannot alter curve shape. The deterministic 512-profile/200-epoch run reduces
-  corrupted-point log-RMSE 1.277→0.503 (60.7%), with 4.3% FPR, ROC AUC 0.804, 9.3%
-  median AUC error, and curvature RMSE 0.066. The dense Theoph curves are smooth rather
-  than point-connecting; 5/132 observations are flagged and mean AUC-last change is
-  5.7%. It still oversmooths ordinary synthetic points (0.150→0.615 log-RMSE),
-  suppresses sharp Theoph peaks, masked Theoph error remains worse than interpolation
-  (0.429 vs 0.214), and 90% coverage is only 19.4%. It is rejected, not an automatic
-  cleaner or production-adopted model. See
-  `validation/ml/empirical_ode/empirical_neural_ode_v1_summary.json` and the adjacent PNG.
-- A peak-aware successor was developed without using Theoph values for training, loss
-  weighting, checkpoint selection, or acceptance, but prior Theoph plots influenced
-  its architecture; Theoph is now development evidence, not untouched external
-  validation. It adds mixed early-dense synthetic
-  schedules, clean-truth peak-region/Cmax/Tmax losses, a masked GRU plus attention
-  encoder, and locked held-out tables over route, absorption, elimination,
-  disposition, partition, and joint strata. The 512-profile/250-epoch log-state run
-  fails its locked corpus gate: aggregate held-out log-RMSE is 2.780, Cmax error
-  34.6%, normalized Tmax error 2.0%, normalized peak-width error 17.5%, and direction
-  disagreement 9.6%; 49/51 strata fail. IV-infusion Cmax error is 57.8%. A subsequent
-  user-requested Theoph development diagnostic (not model selection or untouched
-  validation) is worse than interpolation (masked log-RMSE 0.525 vs 0.214), has only
-  5.6% nominal-90% coverage, and has unstable draw-mean exposure. See
-  `validation/ml/empirical_ode/peak_aware_neural_ode_failed_summary.json`. The next informative
-  experiment is robust, low-dimensional per-profile latent adaptation under a frozen
-  learned ODE prior, gated solely on synthetic holdouts—not more population-level
-  epochs or Theoph tuning.
-- Issue #19's feature-gated `flex_backend.rs` benchmark isolates one equivalent
-  linear-AUC kernel in a fresh `f64` Flex process, includes host ingress/egress, and
-  asserts numerical equivalence before timing. The 2026-08-25 quick run found Flex
-  about 2.4-4.5x slower than direct eager ndarray across N=8..2,048 at T=24 and
-  T=12..96 at N=128. The agreed "any clear win" gate was not met, so this is a
-  documented negative result: no `TensorNcaBackend` implementation, engine rewrite,
-  or change to the production `f64` ndarray default was made.
-
-Interpretive/scope decisions for this research slice:
-- Burn's per-device default dtype is immutable after first tensor creation. The ML
-  model therefore requires a fresh `f32` process and the exact-kernel experiment a
-  separate fresh `f64` process; both paths validate that boundary rather than silently
-  downcasting. The optional Rayon feature is not enabled in primary measurements.
-- No CLI or R surface, trained checkpoint, or external dataset is committed. The Rust
-  API, deterministic miniature SafeTensors round-trip, extraction script, artifact
-  examples, and compact JSON assessment/training reports are the deliberate research
-  surface. The external result does not justify a production-facing interface.
-
-
-Interpretive/scope decisions made during Phase 4, worth knowing before touching this
-code:
-- The eligibility mask `B` (spec §7.1) is `usable & concentration > 0`, optionally
-  excluding `Tmax` and earlier via `TerminalSelectionPolicy.exclude_tmax`. Manual
-  override masks (spec §7.6) and a restricted manual terminal window are not
-  implemented. Conventional BLQ inclusion/exclusion is now applied before this mask.
-- Time-origin centering (spec §7.3) is always applied, anchored at each profile's own
-  last *eligible* time; `NumericalPolicy.time_origin_centering` is not wired up to
-  disable it — same "documented, not wired" pattern as Phase 3's
-  `IntervalPolicy.out_of_support`.
-- The tensor engine expresses spec §7.4's lexicographic candidate selection (maximize
-  point count, then adjusted R², then earliest start) directly: the staged production
-  kernel applies it while rescanning selected state, and the eager validation control
-  reduces its materialized frontier explicitly. The former composite-score encoding
-  was retired because clamping adjusted R² could collapse ordering for very poor fits.
-- `.min_half_life_span` is read as spec §6.3's "number of terminal half-lives"
-  (`terminal span / half_life`), not a raw time span — the more common PKNCA-style
-  reading, but a naming ambiguity worth remembering if a fixture disagrees.
-- Terminal span is measured to each profile's overall last usable observation
-  (`Tlast`), not the log-slope centering anchor (last *eligible* time) — they
-  coincide unless the very last usable point is itself ineligible (e.g. nonpositive
-  concentration), a BLQ-adjacent case out of this phase's scope.
-- `benches/auc.rs` benchmarked only Phase 2's original `compute_simple_metrics`
-  through Phase 4 close, not Phase 3's richer `compute_exposure_metrics` — closed
-  post-Phase-5 (2026-08-24) by adding a second `exposure_metrics` bench group
-  alongside the original `simple_metrics` one, see `benches/README.md`.
-
-Known gaps left open on purpose:
-- ~~`MetricResult`/`QualityFlag`/`ResultStatus` output records are still not
-  assembled~~ — **closed by Phase 6**'s `opnca-io::gather` module.
-- Cross-analyte parent/metabolite ratios and period-to-period exposure ratios (spec
-  §6.7) need an analyte/period join axis not yet materialized — no phase currently
-  scheduled; revisit if a later phase's multi-analyte work makes it natural.
-- Multi-dose profile segmentation into per-interval steady-state occasions (Phase 5
-  assumes one profile row is already one dosing interval) is not implemented — no
-  phase currently scheduled.
-- ~~Censored/model-assisted BLQ likelihood and censored terminal regression lacked a
-  presentation surface~~ — **closed by Phase 8** with explicit dual-estimand
-  `MetricResult`, CLI/config/R wiring, full optimizer provenance, and the pinned
-  assay-censoring assessment. Phase 7's conventional policies remain independently
-  selectable and are never silently replaced.
-- Manual/hybrid terminal override masks and a restricted manual terminal window
-  (spec §7.6) are **still not implemented** — Phase 6 did not add this (a prior-phase
-  note incorrectly implied it would; see the Phase 6 write-up above); no phase
-  currently scheduled, revisit alongside Phase 6/7 CLI/config work if a concrete need
-  comes up.
-- `opnca-metric-graph`'s dependency-graph optimizer (avoid redundant computation
-  across shared bases when only some metrics are requested) is implemented (issue #20).
-  It provides DAG planning, pruned execution, deterministic plan hashing, and the
-  unified `NcaEngine` trait.
-- The PKNCA Layer 3 matrix has one pinned conventional BLQ/missingness comparator;
-  the remaining complete-dose, partial-interval, steady-state, and sparse scenarios
-  are not yet populated.
-- `bindings/r/` only installs in place from the monorepo checkout (path dependencies
-  don't resolve from a portable `R CMD build` tarball) — vendoring `src/rust`'s
-  dependencies would fix this for real distribution; not currently scheduled.
-
-## Resuming work ("continue work")
-
-Don't guess the next step from memory — re-derive it, since issue state is the source of
-truth and this section will lag:
-
-```
+```bash
 gh issue list --repo jprybylski/opnca --state open
-gh project item-list <project-number> --owner jprybylski --format json
 ```
 
-Unlike the sibling `~/postre` workspace (which has three genuinely parallel repos/tracks),
-**opnca's phases are sequential**, per spec §15's gates — each phase's gate condition
-should hold before the next phase's work starts. So the right next issue is normally just
-the lowest-numbered open `Phase N` issue, unless the user names something else
-explicitly. If a later phase's work seems to require something an earlier phase's gate
-was supposed to guarantee, that's a signal the earlier phase isn't actually done — flag
-it rather than working around it.
+### Pre-commit verification checklist
 
-After finishing work on a phase (or a meaningful slice of one), update the "Current
-stage" section above the way `~/postre`'s repos do: what's now real, what interpretive
-decisions were made and why, what known gaps were left deliberately open. That narration
-is what the next "continue work" session reads first — a stale or missing update here
-costs the next session real re-derivation time.
+Before committing code or preparing a release, verify:
+
+1. **Workspace build, tests, and lints**:
+   ```bash
+   cargo test --workspace
+   cargo clippy --workspace --all-targets
+   cargo fmt --check
+   ```
+2. **R bindings check** (if touching R bindings or shared interfaces):
+   ```bash
+   cd bindings/r && Rscript -e "devtools::test()"
+   ```
+3. **CLI tapes check** (if touching CLI output, formatting, or presentation):
+   Ensure terminal recordings in `docs/assets/tapes/` remain evergreen (see skill `opnca-tapes`).
+4. **Algorithmic independence**:
+   Never share scientific algorithm implementations between `opnca-tensor-engine` and
+   `opnca-reference-engine`.
+5. **Result integrity**:
+   Never silently blend model-assisted or imputed estimates into observed-only results.
+   Ensure quality flags (`ModelAssistedEstimate`, `MultipleImputationEstimate`) are set.
+6. **Documentation & Changelog**:
+   Keep `CHANGELOG.md` updated following Keep a Changelog. Keep `CLAUDE.md` and `AGENTS.md`
+   synchronized.
 
 ## Repo layout
 
-Single monorepo (spec §11.1's own proposed layout, adopted as-is):
+Single monorepo:
 
 ```
 opnca/
-  AGENTS.md
-  CLAUDE.md          # mirror of AGENTS.md for Claude Code; keep in sync
-  README.md
-  docs/opnca_tensor_native_specification.md   # authoritative spec
-  crates/            # 10 of 11 spec-planned crates + optional opnca-ml; see crates/README.md
-  bindings/r/        # extendr R package (Phase 6-7); see bindings/r/README.md
-  benches/           # Criterion harness, 6 targets (5 default + Flex research)
-  validation/
-    analytical/      # Layer 1 — exact closed-form fixtures (Phase 6 added 3 real ones)
-    pknca-fixtures/  # Layer 3 — generated PKNCA comparison data; source not vendored
-    randomized/      # Layer 2 — tensor-vs-reference differential testing
-    reports/         # generated output only, nothing hand-written
+  CLAUDE.md          # Primary developer/agent guide for Claude Code (mirror of AGENTS.md)
+  AGENTS.md          # Developer/agent guide for non-Claude agent tooling (mirror of CLAUDE.md)
+  CHANGELOG.md       # Keep a Changelog formatted release history
+  VERSION            # Semantic version string
+  Cargo.lock         # Committed workspace lockfile
+  README.md          # Project overview and quickstart
+  docs/              # Authoritative specs and Just-the-docs documentation site
+  crates/            # Workspace crates (see crates/README.md)
+    opnca-types/           # Domain data models, batch inputs, results
+    opnca-policy/          # Scientific policies and configuration
+    opnca-backend-api/     # Backend contracts and APSO summary types
+    opnca-backend-ndarray/ # ndarray f64 tensor primitives & fused kernels
+    opnca-tensor-engine/   # Production whole-batch tensor operators
+    opnca-reference-engine/# Independent profile-wise reference implementations
+    opnca-metric-graph/    # Dependency DAG planning and plan hashing
+    opnca-likelihood/      # Censored-likelihood fitting and multiple imputation
+    opnca-io/              # CSV/YAML parsing, result gathering, output formatting
+    opnca-validation/      # Analytical, differential, and comparator test suites
+    opnca-cli/             # Command-line application binary
+    opnca-ml/              # Production NCA extensions (C-QTc, morphometry, etc.)
+    opnca-ml-research/     # Feature-gated research experiments (negative results)
+  bindings/r/        # extendr R package
+  benches/           # Criterion benchmark targets (15 targets)
+  validation/        # Layer 1 analytical, Layer 2 differential, Layer 3 PKNCA fixtures
+  scripts/           # Validation and fixture generation scripts
 ```
 
 ## Setup
 
 Standard Cargo workspace at repo root.
 
-```
+```bash
 cargo build --workspace
 cargo test --workspace
 cargo clippy --workspace --all-targets
 ```
-
-`Cargo.lock` is gitignored (pre-existing repo decision, from when this was a
-placeholder scaffold) — this is a library workspace with no binary crate yet, so an
-uncommitted lockfile isn't a reproducibility problem the way it would be for the future
-`opnca-cli` binary. Revisit once `opnca-cli` exists.
