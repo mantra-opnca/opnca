@@ -7,8 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-09-30
+
 ### Fixed
 
+- Interior observations flagged `excluded` no longer drop the adjacent interval from `AUC_last`/`AUC_inf`/`AUMC`: under the default `exclude-and-bridge` missingness policy they now bridge like `missing` cells (and like a deleted row); `exclude-no-bridge` still treats them as barriers, and structural padding is a barrier under both. Applied to the tensor and reference engines and the APSO path; bridged/unbridged gap provenance follows (issue #48).
 - Fixed workspace package version desynchronization where `opnca --version` reported `0.1.0` despite `VERSION` being `0.1.1` (issue #47).
 - Added pre-build version synchronization step (`scripts/sync_version.sh`) in release workflow (`.github/workflows/release.yml`) so binaries built by CI always match `VERSION`.
 - Enhanced release workflow (`.github/workflows/release.yml`) to trigger on all pushes/merges to `main`: when `VERSION` is new, it creates a new tag and release; when `VERSION` is unchanged, it advances the tag to the new commit, rebuilds binaries, and updates release assets.

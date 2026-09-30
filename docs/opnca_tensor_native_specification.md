@@ -970,7 +970,7 @@ A BLQ result is not equivalent to an absent concentration: it carries the inform
 Support explicit policies such as:
 
 - Exclude missing values and bridge neighboring usable observations.
-- Do not bridge across excluded values.
+- Do not bridge across excluded values under the no-bridge policy; under exclude-and-bridge, explicitly excluded cells bridge exactly like missing cells. Structural padding is never bridged.
 - Predose BLQ as zero, postdose BLQ as excluded.
 - BLQ as zero.
 - BLQ as $L/2$.
