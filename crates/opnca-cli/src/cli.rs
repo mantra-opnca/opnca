@@ -104,6 +104,13 @@ pub struct CalculateArgs {
     pub missing_col: Option<String>,
     #[arg(long)]
     pub excluded_col: Option<String>,
+    /// Column holding the per-row dosing interval (tau); enables steady-state metrics.
+    /// Each profile is taken to be one dosing interval, with time measured from its dose.
+    #[arg(long, conflicts_with = "tau")]
+    pub interval_col: Option<String>,
+    /// Scalar dosing interval (tau) applied to every profile; enables steady-state metrics.
+    #[arg(long)]
+    pub tau: Option<f64>,
 
     #[arg(long, value_enum, default_value = "conventional")]
     pub blq_policy: BlqAnalysisChoice,

@@ -88,6 +88,7 @@ pub fn run(args: OutlierArgs) -> Result<(), String> {
                     blq: args.blq_col.clone(),
                     missing: args.missing_col.clone(),
                     excluded: args.excluded_col.clone(),
+                    interval: None,
                 },
                 period: period_col.clone(),
                 treatment: trt_col.clone(),
@@ -114,6 +115,7 @@ pub fn run(args: OutlierArgs) -> Result<(), String> {
                 blq: args.blq_col.clone(),
                 missing: args.missing_col.clone(),
                 excluded: args.excluded_col.clone(),
+                interval: None,
             };
             let raw = read_csv(&args.input, &cols).map_err(|e| e.to_string())?;
             let b = batch_from_columns(&raw).map_err(|e| e.to_string())?;

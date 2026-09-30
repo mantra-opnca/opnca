@@ -35,6 +35,7 @@ pub fn run(args: ExplainArgs) -> Result<(), String> {
         blq: None,
         missing: None,
         excluded: None,
+        interval: None,
     };
     let raw = input::read_csv(&args.input, &columns).map_err(|e| e.to_string())?;
     let batch = input::batch_from_columns(&raw).map_err(|e| e.to_string())?;

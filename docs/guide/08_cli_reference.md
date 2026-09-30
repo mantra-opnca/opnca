@@ -68,6 +68,8 @@ opnca calculate --input <FILE> --metrics <LIST> --output <FILE> [OPTIONS]
 | `--blq-col <NAME>` | `None` | BLQ indicator column name. |
 | `--missing-col <NAME>` | `None` | Missing sample indicator column name. |
 | `--excluded-col <NAME>` | `None` | Excluded sample indicator column name. |
+| `--interval-col <NAME>` | `None` | Per-row dosing interval (tau) column; first row per profile is used. Enables steady-state metrics. Conflicts with `--tau`. |
+| `--tau <HOURS>` | `None` | Scalar dosing interval applied to every profile. Enables steady-state metrics. Conflicts with `--interval-col`. |
 
 ### Terminal Slope Selection Flags
 

@@ -10,6 +10,12 @@ nav_order: 6
 
 In multiple-dose pharmacokinetic studies, noncompartmental parameters are evaluated across a single dosing interval $\tau$ after steady state has been reached.
 
+### Supplying $\tau$
+
+Steady-state metrics run only when a dosing interval is supplied. Pass a per-row column with `--interval-col TAU` (the first row of each profile is used), or a single value for every profile with `--tau 12`; the two flags are mutually exclusive. Without either, the steady-state metrics (AUC$_\tau$, $C_{\text{avg},ss}$, fluctuation, swing, peak/trough ratio, $R_{ac}$) are reported as not identifiable.
+
+Each input profile is taken to be **one dosing interval at steady state, with time measured from that interval's dose**. A longer multi-dose profile is not segmented into intervals.
+
 ### 1. Dosing Interval Exposure ($AUC_\tau$)
 The area under the concentration-time curve over one full dosing interval $[0, \tau]$ is evaluated using the partial-interval engine:
 

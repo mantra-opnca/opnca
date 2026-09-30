@@ -42,6 +42,8 @@ pub struct RawColumns {
     pub blq: Option<Vec<bool>>,
     pub missing: Option<Vec<bool>>,
     pub excluded: Option<Vec<bool>>,
+    /// Dosing interval (tau) per row; the first row of each profile is used.
+    pub interval: Option<Vec<f64>>,
 }
 
 /// Column names to read, matching spec §13.2's own CLI example defaults.
@@ -58,6 +60,7 @@ pub struct CsvColumns {
     pub blq: Option<String>,
     pub missing: Option<String>,
     pub excluded: Option<String>,
+    pub interval: Option<String>,
 }
 
 impl Default for CsvColumns {
@@ -74,6 +77,7 @@ impl Default for CsvColumns {
             blq: None,
             missing: None,
             excluded: None,
+            interval: None,
         }
     }
 }
@@ -116,6 +120,7 @@ pub fn read_csv(path: &Path, columns: &CsvColumns) -> Result<RawColumns, IoError
     let blq_idx = columns.blq.as_deref().map(index_of).transpose()?;
     let missing_idx = columns.missing.as_deref().map(index_of).transpose()?;
     let excluded_idx = columns.excluded.as_deref().map(index_of).transpose()?;
+    let interval_idx = columns.interval.as_deref().map(index_of).transpose()?;
 
     let mut ids = Vec::new();
     let mut actual_time = Vec::new();
@@ -128,6 +133,7 @@ pub fn read_csv(path: &Path, columns: &CsvColumns) -> Result<RawColumns, IoError
     let mut blq = blq_idx.map(|_| Vec::new());
     let mut missing = missing_idx.map(|_| Vec::new());
     let mut excluded = excluded_idx.map(|_| Vec::new());
+    let mut interval = interval_idx.map(|_| Vec::new());
 
     for (row_num, record) in reader.records().enumerate() {
         let record = record.map_err(|source| IoError::Csv {
@@ -209,6 +215,12 @@ pub fn read_csv(path: &Path, columns: &CsvColumns) -> Result<RawColumns, IoError
         if let Some(values) = excluded.as_mut() {
             values.push(row_excluded);
         }
+        if let (Some(idx), Some(values)) = (interval_idx, interval.as_mut()) {
+            values.push(parse_f64(
+                columns.interval.as_deref().unwrap_or("TAU"),
+                idx,
+            )?);
+        }
     }
 
     if ids.is_empty() {
@@ -227,6 +239,7 @@ pub fn read_csv(path: &Path, columns: &CsvColumns) -> Result<RawColumns, IoError
         blq,
         missing,
         excluded,
+        interval,
     })
 }
 
@@ -278,6 +291,7 @@ pub fn batch_from_columns(cols: &RawColumns) -> Result<BatchInput, IoError> {
         ("BLQ", cols.blq.as_ref().map(Vec::len)),
         ("MISSING", cols.missing.as_ref().map(Vec::len)),
         ("EXCLUDED", cols.excluded.as_ref().map(Vec::len)),
+        ("INTERVAL", cols.interval.as_ref().map(Vec::len)),
     ] {
         if let Some(len) = values {
             require_len(name, len)?;
@@ -334,6 +348,10 @@ pub fn batch_from_columns(cols: &RawColumns) -> Result<BatchInput, IoError> {
         .infusion_duration
         .as_ref()
         .map(|_| Array2::<f64>::zeros((n_profiles, 1)));
+    let mut interval_bounds = cols
+        .interval
+        .as_ref()
+        .map(|_| Array2::<f64>::zeros((n_profiles, 1)));
     let mut route = Vec::with_capacity(n_profiles);
     let mut profile_ids = Vec::with_capacity(n_profiles);
 
@@ -342,6 +360,9 @@ pub fn batch_from_columns(cols: &RawColumns) -> Result<BatchInput, IoError> {
         dose[[i, 0]] = cols.dose[rows[0]];
         if let (Some(values), Some(tensor)) = (&cols.infusion_duration, infusion_duration.as_mut())
         {
+            tensor[[i, 0]] = values[rows[0]];
+        }
+        if let (Some(values), Some(tensor)) = (&cols.interval, interval_bounds.as_mut()) {
             tensor[[i, 0]] = values[rows[0]];
         }
         route.push(parse_route(&cols.route[rows[0]])?);
@@ -385,7 +406,7 @@ pub fn batch_from_columns(cols: &RawColumns) -> Result<BatchInput, IoError> {
             dose,
             route,
             infusion_duration,
-            interval_bounds: None,
+            interval_bounds,
             urine: None,
             first_dose_profile_index: None,
             units: UnitSpecification {
@@ -475,6 +496,10 @@ where
                 .map(|v| row_indices.iter().map(|&r| v[r]).collect()),
             excluded: cols
                 .excluded
+                .as_ref()
+                .map(|v| row_indices.iter().map(|&r| v[r]).collect()),
+            interval: cols
+                .interval
                 .as_ref()
                 .map(|v| row_indices.iter().map(|&r| v[r]).collect()),
         };
@@ -1014,6 +1039,7 @@ mod tests {
             blq: None,
             missing: None,
             excluded: None,
+            interval: None,
         };
         let batch = batch_from_columns(&cols).unwrap();
         assert_eq!(batch.concentration.dim(), (2, 2));
@@ -1028,6 +1054,38 @@ mod tests {
         assert!(batch.structural[[1, 1]]);
         assert!(!batch.missing[[1, 1]]);
         assert_eq!(batch.metadata.route[1], Route::IntravenousBolus);
+    }
+
+    #[test]
+    fn batch_from_columns_carries_dosing_interval_per_profile() {
+        let mut cols = RawColumns {
+            ids: vec!["A".into(), "A".into(), "B".into()],
+            actual_time: vec![1.0, 0.0, 0.0],
+            nominal_time: None,
+            concentration: vec![5.0, 10.0, 20.0],
+            dose: vec![100.0, 100.0, 50.0],
+            route: vec!["extravascular".into(); 3],
+            infusion_duration: None,
+            lloq: None,
+            blq: None,
+            missing: None,
+            excluded: None,
+            interval: Some(vec![12.0, 12.0, 24.0]),
+        };
+        let batch = batch_from_columns(&cols).unwrap();
+        let tau = batch.metadata.interval_bounds.expect("interval_bounds set");
+        assert_eq!(tau.dim(), (2, 1));
+        assert_eq!(tau[[0, 0]], 12.0);
+        assert_eq!(tau[[1, 0]], 24.0);
+
+        cols.interval = Some(vec![12.0]);
+        assert!(batch_from_columns(&cols).is_err());
+        cols.interval = None;
+        assert!(batch_from_columns(&cols)
+            .unwrap()
+            .metadata
+            .interval_bounds
+            .is_none());
     }
 
     #[test]

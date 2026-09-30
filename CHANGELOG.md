@@ -9,10 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Dose-normalised metrics (`cmax_dn`, `auclast_dn`) now report a per-dose unit (e.g. `ng/mL/mg`, `ng/mL*h/mg`) built from the batch's dose unit instead of the plain concentration/AUC unit (issue #52).
 - R `opnca_fim(target_model = ...)`: a value that matches no candidate is now an error instead of silently falling back to a default structure, and any `ranked_candidates$structure` string (e.g. `"2-Comp Oral / 2-stage transit"`, `"1-Comp Oral / saturable absorption"`) now selects exactly that structure (issue #49).
 
 ### Added
 
+- Per-row dosing interval (tau) input: `RawColumns.interval` / `CsvColumns.interval` populate `BatchMetadata.interval_bounds` (first row per profile), and `opnca calculate` gains `--interval-col <NAME>` and `--tau <HOURS>` (mutually exclusive), so AUCtau, Cavg,ss, fluctuation, swing, peak/trough ratio and Racc are computable from CSV input. No config schema change (issue #51).
 - R `opnca_fim(mode = "profile", top_k = k)` returns long-format `fitted_curves` and `candidate_parameters` for the top-`k` ranked candidates so models can be compared visually (issue #50).
 
 ## [0.1.2] - 2026-09-30

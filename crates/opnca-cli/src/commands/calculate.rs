@@ -258,8 +258,15 @@ pub fn run(args: CalculateArgs) -> Result<(), String> {
         blq: args.blq_col.clone(),
         missing: args.missing_col.clone(),
         excluded: args.excluded_col.clone(),
+        interval: args.interval_col.clone(),
     };
-    let raw = input::read_csv(&args.input, &columns).map_err(|e| e.to_string())?;
+    let mut raw = input::read_csv(&args.input, &columns).map_err(|e| e.to_string())?;
+    if let Some(tau) = args.tau {
+        if !(tau.is_finite() && tau > 0.0) {
+            return Err("--tau must be a positive, finite dosing interval".into());
+        }
+        raw.interval = Some(vec![tau; raw.ids.len()]);
+    }
 
     let (results, engine_label) = match args.engine {
         EngineChoice::Tensor => {

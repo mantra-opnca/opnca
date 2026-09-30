@@ -25,6 +25,7 @@ nav_order: 3
 | **BLQ Indicator** | `BLQ` | Optional | Boolean / Integer | `1` or `true` if observation is below LLOQ. |
 | **Missing Indicator** | `MISSING` | Optional | Boolean / Integer | `1` or `true` if scheduled sample was missed. |
 | **Excluded Indicator**| `EXCLUDED` | Optional | Boolean / Integer | `1` or `true` if sample is flagged for manual exclusion. |
+| **Dosing Interval** | `TAU` | Optional | Float (`f64`) | Dosing interval $\tau$ (select with `--interval-col`, or use `--tau`); enables steady-state metrics. Each profile is one interval, time measured from its dose. |
 
 *\*Note: `DOSE` and `ROUTE` are required when calculating dose-dependent metrics ($CL, V_z, V_{ss}$, dose-normalized $C_{\max}$/$AUC$). Exposure-only metrics ($C_{\max}, T_{\max}, AUC_{\text{last}}$) can run without dose values.*
 

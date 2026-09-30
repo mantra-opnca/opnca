@@ -60,6 +60,7 @@ pub fn run(args: MorphometryArgs) -> Result<(), String> {
         blq: args.blq_col,
         missing: args.missing_col,
         excluded: args.excluded_col,
+        interval: None,
     };
 
     let raw = read_csv(&args.input, &cols).map_err(|e| format!("CSV error: {e}"))?;

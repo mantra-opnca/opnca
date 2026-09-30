@@ -62,6 +62,7 @@ pub fn run(args: BioequivalenceArgs) -> Result<(), String> {
             blq: None,
             missing: None,
             excluded: None,
+            interval: None,
         },
         period: args.period_col.clone(),
         treatment: args.treatment_col.clone(),
