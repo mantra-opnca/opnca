@@ -243,18 +243,41 @@ pub fn read_csv(path: &Path, columns: &CsvColumns) -> Result<RawColumns, IoError
     })
 }
 
-fn parse_route(raw: &str) -> Result<Route, IoError> {
+/// Accepted `ROUTE` spellings, shared by every parser in the workspace. Matching ignores
+/// case and `-`, `_` and spaces.
+pub const ACCEPTED_ROUTES: &str = "iv-bolus (iv, intravenous-bolus, bolus), \
+iv-infusion (infusion, intravenous-infusion), extravascular (ev, po, oral)";
+
+/// Parse an administration-route cell. Returns `None` for blank or unrecognised values;
+/// there is deliberately no default route.
+pub fn parse_route(raw: &str) -> Option<Route> {
     let normalized = raw.to_lowercase().replace(['-', '_', ' '], "");
     match normalized.as_str() {
-        "ivbolus" | "intravenousbolus" | "iv" | "bolus" => Ok(Route::IntravenousBolus),
-        "ivinfusion" | "intravenousinfusion" | "infusion" => Ok(Route::IntravenousInfusion),
-        "extravascular" | "ev" | "po" | "oral" => Ok(Route::Extravascular),
-        _ => Err(IoError::InvalidValue {
-            column: "ROUTE".into(),
-            row: 0,
-            value: raw.to_string(),
-            reason: "expected one of iv-bolus, iv-infusion, extravascular".into(),
-        }),
+        "ivbolus" | "intravenousbolus" | "iv" | "bolus" => Some(Route::IntravenousBolus),
+        "ivinfusion" | "intravenousinfusion" | "infusion" => Some(Route::IntravenousInfusion),
+        "extravascular" | "ev" | "po" | "oral" => Some(Route::Extravascular),
+        _ => None,
+    }
+}
+
+/// Error for a route cell that [`parse_route`] rejected. `row` is the 1-based data row.
+pub fn route_error(profile_id: &str, row: usize, raw: &str) -> IoError {
+    let reason = if raw.trim().is_empty() {
+        format!(
+            "ROUTE is required and is read from each profile's first row; profile \
+             {profile_id:?} has a blank route. Expected one of {ACCEPTED_ROUTES}"
+        )
+    } else {
+        format!(
+            "unrecognised route for profile {profile_id:?} (read from its first row). \
+             Expected one of {ACCEPTED_ROUTES}"
+        )
+    };
+    IoError::InvalidValue {
+        column: "ROUTE".into(),
+        row,
+        value: raw.to_string(),
+        reason,
     }
 }
 
@@ -365,7 +388,10 @@ pub fn batch_from_columns(cols: &RawColumns) -> Result<BatchInput, IoError> {
         if let (Some(values), Some(tensor)) = (&cols.interval, interval_bounds.as_mut()) {
             tensor[[i, 0]] = values[rows[0]];
         }
-        route.push(parse_route(&cols.route[rows[0]])?);
+        let raw_route = &cols.route[rows[0]];
+        route.push(
+            parse_route(raw_route).ok_or_else(|| route_error(order[i], rows[0] + 1, raw_route))?,
+        );
 
         for (t, &row) in rows.iter().enumerate() {
             actual_time[[i, t]] = cols.actual_time[row];
@@ -1018,6 +1044,39 @@ pub fn synthetic_batch(n_profiles: usize, n_time: usize) -> BatchInput {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn route_aliases_are_accepted_case_and_separator_insensitively() {
+        use super::parse_route;
+        use opnca_types::Route;
+        for v in ["IV", "iv_bolus", "Intravenous Bolus", "bolus"] {
+            assert_eq!(parse_route(v), Some(Route::IntravenousBolus), "{v}");
+        }
+        for v in ["infusion", "IV-Infusion", "intravenous_infusion"] {
+            assert_eq!(parse_route(v), Some(Route::IntravenousInfusion), "{v}");
+        }
+        for v in ["EV", "po", "Oral", "extravascular"] {
+            assert_eq!(parse_route(v), Some(Route::Extravascular), "{v}");
+        }
+        for v in ["", "  ", "intravenous", "sc", "tablet"] {
+            assert_eq!(parse_route(v), None, "{v:?}");
+        }
+    }
+
+    #[test]
+    fn route_error_names_profile_row_and_aliases() {
+        let msg = super::route_error("S7", 12, "intravenous").to_string();
+        assert!(msg.contains("S7") && msg.contains("row 12"), "{msg}");
+        assert!(
+            msg.contains("intravenous-bolus") && msg.contains("oral"),
+            "{msg}"
+        );
+        let blank = super::route_error("S7", 12, " ").to_string();
+        assert!(
+            blank.contains("required") && blank.contains("blank"),
+            "{blank}"
+        );
+    }
+
     use super::*;
     use std::io::Write;
 

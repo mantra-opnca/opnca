@@ -63,7 +63,7 @@ opnca calculate --input <FILE> --metrics <LIST> --output <FILE> [OPTIONS]
 | `--nominal-time-col <NAME>` | `None` | Nominal sampling time column name. |
 | `--conc-col <NAME>` | `CONC` | Concentration column name. |
 | `--dose-col <NAME>` | `DOSE` | Dose column name. |
-| `--route-col <NAME>` | `ROUTE` | Administration route column name. |
+| `--route-col <NAME>` | `ROUTE` | Administration route column name. Required values per profile's first row; see [Route values](03_data_formats.md#route-values). |
 | `--lloq-col <NAME>` | `None` | Lower Limit of Quantification column name. |
 | `--blq-col <NAME>` | `None` | BLQ indicator column name. |
 | `--missing-col <NAME>` | `None` | Missing sample indicator column name. |

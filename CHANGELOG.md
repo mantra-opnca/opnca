@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Route parse errors now name the offending profile and the real data row (previously always row 0), say when a blank route is the problem, and list every accepted spelling; accepted values are documented in the data-formats guide (issue #53).
+- One route parser everywhere: `opnca fim` and the SDTM EX loader no longer use substring matching or silently default an unrecognised, blank or missing route to oral/extravascular; they use `opnca_io::input::parse_route` and error instead (issue #54). `opnca fim` without a route in the data or `--route` is now an error.
 - Dose-normalised metrics (`cmax_dn`, `auclast_dn`) now report a per-dose unit (e.g. `ng/mL/mg`, `ng/mL*h/mg`) built from the batch's dose unit instead of the plain concentration/AUC unit (issue #52).
 - R `opnca_fim(target_model = ...)`: a value that matches no candidate is now an error instead of silently falling back to a default structure, and any `ranked_candidates$structure` string (e.g. `"2-Comp Oral / 2-stage transit"`, `"1-Comp Oral / saturable absorption"`) now selects exactly that structure (issue #49).
 

@@ -165,7 +165,15 @@ pub fn read_fim_profiles(
         };
 
         let route = if let Some(idx) = route_idx {
-            record.get(idx).and_then(|s| parse_route_str(s.trim()))
+            let raw = record.get(idx).unwrap_or("").trim();
+            if raw.is_empty() {
+                None
+            } else {
+                match parse_route_str(raw) {
+                    Some(route) => Some(route),
+                    None => return Err(opnca_io::input::route_error(&id, row_idx + 1, raw)),
+                }
+            }
         } else {
             None
         };
@@ -217,7 +225,15 @@ pub fn read_fim_profiles(
         let route = acc
             .route
             .or(fallback_route)
-            .unwrap_or(AdministrationRoute::Oral);
+            .ok_or_else(|| IoError::InvalidValue {
+                column: columns.route.clone(),
+                row: 0,
+                value: format!("missing route for profile {profile_id}"),
+                reason: format!(
+                    "route must be specified in the CSV or via --route. Expected one of {}",
+                    opnca_io::input::ACCEPTED_ROUTES
+                ),
+            })?;
 
         let tinf = acc.infusion_duration.or(fallback_infusion_duration);
 
@@ -268,23 +284,12 @@ pub fn read_fim_profiles(
 }
 
 fn parse_route_str(s: &str) -> Option<AdministrationRoute> {
-    let lower = s.to_lowercase();
-    if lower.contains("oral")
-        || lower.contains("extravascular")
-        || lower == "po"
-        || lower == "p.o."
-        || lower.contains("tablet")
-        || lower.contains("capsule")
-        || lower.contains("solution")
-    {
-        Some(AdministrationRoute::Oral)
-    } else if lower.contains("bolus") || lower == "iv" || lower == "i.v." || lower == "iv_bolus" {
-        Some(AdministrationRoute::IvBolus)
-    } else if lower.contains("infusion") || lower == "iv_infusion" {
-        Some(AdministrationRoute::Infusion)
-    } else {
-        None
-    }
+    use opnca_types::Route;
+    opnca_io::input::parse_route(s).map(|route| match route {
+        Route::IntravenousBolus => AdministrationRoute::IvBolus,
+        Route::IntravenousInfusion => AdministrationRoute::Infusion,
+        Route::Extravascular => AdministrationRoute::Oral,
+    })
 }
 
 /// Parses a user-specified model string into a [`ModelStructure`].
@@ -854,4 +859,51 @@ pub fn fim_ie_to_csv(report: &RobustInitialEstimateReport) -> String {
     }
 
     out
+}
+
+#[cfg(test)]
+mod route_tests {
+    use super::*;
+    use std::io::Write;
+
+    fn read(csv: &str, fallback: Option<AdministrationRoute>) -> Result<Vec<FimProfile>, IoError> {
+        let mut f = tempfile::NamedTempFile::new().unwrap();
+        f.write_all(csv.as_bytes()).unwrap();
+        read_fim_profiles(f.path(), &FimCsvColumns::default(), fallback, None, None)
+    }
+
+    const HEAD: &str = "USUBJID,ACTUAL_TIME,CONC,DOSE,ROUTE\n";
+
+    #[test]
+    fn unrecognised_route_is_an_error_naming_profile_and_row() {
+        let err = read(
+            &format!("{HEAD}A,0,1,100,oral\nA,1,2,100,\nB,0,1,100,intravenous\n"),
+            None,
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(err.contains("\"B\"") && err.contains("row 3"), "{err}");
+    }
+
+    #[test]
+    fn aliases_work_and_blank_later_rows_are_fine() {
+        let p = read(
+            &format!("{HEAD}A,0,1,100,PO\nA,1,2,100,\nA,2,1,100,\n"),
+            None,
+        )
+        .unwrap();
+        assert_eq!(p[0].administration.route, AdministrationRoute::Oral);
+    }
+
+    #[test]
+    fn missing_route_everywhere_is_an_error_not_oral() {
+        let err = read(&format!("{HEAD}A,0,1,100,\nA,1,2,100,\nA,2,1,100,\n"), None).unwrap_err();
+        assert!(err.to_string().contains("missing route"), "{err}");
+        let p = read(
+            &format!("{HEAD}A,0,1,100,\nA,1,2,100,\nA,2,1,100,\n"),
+            Some(AdministrationRoute::IvBolus),
+        )
+        .unwrap();
+        assert_eq!(p[0].administration.route, AdministrationRoute::IvBolus);
+    }
 }

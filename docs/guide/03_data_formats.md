@@ -19,7 +19,7 @@ nav_order: 3
 | **Nominal Time** | `NOMINAL_TIME` | Optional | Float (`f64`) | Protocol-scheduled collection time (for grouping/diagnostics). |
 | **Concentration** | `CONC` | Yes | Float (`f64`) | Measured analyte concentration (e.g. $\text{ng/mL}, \mu\text{g/mL}$). |
 | **Dose Amount** | `DOSE` | Yes* | Float (`f64`) | Administered dose amount (required for clearance, volume, dose-norm). |
-| **Administration Route**| `ROUTE` | Yes* | String | `iv_bolus`, `iv_infusion`, or `extravascular` (oral, SC, IM). |
+| **Administration Route**| `ROUTE` | Yes* | String | Required. `iv-bolus`, `iv-infusion`, or `extravascular`; aliases in the table below. Read from each profile's first row. |
 | **Infusion Duration** | `INF_DUR` | Optional | Float (`f64`) | Duration of IV infusion (required for $V_{ss}$ under IV infusion). |
 | **Quantification Limit**| `LLOQ` | Optional | Float (`f64`) | Lower Limit of Quantification. |
 | **BLQ Indicator** | `BLQ` | Optional | Boolean / Integer | `1` or `true` if observation is below LLOQ. |
@@ -28,6 +28,18 @@ nav_order: 3
 | **Dosing Interval** | `TAU` | Optional | Float (`f64`) | Dosing interval $\tau$ (select with `--interval-col`, or use `--tau`); enables steady-state metrics. Each profile is one interval, time measured from its dose. |
 
 *\*Note: `DOSE` and `ROUTE` are required when calculating dose-dependent metrics ($CL, V_z, V_{ss}$, dose-normalized $C_{\max}$/$AUC$). Exposure-only metrics ($C_{\max}, T_{\max}, AUC_{\text{last}}$) can run without dose values.*
+
+### Route values
+
+`ROUTE` is read from each profile's **first row** (after sorting by time). Matching ignores case and `-`, `_` and spaces; a blank or unrecognised value is an error naming the profile and row, never a default.
+
+| Route | Accepted values |
+| :--- | :--- |
+| IV bolus | `iv-bolus`, `iv`, `intravenous-bolus`, `bolus` |
+| IV infusion | `iv-infusion`, `infusion`, `intravenous-infusion` |
+| Extravascular | `extravascular`, `ev`, `po`, `oral` |
+
+The same values apply to `opnca fim` (`--route-col`, or the `--route` fallback) and to SDTM `EXROUTE` input. Other routes (e.g. SC, IM, transdermal) must be recoded to `extravascular` first.
 
 ---
 
