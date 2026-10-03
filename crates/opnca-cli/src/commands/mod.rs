@@ -10,4 +10,5 @@ pub mod metabolite;
 pub mod morphometry;
 pub mod outliers;
 pub mod sampling_design;
+pub mod tensors;
 pub mod validate;

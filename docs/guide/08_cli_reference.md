@@ -8,13 +8,14 @@ nav_order: 8
 
 ## Command Overview
 
-The `opnca` CLI provides thirteen subcommands:
+The `opnca` CLI provides fourteen subcommands:
 
 ```
 opnca <COMMAND> [OPTIONS]
 
 Commands:
   calculate             Compute whole-batch NCA metrics from tabular data
+  tensors               Export the aligned analysis tensors (values, times, masks) as .npz + JSON manifest
   bioequivalence        Clinical bioequivalence and comparative bioavailability decision analysis
   outliers              Multi-tiered point, trajectory, metric, and crossover outlier screening
   explain               Inspect candidate frontiers and rule rejection reasons for a profile
@@ -648,3 +649,28 @@ opnca sampling-design (--priors-csv <FILE> | --dose <F64> --clearance <F64> --vo
 <img src="{{ '/assets/img/sampling_design.gif' | relative_url }}" alt="Terminal recording of opnca sampling-design proposing sample times from multiple prior PK scenarios with AUC, Cmax, and terminal-spread weights." width="700" loading="lazy">
 </details>
 
+## 14. `opnca tensors`
+
+Exports the aligned `[profile, time]` tensors an analysis consumes — concentration,
+actual time, optional nominal time / LLOQ, and the observation-state masks — without
+calculating any metric. See [Chapter 18]({{ '/guide/18_analysis_tensor_export.html' | relative_url }}).
+
+### Syntax
+```bash
+opnca tensors --input <FILE> [--output analysis-tensors.npz] [--stage input|prepared|both] [OPTIONS]
+```
+
+### Options
+
+| Flag | Default | Description |
+|---|:---:|---|
+| `--input <PATH>` | required | Input CSV (same parser and column flags as `calculate`). |
+| `--output <PATH>` | `analysis-tensors.npz` | Output `.npz`; the manifest is written beside it as `<stem>.manifest.json`. |
+| `--stage <STAGE>` | `both` | `input` (as parsed), `prepared` (after BLQ/missingness policy, plus effective masks), or `both` (two separate snapshots). |
+| `--fields <LIST>` | all | Comma-separated fields to export; unselected tensors are never copied. |
+| `--engine <ENGINE>` | `tensor` | Engine that prepares the `prepared` stage (`tensor` or `reference`); both export identical arrays. |
+| `--config <PATH>` | `None` | TOML config; only `[blq]` and `[missingness]` are used. Censored or multiple-imputation configs are rejected. |
+| `--id-col`, `--time-col`, `--conc-col`, `--dose-col`, `--route-col` | as `calculate` | Column mapping. |
+| `--nominal-time-col`, `--lloq-col`, `--blq-col`, `--missing-col`, `--excluded-col` | `None` | Optional columns, as in `calculate`. |
+| `--blq-predose`, `--blq-postdose`, `--blq-terminal` | `zero` / `exclude` / `exclude` | Deterministic BLQ rules (`exclude`, `zero`, `half-lloq`, `lloq-over-sqrt2`). |
+| `--missing-policy <POLICY>` | `exclude-and-bridge` | `exclude-and-bridge` or `exclude-no-bridge`. |

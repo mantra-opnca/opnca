@@ -19,6 +19,9 @@ pub struct Cli {
 #[allow(clippy::large_enum_variant)]
 pub enum Command {
     Calculate(CalculateArgs),
+    /// Export the aligned analysis tensors (concentration, times, observation-state
+    /// masks) as a NumPy `.npz` plus a JSON manifest, without calculating metrics
+    Tensors(TensorsArgs),
     Validate(ValidateArgs),
     Benchmark(BenchmarkArgs),
     Explain(ExplainArgs),
@@ -78,6 +81,72 @@ pub enum ReferenceTerminalChoice {
 pub enum ExposureEngineChoice {
     Fused,
     Apso,
+}
+
+/// Which analysis-tensor snapshot(s) `opnca tensors` exports.
+#[derive(Clone, Copy, ValueEnum, Debug, PartialEq, Eq)]
+#[value(rename_all = "kebab-case")]
+pub enum TensorStageChoice {
+    /// As parsed and aligned, before BLQ/missingness policy.
+    Input,
+    /// The exact batch after deterministic BLQ/missingness policy, plus effective masks.
+    Prepared,
+    /// Both, as separate snapshots; the input state is never overwritten.
+    Both,
+}
+
+#[derive(Parser)]
+pub struct TensorsArgs {
+    #[arg(long)]
+    pub input: PathBuf,
+    /// Output `.npz` path; the JSON manifest is written beside it as `<stem>.manifest.json`.
+    #[arg(long, default_value = "analysis-tensors.npz")]
+    pub output: PathBuf,
+    #[arg(long, value_enum, default_value = "both")]
+    pub stage: TensorStageChoice,
+    /// Export only these fields (e.g. `concentration,usable`). Unselected tensors are
+    /// never copied. Default: every field available at the chosen stage(s).
+    #[arg(long, value_delimiter = ',')]
+    pub fields: Option<Vec<String>>,
+    /// Engine used to prepare the `prepared` stage. Both must give identical masks and values.
+    #[arg(long, value_enum, default_value = "tensor")]
+    pub engine: EngineChoice,
+    /// TOML analysis config; only its `[blq]` and `[missingness]` sections are used.
+    #[arg(long, conflicts_with_all = ["blq_predose", "blq_postdose", "blq_terminal", "missingness"])]
+    pub config: Option<PathBuf>,
+    #[arg(long, default_value = "USUBJID")]
+    pub id_col: String,
+    #[arg(long, default_value = "ACTUAL_TIME")]
+    pub time_col: String,
+    #[arg(long)]
+    pub nominal_time_col: Option<String>,
+    #[arg(long, default_value = "CONC")]
+    pub conc_col: String,
+    #[arg(long, default_value = "DOSE")]
+    pub dose_col: String,
+    #[arg(long, default_value = "ROUTE")]
+    pub route_col: String,
+    #[arg(long)]
+    pub lloq_col: Option<String>,
+    #[arg(long)]
+    pub blq_col: Option<String>,
+    #[arg(long)]
+    pub missing_col: Option<String>,
+    #[arg(long)]
+    pub excluded_col: Option<String>,
+    #[arg(long, value_enum, default_value = "zero")]
+    pub blq_predose: BlqChoice,
+    #[arg(long, value_enum, default_value = "exclude")]
+    pub blq_postdose: BlqChoice,
+    #[arg(long, value_enum, default_value = "exclude")]
+    pub blq_terminal: BlqChoice,
+    #[arg(
+        long = "missing-policy",
+        visible_alias = "missingness",
+        value_enum,
+        default_value = "exclude-and-bridge"
+    )]
+    pub missingness: MissingnessChoice,
 }
 
 #[derive(Parser)]

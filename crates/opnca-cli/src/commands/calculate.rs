@@ -412,7 +412,7 @@ pub fn run(args: CalculateArgs) -> Result<(), String> {
     Ok(())
 }
 
-fn blq_choice(choice: BlqChoice) -> BlqSubstitution {
+pub(crate) fn blq_choice(choice: BlqChoice) -> BlqSubstitution {
     match choice {
         BlqChoice::Exclude => BlqSubstitution::Exclude,
         BlqChoice::Zero => BlqSubstitution::Zero,
@@ -421,7 +421,7 @@ fn blq_choice(choice: BlqChoice) -> BlqSubstitution {
     }
 }
 
-fn default_blq_policy() -> BlqPolicy {
+pub(crate) fn default_blq_policy() -> BlqPolicy {
     BlqPolicy {
         predose: BlqSubstitution::Zero,
         postdose: BlqSubstitution::Exclude,

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-10-02
+
 ### Fixed
 
 - Route parse errors now name the offending profile and the real data row (previously always row 0), say when a blank route is the problem, and list every accepted spelling; accepted values are documented in the data-formats guide (issue #53).
@@ -14,8 +16,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dose-normalised metrics (`cmax_dn`, `auclast_dn`) now report a per-dose unit (e.g. `ng/mL/mg`, `ng/mL*h/mg`) built from the batch's dose unit instead of the plain concentration/AUC unit (issue #52).
 - R `opnca_fim(target_model = ...)`: a value that matches no candidate is now an error instead of silently falling back to a default structure, and any `ranked_candidates$structure` string (e.g. `"2-Comp Oral / 2-stage transit"`, `"1-Comp Oral / saturable absorption"`) now selects exactly that structure (issue #49).
 
+### Changed
+
+- `scripts/sync_r_crates.sh` now records `bindings/r/src/rust/UPSTREAM` (version and commit), aligns the vendored Cargo manifests/lockfile through opnca-r's `check-crate-versions.sh --fix`, and no longer copies or deletes the version-consistency tests that differ between the monorepo and the vendored tree.
+
 ### Added
 
+- `opnca tensors` and a versioned, engine-independent `AnalysisTensorSnapshot` (`opnca-types`, schema `opnca-analysis-tensors/v1`) expose the aligned `[profile, time]` batch as data: concentration, actual time, optional nominal time / LLOQ, and the `structural`, `observed`, `blq`, `missing`, `excluded` masks, with explicit axes, coordinates, units, layout and policies. `--stage input|prepared|both` keeps the as-parsed state separate from the post-policy state, which adds the effective `usable`, `barrier` and `blq_substituted` masks; `--fields` selects what is copied. Output is an uncompressed `.npz` (`f64`/`bool`, no pickled arrays) plus a `<stem>.manifest.json` sidecar. Tensor and reference engines (`TensorEngine::prepared_snapshot`, `ReferenceEngine::prepared_snapshot`, implemented independently) export identical prepared snapshots. Conventional data only: censored-likelihood and multiple-imputation configurations are rejected. The stage/selection/engine assembly is `opnca_io::tensors::snapshots_for`, shared by the CLI and the R binding. See user guide chapter 18 (issue #55).
 - Per-row dosing interval (tau) input: `RawColumns.interval` / `CsvColumns.interval` populate `BatchMetadata.interval_bounds` (first row per profile), and `opnca calculate` gains `--interval-col <NAME>` and `--tau <HOURS>` (mutually exclusive), so AUCtau, Cavg,ss, fluctuation, swing, peak/trough ratio and Racc are computable from CSV input. No config schema change (issue #51).
 - R `opnca_fim(mode = "profile", top_k = k)` returns long-format `fitted_curves` and `candidate_parameters` for the top-`k` ranked candidates so models can be compared visually (issue #50).
 

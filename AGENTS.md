@@ -192,6 +192,9 @@ Key implemented capabilities across the workspace:
 - **Interfaces & Documentation**:
   - CLI: `opnca` binary with subcommands for calculation, bioequivalence, diagnostics,
     validation, and benchmarking.
+  - Analysis-tensor export: `opnca tensors` writes the aligned concentration/time/mask
+    batch (input and policy-prepared stages) as `.npz` + JSON manifest via the
+    engine-independent `AnalysisTensorSnapshot` (conventional, observed-only data only).
   - R Package: `bindings/r` extendr package providing native R functions over the Rust core.
   - Documentation: Just-the-docs Jekyll documentation site on GitHub Pages with executable
     guides and VHS-recorded terminal demo tapes.
