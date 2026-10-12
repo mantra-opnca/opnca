@@ -8,6 +8,7 @@
 use std::fs;
 use std::path::Path;
 
+use opnca_backend_ndarray::NdarrayBackend;
 use opnca_io::input::{batch_from_columns, read_csv, CsvColumns};
 use opnca_io::metric_id;
 use opnca_io::outliers::{
@@ -21,6 +22,7 @@ use opnca_reference_engine::outliers::{
     detect_trajectory_outliers_reference, screen_crossover_delta_outliers_reference,
     screen_metric_outliers_reference, screen_observation_outliers_reference,
 };
+use opnca_reference_engine::{ReferenceEngine, ReferenceTerminalMode};
 use opnca_tensor_engine::outliers::{
     compute_cohort_mean_sensitivity, compute_metric_sensitivity_and_loto,
     detect_trajectory_outliers, screen_crossover_delta_outliers, screen_metric_outliers,
@@ -32,7 +34,10 @@ use opnca_types::{
     TrajectoryOutlierReport,
 };
 
+use opnca_tensor_engine::TensorEngine;
+
 use crate::cli::{EngineChoice, OutlierArgs, OutputFormatChoice};
+use crate::commands::calculate::exposure_spec;
 
 pub fn run(args: OutlierArgs) -> Result<(), String> {
     let metrics: Vec<MetricId> = args
@@ -43,24 +48,22 @@ pub fn run(args: OutlierArgs) -> Result<(), String> {
                 .filter(|&m| {
                     matches!(
                         m,
-                        MetricId::AucLast
-                            | MetricId::Cmax
-                            | MetricId::AucInfObs
-                            | MetricId::LambdaZ
-                            | MetricId::Clast
-                            | MetricId::Tmax
+                        MetricId::AucLast | MetricId::Cmax | MetricId::Clast | MetricId::Tmax
                     )
                 })
                 .ok_or_else(|| {
                     format!(
                         "unrecognized or unsupported metric for outlier screening {token:?} \
-                         (expected auclast, cmax, aucinf_obs, lambda_z, clast, or tmax)"
+                         (expected auclast, cmax, clast, or tmax)"
                     )
                 })
         })
         .collect::<Result<_, _>>()?;
 
     let scale: OutlierScale = args.scale.into();
+    let exposure = exposure_spec(&args.exposure)?;
+    let tensor = TensorEngine::new(NdarrayBackend);
+    let reference = ReferenceEngine::new(ReferenceTerminalMode::RollingSufficientStatistics);
 
     let rule_config = PointRuleConfig {
         zscore_threshold: Some(args.zscore_threshold),
@@ -131,17 +134,24 @@ pub fn run(args: OutlierArgs) -> Result<(), String> {
     // 2. Trajectory outlier detection
     let traj_report: TrajectoryOutlierReport = match args.engine {
         EngineChoice::Tensor => {
-            detect_trajectory_outliers(&batch, args.trajectory_quantile, scale)?
+            detect_trajectory_outliers(&tensor, &batch, args.trajectory_quantile, scale, &exposure)?
         }
-        EngineChoice::Reference => {
-            detect_trajectory_outliers_reference(&batch, args.trajectory_quantile, scale)?
-        }
+        EngineChoice::Reference => detect_trajectory_outliers_reference(
+            &reference,
+            &batch,
+            args.trajectory_quantile,
+            scale,
+            &exposure,
+        )?,
     };
 
     // 3. Metric scalar outlier screening
     let mut metric_reports: Vec<MetricOutlierReport> = Vec::new();
     for &m in &metrics {
-        let vals = compute_profile_metric_values(&batch, m);
+        let vals = match args.engine {
+            EngineChoice::Tensor => tensor.profile_metric_values(&batch, m, &exposure)?,
+            EngineChoice::Reference => reference.profile_metric_values(&batch, m, &exposure)?,
+        };
         let rep = match args.engine {
             EngineChoice::Tensor => {
                 screen_metric_outliers(&vals, &batch.metadata.profile_ids, m, &rules, scale)?
@@ -160,12 +170,18 @@ pub fn run(args: OutlierArgs) -> Result<(), String> {
     // 4. Crossover delta outlier screening (if design spec available)
     let mut crossover_reports: Vec<CrossoverDeltaOutlierReport> = Vec::new();
     if let Some(d) = &design {
-        for &m in &metrics {
+        // Delta screening is defined for the exposure metrics BE analyses (cmax, auclast).
+        for &m in metrics
+            .iter()
+            .filter(|m| matches!(m, MetricId::AucLast | MetricId::Cmax))
+        {
             let rep = match args.engine {
-                EngineChoice::Tensor => screen_crossover_delta_outliers(&batch, d, m, &rules)?,
-                EngineChoice::Reference => {
-                    screen_crossover_delta_outliers_reference(&batch, d, m, &rules)?
+                EngineChoice::Tensor => {
+                    screen_crossover_delta_outliers(&tensor, &batch, d, m, &rules, &exposure)?
                 }
+                EngineChoice::Reference => screen_crossover_delta_outliers_reference(
+                    &reference, &batch, d, m, &rules, &exposure,
+                )?,
             };
             crossover_reports.push(rep);
         }
@@ -174,11 +190,14 @@ pub fn run(args: OutlierArgs) -> Result<(), String> {
     // 5. Leave-One-Timepoint-Out sensitivity impacts
     let mut sensitivity_reports: Vec<MetricSensitivityReport> = Vec::new();
     if args.loto_sensitivity {
-        for &m in &metrics {
+        // Sensitivity/LOTO is defined for cmax, tmax and auclast; clast is skipped.
+        for &m in metrics.iter().filter(|m| **m != MetricId::Clast) {
             let rep = match args.engine {
-                EngineChoice::Tensor => compute_metric_sensitivity_and_loto(&batch, m)?,
+                EngineChoice::Tensor => {
+                    compute_metric_sensitivity_and_loto(&tensor, &batch, m, &exposure)?
+                }
                 EngineChoice::Reference => {
-                    compute_metric_sensitivity_and_loto_reference(&batch, m)?
+                    compute_metric_sensitivity_and_loto_reference(&reference, &batch, m, &exposure)?
                 }
             };
             sensitivity_reports.push(rep);
@@ -188,10 +207,14 @@ pub fn run(args: OutlierArgs) -> Result<(), String> {
     // 6. Design-independent cohort bias sensitivity (requires >= 2 profiles)
     let mut bias_sensitivity_reports: Vec<CohortMeanSensitivityReport> = Vec::new();
     if args.bias_sensitivity && batch.metadata.profile_ids.len() >= 2 {
-        for &m in &metrics {
+        for &m in metrics.iter().filter(|m| **m != MetricId::Clast) {
             let rep = match args.engine {
-                EngineChoice::Tensor => compute_cohort_mean_sensitivity(&batch, m)?,
-                EngineChoice::Reference => compute_cohort_mean_sensitivity_reference(&batch, m)?,
+                EngineChoice::Tensor => {
+                    compute_cohort_mean_sensitivity(&tensor, &batch, m, &exposure)?
+                }
+                EngineChoice::Reference => {
+                    compute_cohort_mean_sensitivity_reference(&reference, &batch, m, &exposure)?
+                }
             };
             bias_sensitivity_reports.push(rep);
         }
@@ -359,73 +382,4 @@ fn write_output(path: &Path, content: &str) -> Result<(), String> {
     }
     fs::write(path, content)
         .map_err(|e| format!("failed to write output to {}: {e}", path.display()))
-}
-
-/// Per-profile scalar metric value for Tier 3/6 CLI screening. `usable` mirrors the
-/// engines' own `usable_mask` (`observed && !structural && !blq && !missing && !excluded`) —
-/// a prior version of this function checked only `!structural && !excluded`, which (once the
-/// BLQ/missing/excluded columns are actually wired, see `run` above) would have silently let
-/// BLQ/missing points back into Cmax/AucLast; fixed here alongside that wiring.
-fn compute_profile_metric_values(batch: &opnca_types::BatchInput, metric: MetricId) -> Vec<f64> {
-    let (n_profiles, n_time) = batch.concentration.dim();
-    let usable = |p: usize, t: usize| {
-        batch.observed[[p, t]]
-            && !batch.structural[[p, t]]
-            && !batch.blq[[p, t]]
-            && !batch.missing[[p, t]]
-            && !batch.excluded[[p, t]]
-    };
-    let mut values = vec![0.0f64; n_profiles];
-    for (p, val) in values.iter_mut().enumerate() {
-        match metric {
-            MetricId::Cmax => {
-                let mut max_c = 0.0f64;
-                for t in 0..n_time {
-                    if usable(p, t) {
-                        max_c = max_c.max(batch.concentration[[p, t]]);
-                    }
-                }
-                *val = max_c;
-            }
-            MetricId::Tmax => {
-                let mut max_c = -1.0f64;
-                let mut tmax = 0.0f64;
-                for t in 0..n_time {
-                    if usable(p, t) {
-                        let c = batch.concentration[[p, t]];
-                        if c > max_c {
-                            max_c = c;
-                            tmax = batch.actual_time[[p, t]];
-                        }
-                    }
-                }
-                *val = tmax;
-            }
-            MetricId::Clast => {
-                let mut clast = 0.0f64;
-                for t in 0..n_time {
-                    if usable(p, t) && batch.concentration[[p, t]] > 0.0 {
-                        clast = batch.concentration[[p, t]];
-                    }
-                }
-                *val = clast;
-            }
-            _ => {
-                let mut auc = 0.0f64;
-                let mut prev: Option<(f64, f64)> = None;
-                for t in 0..n_time {
-                    if usable(p, t) {
-                        let tm = batch.actual_time[[p, t]];
-                        let c = batch.concentration[[p, t]];
-                        if let Some((p_tm, p_c)) = prev {
-                            auc += 0.5 * (tm - p_tm) * (p_c + c);
-                        }
-                        prev = Some((tm, c));
-                    }
-                }
-                *val = auc;
-            }
-        }
-    }
-    values
 }

@@ -6,6 +6,7 @@
 use std::fs;
 use std::path::Path;
 
+use opnca_backend_ndarray::NdarrayBackend;
 use opnca_io::design::load_custom_design;
 use opnca_io::metric_id;
 use opnca_io::stats::{
@@ -16,11 +17,13 @@ use opnca_io::stats::{
 use opnca_reference_engine::bioequivalence::{
     evaluate_bioequivalence_reference, evaluate_custom_crossover_bioequivalence_reference,
 };
+use opnca_reference_engine::{ReferenceEngine, ReferenceTerminalMode};
 use opnca_tensor_engine::bioequivalence::{
     compute_decision_sensitivity, evaluate_bioequivalence,
     evaluate_custom_crossover_bioequivalence, evaluate_joint_bioequivalence,
     wild_bootstrap_bioequivalence,
 };
+use opnca_tensor_engine::TensorEngine;
 use opnca_types::{
     BioequivalenceCriteria, BioequivalenceSummary, BootstrapBioequivalenceSummary,
     CrossoverDesignSpec, CustomCrossoverDesign, DecisionSensitivityReport,
@@ -28,6 +31,7 @@ use opnca_types::{
 };
 
 use crate::cli::{BioequivalenceArgs, EngineChoice, OutputFormatChoice};
+use crate::commands::calculate::exposure_spec;
 
 pub fn run(args: BioequivalenceArgs) -> Result<(), String> {
     let metrics: Vec<MetricId> = args
@@ -35,11 +39,11 @@ pub fn run(args: BioequivalenceArgs) -> Result<(), String> {
         .iter()
         .map(|token| {
             metric_id::parse(token)
-                .filter(|&m| matches!(m, MetricId::AucLast | MetricId::Cmax | MetricId::AucInfObs))
+                .filter(|&m| matches!(m, MetricId::AucLast | MetricId::Cmax))
                 .ok_or_else(|| {
                     format!(
                         "unrecognized or unsupported bioequivalence metric {token:?} \
-                         (expected auclast, cmax, or aucinf_obs)"
+                         (expected auclast or cmax)"
                     )
                 })
         })
@@ -58,10 +62,10 @@ pub fn run(args: BioequivalenceArgs) -> Result<(), String> {
             dose: args.dose_col.clone(),
             route: args.route_col.clone(),
             infusion_duration: None,
-            lloq: None,
-            blq: None,
-            missing: None,
-            excluded: None,
+            lloq: args.lloq_col.clone(),
+            blq: args.blq_col.clone(),
+            missing: args.missing_col.clone(),
+            excluded: args.excluded_col.clone(),
             interval: None,
         },
         period: args.period_col.clone(),
@@ -76,6 +80,10 @@ pub fn run(args: BioequivalenceArgs) -> Result<(), String> {
         alpha: args.alpha,
         rba_alpha: args.rba_alpha,
     };
+
+    let exposure = exposure_spec(&args.exposure)?;
+    let tensor = TensorEngine::new(NdarrayBackend);
+    let reference = ReferenceEngine::new(ReferenceTerminalMode::RollingSufficientStatistics);
 
     let (batch, design, custom_design): (_, CrossoverDesignSpec, Option<CustomCrossoverDesign>) =
         if let Some(design_file) = &args.design_file {
@@ -111,20 +119,24 @@ pub fn run(args: BioequivalenceArgs) -> Result<(), String> {
             for &m in &metrics {
                 let summary = match args.engine {
                     EngineChoice::Tensor => evaluate_custom_crossover_bioequivalence(
+                        &tensor,
                         &batch,
                         &design,
                         &custom.reference_treatment,
                         test_treatment,
                         &criteria,
                         m,
+                        &exposure,
                     )?,
                     EngineChoice::Reference => evaluate_custom_crossover_bioequivalence_reference(
+                        &reference,
                         &batch,
                         &design,
                         &custom.reference_treatment,
                         test_treatment,
                         &criteria,
                         m,
+                        &exposure,
                     )?,
                 };
                 summaries.push(augment_with_difference_test(&summary, criteria.rba_alpha));
@@ -133,10 +145,12 @@ pub fn run(args: BioequivalenceArgs) -> Result<(), String> {
     } else {
         for &m in &metrics {
             let summary = match args.engine {
-                EngineChoice::Tensor => evaluate_bioequivalence(&batch, &design, &criteria, m)?,
-                EngineChoice::Reference => {
-                    evaluate_bioequivalence_reference(&batch, &design, &criteria, m)?
+                EngineChoice::Tensor => {
+                    evaluate_bioequivalence(&tensor, &batch, &design, &criteria, m, &exposure)?
                 }
+                EngineChoice::Reference => evaluate_bioequivalence_reference(
+                    &reference, &batch, &design, &criteria, m, &exposure,
+                )?,
             };
             summaries.push(augment_with_difference_test(&summary, criteria.rba_alpha));
         }
@@ -151,7 +165,9 @@ pub fn run(args: BioequivalenceArgs) -> Result<(), String> {
     }
 
     let joint_summary: Option<JointBioequivalenceSummary> = if args.joint {
-        Some(evaluate_joint_bioequivalence(&batch, &design, &criteria)?)
+        Some(evaluate_joint_bioequivalence(
+            &tensor, &batch, &design, &criteria, &exposure,
+        )?)
     } else {
         None
     };
@@ -160,12 +176,14 @@ pub fn run(args: BioequivalenceArgs) -> Result<(), String> {
     if args.bootstrap {
         for &m in &metrics {
             let boot = wild_bootstrap_bioequivalence(
+                &tensor,
                 &batch,
                 &design,
                 &criteria,
                 m,
                 args.bootstrap_replicates,
                 args.bootstrap_seed,
+                &exposure,
             )?;
             bootstrap_summaries.push(boot);
         }
@@ -174,7 +192,8 @@ pub fn run(args: BioequivalenceArgs) -> Result<(), String> {
     let mut sensitivity_reports: Vec<DecisionSensitivityReport> = Vec::new();
     if args.sensitivity {
         for &m in &metrics {
-            let rep = compute_decision_sensitivity(&batch, &design, m)?;
+            let rep =
+                compute_decision_sensitivity(&tensor, &batch, &design, &criteria, m, &exposure)?;
             sensitivity_reports.push(rep);
         }
     }

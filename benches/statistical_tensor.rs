@@ -8,12 +8,16 @@
 
 use criterion::{criterion_group, criterion_main, BenchmarkId, Criterion};
 use ndarray::Array2;
+use opnca_backend_ndarray::NdarrayBackend;
+use opnca_policy::ExposureSpec;
 use opnca_reference_engine::bioequivalence::evaluate_bioequivalence_reference;
 use opnca_reference_engine::outliers::{
     detect_trajectory_outliers_reference, screen_observation_outliers_reference,
 };
+use opnca_reference_engine::{ReferenceEngine, ReferenceTerminalMode};
 use opnca_tensor_engine::bioequivalence::{evaluate_bioequivalence, wild_bootstrap_bioequivalence};
 use opnca_tensor_engine::outliers::{detect_trajectory_outliers, screen_observation_outliers};
+use opnca_tensor_engine::TensorEngine;
 use opnca_types::{
     AxisLayout, BatchInput, BatchMetadata, BioequivalenceCriteria, CrossoverDesignSpec,
     CrossoverDesignType, MetricId, OutlierScale, PointOutlierRule, ProfileId, Route,
@@ -108,7 +112,15 @@ fn bench_crossover_bioequivalence(c: &mut Criterion) {
 
         group.bench_function(BenchmarkId::new("tensor_projection", n_subjects), |b| {
             b.iter(|| {
-                evaluate_bioequivalence(&batch, &design, &criteria, MetricId::AucLast).unwrap()
+                evaluate_bioequivalence(
+                    &te(),
+                    &batch,
+                    &design,
+                    &criteria,
+                    MetricId::AucLast,
+                    &ExposureSpec::default(),
+                )
+                .unwrap()
             })
         });
 
@@ -116,8 +128,15 @@ fn bench_crossover_bioequivalence(c: &mut Criterion) {
             BenchmarkId::new("reference_profile_loop", n_subjects),
             |b| {
                 b.iter(|| {
-                    evaluate_bioequivalence_reference(&batch, &design, &criteria, MetricId::AucLast)
-                        .unwrap()
+                    evaluate_bioequivalence_reference(
+                        &re(),
+                        &batch,
+                        &design,
+                        &criteria,
+                        MetricId::AucLast,
+                        &ExposureSpec::default(),
+                    )
+                    .unwrap()
                 })
             },
         );
@@ -135,12 +154,14 @@ fn bench_wild_bootstrap(c: &mut Criterion) {
         group.bench_function(BenchmarkId::new("bootstrap_1k_reps", n_subjects), |b| {
             b.iter(|| {
                 wild_bootstrap_bioequivalence(
+                    &te(),
                     &batch,
                     &design,
                     &criteria,
                     MetricId::AucLast,
                     1000,
                     20_260_827,
+                    &ExposureSpec::default(),
                 )
                 .unwrap()
             })
@@ -149,12 +170,14 @@ fn bench_wild_bootstrap(c: &mut Criterion) {
         group.bench_function(BenchmarkId::new("bootstrap_10k_reps", n_subjects), |b| {
             b.iter(|| {
                 wild_bootstrap_bioequivalence(
+                    &te(),
                     &batch,
                     &design,
                     &criteria,
                     MetricId::AucLast,
                     10000,
                     20_260_827,
+                    &ExposureSpec::default(),
                 )
                 .unwrap()
             })
@@ -209,7 +232,16 @@ fn bench_trajectory_mahalanobis(c: &mut Criterion) {
         group.bench_function(
             BenchmarkId::new("tensor_mahalanobis", n_subjects * 2),
             |b| {
-                b.iter(|| detect_trajectory_outliers(&batch, 0.90, OutlierScale::Identity).unwrap())
+                b.iter(|| {
+                    detect_trajectory_outliers(
+                        &te(),
+                        &batch,
+                        0.90,
+                        OutlierScale::Identity,
+                        &ExposureSpec::default(),
+                    )
+                    .unwrap()
+                })
             },
         );
 
@@ -217,8 +249,14 @@ fn bench_trajectory_mahalanobis(c: &mut Criterion) {
             BenchmarkId::new("reference_mahalanobis", n_subjects * 2),
             |b| {
                 b.iter(|| {
-                    detect_trajectory_outliers_reference(&batch, 0.90, OutlierScale::Identity)
-                        .unwrap()
+                    detect_trajectory_outliers_reference(
+                        &re(),
+                        &batch,
+                        0.90,
+                        OutlierScale::Identity,
+                        &ExposureSpec::default(),
+                    )
+                    .unwrap()
                 })
             },
         );
@@ -234,3 +272,11 @@ criterion_group!(
     bench_trajectory_mahalanobis
 );
 criterion_main!(benches);
+
+fn te() -> TensorEngine<NdarrayBackend> {
+    TensorEngine::new(NdarrayBackend)
+}
+
+fn re() -> ReferenceEngine {
+    ReferenceEngine::new(ReferenceTerminalMode::RollingSufficientStatistics)
+}

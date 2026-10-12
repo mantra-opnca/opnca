@@ -315,6 +315,7 @@ where
 /// closed-form branches above, needs genuine period/sequence structure rather than
 /// collapsing to a plain parallel comparison). RSABE is out of scope for this path —
 /// it always reports standard ABE against `criteria.lower_limit`/`criteria.upper_limit`.
+#[allow(clippy::too_many_arguments)]
 pub fn evaluate_custom_crossover_bioequivalence<B>(
     engine: &TensorEngine<B>,
     batch: &BatchInput,
@@ -834,6 +835,7 @@ fn incomplete_beta_continued_fraction(a: f64, b: f64, x: f64) -> f64 {
 }
 
 /// Runs fast whole-tensor Studentized wild bootstrap (Bootstrap-t) for calibrated distribution-free BE intervals.
+#[allow(clippy::too_many_arguments)]
 pub fn wild_bootstrap_bioequivalence<B>(
     engine: &TensorEngine<B>,
     batch: &BatchInput,
@@ -988,7 +990,7 @@ where
 /// `exposure` (see [`crate::auc_sensitivity`]), so the report describes the same exposure
 /// `evaluate_bioequivalence` analyses. Cells flagged BLQ in the raw batch carry zero
 /// sensitivity: their value is policy-substituted, not observed.
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::needless_range_loop)]
 pub fn compute_decision_sensitivity<B>(
     engine: &TensorEngine<B>,
     batch: &BatchInput,
@@ -1094,7 +1096,13 @@ where
         };
         let group_sign = if g == 0 { 1.0 } else { -1.0 };
         let d_theta = group_sign * period_sign / n_g[g];
-        let d_se = inv_n_sum * (subject_d[s_idx] - group_mean[g]) * period_sign / (df * se);
+        // `se` is a square root, so its derivative is undefined at zero residual variance
+        // (perfectly log-additive data); the SE term then contributes nothing.
+        let d_se = if se > 0.0 {
+            inv_n_sum * (subject_d[s_idx] - group_mean[g]) * period_sign / (df * se)
+        } else {
+            0.0
+        };
         let d_width = upper * (d_theta + t_crit * d_se) - lower * (d_theta - t_crit * d_se);
 
         for t in 0..n_time {
@@ -1121,8 +1129,7 @@ where
         }
     }
 
-    top_influential_samples
-        .sort_by(|a, b| b.leverage_score.partial_cmp(&a.leverage_score).unwrap());
+    top_influential_samples.sort_by(|a, b| b.leverage_score.total_cmp(&a.leverage_score));
     top_influential_samples.truncate(20);
 
     Ok(DecisionSensitivityReport {

@@ -294,6 +294,7 @@ mod tests {
     }
 
     #[test]
+    #[allow(clippy::needless_range_loop)]
     fn jacobian_matches_central_finite_differences() {
         let engine = TensorEngine::new(NdarrayBackend);
         let eps = 1e-6;

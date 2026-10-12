@@ -3,7 +3,7 @@ use std::path::Path;
 use opnca_backend_ndarray::NdarrayBackend;
 use opnca_likelihood::{CensoredTerminalConfig, LikelihoodCriterion, MultipleImputationConfig};
 use opnca_policy::{
-    AumcLinearRule, BlqPolicy, BlqSubstitution, CompatibilityMode, IntegrationMethod,
+    AumcLinearRule, BlqPolicy, BlqSubstitution, CompatibilityMode, ExposureSpec, IntegrationMethod,
     IntegrationPolicy, MemoryPolicy, MissingnessPolicy, RoutePolicy, TerminalEstimator,
     TerminalSelectionPolicy,
 };
@@ -419,6 +419,39 @@ pub(crate) fn blq_choice(choice: BlqChoice) -> BlqSubstitution {
         BlqChoice::HalfLloq => BlqSubstitution::HalfLloq,
         BlqChoice::LloqOverSqrt2 => BlqSubstitution::LloqOverSqrt2,
     }
+}
+
+/// Builds the exposure policy bundle for analyses that share `calculate`'s exposure path
+/// (`bioequivalence`, `outliers`). Multiple imputation is a model-assisted estimand and is
+/// not available there.
+pub(crate) fn exposure_spec(opts: &crate::cli::ExposureOptions) -> Result<ExposureSpec, String> {
+    let missingness = match opts.missingness {
+        MissingnessChoice::ExcludeAndBridge => MissingnessPolicy::ExcludeAndBridge,
+        MissingnessChoice::ExcludeNoBridge => MissingnessPolicy::ExcludeNoBridge,
+        MissingnessChoice::MultipleImputation => {
+            return Err(
+                "--missing-policy multiple-imputation is a model-assisted estimand and \
+                        is only available for `calculate`"
+                    .into(),
+            )
+        }
+    };
+    Ok(ExposureSpec {
+        integration: IntegrationPolicy {
+            method: match opts.integration {
+                IntegrationChoice::Linear => IntegrationMethod::Linear,
+                IntegrationChoice::LogDown => IntegrationMethod::LogDown,
+                IntegrationChoice::LinearUpLogDown => IntegrationMethod::LinearUpLogDown,
+            },
+            ..IntegrationPolicy::default()
+        },
+        blq: BlqPolicy {
+            predose: blq_choice(opts.blq_predose),
+            postdose: blq_choice(opts.blq_postdose),
+            terminal: blq_choice(opts.blq_terminal),
+        },
+        missingness,
+    })
 }
 
 pub(crate) fn default_blq_policy() -> BlqPolicy {

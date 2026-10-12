@@ -272,6 +272,7 @@ pub fn evaluate_bioequivalence_reference(
 /// `opnca_tensor_engine::bioequivalence::evaluate_custom_crossover_bioequivalence`.
 /// Used for [`CrossoverDesignType::Custom`] designs and for
 /// [`CrossoverDesignType::WilliamsFourByFour`]. RSABE is out of scope for this path.
+#[allow(clippy::too_many_arguments)]
 pub fn evaluate_custom_crossover_bioequivalence_reference(
     engine: &ReferenceEngine,
     batch: &BatchInput,

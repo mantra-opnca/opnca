@@ -1,5 +1,9 @@
 //! Integration tests for `opnca bioequivalence` and `opnca outliers` CLI commands.
 
+use opnca_backend_ndarray::NdarrayBackend;
+use opnca_policy::ExposureSpec;
+use opnca_reference_engine::{ReferenceEngine, ReferenceTerminalMode};
+use opnca_tensor_engine::TensorEngine;
 use std::fs;
 use std::path::PathBuf;
 
@@ -97,18 +101,22 @@ fn test_bioequivalence_tensor_and_reference_execution() {
     let criteria = opnca_types::BioequivalenceCriteria::default();
 
     let tensor_auc = opnca_tensor_engine::bioequivalence::evaluate_bioequivalence(
+        &te(),
         &batch,
         &design,
         &criteria,
         opnca_types::MetricId::AucLast,
+        &ExposureSpec::default(),
     )
     .unwrap();
 
     let ref_auc = opnca_reference_engine::bioequivalence::evaluate_bioequivalence_reference(
+        &re(),
         &batch,
         &design,
         &criteria,
         opnca_types::MetricId::AucLast,
+        &ExposureSpec::default(),
     )
     .unwrap();
 
@@ -148,9 +156,11 @@ fn test_outlier_screening_detects_injected_anomalies() {
 
     // Trajectory detection must flag S5 as the most extreme Mahalanobis distance
     let traj_rep = opnca_tensor_engine::outliers::detect_trajectory_outliers(
+        &te(),
         &batch,
         0.85,
         opnca_types::OutlierScale::Identity,
+        &ExposureSpec::default(),
     )
     .unwrap();
     let s5_idx = batch
@@ -160,4 +170,12 @@ fn test_outlier_screening_detects_injected_anomalies() {
         .position(|p| p.0 == "S5")
         .expect("S5 profile");
     assert!(traj_rep.flagged_profiles[s5_idx]);
+}
+
+fn te() -> TensorEngine<NdarrayBackend> {
+    TensorEngine::new(NdarrayBackend)
+}
+
+fn re() -> ReferenceEngine {
+    ReferenceEngine::new(ReferenceTerminalMode::RollingSufficientStatistics)
 }

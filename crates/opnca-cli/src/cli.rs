@@ -6,7 +6,7 @@
 
 use std::path::PathBuf;
 
-use clap::{Parser, Subcommand, ValueEnum};
+use clap::{Args, Parser, Subcommand, ValueEnum};
 
 #[derive(Parser)]
 #[command(name = "opnca", version, about = "Tensor-native pharmacokinetic NCA")]
@@ -501,6 +501,29 @@ pub enum OutputFormatChoice {
     Json,
 }
 
+/// Exposure-calculation policy shared by the analyses that consume per-profile exposure
+/// (`bioequivalence`, `outliers`): the integration rule plus conventional BLQ and
+/// missingness handling, with the same defaults as `calculate`.
+#[derive(Args, Debug, Clone)]
+pub struct ExposureOptions {
+    /// AUC integration rule (`log-down` follows `linear-up-log-down`, as in `calculate`).
+    #[arg(long, value_enum, default_value = "linear-up-log-down")]
+    pub integration: IntegrationChoice,
+    #[arg(long, value_enum, default_value = "zero")]
+    pub blq_predose: BlqChoice,
+    #[arg(long, value_enum, default_value = "exclude")]
+    pub blq_postdose: BlqChoice,
+    #[arg(long, value_enum, default_value = "exclude")]
+    pub blq_terminal: BlqChoice,
+    #[arg(
+        long = "missing-policy",
+        visible_alias = "missingness",
+        value_enum,
+        default_value = "exclude-and-bridge"
+    )]
+    pub missingness: MissingnessChoice,
+}
+
 #[derive(Parser)]
 pub struct BioequivalenceArgs {
     #[arg(long)]
@@ -525,6 +548,16 @@ pub struct BioequivalenceArgs {
     pub sequence_col: Option<String>,
     #[arg(long)]
     pub subject_col: Option<String>,
+    #[arg(long)]
+    pub lloq_col: Option<String>,
+    #[arg(long)]
+    pub blq_col: Option<String>,
+    #[arg(long)]
+    pub missing_col: Option<String>,
+    #[arg(long)]
+    pub excluded_col: Option<String>,
+    #[command(flatten)]
+    pub exposure: ExposureOptions,
 
     #[arg(long, value_enum, default_value = "two-by-two")]
     pub design: CrossoverDesignChoice,
@@ -595,6 +628,8 @@ pub struct OutlierArgs {
     pub missing_col: Option<String>,
     #[arg(long)]
     pub excluded_col: Option<String>,
+    #[command(flatten)]
+    pub exposure: ExposureOptions,
 
     /// Scale on which Tier 1/2/3 screening statistics are computed. Under `log`, a
     /// non-positive (true zero or BLQ) point is excluded from that run's fence-fitting
