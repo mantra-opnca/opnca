@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-10-12
+
 ### Fixed
 
 - Bioequivalence and outlier screening integrated `AUClast` with a hard-coded linear trapezoid, ignoring the exposure kernel and `IntegrationPolicy`, so they analysed a different exposure than `calculate` reports under the default linear-up/log-down rule (on the shipped `be_2x2_sample.csv` the `auclast` GMR was 0.966567 instead of 0.966104). Per-profile `Cmax`/`Tmax`/`Clast`/`AUClast` for BE (`evaluate_bioequivalence`, the custom-crossover and joint tests, the wild bootstrap, decision sensitivity) and for outlier screening (trajectory LOTO swing, crossover-delta screen, metric sensitivity/LOTO, cohort mean sensitivity) now come from `TensorEngine::profile_metric_values` / `ReferenceEngine::profile_metric_values`: conventional BLQ/missingness handling followed by each engine's own exposure integration, with `bridge_missing` derived from the missingness policy exactly as plan execution does. Both engines were affected, so the tensor-vs-reference differential tests could not detect it; new tests compare against plan execution (`calculate`) under every integration method (issue #56).
