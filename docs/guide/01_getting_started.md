@@ -6,6 +6,8 @@ parent: "User Guide"
 nav_order: 1
 ---
 
+> **Research use only.** opnca is a research tool. It has not been validated for clinical, diagnostic, or regulatory use; verifying that its results are accurate and suitable for your application is your responsibility. See [Intended use]({{ '/' | relative_url }}#intended-use).
+
 ## Installation & Setup
 
 `opnca` is built in Rust (2021 edition) and can be used as a standalone high-performance command-line tool, as a Rust library, or through R package bindings.

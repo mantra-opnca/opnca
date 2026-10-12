@@ -21,6 +21,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `d_ci_width_d_conc` in the decision-sensitivity report is now the exact derivative of the ratio-scale CI width (`ci_upper - ci_lower`), including the dependence of the standard error on each concentration, instead of an approximation with a fixed critical value.
 - `LogDown` follows the same linear/hybrid mapping every other `AUClast` consumer uses (`ExposureMetricsBatch::auc_last_for`), so BE equals `calculate` by construction; a separate pure-log rule is not provided.
 
+### Documentation
+
+- State throughout that opnca is a research tool, not validated for clinical, diagnostic or regulatory use, and that verifying its results for a given application is the user's responsibility: new "Intended use" sections in the README and user-guide home, a callout on the guide index, getting-started, CLI and R chapters, and a notice at the end of `opnca --help` (issue #45).
+
 ### Added
 
 - `opnca bioequivalence` and `opnca outliers` accept `--integration`, `--blq-predose/--blq-postdose/--blq-terminal` and `--missing-policy` (multiple imputation is rejected: it is a model-assisted estimand), with `calculate`'s defaults. `opnca bioequivalence` also accepts `--lloq-col/--blq-col/--missing-col/--excluded-col`.

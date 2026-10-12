@@ -8,8 +8,20 @@ use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
 
+/// Shown at the end of `opnca --help`.
+const RESEARCH_USE_NOTICE: &str = "\
+RESEARCH USE ONLY: opnca is a research tool. It has not been validated for clinical,
+diagnostic, or regulatory use. Its internal validation covers a selection of synthetic
+cases, so verifying that results are accurate and suitable for your application is your
+responsibility. Provided \"as is\", without warranty (see the licence).";
+
 #[derive(Parser)]
-#[command(name = "opnca", version, about = "Tensor-native pharmacokinetic NCA")]
+#[command(
+    name = "opnca",
+    version,
+    about = "Tensor-native pharmacokinetic NCA (research use only)",
+    after_help = RESEARCH_USE_NOTICE
+)]
 pub struct Cli {
     #[command(subcommand)]
     pub command: Command,

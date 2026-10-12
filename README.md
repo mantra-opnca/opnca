@@ -10,6 +10,14 @@ the reference engine's refit and rolling terminal-slope modes provide distinct
 algorithmic baselines. Tensor notation itself is not treated as a performance
 guarantee; benchmarks compare equivalent workloads under matched conditions.
 
+## Intended use
+
+**opnca is a research tool, provided for research use only.** It has not been validated for clinical, diagnostic, or regulatory decision-making, and its output is not a substitute for a validated system or for professional judgement.
+
+The project's own validation (analytical fixtures, tensor-versus-reference differential tests, and comparisons with other NCA software) covers a selection of synthetic cases. It does not establish that the software is accurate for any particular dataset, study design or intended use. **It is the responsibility of the end user to verify the accuracy and suitability of the results for their own application**, for example by independent calculation or comparison with a validated tool, before relying on them.
+
+The software is provided "as is", without warranty of any kind, express or implied, and the authors and contributors accept no liability for its use, as set out in the [licence](LICENSE). This applies equally to the command-line interface, the Rust libraries and the R package.
+
 ## What it supports
 
 - Exposure and extrema metrics, partial intervals, terminal slope, extrapolation,

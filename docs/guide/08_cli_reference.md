@@ -6,6 +6,8 @@ parent: "User Guide"
 nav_order: 8
 ---
 
+> **Research use only.** opnca is a research tool. It has not been validated for clinical, diagnostic, or regulatory use; verifying that its results are accurate and suitable for your application is your responsibility. See [Intended use]({{ '/' | relative_url }}#intended-use).
+
 ## Command Overview
 
 The `opnca` CLI provides fourteen subcommands:

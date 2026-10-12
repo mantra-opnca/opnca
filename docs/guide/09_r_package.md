@@ -6,6 +6,8 @@ parent: "User Guide"
 nav_order: 9
 ---
 
+> **Research use only.** opnca is a research tool. It has not been validated for clinical, diagnostic, or regulatory use; verifying that its results are accurate and suitable for your application is your responsibility. See [Intended use]({{ '/' | relative_url }}#intended-use).
+
 ## Overview
 
 The `opnca` R package provides direct, high-performance bindings to the Rust tensor engine. It allows pharmacometricians to run whole-batch NCA within R workflows (e.g. `tidyverse`, `data.table`) with near-zero memory copy overhead.
