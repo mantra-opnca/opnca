@@ -49,6 +49,25 @@ This log-segment AUMC is the exact first moment of an exponentially declining se
 and is algebraically identical to PKNCA's `aumcintegrate_log`; it does not depend on
 `aumc_linear_rule`.
 
+### 3. Pure Log-Down Rule (`log-down`)
+Logarithmic trapezoids on **every** segment whose endpoints are both positive and unequal,
+rising segments included; segments with a zero endpoint or equal endpoints stay linear.
+The segment formulas are the logarithmic ones above (for a rising segment
+$\ln(C_{i-1}/C_i) < 0$, and the quotient is still positive and well defined). It
+differs from `linear-up-log-down` exactly through the rising segments, so on a profile
+with no rise the two coincide, and on an absorption profile it integrates the rise as an
+exponential rather than a straight line.
+
+This rule is `opnca`'s own documented option and has no PKNCA comparator: PKNCA's
+`auc.method` offers `linear`, `lin up/log down` and `lin-log`, and none of them
+log-integrates a rising segment (checked against PKNCA 0.12.1.9000). It is validated
+against closed forms (exact exponential segments) and against the independent reference
+engine, not against PKNCA. `AUClast`,
+`AUMClast`, `AUC_\infty`, partial AUC, $AUC_\tau$, urine renal clearance and the
+dose-normalised exposure, bioequivalence and outlier screening all follow the rule you
+select (`--integration`, R `integration`). The partial-interval boundary correction is
+always linear, whatever the rule.
+
 ### Stable Numerical Bridging Functions
 When $C_i \approx C_{i-1}$, the direct logarithmic quotient $\frac{C_{i-1} - C_i}{\ln(C_{i-1} / C_i)}$ suffers from floating-point division by near-zero. `opnca` uses stable series expansions ($\phi_1, \phi_2$ bridges) near that limit and tests the transition numerically.
 

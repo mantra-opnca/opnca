@@ -50,6 +50,19 @@ fn bioequivalence_defaults_to_linear_up_log_down_like_calculate() {
 }
 
 #[test]
+fn bioequivalence_log_down_is_a_distinct_rule_from_linear_up_log_down() {
+    // Issue #57: `--integration log-down` used to return the `linear-up-log-down` numbers.
+    // The pure rule also log-integrates the rising segments, so the contrast moves.
+    let input = sample();
+    let input = input.to_str().unwrap();
+    for engine in ["tensor", "reference"] {
+        let log_down = be_gmr(input, &["--integration", "log-down", "--engine", engine]);
+        assert!((log_down - 0.966055).abs() < 5e-7, "{engine}: {log_down}");
+        assert!((log_down - 0.966104).abs() > 1e-5, "{engine}: {log_down}");
+    }
+}
+
+#[test]
 fn bioequivalence_engines_agree_for_every_integration_rule() {
     let input = sample();
     let input = input.to_str().unwrap();

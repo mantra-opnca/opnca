@@ -518,7 +518,8 @@ pub enum OutputFormatChoice {
 /// missingness handling, with the same defaults as `calculate`.
 #[derive(Args, Debug, Clone)]
 pub struct ExposureOptions {
-    /// AUC integration rule (`log-down` follows `linear-up-log-down`, as in `calculate`).
+    /// AUC integration rule: `linear`, `linear-up-log-down`, or the pure `log-down` rule (log
+    /// on every positive, unequal segment, rising ones included), as in `calculate`.
     #[arg(long, value_enum, default_value = "linear-up-log-down")]
     pub integration: IntegrationChoice,
     #[arg(long, value_enum, default_value = "zero")]

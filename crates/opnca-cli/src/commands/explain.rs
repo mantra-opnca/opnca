@@ -60,7 +60,8 @@ pub fn run(args: ExplainArgs) -> Result<(), String> {
     let engine = ReferenceEngine::new(mode);
 
     let integration = IntegrationPolicy {
-        method: IntegrationMethod::LogDown,
+        // `calculate`'s default rule (this used to say `LogDown`, which was an alias for it).
+        method: IntegrationMethod::LinearUpLogDown,
         bridge_missing: true,
         actual_time_required: true,
         aumc_linear_rule: opnca_policy::AumcLinearRule::default(),
@@ -82,10 +83,8 @@ pub fn run(args: ExplainArgs) -> Result<(), String> {
 
     let exposure = engine.compute_exposure_metrics(&batch);
     let e = &exposure[profile_index];
-    let (auc_last, aumc_last) = match integration.method {
-        IntegrationMethod::Linear => (e.auc_last_linear, e.aumc_last_linear),
-        _ => (e.auc_last_hybrid, e.aumc_last_hybrid),
-    };
+    let auc_last = e.auc_last_for(integration.method);
+    let aumc_last = e.aumc_last_for(integration.method);
 
     println!(
         "explain: profile={} metric={} (candidate frontier via reference-engine {:?} \

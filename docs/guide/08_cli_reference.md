@@ -52,7 +52,7 @@ opnca calculate --input <FILE> --metrics <LIST> --output <FILE> [OPTIONS]
 | `--format <FORMAT>` | `csv` | Output file format: `csv`, `tsv`, `json`. |
 | `--metrics <METRICS>` | *Required* | Comma-separated metric list (e.g. `cmax,tmax,auclast,lambda_z,cl_f`). |
 | `--engine <ENGINE>` | `tensor` | Execution engine: `tensor` (production) or `reference` (scalar loop). |
-| `--integration <METHOD>`| `linear-up-log-down` | Exposure method: `linear`, `linear-up-log-down`, `log-down`. |
+| `--integration <METHOD>`| `linear-up-log-down` | Exposure method: `linear`, `linear-up-log-down` (rising segments linear, declining log), or `log-down` (log on every positive, unequal segment, rising ones included; see the exposure guide). |
 | `--aumc-linear-rule <RULE>` | `trapezoid-on-moment` | Linear-segment AUMC formula: `trapezoid-on-moment` (trapezoid on the sampled $t\,C$ points; Phoenix/PKNCA convention) or `exact-piecewise-linear` (exact $\int t\,C(t)\,dt$ of the linear interpolant). Log segments unaffected. |
 | `--config <PATH>` | `None` | Optional path to a TOML configuration file. |
 | `--diagnostics <PATH>` | `None` | Optional path to write detailed JSON diagnostics. |
@@ -258,7 +258,7 @@ opnca bioequivalence --input <FILE> [OPTIONS]
 | `--design-file <PATH>` | *None* | YAML custom design description (see [guide §12.7](12_bioequivalence_and_statistical_engine.html#7-custom-study-designs---design-file)); overrides `--design` and switches to the general fixed-effects crossover ANOVA engine for arbitrary sequence/period/treatment layouts. |
 | `--test-treatment <CODE>` | *All non-reference* | Comma-separated treatment code(s) to compare against the design file's reference treatment. Only valid with `--design-file`. |
 | `--metrics <METRICS>` | `auclast,cmax` | Comma-separated exposure metrics to evaluate (`auclast`, `cmax`; other metrics are rejected). |
-| `--integration <RULE>` | `linear-up-log-down` | AUC integration rule, shared with `calculate` (`linear`, `log-down`, `linear-up-log-down`). `log-down` follows the same linear/hybrid mapping `calculate` uses for `AUClast`. `Cmax` is unaffected. |
+| `--integration <RULE>` | `linear-up-log-down` | AUC integration rule, shared with `calculate` (`linear`, `log-down`, `linear-up-log-down`). Every rule, `log-down` included, selects the same `AUClast` that `calculate` reports. `Cmax` is unaffected. |
 | `--lloq-col`, `--blq-col`, `--missing-col`, `--excluded-col <COL>` | *None* | Optional LLOQ/BLQ/missing/excluded columns, handled by the BLQ and missingness policies below exactly as in `calculate`. |
 | `--blq-predose`, `--blq-postdose`, `--blq-terminal <RULE>` | `zero`, `exclude`, `exclude` | Conventional BLQ handling applied before exposure is computed. |
 | `--missing-policy <POLICY>` | `exclude-and-bridge` | `exclude-and-bridge` or `exclude-no-bridge` (`multiple-imputation` is a model-assisted estimand and is rejected). |

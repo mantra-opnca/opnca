@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `--integration log-down` (R `integration = "log-down"`, TOML `[integration] method`) was silently identical to `linear-up-log-down` for `AUClast`, `AUMClast`, `AUCinf`, dose-normalised AUC, urine renal clearance and every BE/outlier analysis: the fused exposure output carried only a linear and a linear-up/log-down variant, and every consumer mapped `Linear => linear, _ => hybrid`. It is now a distinct rule (log on every positive, unequal segment, rising ones included) end to end, in both engines and in the APSO streaming/segment-tree path. **Results under `log-down` change; `linear` and `linear-up-log-down` are unchanged.** Both engines used to agree on the alias, so the differential tests could not see it; new tests pin `log-down` against closed-form exponential segments, against `linear` and `linear-up-log-down` on rising profiles, and across tensor, reference, time-major, blocked and APSO kernels (issue #57).
+- `opnca explain` hard-coded `IntegrationMethod::LogDown` as a stand-in for the default rule; it now states `LinearUpLogDown` explicitly, so its output is unchanged.
+
+### Added
+
+- `ExposureMetricsBatch::{auc_last_log, aumc_last_log}` and `ExposureMetricsTensorSet` / `ApsoExposureSummary::{auc_log, aumc_log}` (and the reference engine's `ExposureMetrics::{auc_last_log, aumc_last_log}`), with `auc_last_for` / `aumc_last_for` selectors over all three rules on both engines' exposure types. **Breaking (Rust API):** the new public fields extend those structs.
+- `SegmentRule::LogDown` in `opnca_tensor_engine::auc_sensitivity` and `opnca_ml::log_down_auc_sensitivity` (also dispatched by `exposure_sensitivity`), so BE decision sensitivity, outlier derivatives and LOTO deltas differentiate the pure rule, rising segments included.
+- User guide section "Pure Log-Down Rule" documenting the rule and that it has no PKNCA/WinNonlin comparator.
+
+### Changed
+
+- Supersedes the 0.1.4 note that `LogDown` follows the linear/hybrid mapping and that a separate pure-log rule is not provided.
+
 ## [0.1.4] - 2026-10-12
 
 ### Fixed

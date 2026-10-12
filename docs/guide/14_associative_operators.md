@@ -27,7 +27,7 @@ exposure math from scratch or falling back to a per-profile loop.
 ## 1. The Merge Operator
 
 An `ApsoExposureSummary` packs everything needed to describe a *block* of a profile —
-first/last time and concentration, Cmax/Tmax, Cmin/Tmin, linear and linear-up/log-down
+first/last time and concentration, Cmax/Tmax, Cmin/Tmin, linear, linear-up/log-down and pure log-down
 AUC and AUMC, usable/total counts, and a barrier flag — into one value that two adjacent
 blocks can be combined into a single summary for the *whole* span, with no
 re-scanning of the underlying points:
