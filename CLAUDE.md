@@ -165,6 +165,11 @@ Key implemented capabilities across the workspace:
     with configurable $\alpha$, confidence intervals, and p-values.
   - Hotelling's $T^2$ joint bioequivalence ($C_{\max}$ + $AUC$), wild cluster bootstrap,
     and sample-size decision sensitivity.
+  - BE and outlier screening share `calculate`'s exposure path: per-profile `AUClast`/`Cmax`
+    come from `profile_metric_values` (BLQ/missingness handling, then each engine's own
+    exposure integration) under an `ExposureSpec` (`--integration`, `--blq-*`,
+    `--missing-policy`), never from an inline trapezoid. Decision-sensitivity and LOTO
+    Jacobians differentiate the actual integration rule (`auc_sensitivity`).
 - **Outlier Diagnostics & Screening**:
   - Multi-tier screening: Tier 1 observation fences, Tier 2 trajectory kinetic
     curvature, Tier 3 metric fences.

@@ -511,11 +511,11 @@ TRAJECTORY OUTLIER DETECTION (Mahalanobis Distance > 0.90 quantile, scale=Identi
 Flagged Profiles (N = 1): ["cohort-03"]
 ================================================================================
 
-METRIC OUTLIERS (auclast): 1 subject(s) flagged | Clean Mean = 764.5239, SD = 267.6709
-  - Profile: cohort-03    | Value: 1291.4775 | Rule: RobustMad(threshold=3) | Stat: 5.1634 (Thresh: 3.0000)
-  - Profile: cohort-03    | Value: 1291.4775 | Rule: TukeyIqr(multiplier=1.5) | Stat: 2.3696 (Thresh: 1.5000)
-  - Profile: cohort-03    | Value: 1291.4775 | Rule: DixonsQ(alpha=0.05) | Stat: 0.7398 (Thresh: 0.5600)
-  - Profile: cohort-03    | Value: 1291.4775 | Rule: Grubbs(alpha=0.05) | Stat: 1.9687 (Thresh: 1.8213)
+METRIC OUTLIERS (auclast): 1 subject(s) flagged | Clean Mean = 706.0988, SD = 210.3790
+  - Profile: cohort-03    | Value: 1110.9557 | Rule: RobustMad(threshold=3) | Stat: 3.9561 (Thresh: 3.0000)
+  - Profile: cohort-03    | Value: 1110.9557 | Rule: TukeyIqr(multiplier=1.5) | Stat: 1.3440 (Thresh: 1.5000)
+  - Profile: cohort-03    | Value: 1110.9557 | Rule: DixonsQ(alpha=0.05) | Stat: 0.6750 (Thresh: 0.5600)
+  - Profile: cohort-03    | Value: 1110.9557 | Rule: Grubbs(alpha=0.05) | Stat: 1.9244 (Thresh: 1.8213)
 
 METRIC OUTLIERS (cmax): 1 subject(s) flagged | Clean Mean = 110.9447, SD = 75.4994
   - Profile: cohort-03    | Value: 265.0560 | Rule: RobustMad(threshold=3) | Stat: 356.0897 (Thresh: 3.0000)
@@ -526,12 +526,12 @@ METRIC OUTLIERS (cmax): 1 subject(s) flagged | Clean Mean = 110.9447, SD = 75.49
 ================================================================================
 COHORT BIAS SENSITIVITY (design-independent; no crossover contrast required)
 ================================================================================
-Metric: auclast    | Mean Kind: Geometric | Cohort Mean = 733.8297
-  - Profile: cohort-06    | t = 12.000 | C = 12.4680 | d(mean)/d(C) = 1.704701
-  - Profile: cohort-05    | t = 12.000 | C = 13.9560 | d(mean)/d(C) = 1.628156
-  - Profile: cohort-04    | t = 12.000 | C = 15.8580 | d(mean)/d(C) = 1.528678
-  - Profile: cohort-02    | t = 12.000 | C = 20.1600 | d(mean)/d(C) = 1.358944
-  - Profile: cohort-01    | t = 12.000 | C = 22.5570 | d(mean)/d(C) = 1.286244
+Metric: auclast    | Mean Kind: Geometric | Cohort Mean = 684.4403
+  - Profile: cohort-06    | t = 24.000 | C = 1.4380 | d(mean)/d(C) = 2.988989
+  - Profile: cohort-05    | t = 24.000 | C = 1.8150 | d(mean)/d(C) = 2.695338
+  - Profile: cohort-04    | t = 24.000 | C = 2.3250 | d(mean)/d(C) = 2.391117
+  - Profile: cohort-02    | t = 24.000 | C = 3.7570 | d(mean)/d(C) = 1.901071
+  - Profile: cohort-01    | t = 24.000 | C = 4.7400 | d(mean)/d(C) = 1.703091
 Metric: cmax       | Mean Kind: Geometric | Cohort Mean = 97.8022
   - Profile: cohort-02    | t = 2.000 | C = 79.7730 | d(mean)/d(C) = 0.204334
   - Profile: cohort-05    | t = 1.000 | C = 79.7920 | d(mean)/d(C) = 0.204286
@@ -570,11 +570,11 @@ TRAJECTORY OUTLIER DETECTION (Mahalanobis Distance > 0.90 quantile, scale=Identi
 Flagged Profiles (N = 1): ["cohort-03"]
 ================================================================================
 
-METRIC OUTLIERS (auclast): 1 subject(s) flagged | Clean Mean = 764.5239, SD = 267.6709
-  - Profile: cohort-03    | Value: 1291.4775 | Rule: RobustMad(threshold=3) | Stat: 5.1634 (Thresh: 3.0000)
-  - Profile: cohort-03    | Value: 1291.4775 | Rule: TukeyIqr(multiplier=1.5) | Stat: 2.3696 (Thresh: 1.5000)
-  - Profile: cohort-03    | Value: 1291.4775 | Rule: DixonsQ(alpha=0.05) | Stat: 0.7398 (Thresh: 0.5600)
-  - Profile: cohort-03    | Value: 1291.4775 | Rule: Grubbs(alpha=0.05) | Stat: 1.9687 (Thresh: 1.8213)
+METRIC OUTLIERS (auclast): 1 subject(s) flagged | Clean Mean = 706.0988, SD = 210.3790
+  - Profile: cohort-03    | Value: 1110.9557 | Rule: RobustMad(threshold=3) | Stat: 3.9561 (Thresh: 3.0000)
+  - Profile: cohort-03    | Value: 1110.9557 | Rule: TukeyIqr(multiplier=1.5) | Stat: 1.3440 (Thresh: 1.5000)
+  - Profile: cohort-03    | Value: 1110.9557 | Rule: DixonsQ(alpha=0.05) | Stat: 0.6750 (Thresh: 0.5600)
+  - Profile: cohort-03    | Value: 1110.9557 | Rule: Grubbs(alpha=0.05) | Stat: 1.9244 (Thresh: 1.8213)
 
 METRIC OUTLIERS (cmax): 1 subject(s) flagged | Clean Mean = 110.9447, SD = 75.4994
   - Profile: cohort-03    | Value: 265.0560 | Rule: RobustMad(threshold=3) | Stat: 356.0897 (Thresh: 3.0000)
@@ -585,12 +585,12 @@ METRIC OUTLIERS (cmax): 1 subject(s) flagged | Clean Mean = 110.9447, SD = 75.49
 ================================================================================
 COHORT BIAS SENSITIVITY (design-independent; no crossover contrast required)
 ================================================================================
-Metric: auclast    | Mean Kind: Geometric | Cohort Mean = 733.8297
-  - Profile: cohort-06    | t = 12.000 | C = 12.4680 | d(mean)/d(C) = 1.704701
-  - Profile: cohort-05    | t = 12.000 | C = 13.9560 | d(mean)/d(C) = 1.628156
-  - Profile: cohort-04    | t = 12.000 | C = 15.8580 | d(mean)/d(C) = 1.528678
-  - Profile: cohort-02    | t = 12.000 | C = 20.1600 | d(mean)/d(C) = 1.358944
-  - Profile: cohort-01    | t = 12.000 | C = 22.5570 | d(mean)/d(C) = 1.286244
+Metric: auclast    | Mean Kind: Geometric | Cohort Mean = 684.4403
+  - Profile: cohort-06    | t = 24.000 | C = 1.4380 | d(mean)/d(C) = 2.988989
+  - Profile: cohort-05    | t = 24.000 | C = 1.8150 | d(mean)/d(C) = 2.695338
+  - Profile: cohort-04    | t = 24.000 | C = 2.3250 | d(mean)/d(C) = 2.391117
+  - Profile: cohort-02    | t = 24.000 | C = 3.7570 | d(mean)/d(C) = 1.901071
+  - Profile: cohort-01    | t = 24.000 | C = 4.7400 | d(mean)/d(C) = 1.703091
 Metric: cmax       | Mean Kind: Geometric | Cohort Mean = 97.8022
   - Profile: cohort-02    | t = 2.000 | C = 79.7730 | d(mean)/d(C) = 0.204334
   - Profile: cohort-05    | t = 1.000 | C = 79.7920 | d(mean)/d(C) = 0.204286

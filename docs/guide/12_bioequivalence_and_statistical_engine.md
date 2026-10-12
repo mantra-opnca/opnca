@@ -102,11 +102,16 @@ The degrees of freedom are $\nu = n_0 + n_1 - 2$.
 ### 1. Standard Two One-Sided Tests (TOST)
 
 ```rust
+use opnca_backend_ndarray::NdarrayBackend;
+use opnca_policy::ExposureSpec;
 use opnca_tensor_engine::bioequivalence::evaluate_bioequivalence;
+use opnca_tensor_engine::TensorEngine;
 use opnca_types::{BioequivalenceCriteria, MetricId};
 
 let criteria = BioequivalenceCriteria::default(); // 80.00% to 125.00%, alpha = 0.05
-let be_auc = evaluate_bioequivalence(&batch, &design, &criteria, MetricId::AucLast)?;
+let engine = TensorEngine::new(NdarrayBackend);
+let exposure = ExposureSpec::default(); // linear-up/log-down, calculate's BLQ/missingness defaults
+let be_auc = evaluate_bioequivalence(&engine, &batch, &design, &criteria, MetricId::AucLast, &exposure)?;
 
 println!("GMR: {:.4} (90% CI: [{:.4}, {:.4}])", be_auc.geometric_mean_ratio, be_auc.ci_lower, be_auc.ci_upper);
 println!("Intra-subject CV (CVw): {:.2}%", be_auc.intra_subject_cv * 100.0);
@@ -163,9 +168,26 @@ selecting the procedure and constants required by the applicable guidance:
 
 ---
 
+### Exposure used by the BE statistics
+
+The per-profile `AUC_last` and `Cmax` that feed the BE contrast come from the same exposure
+path as `calculate`: conventional BLQ/missingness handling (`--blq-*`, `--missing-policy`,
+with `calculate`'s defaults), then the exposure kernel under `--integration` (default
+`linear-up-log-down`). The BE log-contrast therefore equals the treatment contrast of the
+per-profile `AUClast` that `opnca calculate` reports for the same data and options. Each engine
+uses its own independent exposure integration (the reference engine does not borrow the tensor
+kernel), and the validation suite checks both against plan execution under every integration
+rule. `Cmax` does not depend on the integration rule. Only `auclast` and `cmax` are supported;
+other metrics (e.g. `aucinf_obs`) are rejected rather than silently analysed as `AUClast`.
+`--integration linear` reproduces results from releases before this was fixed (issue #56).
+
+---
+
 ## 5. Decision Sensitivity & Leverage Heatmaps
 
 `compute_decision_sensitivity` computes analytical Jacobians $\frac{\partial \text{GMR}}{\partial C_{i,p,t}}$ and $\frac{\partial \text{CI}\_{\text{width}}}{\partial C\_{i,p,t}}$, generating decision leverage rankings that show which specific samples exerted the strongest influence on the trial's outcome.
+
+The exposure derivative follows the integration rule actually used: for a linear segment each endpoint contributes $h/2$; for a log-down segment $E = h(c_i - c_j)/\ln(c_i/c_j)$ the derivatives are $h\,g(q)$ and $h\,g(-q)$ with $q = \ln(c_i/c_j)$ and $g(q) = (e^{-q} - 1 + q)/q^2$, which tends to $1/2$ as $q \to 0$ (continuous across the linear/log boundary). Neighbours are the adjacent *usable* points, so BLQ/missing cells are handled consistently with the integration. Cells flagged BLQ in the input carry zero sensitivity (their value is policy-substituted, not observed). `d_ci_width_d_conc` is the exact derivative of the ratio-scale CI width, including the standard error's dependence on each concentration. Near $C = 0$ the log rule is discontinuous, so derivatives are large there. Sensitivity is defined for the 2x2 design only.
 
 This is specifically the **crossover/GMR treatment-contrast** case — it requires a
 `CrossoverDesignSpec` (a 2-sequence paired design) and reports leverage on the treatment

@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Bioequivalence and outlier screening integrated `AUClast` with a hard-coded linear trapezoid, ignoring the exposure kernel and `IntegrationPolicy`, so they analysed a different exposure than `calculate` reports under the default linear-up/log-down rule (on the shipped `be_2x2_sample.csv` the `auclast` GMR was 0.966567 instead of 0.966104). Per-profile `Cmax`/`Tmax`/`Clast`/`AUClast` for BE (`evaluate_bioequivalence`, the custom-crossover and joint tests, the wild bootstrap, decision sensitivity) and for outlier screening (trajectory LOTO swing, crossover-delta screen, metric sensitivity/LOTO, cohort mean sensitivity) now come from `TensorEngine::profile_metric_values` / `ReferenceEngine::profile_metric_values`: conventional BLQ/missingness handling followed by each engine's own exposure integration, with `bridge_missing` derived from the missingness policy exactly as plan execution does. Both engines were affected, so the tensor-vs-reference differential tests could not detect it; new tests compare against plan execution (`calculate`) under every integration method (issue #56).
+- `opnca outliers` in crossover mode silently dropped `--lloq-col/--blq-col/--missing-col/--excluded-col`: the crossover CSV readers (`read_crossover_batch`, `read_custom_crossover_batch`) now read those columns and `--infusion-duration`.
+- Decision sensitivity used the padded `t-1`/`t+1` neighbours (wrong next to unusable cells), a hard-coded `1.71` critical value and 2x2 weights for every design. It now differentiates the actual integration rule between neighbouring usable points (including log segments), uses the Student-t critical value at `criteria.alpha`, and returns an error for non-2x2 designs.
+- `aucinf_obs` (BE) and `aucinf_obs`/`lambda_z` (outlier metrics) silently returned `AUClast`; they are now rejected with an explicit error.
+
+### Changed
+
+- **Breaking (Rust API):** `evaluate_bioequivalence`, `evaluate_custom_crossover_bioequivalence`, `evaluate_joint_bioequivalence`, `wild_bootstrap_bioequivalence`, `compute_decision_sensitivity` (now also takes `criteria`), `detect_trajectory_outliers`, `screen_crossover_delta_outliers`, `compute_metric_sensitivity_and_loto` and `compute_cohort_mean_sensitivity`, and their `_reference` counterparts, take the engine first and an `&ExposureSpec` last. `ExposureSpec` (`opnca-policy`) bundles the integration rule with the BLQ and missingness policies (defaults match `calculate`); `opnca_policy::effective_integration` is the one definition of the `bridge_missing` derivation shared with plan execution.
+- **Numbers change under the default policy** for BE and outlier AUC-based results (linear-up/log-down instead of linear). Pass `--integration linear` (CLI) to reproduce the previous values.
+- `d_ci_width_d_conc` in the decision-sensitivity report is now the exact derivative of the ratio-scale CI width (`ci_upper - ci_lower`), including the dependence of the standard error on each concentration, instead of an approximation with a fixed critical value.
+- `LogDown` follows the same linear/hybrid mapping every other `AUClast` consumer uses (`ExposureMetricsBatch::auc_last_for`), so BE equals `calculate` by construction; a separate pure-log rule is not provided.
+
+### Added
+
+- `opnca bioequivalence` and `opnca outliers` accept `--integration`, `--blq-predose/--blq-postdose/--blq-terminal` and `--missing-policy` (multiple imputation is rejected: it is a model-assisted estimand), with `calculate`'s defaults. `opnca bioequivalence` also accepts `--lloq-col/--blq-col/--missing-col/--excluded-col`.
+- `TensorEngine::auc_last_sensitivity` (`opnca_tensor_engine::auc_sensitivity`): whole-batch `∂AUClast/∂C` and leave-one-timepoint-out deltas for the linear and linear-up/log-down rules, barrier-aware, validated against finite differences, the Euler identity and brute-force exclusion.
+
 ## [0.1.3] - 2026-10-02
 
 ### Fixed

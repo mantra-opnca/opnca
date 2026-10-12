@@ -255,7 +255,11 @@ opnca bioequivalence --input <FILE> [OPTIONS]
 | `--design <DESIGN>` | `two-by-two` | Study design: `two-by-two`, `replicated-two-by-four`, `parallel`, `williams-four-by-four`. Ignored when `--design-file` is given. |
 | `--design-file <PATH>` | *None* | YAML custom design description (see [guide §12.7](12_bioequivalence_and_statistical_engine.html#7-custom-study-designs---design-file)); overrides `--design` and switches to the general fixed-effects crossover ANOVA engine for arbitrary sequence/period/treatment layouts. |
 | `--test-treatment <CODE>` | *All non-reference* | Comma-separated treatment code(s) to compare against the design file's reference treatment. Only valid with `--design-file`. |
-| `--metrics <METRICS>` | `auclast,cmax` | Comma-separated exposure metrics to evaluate. |
+| `--metrics <METRICS>` | `auclast,cmax` | Comma-separated exposure metrics to evaluate (`auclast`, `cmax`; other metrics are rejected). |
+| `--integration <RULE>` | `linear-up-log-down` | AUC integration rule, shared with `calculate` (`linear`, `log-down`, `linear-up-log-down`). `log-down` follows the same linear/hybrid mapping `calculate` uses for `AUClast`. `Cmax` is unaffected. |
+| `--lloq-col`, `--blq-col`, `--missing-col`, `--excluded-col <COL>` | *None* | Optional LLOQ/BLQ/missing/excluded columns, handled by the BLQ and missingness policies below exactly as in `calculate`. |
+| `--blq-predose`, `--blq-postdose`, `--blq-terminal <RULE>` | `zero`, `exclude`, `exclude` | Conventional BLQ handling applied before exposure is computed. |
+| `--missing-policy <POLICY>` | `exclude-and-bridge` | `exclude-and-bridge` or `exclude-no-bridge` (`multiple-imputation` is a model-assisted estimand and is rejected). |
 | `--period-col <COL>` | `PERIOD` | Period column name. |
 | `--treatment-col <COL>`| `TREATMENT` | Treatment arm column name (e.g. `R`, `T`). |
 | `--sequence-col <COL>` | *Inferred* | Optional sequence column (e.g. `RT`, `TR`). Inferred from period treatments if omitted. Ignored when `--design-file` is given (sequences are validated against the file instead). |
@@ -338,7 +342,10 @@ opnca outliers --input <FILE> [OPTIONS]
 | `--grubbs-alpha <VAL>` | `0.05` | Grubbs maximum studentized residual test alpha. |
 | `--max-curvature <VAL>` | `50.0` | Discrete acceleration / kinetic curvature cutoff ($\Delta^2 C/\Delta t^2$). |
 | `--trajectory-quantile <VAL>` | `0.90` | Regularized Mahalanobis distance quantile threshold for whole curves. |
-| `--metrics <METRICS>` | `auclast,cmax` | Comma-separated list of metrics to screen across profiles (`auclast`, `cmax`, `aucinf_obs`, `lambda_z`, `clast`, `tmax`). |
+| `--metrics <METRICS>` | `auclast,cmax` | Comma-separated list of metrics to screen across profiles (`auclast`, `cmax`, `clast`, `tmax`; `aucinf_obs`/`lambda_z` are rejected). Crossover-delta screening covers `auclast`/`cmax`; LOTO and bias sensitivity cover `auclast`/`cmax`/`tmax`. |
+| `--integration <RULE>` | `linear-up-log-down` | AUC integration rule for every AUC-based quantity (metric screen, crossover deltas, LOTO swing/impacts, derivatives), shared with `calculate`. |
+| `--blq-predose`, `--blq-postdose`, `--blq-terminal <RULE>` | `zero`, `exclude`, `exclude` | Conventional BLQ handling applied before exposure is computed (Tier 1/2 point rules still screen the raw observations). |
+| `--missing-policy <POLICY>` | `exclude-and-bridge` | `exclude-and-bridge` or `exclude-no-bridge` (`multiple-imputation` is rejected). |
 | `--loto-sensitivity <BOOL>`| `true` | Compute Leave-One-Timepoint-Out (LOTO) exposure impact and derivatives. |
 | `--bias-sensitivity <BOOL>`| `true` | Compute design-independent cohort geometric/arithmetic mean bias-sensitivity per metric (Tier 5) — requires no crossover design, unlike `opnca bioequivalence --sensitivity`. |
 | `--design <DESIGN>` | `None` | Optional crossover design (e.g. `two-by-two`) for within-subject delta screening. |

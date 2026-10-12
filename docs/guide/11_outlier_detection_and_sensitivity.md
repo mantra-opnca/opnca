@@ -91,10 +91,16 @@ $$D_{M}(C_i) = \sqrt{(C_i - \bar{C})^T (\Sigma + \lambda I)^{-1} (C_i - \bar{C})
 where $\Sigma$ is the sample covariance matrix and $\lambda = 10^{-6} \text{Tr}(\Sigma)/T$ provides Tikhonov regularization against collinear sampling times. A point that can't be transformed under `Log` scale (a true zero or BLQ) contributes zero deviation — treated as if it sat exactly at the trajectory mean — rather than participating in the covariance sum.
 
 ```rust
+use opnca_backend_ndarray::NdarrayBackend;
+use opnca_policy::ExposureSpec;
 use opnca_tensor_engine::outliers::detect_trajectory_outliers;
+use opnca_tensor_engine::TensorEngine;
 use opnca_types::OutlierScale;
 
-let report = detect_trajectory_outliers(&batch, 0.90, OutlierScale::Log)?; // 90th percentile threshold, log scale
+let engine = TensorEngine::new(NdarrayBackend);
+let exposure = ExposureSpec::default(); // the AUC-based quantities below follow this exposure policy
+
+let report = detect_trajectory_outliers(&engine, &batch, 0.90, OutlierScale::Log, &exposure)?; // 90th percentile threshold, log scale
 for (idx, &flagged) in report.flagged_profiles.iter().enumerate() {
     if flagged {
         println!("Profile {} has anomalous trajectory (D_M = {:.2})", idx, report.mahalanobis_distance[idx]);
@@ -110,6 +116,8 @@ Anomalies can also be evaluated directly on summary exposure metrics and within-
 
 ### 1. Population Metric Outlier Screening
 Screens summary metrics ($AUC_{\text{last}}, C_{\max}, \text{AUC}\_{\infty}, \lambda_z, t\_{1/2}, \text{CL}, V_z, T_{\max}$) across subjects:
+
+(`opnca outliers` computes the per-profile `AUClast`, `Cmax`, `Clast` and `Tmax` values it screens through the same exposure path as `calculate` — conventional BLQ/missingness handling, then the exposure kernel under `--integration` — so the screened values equal what `calculate` reports. `aucinf_obs` and `lambda_z` are not computed there and are rejected.)
 
 ```rust
 use opnca_tensor_engine::outliers::screen_metric_outliers;
@@ -141,7 +149,7 @@ Subjects with extreme $e_s$ indicate profound formulation anomalies, subject-by-
 ```rust
 use opnca_tensor_engine::outliers::screen_crossover_delta_outliers;
 
-let delta_report = screen_crossover_delta_outliers(&batch, &design, MetricId::AucLast, &rules)?;
+let delta_report = screen_crossover_delta_outliers(&engine, &batch, &design, MetricId::AucLast, &rules, &exposure)?;
 println!("Flagged anomalous delta subjects: {:?}", delta_report.flagged_subjects);
 ```
 
@@ -155,13 +163,13 @@ To quantify exactly how much a single suspected blood draw drives a subject's ex
 Computes the exact algebraic delta on $AUC$ and $C_{\max}$ when timepoint $t$ is removed:
 $$\Delta \text{AUC}_{i,p}(t) = \text{AUC}_{\text{full}} - \text{AUC}_{(-t)}$$
 
-For linear trapezoids at interior index $k$:
+This is computed under the active integration rule and BLQ/missingness policy (`--integration`, `--blq-*`, `--missing-policy`), with the ordinary-AUC semantics of `calculate`: removing a cell bridges across it only when missing values are bridged. For linear trapezoids with no gaps, at interior index $k$:
 $$\Delta \text{AUC}(t_k) = \frac{1}{2}\left[ (t_{k+1} - t_{k-1}) C_k - (t_{k+1} - t_k) C_{k-1} - (t_k - t_{k-1}) C_{k+1} \right]$$
 
 ```rust
 use opnca_tensor_engine::outliers::compute_metric_sensitivity_and_loto;
 
-let sens = compute_metric_sensitivity_and_loto(&batch, MetricId::AucLast)?;
+let sens = compute_metric_sensitivity_and_loto(&engine, &batch, MetricId::AucLast, &exposure)?;
 println!("Profile 0 point derivatives: {:?}", sens.point_derivatives.row(0));
 println!("Profile 0 LOTO delta impacts: {:?}", sens.loto_delta_impacts.row(0));
 println!("Max leverage time index: {}", sens.max_leverage_time_indices[0]);
@@ -201,7 +209,7 @@ use opnca_tensor_engine::outliers::compute_cohort_mean_sensitivity;
 use opnca_types::MetricId;
 
 // No crossover design required — works on a single-arm cohort.
-let bias = compute_cohort_mean_sensitivity(&batch, MetricId::AucLast)?;
+let bias = compute_cohort_mean_sensitivity(&engine, &batch, MetricId::AucLast, &exposure)?;
 println!("Cohort geometric mean AUC = {:.4}", bias.cohort_mean);
 for s in bias.top_influential_samples.iter().take(5) {
     println!(

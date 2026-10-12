@@ -458,18 +458,18 @@ _partial_replicate_design.yaml --metrics auclast,cmax --rba-alpha 0.05 --format 
 BIOEQUIVALENCE SUMMARY: auclast (T vs R)
 ================================================================================
 Geometric Mean Ratio (GMR) : 0.9792 (97.92%)
-Log Difference (Test - Ref) : -0.0210 (SE: 0.0373)
-90% Confidence Interval     : [0.9172, 1.0453] ([91.72%, 104.53%])
-Intra-Subject CV (s_w)      : 9.15%
-Total Error Variance (s_w^2): 0.008338
+Log Difference (Test - Ref) : -0.0211 (SE: 0.0373)
+90% Confidence Interval     : [0.9172, 1.0454] ([91.72%, 104.54%])
+Intra-Subject CV (s_w)      : 9.16%
+Total Error Variance (s_w^2): 0.008355
 Degrees of Freedom (df)     : 15
-TOST p-value                : 3.53868e-5
+TOST p-value                : 3.57811e-5
 Regulatory Criteria [0.8-1.25]: PASS (BE)
 RSABE Applied: NO (standard ABE)
 --------------------------------------------------------------------------------
 Conventional Difference-from-Zero (rBA-style)
-95% Confidence Interval  : [0.9044, 1.0601] ([90.44%, 106.01%])
-Two-sided p-value (H0: no difference): 5.80640e-1
+95% Confidence Interval  : [0.9043, 1.0602] ([90.43%, 106.02%])
+Two-sided p-value (H0: no difference): 5.80939e-1
 Significantly Different (alpha=0.050): NO
 ================================================================================
 ================================================================================
@@ -506,18 +506,18 @@ _partial_replicate_design.yaml --metrics auclast,cmax --rba-alpha 0.05 --format 
 BIOEQUIVALENCE SUMMARY: auclast (T vs R)
 ================================================================================
 Geometric Mean Ratio (GMR) : 0.9792 (97.92%)
-Log Difference (Test - Ref) : -0.0210 (SE: 0.0373)
-90% Confidence Interval     : [0.9172, 1.0453] ([91.72%, 104.53%])
-Intra-Subject CV (s_w)      : 9.15%
-Total Error Variance (s_w^2): 0.008338
+Log Difference (Test - Ref) : -0.0211 (SE: 0.0373)
+90% Confidence Interval     : [0.9172, 1.0454] ([91.72%, 104.54%])
+Intra-Subject CV (s_w)      : 9.16%
+Total Error Variance (s_w^2): 0.008355
 Degrees of Freedom (df)     : 15
-TOST p-value                : 3.53868e-5
+TOST p-value                : 3.57811e-5
 Regulatory Criteria [0.8-1.25]: PASS (BE)
 RSABE Applied: NO (standard ABE)
 --------------------------------------------------------------------------------
 Conventional Difference-from-Zero (rBA-style)
-95% Confidence Interval  : [0.9044, 1.0601] ([90.44%, 106.01%])
-Two-sided p-value (H0: no difference): 5.80640e-1
+95% Confidence Interval  : [0.9043, 1.0602] ([90.43%, 106.02%])
+Two-sided p-value (H0: no difference): 5.80939e-1
 Significantly Different (alpha=0.050): NO
 ================================================================================
 ================================================================================
