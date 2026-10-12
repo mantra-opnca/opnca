@@ -10,7 +10,7 @@
 #[path = "common.rs"]
 mod common;
 
-use common::synthetic_batch;
+use common::{max_array_diff, realistic_batch, report_agreement, usable_and_barrier, BENCH_SEED};
 use criterion::{criterion_group, criterion_main, BenchmarkId, Criterion};
 use ndarray::Array2;
 use opnca_backend_api::FusedNcaKernels;
@@ -36,6 +36,50 @@ fn terminal_policy() -> TerminalSelectionPolicy {
     }
 }
 
+/// Largest scaled difference over the twelve exposure quantities of two kernel results.
+fn exposure_set_diff(
+    a: &opnca_backend_api::ExposureMetricsTensorSet<NdarrayBackend>,
+    b: &opnca_backend_api::ExposureMetricsTensorSet<NdarrayBackend>,
+) -> f64 {
+    [
+        max_array_diff(&a.cmax, &b.cmax),
+        max_array_diff(&a.tmax, &b.tmax),
+        max_array_diff(&a.cmin, &b.cmin),
+        max_array_diff(&a.tmin, &b.tmin),
+        max_array_diff(&a.clast, &b.clast),
+        max_array_diff(&a.tlast, &b.tlast),
+        max_array_diff(&a.auc_last_linear, &b.auc_last_linear),
+        max_array_diff(&a.aumc_last_linear, &b.aumc_last_linear),
+        max_array_diff(&a.auc_last_hybrid, &b.auc_last_hybrid),
+        max_array_diff(&a.aumc_last_hybrid, &b.aumc_last_hybrid),
+        max_array_diff(&a.auc_last_log, &b.auc_last_log),
+        max_array_diff(&a.aumc_last_log, &b.aumc_last_log),
+    ]
+    .into_iter()
+    .fold(0.0, f64::max)
+}
+
+/// Selected windows must be identical and the regression state equal.
+fn terminal_set_diff(
+    a: &opnca_backend_api::TerminalSelectionTensorSet<NdarrayBackend>,
+    b: &opnca_backend_api::TerminalSelectionTensorSet<NdarrayBackend>,
+) -> f64 {
+    if a.start_index != b.start_index {
+        return f64::INFINITY;
+    }
+    [
+        max_array_diff(&a.anchor, &b.anchor),
+        max_array_diff(&a.n, &b.n),
+        max_array_diff(&a.mean_t, &b.mean_t),
+        max_array_diff(&a.mean_y, &b.mean_y),
+        max_array_diff(&a.m_tt, &b.m_tt),
+        max_array_diff(&a.m_ty, &b.m_ty),
+        max_array_diff(&a.m_yy, &b.m_yy),
+    ]
+    .into_iter()
+    .fold(0.0, f64::max)
+}
+
 fn add_layout_conditions(
     group: &mut criterion::BenchmarkGroup<'_, criterion::measurement::WallTime>,
     parameter: usize,
@@ -44,9 +88,13 @@ fn add_layout_conditions(
     let backend = NdarrayBackend;
     let policy = terminal_policy();
 
-    let usable = Array2::from_elem(batch.actual_time.dim(), true);
-    let barrier = Array2::from_elem(batch.actual_time.dim(), false);
-    let eligible = Array2::from_elem(batch.actual_time.dim(), true);
+    // The masks the engines derive from the batch: missing and below-quantification
+    // samples are not usable, and only positive usable concentrations enter the
+    // terminal regression.
+    let (usable, barrier) = usable_and_barrier(batch);
+    let eligible = Array2::from_shape_fn(batch.actual_time.dim(), |ix| {
+        usable[ix] && batch.concentration[ix] > 0.0
+    });
 
     // Pre-convert layouts for kernel-only measurements
     let time_tm = to_time_major(&batch.actual_time);
@@ -59,6 +107,79 @@ fn add_layout_conditions(
     let (conc_b, _) = to_blocked_aosoa::<8>(&batch.concentration);
     let (usable_b, _) = to_blocked_aosoa_bool::<8>(&usable);
     let (barrier_b, _) = to_blocked_aosoa_bool::<8>(&barrier);
+
+    // Before timing, every layout must reproduce the standard kernel.
+    {
+        let (n, t) = batch.concentration.dim();
+        let standard = backend
+            .exposure_metrics(
+                &batch.actual_time,
+                &batch.concentration,
+                &usable,
+                &barrier,
+                AumcLinearRule::default(),
+            )
+            .unwrap();
+        let time_major = exposure_metrics_time_major(
+            &time_tm,
+            &conc_tm,
+            &usable_tm,
+            &barrier_tm,
+            AumcLinearRule::default(),
+        )
+        .unwrap();
+        let blocked = exposure_metrics_blocked_aosoa::<8>(
+            &time_b,
+            &conc_b,
+            &usable_b,
+            &barrier_b,
+            orig_n,
+            AumcLinearRule::default(),
+        )
+        .unwrap();
+        report_agreement(
+            "layout",
+            n,
+            t,
+            "time_major_vs_standard",
+            exposure_set_diff(&time_major, &standard),
+        );
+        report_agreement(
+            "layout",
+            n,
+            t,
+            "blocked_vs_standard",
+            exposure_set_diff(&blocked, &standard),
+        );
+        let term_standard = backend
+            .select_terminal_candidate(
+                &batch.actual_time,
+                &batch.concentration,
+                &eligible,
+                &standard.auc_last_hybrid,
+                &standard.clast,
+                &standard.tlast,
+                &policy,
+            )
+            .unwrap();
+        let term_time_major = select_terminal_candidate_time_major(
+            &time_tm,
+            &conc_tm,
+            &eligible_tm,
+            &time_major.auc_last_hybrid,
+            &time_major.clast,
+            &time_major.tlast,
+            &policy,
+        )
+        .unwrap();
+        report_agreement(
+            "layout",
+            n,
+            t,
+            "terminal_time_major_vs_standard",
+            terminal_set_diff(&term_time_major, &term_standard),
+        );
+    }
 
     // 1. Profile-Major (Kernel Only)
     group.bench_with_input(
@@ -201,14 +322,14 @@ fn add_layout_conditions(
 fn bench_layout(c: &mut Criterion) {
     let mut by_profiles = c.benchmark_group("layout_by_profiles_t24");
     for &n_profiles in &[8usize, 32, 128, 512, 2048] {
-        let batch = synthetic_batch(n_profiles, 24);
+        let batch = realistic_batch(n_profiles, 24, BENCH_SEED);
         add_layout_conditions(&mut by_profiles, n_profiles, &batch);
     }
     by_profiles.finish();
 
     let mut by_time = c.benchmark_group("layout_by_time_n128");
     for &n_time in &[12usize, 24, 48, 96] {
-        let batch = synthetic_batch(128, n_time);
+        let batch = realistic_batch(128, n_time, BENCH_SEED);
         add_layout_conditions(&mut by_time, n_time, &batch);
     }
     by_time.finish();

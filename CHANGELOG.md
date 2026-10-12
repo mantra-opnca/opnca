@@ -19,10 +19,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `ExposureMetricsBatch::{auc_last_log, aumc_last_log}` and `ExposureMetricsTensorSet` / `ApsoExposureSummary::{auc_log, aumc_log}` (and the reference engine's `ExposureMetrics::{auc_last_log, aumc_last_log}`), with `auc_last_for` / `aumc_last_for` selectors over all three rules on both engines' exposure types. **Breaking (Rust API):** the new public fields extend those structs.
 - `SegmentRule::LogDown` in `opnca_tensor_engine::auc_sensitivity` and `opnca_ml::log_down_auc_sensitivity` (also dispatched by `exposure_sensitivity`), so BE decision sensitivity, outlier derivatives and LOTO deltas differentiate the pure rule, rising segments included.
 - User guide section "Pure Log-Down Rule" documenting the rule and that it has no PKNCA/WinNonlin comparator.
+- `opnca_io::input::realistic_batch(n_profiles, n_time, seed)`: a deterministic batch of noisy oral-dose profiles (one-compartment model with between-profile variability, log-normal error, a 24 h grid with jittered actual times, about 3% missing samples and a few terminal-tail BLQ samples). `synthetic_batch` is unchanged.
+- Shared agreement checks in `benches/common.rs`. The `auc` (exposure groups), `terminal`, `layout_simd`, `exposure_apso`, and `associative` (segment-tree update) harnesses now compare the implementations on every batch before timing, fail on a scaled difference above 1e-9, and print one `AGREEMENT` line per batch into the Criterion log (issue #59).
 
 ### Changed
 
 - Supersedes the 0.1.4 note that `LogDown` follows the linear/hybrid mapping and that a separate pure-log rule is not provided.
+- The `auc` exposure groups, `terminal`, `layout_simd`, `exposure_apso`, and `associative` harnesses, and the `terminal_memory` test, now run on `realistic_batch` instead of the noiseless monoexponential declines of `synthetic_batch`, which took the logarithmic branch on every segment and fitted every terminal suffix almost perfectly (issue #59). `layout_simd` derives its usable and barrier masks from the batch instead of treating every sample as usable. Timings from earlier releases are not comparable.
 
 ## [0.1.4] - 2026-10-12
 
