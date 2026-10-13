@@ -1,7 +1,7 @@
 {
   "schema_version": "opnca-reproducibility-bundle/v1",
   "generated_at": "2026-08-26",
-  "package_version": "0.1.1",
+  "package_version": "0.1.4",
   "system_environment": {
     "os": "macos",
     "arch": "aarch64",
@@ -17,12 +17,14 @@
     "associative_bridge_formula": "Stable 2-cocycle phi1/phi2 exponential series"
   },
   "canonical_plan_hashes": {
-    "standard_full_panel_linear": "b583821316bca4ef897eda575c7655e3ec254a8fdbe8ebf5607ab26ffed22a8e",
-    "standard_full_panel_linear_up_log_down": "29bbd8c6036355602875e23fd1afcc899fc3b5245d3a65c6208b67470ef4e2ed"
+    "standard_full_panel_linear": "644210ddd690be2e0820fa095700137fe5d3e9159052c385c7ba860016613431",
+    "standard_full_panel_linear_up_log_down": "822f4baffd9609cdf065600a9a9997844618cbd2c3b3bf9e36b34e79349cd6a0"
   },
   "fixture_checksums": {
     "validation/analytical/duplicate_tmax_tie.json": "aed3db097d0426d24dbd743db4327b66b0b14d80c430fa880f069c97983c7aee",
     "validation/analytical/iv_bolus_monoexponential.json": "ef8ac16541d244417a54d864e8f068a4f7cbbca2636ec0ceb50fc00330759ed0",
+    "validation/analytical/iv_bolus_no_t0.json": "ab765f72150f7de9e9f325bdf98ec97d63a1978550f2db57237bed2424c9853f",
+    "validation/analytical/iv_bolus_no_t0_unextrapolated.json": "de7d210c2f181c18c4c45a01feff91e8f0f9c69148fc252b7018069ba7aa30c8",
     "validation/analytical/linear_ramp_auc.json": "300bd225ed85af234a03600588875b4bfd989f0b747634fe544670296f7578af",
     "validation/censoring/phase8.toml": "0f0291623c1ff14679b21cf377c5792abccbfd8fd5220e2f45637c717e36ec69",
     "validation/censoring/phase8_assessment.json": "44c917533350b5699027241fb23ea26a5e31f393a0f101dd0049bb648c4ef95d",
@@ -132,10 +134,10 @@
     "validation/pknca-fixtures/generate_conventional_blq_missing.R": "4c6775f9294d127a62bbb2884e36542fca01bf67950a91d102227b093d999e48",
     "validation/reports/benchmark_report.json": "9fd7e69c379cb16aa4dc2173410385123d04f33af7d7212bff4ba19df6b38c98",
     "validation/reports/censoring_assessment_rerun.json": "44c917533350b5699027241fb23ea26a5e31f393a0f101dd0049bb648c4ef95d",
-    "validation/reports/decision_concordance_report.json": "4cae1348ea96bb293a3830329475bcdb28b5fb344fcb37857dcaddf883000ec0",
+    "validation/reports/decision_concordance_report.json": "4c2552c2aafab7199dcff993e9aa1d6f5afdf10910130a7d56ee64a57776c072",
     "validation/reports/imputation_assessment_rerun.json": "8a6723fff7b314076db6a15490d62a47734eb82e5bd18fd7aef5b1c3215b4cc6",
-    "validation/reports/outlier_comparison_data.json": "9bd0d33ca8c8fdb5c739b20652b075e7333975f0d1d4b2fb59b4977610733d0f",
-    "validation/reports/statistical_power_validation.json": "8bdd7ea60175dada6778e3eb4c01b9355e75cd715b281a1c18f7d742ea62297a",
+    "validation/reports/outlier_comparison_data.json": "fbef8ac9b8e550a76ea0c3f08a03037e5286c2a12b9ff3bc827ce3dd8bf08af1",
+    "validation/reports/statistical_power_validation.json": "89e0d2941461a56ab1eb55188da62d90f2c0f4a237716732b5adda2adfc93f8c",
     "validation/research/cqt/cqt_simulation_results.csv": "bb575cc04d83359f79e8f9adbca669fe1c5a852c2f17ee6286fbb6ff18546c2f",
     "validation/research/cqt/cqt_validation_report.json": "dac761cfabdfe7a08a6bbddf2b5c85d2f0b0f5c3b748539aad40cf522ffe395f",
     "validation/research/dose_proportionality/dose_proportionality_cohort_results.csv": "2ab0305b30f7daf796bb52482d349a395c2060c42716a3d552aca6f3754c7bdb",

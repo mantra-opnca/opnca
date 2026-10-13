@@ -53,6 +53,7 @@ opnca calculate --input <FILE> --metrics <LIST> --output <FILE> [OPTIONS]
 | `--metrics <METRICS>` | *Required* | Comma-separated metric list (e.g. `cmax,tmax,auclast,lambda_z,cl_f`). |
 | `--engine <ENGINE>` | `tensor` | Execution engine: `tensor` (production) or `reference` (scalar loop). |
 | `--integration <METHOD>`| `linear-up-log-down` | Exposure method: `linear`, `linear-up-log-down` (rising segments linear, declining log), or `log-down` (log on every positive, unequal segment, rising ones included; see the exposure guide). |
+| `--iv-bolus-c0 <POLICY>` | `back-extrapolate` | IV-bolus profiles with no sample at the dose time: `back-extrapolate` adds the dose-time-to-first-sample area from a log-linear $C_0$ (first two samples) and flags `c0_back_extrapolated`; `none` integrates from the first sample only and flags `leading_area_missing` (with a stderr warning naming the profiles). Also accepted by `bioequivalence` and `outliers`. |
 | `--aumc-linear-rule <RULE>` | `trapezoid-on-moment` | Linear-segment AUMC formula: `trapezoid-on-moment` (trapezoid on the sampled $t\,C$ points; Phoenix/PKNCA convention) or `exact-piecewise-linear` (exact $\int t\,C(t)\,dt$ of the linear interpolant). Log segments unaffected. |
 | `--config <PATH>` | `None` | Optional path to a TOML configuration file. |
 | `--diagnostics <PATH>` | `None` | Optional path to write detailed JSON diagnostics. |
@@ -409,6 +410,7 @@ method = "linear-up-log-down"
 bridge_missing = true
 actual_time_required = true
 aumc_linear_rule = "trapezoid-on-moment"  # or "exact-piecewise-linear"
+iv_bolus_c0 = "back-extrapolate"          # or "none"
 
 [terminal]
 min_points = 3

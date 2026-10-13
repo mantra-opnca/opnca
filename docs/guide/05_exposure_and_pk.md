@@ -128,6 +128,7 @@ flowchart TB
    - $V_z = \frac{CL}{\lambda_z}$
    - $MRT_{\infty} = \frac{AUMC_{\infty,\text{obs}}}{AUC_{\infty,\text{obs}}}$
    - $V_{ss} = CL \times MRT_{\infty}$
+   - **No sample at the dose time**: time is elapsed from dosing, so a profile whose first sample is after $t = 0$ would otherwise lose the area from $0$ to that sample, overstating $CL$, $V_z$ and $V_{ss}$. By default (`--iv-bolus-c0 back-extrapolate`, R `iv_bolus_c0`, TOML `[integration] iv_bolus_c0`) `opnca` back-extrapolates $C_0 = C_1 e^{k t_1}$ with $k = \ln(C_1/C_2)/(t_2 - t_1)$ from the first two samples (requires $C_1 > C_2 > 0$), adds the $(0, C_0) \to (t_1, C_1)$ segment using the profile's integration rule, and flags the affected metrics `c0_back_extrapolated`. With `--iv-bolus-c0 none`, or when $C_0$ is not estimable, the area is omitted, the values stay numeric, the metrics are flagged `leading_area_missing`, and a warning names the profiles. $C_{\max}$, $T_{\max}$ and the terminal fit never use the extrapolated $C_0$. Applies to bolus profiles only, to the fused and APSO exposure paths alike, and to bioequivalence and outlier screening; steady-state $AUC_\tau$ is not extended. See spec §5.8.
 
 2. **Intravenous Infusion (`iv_infusion`)**:
    - Infusion duration $T_{\text{inf}}$ introduces a zero-order input correction:

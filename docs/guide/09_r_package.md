@@ -56,7 +56,11 @@ fit <- opnca(
   # trapezoid to the sampled t*C points, matching Phoenix WinNonlin and PKNCA;
   # "exact-piecewise-linear" uses the exact integral of t*C(t) for linearly
   # interpolated C. Only matters for aumclast / aumcinf / mrt_inf / vss.
-  aumc_linear_rule = "trapezoid-on-moment"
+  aumc_linear_rule = "trapezoid-on-moment",
+  # IV-bolus profiles with no sample at the dose time: "back-extrapolate" (default)
+  # adds the dose-time-to-first-sample area from a log-linear C0 and flags
+  # c0_back_extrapolated; "none" omits it, flags leading_area_missing and warns.
+  iv_bolus_c0 = "back-extrapolate"
 )
 
 # Convert to tidy long-format data.frame:

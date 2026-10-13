@@ -132,6 +132,10 @@ Key implemented capabilities across the workspace:
     retained as a configurable policy.
   - Extrema metrics ($C_{\max}$, $T_{\max}$, $C_{\min}$, $C_{\text{last}}$,
     $T_{\text{last}}$), partial intervals, and concentration-threshold durations.
+  - IV-bolus profiles with no sample at the dose time get the dose-time-to-first-sample area from a
+    log-linear back-extrapolated $C_0$ by default (`--iv-bolus-c0 back-extrapolate|none`, spec §5.8),
+    flagged `C0BackExtrapolated` / `LeadingAreaMissing`; the extrapolated $C_0$ never feeds
+    $C_{\max}$ or the terminal fit, and `ObservedOnly` estimands stay distinguishable by the flag.
 - **Terminal Elimination & Extrapolation**:
   - Linear-time suffix scans via batch-wide reverse sufficient statistics.
   - Automated suffix selection via adjusted $R^2$ / minimum-points criteria.

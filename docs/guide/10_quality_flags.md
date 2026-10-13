@@ -32,7 +32,7 @@ In clinical and regulatory PK analysis, silent calculation failures or ambiguous
 
 ## Quality Flags Taxonomy (`QualityFlag`)
 
-`opnca` defines 20 explicit, non-overlapping quality flag variants across four functional categories:
+`opnca` defines a fixed set of explicit, non-overlapping quality flag variants (the complete list is the `QualityFlag` enum in `opnca-types`), grouped here into functional categories:
 
 ### 1. Data Integrity & Sampling Flags
 - **`NonIncreasingActualTime`**: Actual collection timestamps were not strictly monotonically increasing.
@@ -55,6 +55,8 @@ In clinical and regulatory PK analysis, silent calculation failures or ambiguous
 
 ### 4. Route & Urinalysis Flags
 - **`RouteMetricNotIdentifiable`**: Systemic clearance or volume was requested for an extravascular or incomplete route.
+- **`C0BackExtrapolated`** (`c0_back_extrapolated`): IV-bolus profile with no sample at the dose time. The area from the dose time to the first sample was added using a log-linear $C_0$ extrapolated from the first two samples. Attached to `auclast`, `aumclast`, `aucinf_*`, `aumcinf_*`, `pct_auc_extrapolated`, `cl`, `vz`, `vss`, `mrt_*` and `auclast_dose_normalized`. The estimand stays `observed_only`; the flag is what distinguishes the extrapolated area.
+- **`LeadingAreaMissing`** (`leading_area_missing`): IV-bolus profile with no sample at the dose time whose dose-time-to-first-sample area was **not** added (`--iv-bolus-c0 none`, or $C_0$ not estimable because the first two samples are not strictly declining and positive). Those metrics are biased: AUC low, CL/Vz/Vss high. The CLI prints a warning naming these profiles. Also attached to steady-state `auctau`, `cavgss` and `racc_auc` when the leading area is not part of the partial-interval integral.
 - **`UrineCollectionIncomplete`**: Urine collection interval had missing volume or incomplete flag, halting recovery metrics.
 
 ### 5. Model-Assisted & Imputation Estimand Flags

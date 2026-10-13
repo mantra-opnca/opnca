@@ -568,6 +568,28 @@ $$
 
 Other piecewise-integral metrics can be added by defining a segment kernel and then reusing the same scan and reduction infrastructure.
 
+### 5.8 IV-bolus segment from the dose time
+
+Time is elapsed from dosing, so the dose time is $A=0$. For an intravenous-bolus profile whose first usable sample is at $A_1>0$ (no sample at the dose time), integration that starts at that sample omits $\int_0^{A_1}C\,dt$; $\mathrm{AUC}_{\mathrm{last}}$, $\mathrm{AUMC}_{\mathrm{last}}$, $\mathrm{AUC}_\infty$ and everything derived from them ($CL$, $V_z$, $V_{ss}$, $MRT$, percent extrapolated) would then be biased (area low, $CL$ and volumes high) with nothing in the output to say so.
+
+The default policy (`iv_bolus_c0 = back-extrapolate`) estimates $C_0$ log-linearly from the first two usable samples $(A_1,C_1)$, $(A_2,C_2)$ when $A_2>A_1>0$ and $C_1>C_2>0$:
+
+$$
+k=\frac{\ln(C_1/C_2)}{A_2-A_1},\qquad C_0=C_1e^{kA_1},
+$$
+
+and adds one extra segment $(0,C_0)\to(A_1,C_1)$, integrated with the profile's own segment rule (linear trapezoid, or the logarithmic rule that applies to a declining segment; the first moment uses the active linear-segment AUMC rule with a zero moment at $A=0$). This is the WinNonlin/PKNCA/NonCompart convention for bolus data. The added area is additive in the AUC/AUMC accumulators, so it is applied identically after the fused, eager and associative (APSO) exposure paths; the associative monoid itself covers observed samples only. $C_0$ is never used for $C_{\max}$, $T_{\max}$, $C_{\mathrm{last}}$ or the terminal regression, which stay observed-only. Extravascular and infusion profiles, and bolus profiles with a usable sample at $A\le 0$, are not affected.
+
+Outcomes are explicit per profile and carried as quality flags on every metric derived from the area from the dose time:
+
+| Situation | Leading area | Flag |
+|---|---|---|
+| Not IV bolus, or a usable sample at $A\le 0$ | none needed | none |
+| Gap, policy `back-extrapolate`, $C_0$ estimable | added | `C0BackExtrapolated` |
+| Gap, policy `none`, or $C_0$ not estimable (fewer than two samples, $A_2\le A_1$, $C_2\le 0$, $C_1\le C_2$) | omitted | `LeadingAreaMissing` |
+
+Values remain numeric with status `ok`; the flag is the discriminator and a CLI/R warning names every `LeadingAreaMissing` profile. The extrapolation is a model-based extrapolation of observed data in the same sense as the $\mathrm{AUC}_\infty$ tail, so the estimand remains `ObservedOnly` and the flag distinguishes it; it is not a likelihood-based or imputed estimate. The sensitivity quantities used by bioequivalence decision sensitivity and outlier leave-one-timepoint-out include the leading segment, including the chain rule through $C_0$ and re-estimation of $C_0$ when either of the first two samples is removed. Not covered: steady-state/partial-interval metrics that integrate from the dose time through the partial-AUC path ($\mathrm{AUC}_\tau$, $C_{\mathrm{avg,ss}}$, $R_{\mathrm{ac}}$) are not extended and carry `LeadingAreaMissing` for such profiles; $C_0$ and $T_{\mathrm{lag}}$ remain unsupported metrics.
+
 ---
 
 ## 6. Recovering standard NCA metrics
@@ -599,7 +621,7 @@ An execution planner should compute only the graph nodes required by requested m
 | $T_{\min}$ | Gather actual time at selected minimum | Tie policy explicit |
 | $C_{\mathrm{last}}$ | Gather at reverse-selected last usable index | Observed or predicted variants distinguished |
 | $T_{\mathrm{last}}$ | Gather actual time at last usable index | Actual, not nominal, time |
-| $C_0$ | Observed predose value or explicit back-extrapolation | Policy dependent |
+| $C_0$ | Observed predose value or explicit back-extrapolation | Policy dependent; IV-bolus back-extrapolation feeds the dose-time segment of §5.8 but $C_0$ is not yet a reportable metric |
 | $T_{\mathrm{lag}}$ | First eligible positive or quantifiable time | Assay-state rules explicit |
 
 ### 6.3 Exposure and terminal metrics
@@ -637,6 +659,8 @@ $$
 \frac{CL}{F}=\frac d{\mathrm{AUC}_\infty},\qquad
 \frac{V_z}{F}=\frac d{\lambda_z\mathrm{AUC}_\infty}.
 $$
+
+For an IV bolus without a dose-time sample, $\mathrm{AUC}_\infty$ includes the back-extrapolated dose-time segment of §5.8 by default, and $CL$, $V_z$, $V_{ss}$ carry `C0BackExtrapolated` (or `LeadingAreaMissing` when it could not be added).
 
 The uncorrected residence ratio is
 
@@ -1594,6 +1618,8 @@ pub enum QualityFlag {
     ModelAssistedEstimate,
     MultipleImputationEstimate,
     RouteMetricNotIdentifiable,
+    C0BackExtrapolated,
+    LeadingAreaMissing,
 }
 ```
 
@@ -1843,6 +1869,7 @@ precision = "f64"
 method = "linear-up-log-down"
 bridge_missing = true
 actual_time_required = true
+iv_bolus_c0 = "back-extrapolate"   # or "none"; IV bolus without a dose-time sample (§5.8)
 
 [terminal]
 min_points = 3

@@ -416,9 +416,9 @@ Generating formal reproducibility manifest for workspace: /Users/jprybylski/opnc
 $ opnca bundle --output /tmp/opnca_tape_bundle_manifest.json
 Generating formal reproducibility manifest for workspace: /Users/jprybylski/opnca
 Wrote reproducibility manifest to: /tmp/opnca_tape_bundle_manifest.json
-  - Package Version : 0.1.3
+  - Package Version : 0.1.4
   - OS / Arch       : macos / aarch64
-  - Fixtures Hashed : 124
+  - Fixtures Hashed : 126
   - Canonical Plans : 2
   - Pinned Reports  : Phase 8 (censoring) = true, Phase 9 (imputation) = true
 $

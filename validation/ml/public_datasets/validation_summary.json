@@ -1,6 +1,6 @@
 {
   "schema_version": "opnca-ml-public-validation/v1",
-  "generated_at_utc": "2026-08-26T02:53:26Z",
+  "generated_at_utc": "2026-10-13T00:25:54Z",
   "command": "opnca calculate",
   "integration": "linear-up-log-down",
   "metrics": ["cmax", "tmax", "clast", "tlast", "auclast", "aumclast", "lambda_z", "half_life", "aucinf_obs"],
@@ -25,10 +25,10 @@
       "compared_rows": 288,
       "status_mismatches": 0,
       "value_mismatches_at_1e_10": 0,
-      "max_absolute_difference": 1.60071067512035e-10,
-      "max_relative_difference": 4.73195174578405e-15,
-      "tensor_results_sha256": "ecc8d43720558d689f43e06f27efdbd8abfd0e5be8c55b69e7fe86dbef13be1b",
-      "reference_results_sha256": "900f6f4d35069ff63e5795ffc5c1bd446b37e5e522b6fe0a51a373dfc7bb4a8f"
+      "max_absolute_difference": 1.67347025126219e-10,
+      "max_relative_difference": 4.94636052839672e-15,
+      "tensor_results_sha256": "c96ce17e2940db355a528e838ddb6eae4aa229afdd2744a905dee72a2f346f4b",
+      "reference_results_sha256": "552fcaefcb82674a168151ef10266f0c8cdf6bc59d53811268cb44a02fbda1a5"
     },
     {
       "dataset": "mavoglurant",
@@ -45,10 +45,10 @@
       "compared_rows": 1782,
       "status_mismatches": 0,
       "value_mismatches_at_1e_10": 0,
-      "max_absolute_difference": 1.36788003146648e-09,
-      "max_relative_difference": 2.26437866656648e-13,
-      "tensor_results_sha256": "4e6d550e68ab212122fda21720d2c7cfd4f3d7cc28c1bc3bc6b1f21d4fa8ecd1",
-      "reference_results_sha256": "20edd79550b946d93e7c84f622a67428dccfcaf151d814bb2ebd8c8c9c97b601"
+      "max_absolute_difference": 1.36697053676471e-09,
+      "max_relative_difference": 2.262775037831e-13,
+      "tensor_results_sha256": "91c2fb0b200947c965111c0034778b7565f71266bb46968f1fdfcb190e1df500",
+      "reference_results_sha256": "e91670097e920adabcbe6a9ef63b6fdd77c47aebddb9d42fa2c0c25bae68b245"
     },
     {
       "dataset": "cefamandole",
@@ -65,10 +65,10 @@
       "compared_rows": 54,
       "status_mismatches": 0,
       "value_mismatches_at_1e_10": 0,
-      "max_absolute_difference": 2.8421709430404e-14,
-      "max_relative_difference": 3.90167270442945e-16,
-      "tensor_results_sha256": "4a22bd298a5c9de9001198e9880648f334cae6de215149b30e9fab0a25d41eef",
-      "reference_results_sha256": "3d7ad4483c1818ffe75762436c47addc4a22158319643c6ee17a7d0e0231470c"
+      "max_absolute_difference": 5.6843418860808e-14,
+      "max_relative_difference": 3.00259574643467e-16,
+      "tensor_results_sha256": "4621f430156bcb0bfa19c78100bebc729ffd27b991e942c2ef35a78be63aa3ec",
+      "reference_results_sha256": "d251d842c851b0d1c2c3f1c8e093e0f7ef35dd5d89923270ce201f0d9e7b1288"
     },
     {
       "dataset": "indometh",
@@ -85,10 +85,10 @@
       "compared_rows": 54,
       "status_mismatches": 0,
       "value_mismatches_at_1e_10": 0,
-      "max_absolute_difference": 2.48689957516035e-14,
-      "max_relative_difference": 3.9247266713182e-15,
-      "tensor_results_sha256": "35c10a17b0b7ae6ca9c17ab1519e95861b4702d7e6a2f89419f40462d6280b3d",
-      "reference_results_sha256": "4809f37861194efea6f8f75c2135847698c03e707032df28633e0432fb7360a3"
+      "max_absolute_difference": 2.66453525910038e-14,
+      "max_relative_difference": 4.15478738797158e-15,
+      "tensor_results_sha256": "0876e5fc7aee7127defd45d404c1fa22a22fbd55d4ed27abb57241f4df01d9d7",
+      "reference_results_sha256": "42ad10a1dcdbfd31e9b74d45001e0af48421304f3cc9543831e848c11f007597"
     }
   ],
   "all_runs_passed": true

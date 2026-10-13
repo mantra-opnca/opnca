@@ -29,6 +29,10 @@ nav_order: 3
 
 *\*Note: `DOSE` and `ROUTE` are required when calculating dose-dependent metrics ($CL, V_z, V_{ss}$, dose-normalized $C_{\max}$/$AUC$). Exposure-only metrics ($C_{\max}, T_{\max}, AUC_{\text{last}}$) can run without dose values.*
 
+### Time origin and IV-bolus profiles
+
+`ACTUAL_TIME` is elapsed time from dosing, so the dose time is `0`. An `iv-bolus` profile whose first sample is after `0` has no observed `C0`: by default the area from the dose time to the first sample is added from a back-extrapolated `C0` and the profile is flagged `c0_back_extrapolated` (see [Exposure and PK](05_exposure_and_pk.md)). Supplying a `0` row (observed or BLQ-handled) avoids the extrapolation. `--iv-bolus-c0 none` disables it, flagging `leading_area_missing` instead.
+
 ### Route values
 
 `ROUTE` is read from each profile's **first row** (after sorting by time). Matching ignores case and `-`, `_` and spaces; a blank or unrecognised value is an error naming the profile and row, never a default.
