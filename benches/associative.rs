@@ -20,6 +20,7 @@ fn sample_policy() -> IntegrationPolicy {
         bridge_missing: true,
         actual_time_required: true,
         aumc_linear_rule: opnca_policy::AumcLinearRule::default(),
+        iv_bolus_c0: opnca_policy::IvBolusC0Policy::default(),
     }
 }
 

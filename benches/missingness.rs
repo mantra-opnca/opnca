@@ -21,6 +21,7 @@ fn integration(bridge_missing: bool) -> IntegrationPolicy {
         bridge_missing,
         actual_time_required: true,
         aumc_linear_rule: opnca_policy::AumcLinearRule::default(),
+        iv_bolus_c0: opnca_policy::IvBolusC0Policy::default(),
     }
 }
 

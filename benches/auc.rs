@@ -52,6 +52,7 @@ fn bench_exposure(c: &mut Criterion) {
         bridge_missing: true,
         actual_time_required: true,
         aumc_linear_rule: opnca_policy::AumcLinearRule::default(),
+        iv_bolus_c0: opnca_policy::IvBolusC0Policy::default(),
     };
     for &n_profiles in &[8usize, 32, 128, 512, 2_048] {
         let batch = synthetic_batch(n_profiles, 24);
@@ -91,6 +92,7 @@ fn bench_exposure_by_time(c: &mut Criterion) {
         bridge_missing: true,
         actual_time_required: true,
         aumc_linear_rule: opnca_policy::AumcLinearRule::default(),
+        iv_bolus_c0: opnca_policy::IvBolusC0Policy::default(),
     };
     // Hold N fixed while varying T so the crossover, if any, cannot be mistaken for
     // merely amortizing per-result allocation across more profiles.

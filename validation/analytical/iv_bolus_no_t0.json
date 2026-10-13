@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "description": "IV bolus monoexponential (lambda_z=0.2, C0=10, dose=100) with NO sample at the dose time (first sample at 0.25 h): the default back-extrapolated C0 recovers the closed form AUC_inf = C0/lambda_z = 50, CL = 2, Vz = Vss = 10 (spec sec 5.7, issue #58). Compare iv_bolus_no_t0_unextrapolated.json.",
+  "integration": {
+    "method": "log-down",
+    "bridge_missing": true,
+    "actual_time_required": true
+  },
+  "terminal": {
+    "min_points": 3,
+    "adjusted_r2_tolerance": 0.0001,
+    "exclude_tmax": false,
+    "require_positive_lambda": true,
+    "min_adjusted_r2": null,
+    "min_half_life_span": null,
+    "max_auc_extrapolated_pct": null,
+    "estimator": "ols",
+    "compatibility": "pknca"
+  },
+  "route": {
+    "require_identifiable_systemic_volume": true
+  },
+  "tolerance": 1e-06,
+  "profiles": [
+    {
+      "id": "P0",
+      "dose": 100.0,
+      "route": "iv-bolus",
+      "times": [
+        0.25,
+        0.5,
+        1.0,
+        2.0,
+        4.0,
+        8.0,
+        12.0
+      ],
+      "concentrations": [
+        9.512294245007,
+        9.04837418036,
+        8.18730753078,
+        6.703200460356,
+        4.493289641172,
+        2.018965179947,
+        0.907179532894
+      ],
+      "expected": {
+        "lambda_z": 0.2,
+        "half_life": 3.465735902799726,
+        "cl": 2.0,
+        "vz": 10.0,
+        "vss": 10.0
+      }
+    }
+  ]
+}

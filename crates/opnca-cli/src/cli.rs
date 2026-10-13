@@ -249,6 +249,13 @@ pub struct CalculateArgs {
     /// Log-integrated segments are unaffected.
     #[arg(long, value_enum, default_value = "trapezoid-on-moment")]
     pub aumc_linear_rule: AumcLinearRuleChoice,
+    /// IV-bolus profiles whose first sample is after the dose time (no `t = 0` row):
+    /// `back-extrapolate` (default) adds the dose-time-to-first-sample area from a
+    /// log-linear `C0` back-extrapolated from the first two samples and flags the profile
+    /// `c0_back_extrapolated`; `none` integrates from the first sample only and flags it
+    /// `leading_area_missing`.
+    #[arg(long, value_enum, default_value = "back-extrapolate")]
+    pub iv_bolus_c0: IvBolusC0Choice,
 
     #[arg(long, value_delimiter = ',', required = true)]
     pub metrics: Vec<String>,
@@ -304,6 +311,22 @@ pub enum IntegrationChoice {
 pub enum AumcLinearRuleChoice {
     TrapezoidOnMoment,
     ExactPiecewiseLinear,
+}
+
+#[derive(Clone, Copy, ValueEnum, Debug)]
+#[value(rename_all = "kebab-case")]
+pub enum IvBolusC0Choice {
+    BackExtrapolate,
+    None,
+}
+
+impl IvBolusC0Choice {
+    pub fn to_policy(self) -> opnca_policy::IvBolusC0Policy {
+        match self {
+            Self::BackExtrapolate => opnca_policy::IvBolusC0Policy::BackExtrapolate,
+            Self::None => opnca_policy::IvBolusC0Policy::None,
+        }
+    }
 }
 
 #[derive(Clone, Copy, ValueEnum, Debug)]
@@ -522,6 +545,10 @@ pub struct ExposureOptions {
     /// on every positive, unequal segment, rising ones included), as in `calculate`.
     #[arg(long, value_enum, default_value = "linear-up-log-down")]
     pub integration: IntegrationChoice,
+    /// IV-bolus profiles without a dose-time sample: `back-extrapolate` or `none`, as in
+    /// `calculate`.
+    #[arg(long, value_enum, default_value = "back-extrapolate")]
+    pub iv_bolus_c0: IvBolusC0Choice,
     #[arg(long, value_enum, default_value = "zero")]
     pub blq_predose: BlqChoice,
     #[arg(long, value_enum, default_value = "exclude")]

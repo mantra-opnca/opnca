@@ -177,6 +177,7 @@ pub fn run(args: CalculateArgs) -> Result<(), String> {
                             AumcLinearRule::ExactPiecewiseLinear
                         }
                     },
+                    iv_bolus_c0: args.iv_bolus_c0.to_policy(),
                 },
                 TerminalSelectionPolicy {
                     min_points: args.terminal_min_points,
@@ -402,6 +403,18 @@ pub fn run(args: CalculateArgs) -> Result<(), String> {
         )?;
     }
 
+    let missing_leading = output::leading_area_missing_profiles(&profile_ids, &results);
+    if !missing_leading.is_empty() {
+        eprintln!(
+            "warning: {} IV-bolus profile(s) have no sample at the dose time and the area from the \
+             dose time to the first sample was not added (flag leading_area_missing; AUC-derived \
+             metrics are biased low, CL/Vz/Vss high): {}. Use --iv-bolus-c0 back-extrapolate or add a \
+             t = 0 row.",
+            missing_leading.len(),
+            missing_leading.join(", ")
+        );
+    }
+
     println!(
         "wrote {} profile(s), {} requested metric(s), {} result variant row(s) to {}",
         profile_ids.len(),
@@ -443,6 +456,7 @@ pub(crate) fn exposure_spec(opts: &crate::cli::ExposureOptions) -> Result<Exposu
                 IntegrationChoice::LogDown => IntegrationMethod::LogDown,
                 IntegrationChoice::LinearUpLogDown => IntegrationMethod::LinearUpLogDown,
             },
+            iv_bolus_c0: opts.iv_bolus_c0.to_policy(),
             ..IntegrationPolicy::default()
         },
         blq: BlqPolicy {
