@@ -10,7 +10,10 @@
 #[path = "common.rs"]
 mod common;
 
-use common::synthetic_batch;
+use common::{
+    realistic_batch, report_agreement, terminal_rows_diff, terminal_rows_reference,
+    terminal_rows_tensor, BENCH_SEED,
+};
 use criterion::{criterion_group, criterion_main, BenchmarkId, Criterion};
 use opnca_backend_ndarray::NdarrayBackend;
 use opnca_policy::{
@@ -42,6 +45,57 @@ fn policy() -> TerminalSelectionPolicy {
         estimator: TerminalEstimator::Ols,
         compatibility: CompatibilityMode::Pknca,
     }
+}
+
+/// Before a batch is timed, the four conditions must select the same windows and agree
+/// on the fitted values.
+fn check_terminal_agreement(group: &str, n: usize, t: usize, batch: &opnca_types::BatchInput) {
+    let integration = integration_policy();
+    let plan = policy();
+    let refit = terminal_rows_reference(
+        &ReferenceEngine::new(ReferenceTerminalMode::RefitEachSuffix).compute_terminal(
+            batch,
+            &integration,
+            &plan,
+        ),
+    );
+    let rolling =
+        terminal_rows_reference(
+            &ReferenceEngine::new(ReferenceTerminalMode::RollingSufficientStatistics)
+                .compute_terminal(batch, &integration, &plan),
+        );
+    let tensor = TensorEngine::new(NdarrayBackend);
+    let eager = terminal_rows_tensor(
+        &tensor
+            .compute_terminal_metrics_eager(batch, &integration, &plan)
+            .unwrap(),
+    );
+    let staged = terminal_rows_tensor(
+        &tensor
+            .compute_terminal_metrics(batch, &integration, &plan)
+            .unwrap(),
+    );
+    report_agreement(
+        group,
+        n,
+        t,
+        "rolling_vs_refit",
+        terminal_rows_diff(&rolling, &refit),
+    );
+    report_agreement(
+        group,
+        n,
+        t,
+        "eager_vs_refit",
+        terminal_rows_diff(&eager, &refit),
+    );
+    report_agreement(
+        group,
+        n,
+        t,
+        "staged_vs_refit",
+        terminal_rows_diff(&staged, &refit),
+    );
 }
 
 fn add_conditions(
@@ -87,7 +141,8 @@ fn bench_terminal(c: &mut Criterion) {
     // Larger T range than auc.rs: this is exactly the workload where naive refit's
     // O(NT^2) should diverge from rolling's/tensor's O(NT) (spec §7.5, §10.2).
     for &n_time in &[12usize, 24, 48, 96] {
-        let batch = synthetic_batch(64, n_time);
+        let batch = realistic_batch(64, n_time, BENCH_SEED);
+        check_terminal_agreement("terminal_by_time", 64, n_time, &batch);
         add_conditions(&mut by_time, n_time, &batch, true);
     }
     by_time.finish();
@@ -96,7 +151,8 @@ fn bench_terminal(c: &mut Criterion) {
     // included so both groups retain the same four-condition causal comparison.
     let mut by_profiles = c.benchmark_group("terminal_by_profiles_t24");
     for &n_profiles in &[8usize, 32, 128, 512, 2048] {
-        let batch = synthetic_batch(n_profiles, 24);
+        let batch = realistic_batch(n_profiles, 24, BENCH_SEED);
+        check_terminal_agreement("terminal_by_profiles_t24", n_profiles, 24, &batch);
         add_conditions(&mut by_profiles, n_profiles, &batch, true);
     }
     by_profiles.finish();

@@ -12,9 +12,17 @@ parallel scheduling.
 
 The profile-wise Rust reference engine is the performance baseline. PKNCA is used as
 an external scientific comparator, never as a speed baseline. Every timed comparison
-that claims equivalent work checks result agreement before measurement. Benchmarks
-with different numerical algorithms are labeled as such and do not isolate a tensor
-execution effect.
+that claims equivalent work checks result agreement before measurement; the `auc`
+(exposure groups), `terminal`, `layout_simd`, `exposure_apso`, and `associative`
+(segment-tree update) harnesses do so through the helpers in `common.rs` and print one
+`AGREEMENT` line per batch. The `simple_metrics` group of `auc`, `missingness`,
+`likelihood`, `full_panel`, `partial_interval`, and `flex_backend` do not yet check
+agreement and still use the noiseless `synthetic_batch`. Benchmarks with different
+numerical algorithms are labeled as such and do not isolate a tensor execution effect.
+
+The harnesses above run on `realistic_batch` (noisy oral-dose profiles over 24 h with
+missing and below-quantification samples), not on `synthetic_batch` (noiseless
+monoexponential declines, every segment logarithmic).
 
 ## Harnesses
 

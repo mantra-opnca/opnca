@@ -2,7 +2,7 @@
 //! kernel (`TensorEngine::compute_exposure_metrics`) versus the APSO-reduced
 //! alternative (`TensorEngine::compute_exposure_metrics_apso`) on identical
 //! `BatchInput`s. Both conditions call `TensorEngine` methods directly on a
-//! plain `synthetic_batch`, exactly like every other historical bench here
+//! `realistic_batch`, like the other harnesses that feed the manuscript
 //! (`auc.rs`, `terminal.rs`, etc.) — neither goes through
 //! `gather_tensor_chunked`/`MemoryPolicy` at all, so this is not subject to
 //! that memory-budget axis (see `benches/README.md`'s "Result-equivalence
@@ -22,7 +22,7 @@
 #[path = "common.rs"]
 mod common;
 
-use common::synthetic_batch;
+use common::{exposure_diff_batches, realistic_batch, report_agreement, BENCH_SEED};
 use criterion::{criterion_group, criterion_main, BenchmarkId, Criterion};
 use opnca_backend_ndarray::NdarrayBackend;
 use opnca_policy::{IntegrationMethod, IntegrationPolicy};
@@ -108,6 +108,20 @@ fn add_conditions(
     let engine = TensorEngine::new(NdarrayBackend);
     assert_equivalent(&engine, batch);
     let policy = integration_policy();
+    {
+        let fused = engine.compute_exposure_metrics(batch, &policy).unwrap();
+        let apso = engine
+            .compute_exposure_metrics_apso(batch, &policy)
+            .unwrap();
+        let (n, t) = batch.concentration.dim();
+        report_agreement(
+            "exposure_apso",
+            n,
+            t,
+            "apso_vs_fused",
+            exposure_diff_batches(&fused, &apso),
+        );
+    }
 
     group.bench_with_input(BenchmarkId::new("fused", parameter), batch, |b, batch| {
         b.iter(|| engine.compute_exposure_metrics(batch, &policy))
@@ -120,7 +134,7 @@ fn add_conditions(
 fn bench_exposure_by_n(c: &mut Criterion) {
     let mut group = c.benchmark_group("exposure_apso_by_n_t24");
     for &n in &[8usize, 32, 128, 512, 2_048] {
-        let batch = synthetic_batch(n, 24);
+        let batch = realistic_batch(n, 24, BENCH_SEED);
         add_conditions(&mut group, n, &batch);
     }
     group.finish();
@@ -129,7 +143,7 @@ fn bench_exposure_by_n(c: &mut Criterion) {
 fn bench_exposure_by_t(c: &mut Criterion) {
     let mut group = c.benchmark_group("exposure_apso_by_time_n64");
     for &t in &[12usize, 24, 48, 96] {
-        let batch = synthetic_batch(64, t);
+        let batch = realistic_batch(64, t, BENCH_SEED);
         add_conditions(&mut group, t, &batch);
     }
     group.finish();

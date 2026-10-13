@@ -6,6 +6,9 @@
 //! 3. `segmented_scan_multidose`: Single-pass associative segmented scan vs repeated occasion slicing.
 //! 4. `tree_reduction`: Binary tree divide-and-conquer vs sequential fold.
 
+#[path = "common.rs"]
+mod common;
+
 use criterion::{black_box, criterion_group, criterion_main, BenchmarkId, Criterion};
 use ndarray::Array2;
 use opnca_backend_api::{ApsoExposureSummary, ApsoObservation, OrderedSummary};
@@ -25,16 +28,20 @@ fn sample_policy() -> IntegrationPolicy {
 }
 
 fn generate_observations(t_len: usize) -> Vec<ApsoObservation> {
-    let mut obs = Vec::with_capacity(t_len);
-    let mut t = 0.0;
-    for i in 0..t_len {
-        if i > 0 {
-            t += 1.0;
-        }
-        let c = 100.0_f64 * (-0.1_f64 * t).exp() + 1.0_f64;
-        obs.push(ApsoObservation::new(t, c, true, false));
-    }
-    obs
+    // One noisy oral-dose profile over 24 h, with missing and below-quantification
+    // samples as unusable observations (the same generator as the other harnesses).
+    let batch = common::realistic_batch(1, t_len, common::BENCH_SEED);
+    let (usable, barrier) = common::usable_and_barrier(&batch);
+    (0..t_len)
+        .map(|j| {
+            ApsoObservation::new(
+                batch.actual_time[[0, j]],
+                batch.concentration[[0, j]],
+                usable[[0, j]],
+                barrier[[0, j]],
+            )
+        })
+        .collect()
 }
 
 fn bench_streaming(c: &mut Criterion) {
@@ -90,7 +97,44 @@ fn bench_segment_tree(c: &mut Criterion) {
         let obs = generate_observations(t_len);
         let mut st = NcaSegmentTree::from_observations(&obs, policy);
         let mid_idx = t_len / 2;
-        let mutated_obs = ApsoObservation::new(mid_idx as f64, 42.0, true, false);
+        // The corrected observation: the middle sample, at its own time, with twice
+        // its concentration, usable.
+        let mutated_obs = ApsoObservation::new(
+            obs[mid_idx].time,
+            2.0 * obs[mid_idx].conc.max(0.1),
+            true,
+            false,
+        );
+
+        // Before timing, the updated tree must equal the summary rebuilt from all
+        // observations.
+        {
+            let mut check_tree = NcaSegmentTree::from_observations(&obs, policy);
+            check_tree.update(mid_idx, mutated_obs);
+            let mut corrected = obs.clone();
+            corrected[mid_idx] = mutated_obs;
+            let rebuilt = reduce_tree(&corrected, &policy);
+            let updated = check_tree.root_summary();
+            let diff = [
+                common::scaled_diff(updated.auc_linear, rebuilt.auc_linear),
+                common::scaled_diff(updated.auc_hybrid, rebuilt.auc_hybrid),
+                common::scaled_diff(updated.auc_log, rebuilt.auc_log),
+                common::scaled_diff(updated.aumc_log, rebuilt.aumc_log),
+                common::scaled_diff(updated.aumc_linear, rebuilt.aumc_linear),
+                common::scaled_diff(updated.aumc_hybrid, rebuilt.aumc_hybrid),
+                common::scaled_diff(updated.cmax, rebuilt.cmax),
+                common::scaled_diff(updated.last_conc, rebuilt.last_conc),
+            ]
+            .into_iter()
+            .fold(0.0, f64::max);
+            common::report_agreement(
+                "segment_tree_point_update",
+                1,
+                t_len,
+                "update_vs_rebuild",
+                diff,
+            );
+        }
 
         group.bench_with_input(
             BenchmarkId::new("segment_tree_update", t_len),
