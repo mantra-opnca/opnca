@@ -15,13 +15,13 @@ permissions:
 
 jobs:
   prepare:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     outputs:
       version: ${{ steps.version.outputs.version }}
       tag: ${{ steps.version.outputs.tag }}
       release_exists: ${{ steps.check.outputs.release_exists }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: useblacksmith/checkout@v1
         with:
           fetch-depth: 0
 
@@ -73,19 +73,19 @@ jobs:
           # Asset names follow `opnca_<version>_<os>_<arch>` (matching this
           # workspace's own lengua-derived convention) rather than raw Rust
           # target triples.
-          - os: ubuntu-latest
+          - os: blacksmith-4vcpu-ubuntu-2404
             target: x86_64-unknown-linux-gnu
             asset_os: linux
             asset_arch: amd64
-          - os: macos-latest
+          - os: blacksmith-6vcpu-macos-15
             target: x86_64-apple-darwin
             asset_os: darwin
             asset_arch: amd64
-          - os: macos-latest
+          - os: blacksmith-6vcpu-macos-15
             target: aarch64-apple-darwin
             asset_os: darwin
             asset_arch: arm64
-          - os: windows-latest
+          - os: blacksmith-4vcpu-windows-2025
             target: x86_64-pc-windows-msvc
             asset_os: windows
             asset_arch: amd64
@@ -118,9 +118,9 @@ jobs:
 
   publish:
     needs: [prepare, build]
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     steps:
-      - uses: actions/checkout@v4
+      - uses: useblacksmith/checkout@v1
         with:
           fetch-depth: 0
       - uses: actions/download-artifact@v4
