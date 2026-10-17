@@ -15,9 +15,9 @@ samples a study can afford, and an indication of which exposure metrics actually
 matter for the study's purpose (only AUClast? also Cmax? also the terminal
 elimination phase?).
 
-[`propose_sampling_design`](https://github.com/jprybylski/opnca/blob/main/crates/opnca-ml/src/optimization/design.rs)
+[`propose_sampling_design`](https://github.com/mantra-opnca/opnca/blob/main/crates/opnca-ml/src/optimization/design.rs)
 takes one or more prior PK scenarios, an explicit `n_samples`, and a
-[`SamplingObjectiveWeights`](https://github.com/jprybylski/opnca/blob/main/crates/opnca-ml/src/optimization/design.rs)
+[`SamplingObjectiveWeights`](https://github.com/mantra-opnca/opnca/blob/main/crates/opnca-ml/src/optimization/design.rs)
 struct selecting which metrics to prioritize, and returns an optimized set of sample
 times via an exact analytical-gradient projected optimizer.
 

@@ -1,6 +1,6 @@
 [submodule "bindings/r"]
 	path = bindings/r
-	url = https://github.com/jprybylski/opnca-r.git
+	url = https://github.com/mantra-opnca/opnca-r.git
 [submodule "publication"]
 	path = publication
-	url = https://github.com/jprybylski/opnca-pub.git
+	url = https://github.com/mantra-opnca/opnca-pub.git

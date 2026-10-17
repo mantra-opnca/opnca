@@ -5,7 +5,7 @@ description: "Tensor-Native Operator Noncompartmental Analysis (TNO-NCA) User Gu
 # If this repo is ever moved behind a custom domain (docs/CNAME), set url to that domain
 # and baseurl back to "".
 baseurl: "/opnca"
-url: "https://jprybylski.github.io"
+url: "https://mantra-opnca.github.io"
 
 # Build settings
 markdown: kramdown
@@ -33,7 +33,7 @@ heading_anchors: true
 
 aux_links:
   "opnca on GitHub":
-    - "https://github.com/jprybylski/opnca"
+    - "https://github.com/mantra-opnca/opnca"
 aux_links_new_tab: true
 
 # Matches the coloring of the old hand-rolled .callout-important/-warning/-note

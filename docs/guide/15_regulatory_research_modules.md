@@ -29,7 +29,7 @@ ways — a fixed-seed self-simulation calibration/coverage study
 (`validation/ml/{cqt,dose_proportionality,metabolite}/`), and, separately, an
 implementation-equivalence check against a standard external tool (R's `nlme`/`lm()`,
 or independent arithmetic/`numDeriv`) at
-[`validation/comparators/`](https://github.com/jprybylski/opnca/tree/main/validation/comparators/).
+[`validation/comparators/`](https://github.com/mantra-opnca/opnca/tree/main/validation/comparators/).
 Both are real, both are documented with their actual achieved numbers, and neither is
 repeated in full here — see those directories for the details.
 

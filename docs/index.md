@@ -24,7 +24,7 @@ backend is automatically faster.
 
 The project's own validation (analytical fixtures, tensor-versus-reference differential tests, and comparisons with other NCA software) covers a selection of synthetic cases. It does not establish that the software is accurate for any particular dataset, study design or intended use. **It is the responsibility of the end user to verify the accuracy and suitability of the results for their own application**, for example by independent calculation or comparison with a validated tool, before relying on them.
 
-The software is provided "as is", without warranty of any kind, express or implied, and the authors and contributors accept no liability for its use, as set out in the [licence](https://github.com/jprybylski/opnca/blob/main/LICENSE). This applies equally to the command-line interface, the Rust libraries and the R package.
+The software is provided "as is", without warranty of any kind, express or implied, and the authors and contributors accept no liability for its use, as set out in the [licence](https://github.com/mantra-opnca/opnca/blob/main/LICENSE). This applies equally to the command-line interface, the Rust libraries and the R package.
 
 ## Production capabilities
 

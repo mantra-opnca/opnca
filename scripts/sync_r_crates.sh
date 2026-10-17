@@ -66,7 +66,7 @@ done
 VERSION_NOW="$(tr -d '[:space:]' < "${WORKSPACE_ROOT}/VERSION")"
 COMMIT_NOW="$(git -C "${WORKSPACE_ROOT}" rev-parse --short HEAD)"
 cat > "${R_RUST_DIR}/UPSTREAM" <<UPSTREAM_EOF
-# Upstream opnca (jprybylski/opnca) release that the vendored crates in this
+# Upstream opnca (mantra-opnca/opnca) release that the vendored crates in this
 # directory were synced from. Update on every re-sync, then run
 #   .github/scripts/check-crate-versions.sh --fix
 # so the Cargo manifests and Cargo.lock follow. (Not the R package version.)

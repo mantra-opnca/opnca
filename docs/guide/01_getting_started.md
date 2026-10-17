@@ -26,7 +26,7 @@ nav_order: 1
 Clone the repository and build the release binary:
 
 ```bash
-git clone https://github.com/jprybylski/opnca.git
+git clone https://github.com/mantra-opnca/opnca.git
 cd opnca
 cargo build --release
 ```

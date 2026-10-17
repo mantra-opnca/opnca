@@ -171,7 +171,7 @@ run on real data.
 It remains non-default because a
 dedicated head-to-head benchmark (`benches/exposure_apso.rs`) found APSO consistently
 ~2.0-2.3x *slower* than the fused kernel across N=8..2,048 (T=24) and T=12..96 (N=64)
-— see the [benchmark evidence](https://github.com/jprybylski/opnca/blob/main/validation/reports/benchmarks.md) for the measured values.
+— see the [benchmark evidence](https://github.com/mantra-opnca/opnca/blob/main/validation/reports/benchmarks.md) for the measured values.
 This matches the expectation stated in `compute_exposure_metrics_apso`'s own doc
 comment going in: the associative-merge tree/recursion's per-node construction cost is
 built to amortize against *incremental* reuse (repeated appends, repeated point

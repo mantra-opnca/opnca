@@ -231,7 +231,7 @@ Key implemented capabilities across the workspace:
 ### Resuming work or checking tasks
 
 ```bash
-gh issue list --repo jprybylski/opnca --state open
+gh issue list --repo mantra-opnca/opnca --state open
 ```
 
 ### Pre-commit verification checklist
