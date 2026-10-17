@@ -9,28 +9,25 @@ nav_order: 14
 ## Overview
 
 Every exposure and terminal-slope computation in earlier chapters is, underneath, an
-instance of the same algebraic pattern: an **ordered associative merge** over
+instance of the same algebraic pattern, an ordered associative merge over
 concentration-time observations. The
 [Associative Pharmacokinetic Summary Operators (APSO)]({{ '/opnca_associative_pharmacokinetic_operators.html' | relative_url }})
-companion doc formalizes that pattern; this chapter covers what's actually implemented
-from it — `crates/opnca-backend-api/src/apso.rs` and
-`crates/opnca-tensor-engine/src/apso.rs`, verified in
-`tests/associative_operators.rs` and measured in `benches/associative.rs`.
+companion document formalizes that pattern, and this chapter describes the part of it that
+is implemented.
 
-The payoff isn't a new metric — it's new *execution shapes* for the same metrics:
-incremental point-at-a-time ingestion, sub-linear correction after editing one point,
-and clean per-occasion segmentation for multi-dose profiles, all without re-deriving the
-exposure math from scratch or falling back to a per-profile loop.
+The summaries give the same metrics through different execution patterns. Points can be
+ingested one at a time, an edit to a single point is corrected without rebuilding the
+profile, and multi-dose profiles are segmented per occasion, in each case without
+re-deriving the exposure mathematics or falling back to a per-profile loop.
 
 ---
 
 ## 1. The Merge Operator
 
-An `ApsoExposureSummary` packs everything needed to describe a *block* of a profile —
-first/last time and concentration, Cmax/Tmax, Cmin/Tmin, linear, linear-up/log-down and pure log-down
-AUC and AUMC, usable/total counts, and a barrier flag — into one value that two adjacent
-blocks can be combined into a single summary for the *whole* span, with no
-re-scanning of the underlying points:
+An `ApsoExposureSummary` describes a block of a profile with its first and last time and
+concentration, Cmax/Tmax, Cmin/Tmin, linear, linear-up/log-down and pure log-down AUC and
+AUMC, usable and total counts, and a barrier flag. Two adjacent blocks combine into a
+single summary for the whole span without re-scanning the underlying points:
 
 ```mermaid
 flowchart LR
@@ -44,44 +41,46 @@ flowchart LR
     M12 & M34 -->|merge_ordered| M14["[t1,t4] = whole-block summary"]
 ```
 
-`OrderedSummary::merge_ordered` is associative — `(a ⋆ b) ⋆ c == a ⋆ (b ⋆ c)` — so this
-tree can be built bottom-up (`reduce_tree`, used by `NcaSegmentTree`), left-to-right
-(`StreamingNcaAccumulator`), or in any other order/parallelization scheme and always
-gets the same answer; `tests/associative_operators.rs` checks this directly.
+`OrderedSummary::merge_ordered` is associative, `(a ⋆ b) ⋆ c == a ⋆ (b ⋆ c)`, so the tree
+can be built bottom-up (`reduce_tree`, used by `NcaSegmentTree`), left to right
+(`StreamingNcaAccumulator`), or in any other order or parallelization scheme, and the same
+answer is expected in each case. The test suite checks this directly.
 
-**The bridge is the subtle part.** When two blocks merge, the AUC/AUMC contribution of
-the *gap* between the left block's last point and the right block's first point (the
-"2-cocycle bridge" in the doc's terminology) is computed once, in `calculate_bridge`,
-using the same stable `phi1`/`phi2` log-integration helpers the ordinary exposure kernel
-uses, and the same `IntegrationPolicy.aumc_linear_rule` for the linear-segment first
-moment (trapezoid on the sampled `(t, t·C)` points by default; exact piecewise-linear
-moment as opt-in) — the one policy field `merge_ordered` reads, so the APSO and fused
-paths always select the same AUMC formula (`tests/associative_operators.rs` checks
-this under both rules). `ApsoExposureSummary` tracks barrier state at the *edge* of each block —
-`leading_barrier`/`trailing_barrier`, whether a barrier-flagged cell occurs in the still-
-unresolved run of unusable cells immediately before/after the block's first/last usable
-point — and a merge's bridge is suppressed only when the specific edge between the two
-merging blocks is barrier-blocked (`!(self.trailing_barrier || other.leading_barrier)`).
-This matches Chapter 7's fused-kernel semantics (structural padding and explicit
-exclusions always break an edge; ordinary missing cells are barriers only under the
-no-bridge policy — resolved once, into `ApsoObservation.barrier`, before any merge runs),
-expressed algebraically instead of as batch masking.
+The subtle part is the bridge. When two blocks merge, the AUC and AUMC contribution of the
+gap between the last point of the left block and the first point of the right block (the
+"2-cocycle bridge" in the terminology of the companion document) is computed once, in
+`calculate_bridge`. It uses the same stable `phi1`/`phi2` log-integration helpers as the
+ordinary exposure kernel, and the same `IntegrationPolicy.aumc_linear_rule` for the
+linear-segment first moment (trapezoid on the sampled `(t, t·C)` points by default, exact
+piecewise-linear moment as an option). Because this is the only policy field
+`merge_ordered` reads, the APSO and fused paths always select the same AUMC formula, which
+the tests confirm under both rules.
 
-Edge-scoped barrier state is important: a sticky whole-block barrier would either
-bridge across a hard exclusion or suppress an unrelated later gap. Differential tests
-cover hard and soft barriers under both missing-gap policies.
+`ApsoExposureSummary` also tracks barrier state at the edge of each block
+(`leading_barrier`/`trailing_barrier`), that is, whether a barrier-flagged cell occurs in
+the still-unresolved run of unusable cells immediately before the first usable point or
+after the last one. A merge suppresses its bridge only when the specific edge between the
+two merging blocks is barrier-blocked (`!(self.trailing_barrier || other.leading_barrier)`).
+This matches the fused-kernel semantics of Chapter 7, in which structural padding and
+explicit exclusions always break an edge and ordinary missing cells are barriers only under
+the no-bridge policy (resolved once, into `ApsoObservation.barrier`, before any merge runs),
+but it expresses them algebraically instead of as batch masking.
+
+Edge-scoped barrier state is needed because a sticky whole-block barrier would either
+bridge across a hard exclusion or suppress an unrelated later gap. Differential tests cover
+hard and soft barriers under both missing-gap policies.
 
 ---
 
 ## 2. O(1) Streaming Ingestion
 
-`StreamingNcaAccumulator` holds a running `ApsoExposureSummary` and merges in one new
-point at a time via `append`/`append_point`, exposing `current_auc_linear`,
-`current_cmax`, `current_tlast`, etc. after every point — useful for a live infusion
-monitor or an incremental-QC dashboard that needs "exposure so far" without re-running
-exposure integration on the whole history on every new sample. Each append is a single
-`merge_ordered` call against a one-point summary — O(1) amortized per point, independent
-of how many points came before (measured at ~4.2 ns/point in `benches/associative.rs`).
+`StreamingNcaAccumulator` holds a running `ApsoExposureSummary` and merges in one new point
+at a time through `append`/`append_point`, exposing `current_auc_linear`, `current_cmax`,
+`current_tlast` and similar accessors after every point. This is useful for a live infusion
+monitor or an incremental QC dashboard that needs the exposure so far without re-integrating
+the whole history at each new sample. Each append is a single `merge_ordered` call against
+a one-point summary, so the cost per point is O(1) amortized and does not depend on how many
+points came before.
 
 ---
 
@@ -92,7 +91,7 @@ observations once. After that:
 
 - `update`/`update_point(index, ...)` corrects one point (a late lab-value correction,
   a re-flagged BLQ cell) by re-merging only the `O(log T)` ancestor nodes on the path
-  from that leaf to the root — not a full `O(T)` re-scan of the profile.
+  from that leaf to the root, with no full `O(T)` re-scan of the profile.
 - `query_range(start, end)` returns the merged `ApsoExposureSummary` for an arbitrary
   sub-interval in `O(log T)` by merging `O(log T)` precomputed subtree summaries.
 - `root_summary()` returns the whole-profile summary in O(1).
@@ -115,19 +114,20 @@ flowchart TB
     style ROOT fill:#fef3c7,stroke:#d97706
 ```
 
-Correcting `t3` (highlighted) only re-merges `[t3..t4]`, `[t1..t4]`, and the root —
-three merges instead of rebuilding all eight leaves. `benches/associative.rs` measured
-this at ~85.5x faster than a full rebuild at `T=1024`.
+Correcting `t3` (highlighted) re-merges only `[t3..t4]`, `[t1..t4]` and the root, which is
+three merges instead of a rebuild of all eight leaves. The saving relative to a full
+rebuild grows with profile length; the measured comparison is reported in the
+[benchmark evidence](https://github.com/mantra-opnca/opnca/blob/main/validation/reports/benchmarks.md).
 
 ---
 
 ## 4. Multi-Dose Occasion Segmentation
 
 `segmented_scan_profile`/`segmented_scan_batch` apply the semiring reset scan
-`(a, f_a) ⋆ (b, f_b)` from the doc's §21: an `occasion_starts` boolean array marks where
-a new dosing interval begins, and the scan emits one completed `ApsoExposureSummary` per
-occasion, resetting the running merge at each marked start rather than accumulating
-across the whole multi-dose profile:
+`(a, f_a) ⋆ (b, f_b)` from §21 of the companion document. An `occasion_starts` boolean
+array marks where a new dosing interval begins, and the scan emits one completed
+`ApsoExposureSummary` per occasion, resetting the running merge at each marked start
+instead of accumulating across the whole multi-dose profile:
 
 ```mermaid
 flowchart LR
@@ -141,47 +141,38 @@ flowchart LR
     OCC2 -->|"completed, pushed"| OUT2["ApsoExposureSummary #2"]
 ```
 
-Chapter 6's steady-state metrics assume each input row already contains one dosing
-interval. This reset scan can instead segment a longer multi-dose profile upstream; it
-is what would segment a longer multi-dose profile into per-interval occasions upstream
-of that — still profile-wise associative merges, not a per-profile scalar loop, since
-`segmented_scan_batch` runs the same scan across every row of a `[profile, time]` batch.
+The steady-state metrics of Chapter 6 assume that each input row already contains one
+dosing interval. The reset scan could segment a longer multi-dose profile into
+per-interval occasions upstream of that step, using associative merges and not a
+per-profile scalar loop, since `segmented_scan_batch` runs the same scan across every row
+of a `[profile, time]` batch.
 
 ---
 
 ## Scope
 
-`StreamingNcaAccumulator`/`NcaSegmentTree`/`segmented_scan_*` remain implemented,
-tested (`tests/associative_operators.rs`), and benchmarked (`benches/associative.rs`)
-machinery for incremental ingestion, point correction, and multi-dose segmentation —
-reachable directly from Rust for incremental use cases. They are not currently exposed
-through the CLI or R interface.
+`StreamingNcaAccumulator`, `NcaSegmentTree` and `segmented_scan_*` are available directly
+from Rust for incremental ingestion, point correction and multi-dose segmentation, and are
+covered by the test and benchmark suites. They are not exposed through the CLI or R
+interface.
 
 The exposure-computation algebra is also available in `opnca calculate` as an explicit,
-non-default alternative: `--exposure-engine
-apso` (default `fused`) reduces each profile's Cmax/Tmax/Cmin/Tmin/AUC-last/AUMC-last
-through `TensorEngine::compute_exposure_metrics_apso`
-(`segmented_scan_batch` with one segment per profile), instead of the default
-fused batch kernel Chapters 2-6 describe. Both produce the identical
-`ExposureMetricsBatch` — verified by an extended differential proptest
-(`tests/associative_operators.rs`) covering multi-profile batches and both
-`bridge_missing` settings, and confirmed directly by a `TensorEngine`-vs-APSO CLI
-run on real data.
+non-default alternative. With `--exposure-engine apso` (default `fused`), the
+Cmax/Tmax/Cmin/Tmin/AUC-last/AUMC-last of each profile are reduced through
+`TensorEngine::compute_exposure_metrics_apso` (`segmented_scan_batch` with one segment per
+profile) instead of the fused batch kernel described in Chapters 2-6. Both paths produce the
+same `ExposureMetricsBatch`, which a differential property test covering multi-profile
+batches and both `bridge_missing` settings checks.
 
-It remains non-default because a
-dedicated head-to-head benchmark (`benches/exposure_apso.rs`) found APSO consistently
-~2.0-2.3x *slower* than the fused kernel across N=8..2,048 (T=24) and T=12..96 (N=64)
-— see the [benchmark evidence](https://github.com/mantra-opnca/opnca/blob/main/validation/reports/benchmarks.md) for the measured values.
-This matches the expectation stated in `compute_exposure_metrics_apso`'s own doc
-comment going in: the associative-merge tree/recursion's per-node construction cost is
-built to amortize against *incremental* reuse (repeated appends, repeated point
-corrections — exactly what sections 2-3 above measure), not against a single one-shot
-whole-profile batch reduction, where the fused kernel's flat scan has no equivalent
-cost to amortize away. `--exposure-engine apso` stays available, tested, and
-independently correct — useful if a future caller's workload genuinely needs the
-incremental/interactive shape rather than one-shot batch computation — but
-`opnca calculate`'s default remains the fused kernel. `--exposure-engine apso` does
-not (yet) combine with `--blq-policy censored-lognormal` or
-`--missing-policy multiple-imputation` — those paths still compute exposure via the
-fused kernel unconditionally, and combining them with `apso` is rejected at the CLI
-rather than silently ignored.
+APSO is not the default because a head-to-head benchmark found it slower than the fused
+kernel across all the batch sizes and profile lengths tested; the
+[benchmark evidence](https://github.com/mantra-opnca/opnca/blob/main/validation/reports/benchmarks.md)
+gives the measured values. This is consistent with the design expectation that the
+per-node construction cost of the associative-merge tree is amortized by incremental reuse
+(repeated appends and repeated point corrections, as in sections 2-3), whereas in a one-shot
+whole-profile batch reduction the flat scan of the fused kernel has no equivalent cost to
+amortize. The option remains available and independently tested, which is useful if a
+workload needs the incremental or interactive shape, but the default of `opnca calculate`
+is the fused kernel. The option does not combine with `--blq-policy censored-lognormal` or
+`--missing-policy multiple-imputation`, since those paths compute exposure through the
+fused kernel; the combination is rejected at the CLI instead of being silently ignored.

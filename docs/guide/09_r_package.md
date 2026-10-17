@@ -1,16 +1,16 @@
 ---
 layout: default
 title: "9. R Package Guide"
-description: "High-performance R bindings for opnca, data.frame workflows, and side-by-side PKNCA parity checks."
+description: "R bindings for opnca, data.frame workflows, and side-by-side PKNCA parity checks."
 parent: "User Guide"
 nav_order: 9
 ---
 
-> **Research use only.** opnca is a research tool. It has not been validated for clinical, diagnostic, or regulatory use; verifying that its results are accurate and suitable for your application is your responsibility. See [Intended use]({{ '/' | relative_url }}#intended-use).
+> Research use only. opnca is a research tool. It has not been validated for clinical, diagnostic, or regulatory use; verifying that its results are accurate and suitable for your application is your responsibility. See [Intended use]({{ '/' | relative_url }}#intended-use).
 
 ## Overview
 
-The `opnca` R package provides direct, high-performance bindings to the Rust tensor engine. It allows pharmacometricians to run whole-batch NCA within R workflows (e.g. `tidyverse`, `data.table`) with near-zero memory copy overhead.
+The `opnca` R package provides bindings to the Rust tensor engine, so that whole-batch NCA can be run within R workflows (e.g. `tidyverse`, `data.table`). Data frames are converted to numeric arrays and masks at the boundary, and no claim is made about the copy cost of that conversion.
 
 ---
 
@@ -74,7 +74,7 @@ print(df_results)
 
 In clinical trial simulations (or population PK simulations), thousands of concentration-time profiles are generated across multiple trial arms, simulation replicates, and demographic covariate subgroups.
 
-`opnca` evaluates the entire batch of profiles simultaneously in pure Rust/tensor memory with zero per-profile R looping overhead. To preserve arbitrary profile-level metadata (e.g. `SIM_ID`, `ARM`, `AGE`, `WEIGHT`, `CL_TRUE`) and produce a wide profile-level summary tibble with NCA metrics as columns, use the following standard recipe:
+`opnca` evaluates the entire batch of profiles as whole-batch operators in a single call, so the R code does not loop over profiles. To preserve arbitrary profile-level metadata (e.g. `SIM_ID`, `ARM`, `AGE`, `WEIGHT`, `CL_TRUE`) and produce a wide profile-level summary tibble with NCA metrics as columns, the recipe below can be used:
 
 ```R
 library(dplyr)
@@ -132,8 +132,8 @@ sim_profiles_with_nca <- profile_metadata %>%
 print(sim_profiles_with_nca)
 ```
 
-### Why this design?
-`opnca` decouples non-numerical metadata from the core tensor execution graph. Ingesting pure numeric and boolean mask tensors across the FFI boundary keeps data structures compact and cache-resident, enabling batch calculations over 100,000+ simulated profiles in milliseconds. Re-joining on the unique `profile_id` at the R boundary gives you complete flexibility over which covariates and simulation columns to keep.
+### Metadata Handling
+`opnca` decouples non-numerical metadata from the core tensor execution graph, so only numeric and boolean mask tensors cross the FFI boundary. Re-joining on the unique `profile_id` in R then leaves the choice of covariates and simulation columns to keep entirely to the user.
 
 ---
 
@@ -348,11 +348,10 @@ ggplot(curves, aes(x = actual_time)) +
 
 ## 8. Regulatory Research Modules: C-QT, Dose Proportionality, Metabolite/Unbound
 
-`opnca_cqt()`, `opnca_dose_proportionality()`, and `opnca_metabolite()` surface three
-`opnca-ml` research modules -- pure statistical estimators over already-computed
-exposure metrics (or raw QT/RR/concentration observations), not `BatchInput`/tensor
-pipelines. Each still makes exactly one batch-level Rust FFI call per invocation, the
-same non-negotiable as every other function in this package. See
+`opnca_cqt()`, `opnca_dose_proportionality()`, and `opnca_metabolite()` expose three
+`opnca-ml` research modules. These are statistical estimators over already-computed
+exposure metrics (or raw QT/RR/concentration observations) and do not use the
+`BatchInput`/tensor pipeline, although each makes one batch-level Rust FFI call per invocation, as every other function in this package does. See
 [Chapter 15]({{ '/guide/15_regulatory_research_modules.html' | relative_url }}) for
 the full walkthrough (including the CLI equivalents) and the validation summary.
 
@@ -411,15 +410,14 @@ sat_fit$saturation_bias_pct  # % exposure a constant-fu approximation would have
 ```
 
 `opnca cqt --mode raw-qt` (rate-correction-method sensitivity) and
-`--mode assay-sensitivity` (positive-control assay sensitivity) are currently
-CLI-only and are not exposed as `opnca_cqt()` arguments.
+`--mode assay-sensitivity` (positive-control assay sensitivity) are available only in the CLI; `opnca_cqt()` does not expose them.
 
 ---
 
 ## 9. FIM Compartmental Base Model Identification & IIV Screening (`opnca_fim`)
 
-Perform automated information-geometric base model identification, FIM diagnostics,
-and Cochran's $Q$ / $I^2$ Inter-Individual Variability (IIV) screening with export
+`opnca_fim()` performs automated information-geometric base model identification, FIM diagnostics,
+and Cochran's $Q$ / $I^2$ Inter-Individual Variability (IIV) screening, with export
 to NONMEM, Monolix, Pumas, and nlmixr2. See
 [Chapter 16]({{ '/guide/16_fim_compartmental_analysis.html' | relative_url }}) for
 the full mathematical formulation.
@@ -499,8 +497,7 @@ res$diagnostics
 ```
 
 `opnca_sampling_design()` calls the same `propose_sampling_design` Rust entry point
-the CLI's `opnca sampling-design` calls, so R and CLI output are bit-identical on the
-same input. Multiple prior scenarios are optimized *jointly*: the returned design
-minimizes the mean composite loss across all supplied scenarios, not a per-scenario
-worst case.
+as the CLI's `opnca sampling-design`, so R and CLI output are expected to agree on the
+same input. Multiple prior scenarios are optimized jointly, and the returned design
+minimizes the mean composite loss across all supplied scenarios.
 

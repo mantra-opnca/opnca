@@ -6,7 +6,7 @@ parent: "User Guide"
 nav_order: 8
 ---
 
-> **Research use only.** opnca is a research tool. It has not been validated for clinical, diagnostic, or regulatory use; verifying that its results are accurate and suitable for your application is your responsibility. See [Intended use]({{ '/' | relative_url }}#intended-use).
+> Research use only. opnca is a research tool. It has not been validated for clinical, diagnostic, or regulatory use; verifying that its results are accurate and suitable for your application is your responsibility. See [Intended use]({{ '/' | relative_url }}#intended-use).
 
 ## Command Overview
 
@@ -95,7 +95,7 @@ opnca calculate --input <FILE> --metrics <LIST> --output <FILE> [OPTIONS]
 | `--blq-predose <MODE>` | `zero` | `exclude`, `zero`, `half-lloq`, or `lloq-over-sqrt2`. |
 | `--blq-postdose <MODE>` | `exclude` | Same choices, applied to non-terminal postdose BLQ. |
 | `--blq-terminal <MODE>` | `exclude` | Same choices, applied to terminal-phase BLQ. |
-| `--missing-policy <MODE>` (alias `--missingness`) | `exclude-and-bridge` | `exclude-and-bridge`, `exclude-no-bridge`, or `multiple-imputation`. **This flag, not `--blq-policy`, is what turns on multiple imputation** — see [Chapter 7]({{ '/guide/07_blq_and_missing.html' | relative_url }}). |
+| `--missing-policy <MODE>` (alias `--missingness`) | `exclude-and-bridge` | `exclude-and-bridge`, `exclude-no-bridge`, or `multiple-imputation`. Only this flag turns on multiple imputation; `--blq-policy` does not (see [Chapter 7]({{ '/guide/07_blq_and_missing.html' | relative_url }})). |
 
 ### Censored-Lognormal Terminal Flags (active when `--blq-policy censored-lognormal`)
 
@@ -113,7 +113,7 @@ opnca calculate --input <FILE> --metrics <LIST> --output <FILE> [OPTIONS]
 | Flag | Default | Description |
 | :--- | :---: | :--- |
 | `--imputation-replicates <N>` | `50` | Number of counter-addressed imputation replicates drawn per profile/sensitivity scenario. |
-| `--imputation-seed <SEED>` | `20260824` | Seed for the counter-addressed draw index — reproducible independent of replicate tile width or thread count. |
+| `--imputation-seed <SEED>` | `20260824` | Seed for the counter-addressed draw index; results are reproducible independent of replicate tile width or thread count. |
 | `--imputation-tile-size <N>` | `8` | Replicates materialized per completed-data tile (bounds peak memory to `O(N·T·D·R_tile)`). |
 | `--imputation-sensitivity-shifts <LIST>` | `0` | Comma-separated log-scale MNAR delta shifts applied to genuinely missing cells only (never to BLQ cells). |
 | `--imputation-max-iterations <N>` | `100` | Bounded-optimizer iteration cap for the occasion-lognormal fit. |
@@ -184,8 +184,8 @@ opnca validate --imputation-simulation --imputation-simulation-profiles 256 --im
 
 Runs a wall-clock harness across the three fairness-matched conditions
 (`reference:refit` / `reference:rolling` / `tensor`) at CLI-specified profile/sample
-sizes. This is a quick smoke-check, not a Criterion replacement — see
-`benches/README.md` for the rigorous statistical measurements.
+sizes. This is a quick smoke-check and does not replace the Criterion benchmarks; see
+`benches/README.md` for the statistical measurements.
 
 ```bash
 opnca benchmark --engines tensor,reference --profiles 32,128 --samples 12,24 --iterations 10
@@ -197,7 +197,7 @@ opnca benchmark --engines tensor,reference --profiles 32,128 --samples 12,24 --i
 | :--- | :---: | :--- |
 | `--engines <LIST>` | `tensor,reference` | Engines to include in the matrix. |
 | `--reference-terminal <LIST>` | `refit,rolling` | Reference-engine terminal modes to include. |
-| `--threads <N>` | `1` | Thread count — primary comparisons should stay at 1 per the benchmark-fairness invariants. |
+| `--threads <N>` | `1` | Thread count; primary comparisons should stay at 1 per the benchmark-fairness invariants. |
 | `--profiles <LIST>` | `32,128` | Profile-count (`N`) values to sweep. |
 | `--samples <LIST>` | `12,24` | Sample-count (`T`) values to sweep. |
 | `--suite <LIST>` | `terminal` | Which benchmark suite(s) to run. |
@@ -213,10 +213,10 @@ opnca benchmark --engines tensor,reference --profiles 32,128 --samples 12,24 --i
 
 ## 5. `opnca bundle`
 
-Generates a formal reproducibility manifest for the **whole workspace** (fixture
+Generates a reproducibility manifest for the whole workspace (fixture
 checksums, canonical execution plan hashes, environment metadata, and pinned
-simulation-report status) — it takes no `--input`/`--metrics`, unlike the other
-subcommands:
+simulation-report status). Unlike the other subcommands, it takes no
+`--input` or `--metrics`:
 
 ```bash
 # Generate the manifest:
@@ -270,7 +270,7 @@ opnca bioequivalence --input <FILE> [OPTIONS]
 | `--alpha <ALPHA>` | `0.05` | Alpha level for the TOST 90% confidence interval ($1 - 2\alpha$). |
 | `--lower-limit <VAL>` | `0.80` | Regulatory bioequivalence lower bound (default 80.00%). |
 | `--upper-limit <VAL>` | `1.25` | Regulatory bioequivalence upper bound (default 125.00%). |
-| `--rba-alpha <ALPHA>` | `0.05` | Two-sided significance level for the conventional (rBA-style) difference-from-zero CI/p-value (see [guide §12.8](12_bioequivalence_and_statistical_engine.html#8-relative-bioavailability-rba-conventional-difference-from-zero-testing)) — independent of `--alpha`'s TOST role. |
+| `--rba-alpha <ALPHA>` | `0.05` | Two-sided significance level for the conventional (rBA-style) difference-from-zero CI/p-value (see [guide §12.8](12_bioequivalence_and_statistical_engine.html#8-relative-bioavailability-rba-conventional-difference-from-zero-testing)); this is independent of `--alpha`'s TOST role. |
 | `--joint` | `false` | Evaluate simultaneous bivariate (AUC & Cmax) Hotelling $F$-test. Not supported with `--design-file`. |
 | `--bootstrap` | `false` | Compute Studentized wild bootstrap-t empirical confidence intervals. Not supported with `--design-file`. |
 | `--bootstrap-replicates <N>` | `1000` | Number of wild bootstrap-t resampling iterations. |
@@ -350,7 +350,7 @@ opnca outliers --input <FILE> [OPTIONS]
 | `--blq-predose`, `--blq-postdose`, `--blq-terminal <RULE>` | `zero`, `exclude`, `exclude` | Conventional BLQ handling applied before exposure is computed (Tier 1/2 point rules still screen the raw observations). |
 | `--missing-policy <POLICY>` | `exclude-and-bridge` | `exclude-and-bridge` or `exclude-no-bridge` (`multiple-imputation` is rejected). |
 | `--loto-sensitivity <BOOL>`| `true` | Compute Leave-One-Timepoint-Out (LOTO) exposure impact and derivatives. |
-| `--bias-sensitivity <BOOL>`| `true` | Compute design-independent cohort geometric/arithmetic mean bias-sensitivity per metric (Tier 5) — requires no crossover design, unlike `opnca bioequivalence --sensitivity`. |
+| `--bias-sensitivity <BOOL>`| `true` | Compute design-independent cohort geometric/arithmetic mean bias-sensitivity per metric (Tier 5); it requires no crossover design, unlike `opnca bioequivalence --sensitivity`. |
 | `--design <DESIGN>` | `None` | Optional crossover design (e.g. `two-by-two`) for within-subject delta screening. |
 | `--engine <ENGINE>` | `tensor` | Execution engine: `tensor` or `reference`. |
 | `--format <FORMAT>` | `table` | Output format: `table`, `csv`, `json`. |
@@ -390,14 +390,14 @@ opnca outliers --input study_data.csv --format json --output outlier_report.json
 ## TOML Configuration File Example (`plan.toml`)
 
 Instead of passing dozens of CLI flags, you can define a declarative TOML configuration.
-`--config`, when given, fully replaces CLI-flag policy values — but it does **not**
-cover which metrics to compute; `--metrics` is always a required CLI flag, and its
-token spelling matches the CSV/JSON output column names (lowercase, no underscore
-before a metric-name suffix — `auclast`, not `auc_last`; `cl_f`, not `ClOverF`). Every
-other value below must also match its parser's exact token spelling (lowercase,
-hyphenated where noted). `AnalysisConfig` does not accept alternate casing. There is
-currently no `[numerical]` section; time-origin centering is applied unconditionally
-and is not configurable through `--config`:
+When given, `--config` replaces the CLI-flag policy values entirely, but it does not
+cover which metrics to compute. `--metrics` is always a required CLI flag, and its
+token spelling matches the CSV/JSON output column names (lowercase, with no underscore
+before a metric-name suffix, e.g. `auclast` rather than `auc_last`, and `cl_f` rather
+than `ClOverF`). Every other value below must also match the exact token spelling of
+its parser (lowercase, hyphenated where noted), and `AnalysisConfig` does not accept
+alternate casing. There is no `[numerical]` section; time-origin centering is applied
+unconditionally and is not configurable through `--config`:
 
 ```toml
 schema_version = 1
@@ -432,7 +432,7 @@ policy = "exclude-and-bridge"
 require_identifiable_systemic_volume = true
 ```
 
-Run with (verified end-to-end against `docs/assets/data/theoph_sample.csv`):
+Run with:
 ```bash
 opnca calculate --input data.csv \
   --metrics cmax,tmax,auclast,lambda_z,half_life,aucinf_obs,cl_f,vz_f \
@@ -579,7 +579,7 @@ opnca metabolite --mode <MODE> --input <FILE> [OPTIONS]
 | `--total-auc-col` / `--total-cmax-col` / `--fu-col` / `--fu-cv-percent-col` / `--fu-n-replicates-col` / `--fu-method-col` / `--dose-col` / `--vss-col` | `TOTAL_AUC` / `TOTAL_CMAX` / `FU` / `FU_CV_PERCENT` / `FU_N_REPLICATES` / `FU_METHOD` / `DOSE` / `VSS` | `unbound-linear` mode columns. |
 | `--time-col` / `--total-concentration-col` | `TIME` / `TOTAL_CONCENTRATION` | `unbound-saturable` mode columns, one profile per subject. |
 | `--kd` / `--bmax <F64>` | required (`unbound-saturable`) | Langmuir 1-site binding parameters. |
-| `--kd-cv-percent` / `--bmax-cv-percent <F64>` | `None` | Optional Kd/Bmax precision -- when both given, a delta-method AUC-u CI is added. |
+| `--kd-cv-percent` / `--bmax-cv-percent <F64>` | `None` | Optional Kd/Bmax precision; when both are given, a delta-method AUC-u CI is added. |
 | `--output <PATH>` | `None` | Write to a file instead of stdout. |
 | `--format <FORMAT>` | `table` | `table`, `csv`, or `json`. |
 
@@ -610,7 +610,7 @@ opnca fim --input <FILE> [OPTIONS]
 | `--infusion-duration <F64>` | `None` | Infusion duration in hours (required for IV infusion). |
 | `--error-model <MODEL>` | `lognormal` | Error model: `lognormal` (with M3 BLQ censoring), `additive`, `proportional`, `combined`. |
 | `--sigma <F64>` | `0.10` | Log-residual standard deviation for lognormal error. |
-| `--model <SPEC>` | `None` | Filter candidate pool or specify target structure. Composable keyword grammar — see [Chapter 16's full vocabulary]({{ '/guide/16_fim_compartmental_analysis.html#--model-spec-keyword-vocabulary' | relative_url }}) (e.g. `1-comp-oral`, `2-comp-iv`, `savic`). |
+| `--model <SPEC>` | `None` | Filter candidate pool or specify target structure. Composable keyword grammar; see [Chapter 16's full vocabulary]({{ '/guide/16_fim_compartmental_analysis.html#--model-spec-keyword-vocabulary' | relative_url }}) (e.g. `1-comp-oral`, `2-comp-iv`, `savic`). |
 | `--export-ie` | `false` | Export copy-paste-ready NONMEM, Monolix, Pumas, and nlmixr2 initial estimate syntax blocks. |
 | `--min-coverage <F64>` | `0.80` | Minimum cohort coverage fraction required for model selection. |
 | `--delta-gic <F64>` | `2.0` | Delta-GIC margin for alternative model consideration. |
@@ -662,8 +662,8 @@ opnca sampling-design (--priors-csv <FILE> | --dose <F64> --clearance <F64> --vo
 
 ## 14. `opnca tensors`
 
-Exports the aligned `[profile, time]` tensors an analysis consumes — concentration,
-actual time, optional nominal time / LLOQ, and the observation-state masks — without
+Exports the aligned `[profile, time]` tensors an analysis consumes (concentration,
+actual time, optional nominal time / LLOQ, and the observation-state masks) without
 calculating any metric. See [Chapter 18]({{ '/guide/18_analysis_tensor_export.html' | relative_url }}).
 
 ### Syntax

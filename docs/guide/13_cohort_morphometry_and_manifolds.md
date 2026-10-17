@@ -8,14 +8,14 @@ nav_order: 13
 
 # 13. Cohort Morphometry & Geodesic Shape Manifolds (TNO-Morph)
 
-`opnca` includes the experimental **Cohort Morphometry (`TNO-Morph`)** module, which
+`opnca` includes an experimental cohort morphometry module (`TNO-Morph`), which
 models concentration-time profiles with cohort-informed smooth functions and geometric
 diagnostics. It is separate from the production NCA engine.
 
-The implementation combines:
-1. **Borrows Geometric Strength Across Cohorts**: Aggregates continuous peak curvatures $\kappa_{\max}$, secondary rebound humps, and TMDD log-inflection breaks into a continuous Fisher evidence map $E_{\text{cohort}}(t) \in [0, 1]$.
-2. **Eliminates Asynchronous Timestamp Mismatch**: Employs a continuous Matérn-5/2 spatial covariance operator $\mathbf{K}\_{\text{cohort}}(u, v)$ with tuneable correlation length scale $\rho$, allowing profiles with differing sample times ($t\_{ik} \neq t_{jk}$) to borrow geometric support across continuous progress $u \in [0, 1]$.
-3. **Smooth Functional MCMC**: Proposes correlated perturbations $\delta \mathbf{y} = \epsilon \mathbf{L}_{\text{cohort}} \mathbf{z}$ and reports posterior trajectory intervals. The synthetic-ground-truth assessment in `validation/ml/morphometry/README.md` shows uneven coverage, especially for peak time; these intervals should not be described as uniformly calibrated.
+The implementation combines three components:
+1. Geometric support is shared across the cohort by aggregating continuous peak curvatures $\kappa_{\max}$, secondary rebound humps, and TMDD log-inflection breaks into a continuous Fisher evidence map $E_{\text{cohort}}(t) \in [0, 1]$.
+2. A continuous Matérn-5/2 spatial covariance operator $\mathbf{K}\_{\text{cohort}}(u, v)$ with a tuneable correlation length scale $\rho$ lets profiles with differing sample times ($t\_{ik} \neq t_{jk}$) borrow geometric support across continuous progress $u \in [0, 1]$, so that sampling schedules do not need to match.
+3. A smooth functional MCMC proposes correlated perturbations $\delta \mathbf{y} = \epsilon \mathbf{L}_{\text{cohort}} \mathbf{z}$ and reports posterior trajectory intervals. The synthetic-ground-truth assessment in `validation/ml/morphometry/README.md` shows uneven coverage, especially for peak time, so these intervals should not be described as uniformly calibrated.
 
 ---
 
@@ -55,16 +55,16 @@ For each profile, the Bayesian log-posterior energy is:
 $$
 \ln p(\mathbf{c}_i \mid \mathbf{c}_{i, \text{obs}}, \text{Cohort}) = \underbrace{\sum_{k \in \text{Observed}} -\frac{(\ln c_{ik} - \ln \hat{c}_{ik})^2}{2\sigma_{\text{assay}}^2} + \sum_{k \in \text{BLQ}} \ln \Phi\left(\frac{\ln \text{LLOQ} - \ln \hat{c}_{ik}}{\sigma_{\text{assay}}}\right)}_{\text{Data Likelihood}} \underbrace{-\frac{1}{2} \int_{t_0}^{t_{\text{last}}} \lambda_{\text{eff}}(t) \left(\frac{d^2 \ln \hat{c}_i}{dt^2}\right)^2 dt}_{\text{Cohort-Conditioned Smoothness Prior}}
 $$
-where the current implementation uses:
+where the implementation uses:
 $$
 E_{\text{final}}(t) = \max\left(E_{\text{cohort}}(t), E_{\text{self}}(t)\right), \qquad
 g(t) = \frac{1}{1 + \exp\left(-\left(E_{\text{final}}(t) - \theta\right) / w\right)}, \qquad
 \lambda_{\text{eff}}(t) = \lambda_0 \cdot s(\sigma_{\text{assay}}) \cdot \left(1.0 - \alpha_{\text{relax}} \cdot g(t)\right)
 $$
-- $E_{\text{self}}(t)$ is a *per-subject* evidence signal (a Gaussian-kernel density over this subject's own detected feature times, independent of the cohort), blended with the pooled cohort map via `max` so a real, idiosyncratic peak that the rest of a heterogeneous cohort doesn't share is still recognized and relaxed against.
-- $g(t)$ is a smooth logistic "confirmation" gate centered at the confirmation threshold $\theta$ (`--cohort-evidence-threshold`, default 0.20) with a small fixed width $w$ — not a hard cutoff (a literal discontinuity in the target density at $\theta$ would hurt Metropolis mixing); $g(t) = 0.5$ exactly at $E_{\text{final}}(t) = \theta$, approaching 0/1 away from it.
-- $s(\sigma_{\text{assay}})$ scales the prior's overall strength inversely with assay-noise precision (relative to a reference $\sigma_{\text{assay}} = 0.10$, where $s = 1$), bounded to $[0.25, 4.0]$ — so the curvature prior doesn't fight real curvature (e.g. at $T_{\max}$) just as hard when the data are genuinely less informative.
-- At isolated single-point assay spikes ($E_{\text{final}}(t) \approx 0$), the prior curvature penalty heavily penalizes the kink, smoothing through the noise — moderated by $s(\sigma_{\text{assay}})$ under high assay noise.
+- $E_{\text{self}}(t)$ is a per-subject evidence signal (a Gaussian-kernel density over the subject's own detected feature times, independent of the cohort), blended with the pooled cohort map via `max` so that a real, idiosyncratic peak that the rest of a heterogeneous cohort does not share is still recognized and relaxed against.
+- $g(t)$ is a smooth logistic confirmation gate centered at the threshold $\theta$ (`--cohort-evidence-threshold`, default 0.20) with a small fixed width $w$; a hard cutoff is avoided because a discontinuity in the target density at $\theta$ would hurt Metropolis mixing. The gate equals 0.5 at $E_{\text{final}}(t) = \theta$ and approaches 0 or 1 away from it.
+- $s(\sigma_{\text{assay}})$ scales the overall strength of the prior inversely with assay-noise precision (relative to a reference $\sigma_{\text{assay}} = 0.10$, where $s = 1$) and is bounded to $[0.25, 4.0]$, so that the curvature prior resists real curvature (e.g. at $T_{\max}$) less strongly when the data are less informative.
+- At isolated single-point assay spikes ($E_{\text{final}}(t) \approx 0$), the curvature penalty strongly penalizes the kink and smooths through the noise, moderated by $s(\sigma_{\text{assay}})$ under high assay noise.
 
 ---
 
@@ -86,9 +86,9 @@ opnca morph \
 ```
 
 ### Generated Output Files
-1. **`morphometry_exposures.csv`**: Contains observed vs. reconstructed NCA parameters ($C_{\max}, T_{\max}, \text{AUC}\_{\text{last}}, \lambda_z, t\_{1/2}, \text{AUC}_{\infty}, \text{CL}/F, V_z/F$) with 95% credible intervals and reconstruction ratios. See `validation/ml/morphometry/README.md` for a coverage assessment of these intervals — calibration is uneven, not uniformly good.
-2. **`morphometry_curves.csv`**: Contains dense 100-point continuous trajectories per profile (`reconstructed_mean`, `reconstructed_interval_lower`, `reconstructed_interval_upper`, `log_residual`, `contamination_probability`).
-3. **`morphometry_attributions.json`**: Detailed geometric feature detection report (interpolated true $T_{\max}^*$, peak dimensionless curvature $\kappa_{\max}$, transit lag, plateau detection, and rejected spikes).
+1. `morphometry_exposures.csv`: Contains observed vs. reconstructed NCA parameters ($C_{\max}, T_{\max}, \text{AUC}\_{\text{last}}, \lambda_z, t\_{1/2}, \text{AUC}_{\infty}, \text{CL}/F, V_z/F$) with 95% credible intervals and reconstruction ratios. See `validation/ml/morphometry/README.md` for a coverage assessment of these intervals, which is uneven across parameters.
+2. `morphometry_curves.csv`: Contains dense 100-point continuous trajectories per profile (`reconstructed_mean`, `reconstructed_interval_lower`, `reconstructed_interval_upper`, `log_residual`, `contamination_probability`).
+3. `morphometry_attributions.json`: Contains the geometric feature detection report (interpolated true $T_{\max}^*$, peak dimensionless curvature $\kappa_{\max}$, transit lag, plateau detection, and rejected spikes).
 
 ### Tuning Parameters Reference
 
@@ -102,42 +102,40 @@ opnca morph \
 | `--mcmc-draws` | `20` | Number of MCMC posterior shape draws retained. |
 | `--assay-cv` | `0.10` | Expected analytical assay coefficient of variation (e.g. 10%). Also scales the curvature prior's strength $s(\sigma_{\text{assay}})$ (relative to this same default as the reference level). |
 | `--spike-z-threshold` | `3.5` | Outlier z-score threshold for isolated spike rejection. |
-| `--cohort-evidence-threshold` | `0.20` | Midpoint $\theta$ of the smooth confirmation gate $g(t)$ — not a hard cutoff (see the energy-balance formula above). |
+| `--cohort-evidence-threshold` | `0.20` | Midpoint $\theta$ of the smooth confirmation gate $g(t)$ (a gradual transition; see the energy-balance formula above). |
 | `--blq-penalty-weight` | `1.0` | One-sided Tobit barrier weight for BLQ observations. |
 | `--dense-points` | `100` | Number of query points per profile for dense continuous trajectories. |
 
-**What "smoother" actually looks like**: `--base-smoothing-penalty` ($\lambda_0$) is the
-primary knob — the default (16.0) already fits fairly tight to the data; raising it
-trades that tightness for a visibly rounder, less jagged curve, most noticeably right
-where the data has real curvature (a sharp peak or an early rapid decline). Rather than
-describe this in the abstract, `validation/ml/morphometry/*_morphometry_observed_vs_clean.png`
-(and the semi-log `*_observed_vs_clean_log.png` variants) overlay the default
-reconstruction against a 10x-higher-penalty ("smoother") reconstruction on the same real
-public datasets, so you can see the actual effect before choosing a value for your own
-data — regenerate them with `cargo run -p opnca-ml --example evaluate_morphometry_datasets
---release` followed by `Rscript scripts/generate_morphometry_artifacts.R`.
+The parameter `--base-smoothing-penalty` ($\lambda_0$) is the main control on smoothness.
+The default (16.0) fits fairly closely to the data, and raising it generally trades that
+closeness for a rounder, less jagged curve, most noticeably where the data have real
+curvature (a sharp peak or an early rapid decline). The plots
+`validation/ml/morphometry/*_morphometry_observed_vs_clean.png` (and the semi-log
+`*_observed_vs_clean_log.png` variants) overlay the default reconstruction on a
+reconstruction with a 10-fold higher penalty for the same public datasets, so that the
+effect can be inspected before a value is chosen for other data. They can be regenerated
+with `cargo run -p opnca-ml --example evaluate_morphometry_datasets --release` followed
+by `Rscript scripts/generate_morphometry_artifacts.R`.
 
-That 10x multiplier was chosen empirically, not derived, by trying several values on
-Theophylline: 3x was barely visible (the likelihood at the default 10% assay CV still
-dominates the fit), 30x started producing overshoot artifacts (an exaggerated, shifted
-peak in a few profiles, rather than a rounder one), and 10x gave a clearly visible,
-undistorted rounding. Raising `--assay-cv` instead was also tried, since it weakens the
-likelihood's pull on the fit more sharply than `--base-smoothing-penalty` raises the
-prior — but past roughly 3x the default it produced wide, noisy credible-interval
-ribbons with spurious secondary bumps (an artifact of summarizing much more
-loosely-constrained individual draws pointwise), not a cleanly smoother curve, so it
-isn't used for this comparison. The visible effect size also genuinely varies by
-dataset: it's clear on the smaller cohorts (Theophylline, Cefamandole, Indomethacin,
-Warfarin) but stays subtle on Mavoglurant (N=198) even at 10x, because that cohort's
-dense evidence coverage keeps the confirmation gate ($g(t)$ above) saturated near 1
-almost everywhere, capping how far the smoothing-penalty change can move the curve
-regardless of its magnitude.
+The 10-fold multiplier was chosen empirically on Theophylline. A 3-fold increase was
+barely visible because the likelihood at the default 10% assay CV still dominates the
+fit, a 30-fold increase produced overshoot artifacts (an exaggerated, shifted peak in a
+few profiles), and a 10-fold increase gave a visible rounding without distortion.
+Raising `--assay-cv` instead weakens the pull of the likelihood on the fit, but beyond
+roughly 3 times the default it produced wide, noisy credible-interval ribbons with
+spurious secondary bumps, since pointwise summaries of loosely constrained draws are
+noisy, and it is therefore not used for this comparison. The visible effect also varies
+by dataset: it is clear for the smaller cohorts (Theophylline, Cefamandole,
+Indomethacin, Warfarin) but remains subtle for Mavoglurant (N = 198) even at 10-fold,
+because the dense evidence coverage of that cohort keeps the confirmation gate $g(t)$
+near 1 almost everywhere, which limits how far a change in the smoothing penalty can
+move the curve.
 
 ---
 
 ## 3. R Package Usage (`opnca_morphometry()`)
 
-The R package exposes `opnca_morphometry()` with tidy data frame outputs and complete parameter tuning:
+The R package exposes `opnca_morphometry()`, which returns tidy data frames and accepts the tuning parameters as arguments:
 
 ```r
 library(opnca)
@@ -188,8 +186,8 @@ ggplot(curves_df, aes(x = actual_time)) +
 
 In clinical PK datasets with complex disposition (such as enterohepatic recirculation, delayed or multi-depot absorption, and high inter-individual clearance variability), certain profiles display multi-modal or undulating curvature.
 
-While these trajectories visually resemble flexible splines, they are **not empirical smoothers**:
-1. **Geodesic Flow on the Pharmacokinetic Manifold $\mathcal{M}$**: Trajectories represent geodesic flows conditioned on the whole study cohort.
-2. **Evidence-Conditioned Relaxation**: Where the cohort feature map $E_{\text{cohort}}(t)$ detects shared disposition shoulders or absorption delays, the curvature penalty $\lambda_{\text{eff}}(t)$ relaxes, allowing the curve to capture authentic biological kinetics rather than forcing the data into an over-simplified 1-compartment model.
-3. **Assay Noise Rejection**: Isolated single-point spikes unsupported across the cohort are penalized and smoothed out.
-4. **Physiological Asymptotes**: All trajectories are anchored to each individual's true terminal elimination rate $\lambda_{z,i}$, ensuring scientifically valid clearance and half-life estimates.
+Although these trajectories visually resemble flexible splines, they are conditioned on the whole study cohort and are not fitted as purely empirical smoothers:
+1. Trajectories represent geodesic flows on the pharmacokinetic manifold $\mathcal{M}$.
+2. Where the cohort feature map $E_{\text{cohort}}(t)$ detects shared disposition shoulders or absorption delays, the curvature penalty $\lambda_{\text{eff}}(t)$ relaxes, which lets the curve follow the observed kinetics instead of forcing the data into an over-simplified 1-compartment model.
+3. Isolated single-point spikes that the cohort does not support are penalized and smoothed out.
+4. All trajectories are anchored to each individual's terminal elimination rate $\lambda_{z,i}$, which is expected to keep the derived clearance and half-life estimates consistent with the observed terminal phase.

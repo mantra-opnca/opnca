@@ -21,16 +21,11 @@ for profile in dataset.profiles() {
 }
 ```
 
-This is a useful and common architecture. The comparison relevant to `opnca` is more
-specific: naïvely refitting every terminal suffix performs $O(T^2)$ work per profile,
-and profile-at-a-time execution does not expose a whole batch to the backend. A
-profile-wise implementation can still use rolling statistics, parallelism, and other
-optimizations; the reference engine includes a rolling $O(T)$ terminal mode for that
-reason.
+While this is a common and useful architecture, the comparison relevant to `opnca` is more specific. Naïvely refitting every terminal suffix performs $O(T^2)$ work per profile, and profile-at-a-time execution does not expose a whole batch to the backend. A profile-wise implementation can nevertheless use rolling statistics, parallelism and other optimizations, and the reference engine includes a rolling $O(T)$ terminal mode for that reason.
 
 ### The Tensor Operator Graph
 
-**Tensor-Native Operator Noncompartmental Analysis (TNO-NCA)** reformulates NCA estimands as a directed acyclic graph (DAG) of whole-batch tensor operators acting over dense multidimensional arrays:
+Tensor-Native Operator Noncompartmental Analysis (TNO-NCA) reformulates NCA estimands as a directed acyclic graph (DAG) of whole-batch tensor operators acting over dense multidimensional arrays:
 
 $$\mathcal{F}_\theta: (C, A, M, D, Q) \longrightarrow (Y, G)$$
 
@@ -72,11 +67,7 @@ flowchart LR
     style GATHER fill:#fef3c7,stroke:#d97706
 ```
 
-Every arrow above represents a whole-batch operator over the `[N, T]` array; the
-production engine does not use a profile as its outer execution unit. That is the
-"tensor-native" claim: not that any individual metric is a matrix multiplication (most
-aren't — AUMC is quadratic in time, log-AUC is nonlinear in concentration), but that the
-*execution unit* is always the whole batch, never one profile.
+Every arrow above represents a whole-batch operator over the `[N, T]` array, and the production engine does not use a profile as its outer execution unit. The "tensor-native" claim thus concerns the execution unit, which is always the whole batch, and does not imply that individual metrics are matrix multiplications. Only linear AUC is a linear (matrix-product) operation, whereas AUMC is generally quadratic in time and log-AUC is nonlinear in concentration.
 
 ---
 
@@ -84,19 +75,19 @@ aren't — AUMC is quadratic in time, log-AUC is nonlinear in concentration), bu
 
 To support differential validation and matched performance comparisons, `opnca`
 includes two independently implemented scientific engines. They share public types
-and permitted low-level numerical helpers, but not the NCA algorithm implementations:
+and permitted low-level numerical helpers, but not the NCA algorithm implementations.
 
 ### 1. `TensorEngine` (Production Engine)
-- **Trait**: Operates against the [`FusedNcaKernels`]({{ '/opnca_tensor_native_specification.html#114-fused-kernel-trait' | relative_url }}) backend contract.
-- **Contract**: Never executes an outer loop over individual profiles. All reductions, scans, and gathers operate across the entire batch simultaneously.
-- **Default Backend**: `NdarrayBackend` (`opnca-backend-ndarray`), using 64-bit floating-point arrays (`f64`) on CPU.
+- Trait: Operates against the [`FusedNcaKernels`]({{ '/opnca_tensor_native_specification.html#114-fused-kernel-trait' | relative_url }}) backend contract.
+- Contract: no outer loop over individual profiles; reductions, scans and gathers operate across the entire batch.
+- Default backend: `NdarrayBackend` (`opnca-backend-ndarray`), using 64-bit floating-point arrays (`f64`) on CPU.
 
 ### 2. `ReferenceEngine` (Verification & Baseline Engine)
-- **Design**: Implemented independently as an explicit per-profile scalar iteration loop (mirroring conventional software architectures like PKNCA or Phoenix WinNonlin).
-- **Two Terminal Modes**:
+- Design: implemented independently as an explicit per-profile scalar iteration loop (mirroring conventional software architectures like PKNCA or Phoenix WinNonlin).
+- Terminal modes:
   - `RefitEachSuffix`: Naive $O(T^2)$ workload where every suffix candidate is refit from scratch.
   - `RollingSufficientStatistics`: Optimized $O(T)$ workload updating running centered moments profile-by-profile.
-- **Role**: Provides the scientific comparator and ensures that performance benchmarks compare mathematical formulations fairly under identical hardware and compiler flags.
+- Role: scientific comparator, and baseline for benchmarks that compare mathematical formulations under identical hardware and compiler flags.
 
 ---
 
@@ -106,12 +97,12 @@ Batch inputs are organized across named orthogonal axes:
 
 | Axis Symbol | Axis Name | Description | Typical Size |
 | :---: | :--- | :--- | :---: |
-| **$S$** | Study | Independent clinical trial or nonclinical study protocol | $1 - 10$ |
-| **$N$** | Subject / Profile | Individual subject, animal, or PK occasion profile | $10 - 100,000$ |
-| **$P$** | Period / Occasion | Treatment period or cross-over study arm | $1 - 4$ |
-| **$J$** | Analyte | Parent drug, active metabolites, or biomarker | $1 - 5$ |
-| **$T$** | Time Position | Nominal / actual blood sampling positions | $8 - 48$ |
-| **$R$** | Replicate | Multiple imputation or Monte Carlo simulation replicate | $1 - 1,000$ |
+| $S$ | Study | Independent clinical trial or nonclinical study protocol | $1 - 10$ |
+| $N$ | Subject / Profile | Individual subject, animal, or PK occasion profile | $10 - 100,000$ |
+| $P$ | Period / Occasion | Treatment period or cross-over study arm | $1 - 4$ |
+| $J$ | Analyte | Parent drug, active metabolites, or biomarker | $1 - 5$ |
+| $T$ | Time Position | Nominal / actual blood sampling positions | $8 - 48$ |
+| $R$ | Replicate | Multiple imputation or Monte Carlo simulation replicate | $1 - 1,000$ |
 
 In the standard 2D batch engine, axes are flattened into an $N \times T$ rectangular matrix with padded structural cells masked out.
 

@@ -24,6 +24,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Repository, documentation-site, submodule and issue links now point at the `mantra-opnca` organization instead of the personal `jprybylski` account (`.gitmodules`, `docs/_config.yml`, footer, guide chapters, `CLAUDE.md` / `AGENTS.md`, `scripts/sync_r_crates.sh`).
+- User guide prose rewritten to the maintainers' documentation style: no em dashes, contractions or emphasis bold, fuller explanatory sentences, and no development-history wording. Unqualified speed claims, benchmark ratios and implementation file paths were removed from chapters 3, 5, 9, 12, 14 and 16; chapter 15 and 17 validation notes were reduced to a single pointer each. Section headings in chapter 15 ("3.1 `ratio`", "3.2 `kinetics`") and chapter 5 ("Cumulative-Reuse Integration") lost their dash or "Fast" wording, so their anchors changed.
 - Supersedes the 0.1.4 note that `LogDown` follows the linear/hybrid mapping and that a separate pure-log rule is not provided.
 - The `auc` exposure groups, `terminal`, `layout_simd`, `exposure_apso`, and `associative` harnesses, and the `terminal_memory` test, now run on `realistic_batch` instead of the noiseless monoexponential declines of `synthetic_batch`, which took the logarithmic branch on every segment and fitted every terminal suffix almost perfectly (issue #59). `layout_simd` derives its usable and barrier masks from the batch instead of treating every sample as usable. Timings from earlier releases are not comparable.
 

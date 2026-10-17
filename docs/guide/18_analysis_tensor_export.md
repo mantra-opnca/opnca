@@ -11,13 +11,13 @@ nav_order: 18
 `opnca tensors` writes the aligned analysis batch as data: concentration, actual time,
 optional nominal time and LLOQ, and the orthogonal observation-state masks
 (`structural`, `observed`, `blq`, `missing`, `excluded`). Use it to see what a
-calculation actually consumed, to build QC or plots without re-deriving the alignment,
+calculation consumed, to build QC or plots without re-deriving the alignment,
 or to feed the same aligned data to NumPy, PyTorch, or TensorFlow.
 
 It computes no metrics, uses the same CSV parser and conventional BLQ / missingness
-options as `calculate`, and exports **observed-only (conventional)** data. Censored-likelihood
-and multiple-imputation tensors are a different estimand and are not part of this
-schema; those modes are rejected.
+options as `calculate`, and exports observed-only (conventional) data. Because
+censored-likelihood and multiple-imputation tensors correspond to a different estimand,
+they are not part of this schema and those modes are rejected.
 
 ```bash
 opnca tensors --input concentrations.csv --output analysis-tensors.npz \
@@ -118,5 +118,5 @@ logic of its own; see the opnca R package documentation.
 
 ## Scope
 
-This is a read-only export. Re-importing modified tensors as validated NCA input is not
-supported, and zero-copy exchange (for example DLPack) is not part of v1.
+The export is read-only. Re-importing modified tensors as validated NCA input is not
+supported, and zero-copy exchange (for example DLPack) is not available.

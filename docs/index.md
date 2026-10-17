@@ -9,8 +9,8 @@ nav_order: 1
 
 `opnca` implements pharmacokinetic noncompartmental analysis as a batch computation
 over concentration, actual sampling time, observation-state masks, dose, route, and
-quantification metadata. The method is called **Tensor-Native Operator
-Noncompartmental Analysis (TNO-NCA)**.
+quantification metadata. The method is called Tensor-Native Operator
+Noncompartmental Analysis (TNO-NCA).
 
 The production engine composes masked reductions, scans, gathers, and small batched
 optimizations over whole arrays. An independently implemented profile-wise reference
@@ -20,9 +20,9 @@ backend is automatically faster.
 
 ## Intended use
 
-**opnca is a research tool, provided for research use only.** It has not been validated for clinical, diagnostic, or regulatory decision-making, and its output is not a substitute for a validated system or for professional judgement.
+opnca is a research tool, provided for research use only. It has not been validated for clinical, diagnostic, or regulatory decision-making, and its output is not a substitute for a validated system or for professional judgement.
 
-The project's own validation (analytical fixtures, tensor-versus-reference differential tests, and comparisons with other NCA software) covers a selection of synthetic cases. It does not establish that the software is accurate for any particular dataset, study design or intended use. **It is the responsibility of the end user to verify the accuracy and suitability of the results for their own application**, for example by independent calculation or comparison with a validated tool, before relying on them.
+The project's own validation (analytical fixtures, tensor-versus-reference differential tests, and comparisons with other NCA software) covers a selection of synthetic cases. It does not establish that the software is accurate for any particular dataset, study design or intended use. It is the responsibility of the end user to verify the accuracy and suitability of the results for their own application, for example by independent calculation or comparison with a validated tool, before relying on them.
 
 The software is provided "as is", without warranty of any kind, express or implied, and the authors and contributors accept no liability for its use, as set out in the [licence](https://github.com/mantra-opnca/opnca/blob/main/LICENSE). This applies equally to the command-line interface, the Rust libraries and the R package.
 

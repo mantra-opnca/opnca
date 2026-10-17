@@ -8,12 +8,12 @@ nav_order: 4
 
 ## Overview
 
-Terminal elimination rate constant ($\lambda_z$) estimation is the most computationally demanding and scientifically nuanced component of Noncompartmental Analysis.
+Terminal elimination rate constant ($\lambda_z$) estimation is typically the most computationally demanding and scientifically nuanced component of Noncompartmental Analysis.
 
 For ordinary least-squares suffix selection, `opnca` replaces naïve $O(T^2)$ repeated
 refits with an $O(T)$ reverse scan of centered sufficient statistics. Compatibility
-mode implements PKNCA's documented candidate-selection policy; cross-tool agreement is
-validated on explicit fixtures rather than assumed for every possible policy or input.
+mode implements PKNCA's documented candidate-selection policy, and cross-tool agreement
+is assessed on explicit fixtures since it cannot be assumed for every possible policy or input.
 
 ---
 
@@ -79,12 +79,7 @@ flowchart TB
     style SCAN fill:#dcfce7,stroke:#16a34a
 ```
 
-Every raw time position becomes that position's terminal-suffix candidate as a
-side-effect of one backward pass over the profile — the naive box on top does the same
-work over again for every candidate suffix it evaluates. This is what §7 of the spec
-calls linear rather than naively quadratic terminal-candidate generation, and it's the
-same reverse-scan machinery `benches/terminal.rs` measures across
-`reference:refit` / `reference:rolling` / `tensor`.
+Every raw time position yields its terminal-suffix candidate as a by-product of one backward pass over the profile, whereas the naive approach shown first repeats the full fit for every candidate suffix. This is the linear (rather than naively quadratic) terminal-candidate generation described in §7 of the specification. The benchmark suite compares it under three conditions (`reference:refit`, `reference:rolling` and `tensor`) so that the mathematical reformulation can be separated from the effect of tensor execution.
 
 ---
 
@@ -94,18 +89,18 @@ Before candidate selection, every suffix is evaluated against standard pharmacok
 
 | Filter | Policy Field | Default | Description |
 | :--- | :--- | :---: | :--- |
-| **Minimum Points** | `min_points` | `3` | Suffixes must contain at least $n_{\min}$ points. |
-| **Exclude $T_{\max}$** | `exclude_tmax` | `false` | When true, points at or before $C_{\max}/T_{\max}$ are excluded. |
-| **Positive $\lambda_z$** | `require_positive_lambda` | `true` | Elimination rate must be decaying ($\beta < 0 \implies \lambda_z > 0$). |
-| **Minimum $R^2_{\text{adj}}$** | `min_adjusted_r2` | `None` | Optional threshold (e.g. $R^2_{\text{adj}} \ge 0.85$). |
-| **Minimum Half-Life Span**| `min_half_life_span` | `None` | Span divided by half-life: $(t_{\text{last}} - t_{\text{start}}) / t_{1/2}$. |
-| **Max AUC Extrapolated** | `max_auc_extrapolated_pct` | `None` | Max percentage of extrapolated AUC ($\%AUC_{\text{extra}} \le 20\%$). |
+| Minimum Points | `min_points` | `3` | Suffixes must contain at least $n_{\min}$ points. |
+| Exclude $T_{\max}$ | `exclude_tmax` | `false` | When true, points at or before $C_{\max}/T_{\max}$ are excluded. |
+| Positive $\lambda_z$ | `require_positive_lambda` | `true` | Elimination rate must be decaying ($\beta < 0 \implies \lambda_z > 0$). |
+| Minimum $R^2_{\text{adj}}$ | `min_adjusted_r2` | `None` | Optional threshold (e.g. $R^2_{\text{adj}} \ge 0.85$). |
+| Minimum Half-Life Span | `min_half_life_span` | `None` | Span divided by half-life: $(t_{\text{last}} - t_{\text{start}}) / t_{1/2}$. |
+| Max AUC Extrapolated | `max_auc_extrapolated_pct` | `None` | Max percentage of extrapolated AUC ($\%AUC_{\text{extra}} \le 20\%$). |
 
 ---
 
 ## 3. PKNCA Compatibility vs Sign-First Selection
 
-A critical distinction in terminal slope algorithms is **the order in which the sign filter and the adjusted-$R^2$ filter are applied**. `opnca` explicitly supports two distinct modes:
+Terminal slope algorithms differ in the order in which the sign filter and the adjusted-$R^2$ filter are applied, and `opnca` supports both orders as two modes:
 
 ```mermaid
 flowchart TB
@@ -136,45 +131,44 @@ flowchart TB
 ```
 
 ### Why PKNCA Compatibility Mode Matters
-In pharmacokinetic data, if the highest adjusted $R^2$ candidate occurs during a rising absorption phase (positive slope), PKNCA's documented rule treats the profile's terminal phase as contaminated/unreliable. It will **not** silently fall back to an inferior decaying tail if that tail is outside `adjusted_r2_tolerance` ($10^{-4}$).
+In pharmacokinetic data, if the highest adjusted $R^2$ candidate occurs during a rising absorption phase (positive slope), PKNCA's documented rule treats the profile's terminal phase as contaminated/unreliable. Thus the rule does not silently fall back to an inferior decaying tail when that tail is outside `adjusted_r2_tolerance` ($10^{-4}$).
 
 `opnca` defaults to `CompatibilityMode::Pknca` so its eligibility and tie-breaking
-rules follow the documented PKNCA policy. Numerical agreement is assessed with the
-versioned PKNCA fixtures described under `validation/pknca-fixtures/`.
+rules follow the documented PKNCA policy. Numerical agreement is assessed against versioned PKNCA fixtures.
 
 ---
 
 ## 4. Deterministic Lexicographic Tie-Breaking
 
-When multiple candidate suffixes fall within the tolerance band ($R^2\_{\text{adj}} \ge R^*\_{\text{adj}} - \varepsilon_{\text{tol}}$) and satisfy all filters, `opnca` selects the final candidate via a strict 3-tier deterministic ordering:
+When multiple candidate suffixes fall within the tolerance band ($R^2\_{\text{adj}} \ge R^*\_{\text{adj}} - \varepsilon_{\text{tol}}$) and satisfy all filters, `opnca` selects the final candidate by a deterministic 3-tier ordering:
 
-1. **Maximize Point Count ($n$)**: Longest terminal phase is preferred (highest degrees of freedom).
-2. **Maximize Adjusted $R^2$ ($R^2_{\text{adj}}$)**: Best goodness of fit among equal point counts.
-3. **Earliest Start Time**: Prefer earlier start point as the final deterministic tie-breaker.
+1. Maximize point count ($n$), since the longest terminal phase has the most degrees of freedom.
+2. Maximize adjusted $R^2$ ($R^2_{\text{adj}}$) among candidates with equal point counts.
+3. Prefer the earliest start time as the final tie-breaker.
 
 ---
 
 ## 5. Diagnostic Metrics
 
-Once a candidate suffix is selected, `opnca` computes 13 derived diagnostics:
+Once a candidate suffix is selected, `opnca` computes derived diagnostics:
 
-- **Half-Life**: $t_{1/2} = \frac{\ln(2)}{\lambda_z}$
-- **Terminal Span**: $t_{\text{span}} = t_{\text{last}} - t_{\text{start}}$
-- **Number of Half-Lives**: $n_{\text{half\_lives}} = \frac{t_{\text{span}}}{t_{1/2}}$
-- **Observed Clast Extrapolation**:
+- Half-Life: $t_{1/2} = \frac{\ln(2)}{\lambda_z}$
+- Terminal Span: $t_{\text{span}} = t_{\text{last}} - t_{\text{start}}$
+- Number of Half-Lives: $n_{\text{half\_lives}} = \frac{t_{\text{span}}}{t_{1/2}}$
+- Observed Clast Extrapolation:
   $$AUC_{\infty,\text{obs}} = AUC_{\text{last}} + \frac{C_{\text{last}}}{\lambda_z}$$
   $$AUMC_{\infty,\text{obs}} = AUMC_{\text{last}} + \frac{t_{\text{last}} C_{\text{last}}}{\lambda_z} + \frac{C_{\text{last}}}{\lambda_z^2}$$
-- **Predicted Clast Extrapolation**:
+- Predicted Clast Extrapolation:
   $$\hat{C}_{\text{last}} = \exp(\alpha + \beta (t_{\text{last}} - t_{\text{anchor}}))$$
   $$AUC_{\infty,\text{pred}} = AUC_{\text{last}} + \frac{\hat{C}_{\text{last}}}{\lambda_z}$$
-- **Percent Extrapolated AUC**:
+- Percent Extrapolated AUC:
   $$\%AUC_{\text{extra},\text{obs}} = 100 \times \frac{AUC_{\infty,\text{obs}} - AUC_{\text{last}}}{AUC_{\infty,\text{obs}}}$$
 
 ---
 
 ## 6. Inspecting Selection with `opnca explain`
 
-To audit the entire candidate frontier for a specific profile, use the `explain` subcommand:
+The `explain` subcommand reports the entire candidate frontier for a specific profile:
 
 ```bash
 opnca explain \
@@ -186,9 +180,8 @@ opnca explain \
 
 ### Example Explain Output
 
-This is a real, verified capture against the theophylline sample from
-[Chapter 1]({{ '/guide/01_getting_started.html' | relative_url }}) (see `docs/assets/tapes/explain.tape`), not
-a hand-typed example:
+The output below was captured against the theophylline sample from
+[Chapter 1]({{ '/guide/01_getting_started.html' | relative_url }}):
 
 ```text
 explain: profile=1 metric=lambda_z (candidate frontier via reference-engine RollingSufficientStatistics enumeration for display; `calculate`'s production numbers always come from the tensor engine)

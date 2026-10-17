@@ -10,7 +10,7 @@ nav_order: 16
 
 Nonlinear mixed-effects (NLME) population pharmacokinetic modeling traditionally requires an analyst to manually explore candidate structural models, evaluate numerical identifiability, assess parameter curvature, and specify initial parameter estimates for iterative optimization.
 
-`opnca fim` and `opnca_fim()` provide an automated, **information-geometric first pass** that screens candidate compartmental pharmacokinetic model structures directly from concentration-time data. Operating across a compositional manifold of differential equations, `opnca` fits candidate structures using Riemannian natural gradient flows, assesses local identifiability via the Fisher Information Matrix (FIM), ranks candidates using the **Geometric Information Criterion (GIC)**, screens for **Inter-Individual Variability (IIV)** using Cochran's $Q$ and $I^2$ meta-analytic heterogeneity statistics, and exports ready-to-run initial estimate syntax blocks for **NONMEM**, **Monolix**, **Pumas**, and **nlmixr2**.
+`opnca fim` and `opnca_fim()` provide an automated, information-geometric first pass that screens candidate compartmental pharmacokinetic model structures directly from concentration-time data. Across a compositional space of differential-equation models, `opnca` fits candidate structures using Riemannian natural gradient flows, assesses local identifiability via the Fisher Information Matrix (FIM), ranks candidates using the Geometric Information Criterion (GIC), screens for inter-individual variability (IIV) using Cochran's $Q$ and $I^2$ meta-analytic heterogeneity statistics, and exports initial estimate syntax blocks for NONMEM, Monolix, Pumas, and nlmixr2.
 
 <details>
 <summary>🎬 Watch a live run</summary>
@@ -33,34 +33,34 @@ where $J(\theta) = \frac{\partial \hat{y}(\theta)}{\partial \theta}$ is the sens
 
 ### Riemannian Natural Gradient Optimization
 
-Standard Euclidean gradient descent $\theta_{k+1} = \theta_k - \eta \nabla_\theta \mathcal{L}$ fails on ill-conditioned pharmacokinetic parameter spaces because step lengths depend on arbitrary parameter scaling. `opnca` optimizes candidate models along the steepest ascent direction on the Riemannian manifold using the **natural gradient**:
+Standard Euclidean gradient descent $\theta_{k+1} = \theta_k - \eta \nabla_\theta \mathcal{L}$ generally performs poorly on ill-conditioned pharmacokinetic parameter spaces because step lengths depend on the scaling chosen for each parameter. `opnca` therefore optimizes candidate models along the steepest ascent direction on the Riemannian manifold using the natural gradient:
 
 $$\tilde{\nabla}_\theta \mathcal{L} = g^{-1}(\theta) \nabla_\theta \mathcal{L}$$
 
 $$\theta_{k+1} = \theta_k - \eta \, \tilde{\nabla}_\theta \mathcal{L}$$
 
-Inversion of the Fisher Information Matrix guarantees scale-invariant parameter steps and rapid convergence even near parameter boundaries.
+Premultiplying the gradient by the inverse Fisher Information Matrix rescales each step by the local curvature of the parameter space, which makes the update less dependent on the scaling of individual parameters and is expected to improve conditioning, although convergence is not guaranteed for every candidate model.
 
 ### Geometric Information Criterion (GIC)
 
-Standard criteria (AIC, BIC) penalize only the raw parameter count $p$, ignoring whether parameters are practically identifiable or collinear. `opnca` ranks candidate models via the **Geometric Information Criterion (GIC)**:
+Standard criteria (AIC, BIC) penalize only the raw parameter count $p$, ignoring whether parameters are practically identifiable or collinear. `opnca` therefore ranks candidate models via the Geometric Information Criterion (GIC):
 
 $$\text{GIC} = -2 \ln \hat{L} + \ln \left( \frac{\det g(\hat{\theta})}{(2\pi)^p} \right) + \text{Tr}\left( g^{-1}(\hat{\theta}) H(\hat{\theta}) \right)$$
 
-where $H(\hat{\theta})$ is the Hessian of the negative log-likelihood. Models with unidentifiable parameters or collinear sensitivities incur large log-determinant volume penalties, preventing overparameterization without arbitrary heuristic filtering.
+where $H(\hat{\theta})$ is the Hessian of the negative log-likelihood. Models with unidentifiable parameters or collinear sensitivities incur large log-determinant volume penalties, which is expected to discourage overparameterization without a separate heuristic filter.
 
 ### Bates-Watts Curvature Measures
 
 To evaluate whether the linear Fisher Information approximation is reliable for asymptotic confidence intervals, `opnca` calculates Bates-Watts intrinsic curvature ($\gamma^{\text{int}}$) and parameter-effects curvature ($\gamma^{\text{par}}$):
 
-- **Intrinsic Curvature ($\gamma^{\text{int}}$)**: Measures intrinsic bending of the expectation surface in data space. If $\gamma^{\text{int}} < 1 / (2 \sqrt{F_{p, n-p; \alpha}})$, the model manifold is sufficiently planar for linear inference.
-- **Parameter-Effects Curvature ($\gamma^{\text{par}}$)**: Measures non-uniformity of coordinate lines on the manifold, guiding parameter reparameterizations (e.g. log-transforms).
+- Intrinsic curvature ($\gamma^{\text{int}}$): measures the intrinsic bending of the expectation surface in data space. If $\gamma^{\text{int}} < 1 / (2 \sqrt{F_{p, n-p; \alpha}})$, the model manifold is sufficiently planar for linear inference.
+- Parameter-effects curvature ($\gamma^{\text{par}}$): measures the non-uniformity of coordinate lines on the manifold, which guides reparameterization (e.g. log-transforms).
 
 ---
 
 ## 2. Compositional Model Space
 
-`opnca` defines a flexible grammar of compartmental models spanning up to **144 oral** and **12 intravenous** model topologies:
+`opnca` defines a grammar of compartmental models spanning up to 144 oral and 12 intravenous model topologies:
 
 ```mermaid
 flowchart LR
@@ -103,33 +103,33 @@ flowchart LR
 
 | Component | Options Supported |
 |---|---|
-| **Administration Route** | Intravenous Bolus, IV Infusion (fixed duration $T_{\text{inf}}$), Oral / Extravascular |
-| **Disposition Compartments** | 1-Compartment ($V_1$), 2-Compartment ($V_1, V_2, Q$), 3-Compartment ($V_1, V_2, V_3, Q_1, Q_2$) |
-| **Elimination Kinetics** | Linear Clearance ($CL$), Saturable Michaelis-Menten ($V_{\max}, K_m$) |
-| **Enterohepatic Recirculation** | Mass-balanced biliary reservoir ($k_{\text{bile}}, k_{\text{recirc}}, \tau_{\text{gallbladder}}$) |
-| **Oral Absorption** | First-order ($k_a$), Lagged first-order ($k_a, t_{\text{lag}}$), Zero-order ($T_{k0}$), Mixed zero/first-order ($f_{\text{zo}}, T_{k0}, k_a$), Parallel absorption ($f_1, k_{a1}, k_{a2}$), Saturable absorption ($V_{\max,a}, K_{m,a}$), 1–4 stage transit cascades ($k_{\text{tr}}, n$), Savic analytical gamma transit ($k_{\text{tr}}, \text{NNT}$) |
+| Administration Route | Intravenous Bolus, IV Infusion (fixed duration $T_{\text{inf}}$), Oral / Extravascular |
+| Disposition Compartments | 1-Compartment ($V_1$), 2-Compartment ($V_1, V_2, Q$), 3-Compartment ($V_1, V_2, V_3, Q_1, Q_2$) |
+| Elimination Kinetics | Linear Clearance ($CL$), Saturable Michaelis-Menten ($V_{\max}, K_m$) |
+| Enterohepatic Recirculation | Mass-balanced biliary reservoir ($k_{\text{bile}}, k_{\text{recirc}}, \tau_{\text{gallbladder}}$) |
+| Oral Absorption | First-order ($k_a$), Lagged first-order ($k_a, t_{\text{lag}}$), Zero-order ($T_{k0}$), Mixed zero/first-order ($f_{\text{zo}}, T_{k0}, k_a$), Parallel absorption ($f_1, k_{a1}, k_{a2}$), Saturable absorption ($V_{\max,a}, K_{m,a}$), 1–4 stage transit cascades ($k_{\text{tr}}, n$), Savic analytical gamma transit ($k_{\text{tr}}, \text{NNT}$) |
 
 ### `--model <SPEC>` Keyword Vocabulary
 
-`--model`/`--target` is not a fixed enum — it's a case-insensitive, substring-matching
-grammar (`_` and `-` are interchangeable) that composes freely into one string, e.g.
-`2-comp-iv-mm` or `1-comp-oral-lag-savic`. Any axis left out of the string falls back
-to its default (or, for route, to the profile's/cohort's own recorded route). Every
-keyword below is matched directly against `opnca`'s model-spec parser:
+`--model`/`--target` accepts a case-insensitive, substring-matching grammar (`_` and `-`
+are interchangeable) instead of a fixed set of values, and the keywords compose freely
+into one string, e.g. `2-comp-iv-mm` or `1-comp-oral-lag-savic`. Any axis left out of the
+string falls back to its default (for route, to the recorded route of the profile or
+cohort). Each keyword below is matched directly by the model-spec parser.
 
 | Axis | Keywords | Selects |
 |---|---|---|
-| **Route** | `iv-bolus`, `ivbolus`, `-iv` | IV bolus |
+| Route | `iv-bolus`, `ivbolus`, `-iv` | IV bolus |
 | | `infusion` | IV infusion |
 | | `oral`, `extravascular`, `-po` | Oral / extravascular |
-| **Disposition** | `3-comp`, `3c`, `three-comp` | 3-compartment |
+| Disposition | `3-comp`, `3c`, `three-comp` | 3-compartment |
 | | `2-comp`, `2c`, `two-comp` | 2-compartment |
 | | *(none of the above)* | 1-compartment (default) |
-| **Elimination** | `michaelis`, `mm`, `saturable-elim` | Michaelis-Menten |
+| Elimination | `michaelis`, `mm`, `saturable-elim` | Michaelis-Menten |
 | | *(none of the above)* | Linear clearance (default) |
-| **Enterohepatic Recirculation** | `ehr`, `biliary`, `recirc` | Mass-balanced biliary reservoir |
+| Enterohepatic Recirculation | `ehr`, `biliary`, `recirc` | Mass-balanced biliary reservoir |
 | | *(none of the above)* | None (default) |
-| **Oral Absorption** (route must be oral) | `lag` | Lagged first-order |
+| Oral Absorption (route must be oral) | `lag` | Lagged first-order |
 | | `parallel` | Parallel first-order |
 | | `saturable-abs`, `saturable-absorption` | Saturable |
 | | `double-peak`, `doublepeak` | Double peak |
@@ -149,11 +149,11 @@ lagged first-order absorption and linear elimination; `--model "iv-mm"` targets 
 
 `opnca fim` models residual error under four selectable likelihood structures:
 
-- **Lognormal (`lognormal`, default)**: Multiplicative error on positive observations with rigorous **M3-style left-censoring** for below-quantification (BLQ) or zero observations:
+- Lognormal (`lognormal`, default): multiplicative error on positive observations with M3-style left-censoring for below-quantification (BLQ) or zero observations:
   $$\ell(y_i \mid \hat{y}_i) = \begin{cases} -\ln(y_i \sigma_{\log} \sqrt{2\pi}) - \frac{(\ln y_i - \ln \hat{y}_i)^2}{2\sigma_{\log}^2} & \text{if } y_i > \text{LLOQ} \\ \ln \Phi\left( \frac{\ln \text{LLOQ} - \ln \hat{y}_i}{\sigma_{\log}} \right) & \text{if } y_i \le \text{LLOQ} \text{ or } y_i = 0 \end{cases}$$
-- **Additive (`additive`)**: Constant Gaussian variance $\sigma_{\text{add}}^2$ on concentration.
-- **Proportional (`proportional`)**: Error proportional to predicted concentration $\sigma_{\text{prop}}^2 \hat{y}_i^2$.
-- **Combined (`combined`)**: Dual additive and proportional variance $\sigma_{\text{add}}^2 + \sigma_{\text{prop}}^2 \hat{y}_i^2$.
+- Additive (`additive`): constant Gaussian variance $\sigma_{\text{add}}^2$ on concentration.
+- Proportional (`proportional`): error proportional to predicted concentration $\sigma_{\text{prop}}^2 \hat{y}_i^2$.
+- Combined (`combined`): dual additive and proportional variance $\sigma_{\text{add}}^2 + \sigma_{\text{prop}}^2 \hat{y}_i^2$.
 
 ---
 
@@ -161,10 +161,10 @@ lagged first-order absorption and linear elimination; `--model "iv-mm"` targets 
 
 When run on a multi-subject dataset (`--mode cohort`), `opnca` performs whole-cohort structural synthesis:
 
-1. **Candidate Coverage & Support**: Evaluates convergence and delta-GIC across all subjects. The cohort-recommended structure must achieve $\ge 80\%$ (configurable via `--min-coverage`) successful fits and minimum average GIC.
-2. **Meta-Analytic Parameter Synthesis**: Computes typical values (fixed effects) by inverse-variance or log-transformed inverse-variance weighting of subject estimates:
+1. Candidate coverage and support are evaluated through convergence and delta-GIC across all subjects. The cohort-recommended structure must achieve $\ge 80\%$ (configurable via `--min-coverage`) successful fits and minimum average GIC.
+2. Typical values (fixed effects) are computed by inverse-variance or log-transformed inverse-variance weighting of the subject estimates:
    $$\hat{\theta}_{\text{cohort}} = \exp\left( \frac{\sum_i w_i \ln \hat{\theta}_i}{\sum_i w_i} \right), \quad w_i = \frac{1}{\widehat{\text{SE}}(\ln \hat{\theta}_i)^2}$$
-3. **Cochran's $Q$ & $I^2$ Heterogeneity Test**: Evaluates whether between-subject dispersion reflects true biological Inter-Individual Variability (IIV) versus random estimation noise:
+3. Cochran's $Q$ and $I^2$ are used to evaluate whether between-subject dispersion reflects true biological inter-individual variability (IIV) or random estimation noise:
    $$Q = \sum_{i=1}^k w_i (\hat{\theta}_i - \bar{\theta}_w)^2, \quad I^2 = \max\left( 0, \frac{Q - (k - 1)}{Q} \right) \times 100\%$$
    An IIV random effect ($\omega^2$) is recommended if:
    - Subject count $k \ge 6$
@@ -178,11 +178,11 @@ When run on a multi-subject dataset (`--mode cohort`), `opnca` performs whole-co
 
 Before running natural gradient iterations, `opnca` anchors parameters using model-free Noncompartmental Analysis (NCA):
 
-- **Clearance ($CL_{\text{anchor}}$)**: Computed from trapezoidal $D / \text{AUC}\_{\infty}$ (or $D / \text{AUC}\_{\text{last}}$).
-- **Volume of Distribution ($V_{z,\text{anchor}}$)**: Computed from $CL / \lambda_z$.
-- **Absorption Rate ($k_{a,\text{anchor}}$)**: Estimated from $C_{\max}, T_{\max}$, and $\lambda_z$ inversion.
+- Clearance ($CL_{\text{anchor}}$): computed from trapezoidal $D / \text{AUC}\_{\infty}$ (or $D / \text{AUC}\_{\text{last}}$).
+- Volume of distribution ($V_{z,\text{anchor}}$): computed from $CL / \lambda_z$.
+- Absorption rate ($k_{a,\text{anchor}}$): estimated from $C_{\max}, T_{\max}$, and $\lambda_z$ inversion.
 
-These NCA anchors ensure natural gradient iterations start in the neighborhood of true physiological values.
+These NCA anchors are intended to start the natural gradient iterations near physiologically plausible values.
 
 ---
 
@@ -216,7 +216,7 @@ opnca fim --input cohort_pk.csv --mode cohort --format json --output cohort_fim.
 | `--infusion-duration <F64>` | `None` | Infusion duration in hours (required for IV infusion) |
 | `--error-model <MODEL>` | `lognormal` | Error model: `lognormal`, `additive`, `proportional`, `combined` |
 | `--sigma <F64>` | `0.10` | Log-residual standard deviation for lognormal likelihood |
-| `--model <SPEC>` | `None` | Filter candidate pool or specify target structure. Composable keyword grammar — see [§2's full vocabulary](#--model-spec-keyword-vocabulary) above (e.g. `1-comp-oral`, `2-comp-iv`, `savic`) |
+| `--model <SPEC>` | `None` | Filter candidate pool or specify target structure. Composable keyword grammar; see [§2's full vocabulary](#--model-spec-keyword-vocabulary) above (e.g. `1-comp-oral`, `2-comp-iv`, `savic`) |
 | `--export-ie` | `false` | Emit copy-paste-ready NONMEM, Monolix, Pumas, and nlmixr2 syntax blocks |
 | `--min-coverage <F64>` | `0.80` | Minimum cohort coverage fraction required for model selection |
 | `--delta-gic <F64>` | `2.0` | Delta-GIC margin for alternative model consideration |
@@ -273,7 +273,7 @@ cat(fit$initial_estimates$nonmem)
 
 ## 8. Exported Initial Estimate Syntax Blocks
 
-`opnca fim` generates formatted initial estimate blocks directly compatible with standard pharmacometric modeling suites:
+`opnca fim` generates initial estimate blocks formatted for common pharmacometric modeling software:
 
 ### nlmixr2 (`ini({})`)
 ```r
@@ -315,4 +315,4 @@ KA = 1.799805
 
 ## 9. Regulatory Screening Disclaimer
 
-> **Important Regulatory & Modeling Note**: `opnca fim` provides an information-geometric structural and IIV screening recommendation from independent subject fits and meta-analytic synthesis, **not a full nonlinear mixed-effects population fit**. Parameter estimates, between-subject variabilities, and residual error magnitudes serve as robust, data-grounded initial values. Always confirm final structural choices, typical values, covariance structures ($\Omega$), and standard errors in population modeling software (NONMEM, Monolix, Pumas, nlmixr2) before regulatory submission.
+> Important Regulatory & Modeling Note: `opnca fim` provides an information-geometric structural and IIV screening recommendation from independent subject fits and meta-analytic synthesis, not a full nonlinear mixed-effects population fit. Parameter estimates, between-subject variabilities, and residual error magnitudes serve as robust, data-grounded initial values. Always confirm final structural choices, typical values, covariance structures ($\Omega$), and standard errors in population modeling software (NONMEM, Monolix, Pumas, nlmixr2) before regulatory submission.

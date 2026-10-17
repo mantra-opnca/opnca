@@ -6,18 +6,18 @@ parent: "User Guide"
 nav_order: 1
 ---
 
-> **Research use only.** opnca is a research tool. It has not been validated for clinical, diagnostic, or regulatory use; verifying that its results are accurate and suitable for your application is your responsibility. See [Intended use]({{ '/' | relative_url }}#intended-use).
+> Research use only. opnca is a research tool. It has not been validated for clinical, diagnostic, or regulatory use; verifying that its results are accurate and suitable for your application is your responsibility. See [Intended use]({{ '/' | relative_url }}#intended-use).
 
 ## Installation & Setup
 
-`opnca` is built in Rust (2021 edition) and can be used as a standalone high-performance command-line tool, as a Rust library, or through R package bindings.
+`opnca` is built in Rust (2021 edition) and can be used as a standalone command-line tool, as a Rust library, or through R package bindings.
 
 ### Prerequisites
-- **Rust toolchain**: install `rustc` and `cargo` via [rustup.rs](https://rustup.rs/):
+- Rust toolchain: install `rustc` and `cargo` via [rustup.rs](https://rustup.rs/):
   ```bash
   curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
   ```
-- **R toolchain**: required only for the optional R package.
+- R toolchain: required only for the optional R package.
 
 ---
 
@@ -31,14 +31,14 @@ cd opnca
 cargo build --release
 ```
 
-The compiled binary will be located at `target/release/opnca`. You can verify the installation by running:
+The compiled binary is placed at `target/release/opnca`, and the installation can be verified with:
 
 ```bash
 ./target/release/opnca --version
 # Output: opnca 0.1.3
 ```
 
-Optionally, copy or link it to your `$PATH` (e.g. `~/.cargo/bin` or `/usr/local/bin`):
+Optionally, the binary can be installed onto the `$PATH` (e.g. `~/.cargo/bin`):
 ```bash
 cargo install --path crates/opnca-cli
 ```
@@ -59,7 +59,7 @@ library(opnca)
 
 ## 5-Minute Quickstart
 
-Let's run a complete noncompartmental analysis on a standard pharmacokinetic dataset (e.g., 12-subject Theophylline single-dose oral data).
+This section runs a complete noncompartmental analysis on a standard pharmacokinetic dataset (e.g., the 12-subject theophylline single-dose oral data, of which one profile is shown).
 
 ### 1. Prepare Input Data (`theoph_sample.csv`)
 
@@ -100,13 +100,7 @@ opnca calculate \
 
 ### 3. Inspect the Output (`results.csv`)
 
-The generated `results.csv` is a real, verified capture from running the command above
-(see `docs/assets/tapes/calculate.tape`) — one row per profile/metric/estimand variant,
-in the current `opnca-results/v4` envelope. Most columns beyond the first several stay
-empty for a plain `observed_only` row; they carry model-assisted/imputation provenance
-(fitted model identity, optimizer convergence, replicate counts, pooled variance, …)
-only when `--blq-policy censored-lognormal` or `--missing-policy multiple-imputation`
-is used (see [Chapter 7]({{ '/guide/07_blq_and_missing.html' | relative_url }})):
+The generated `results.csv` is a captured run of the command above, with one row per profile, metric and estimand variant in the `opnca-results/v4` envelope. Most columns after the first several are empty for a plain `observed_only` row, since they carry model-assisted or imputation provenance (fitted model identity, optimizer convergence, replicate counts, pooled variance, and so on) that is populated only when `--blq-policy censored-lognormal` or `--missing-policy multiple-imputation` is used (see [Chapter 7]({{ '/guide/07_blq_and_missing.html' | relative_url }})):
 
 ```csv
 profile_id,metric,estimand,value,unit,status,flags,engine,backend,structural_cells,missing_cells,excluded_cells,blq_cells,blq_substituted_cells,blq_excluded_cells,bridged_gaps,unbridged_gaps,model, ...(censored/imputation provenance columns, empty here)...
@@ -123,7 +117,7 @@ profile_id,metric,estimand,value,unit,status,flags,engine,backend,structural_cel
 
 ## Explaining Terminal Slope Selection
 
-If you want to understand *why* specific points were chosen for $\lambda_z$ on profile `1`, run `opnca explain`:
+To see why specific points were chosen for $\lambda_z$ on profile `1`, run `opnca explain`:
 
 ```bash
 opnca explain \
@@ -133,8 +127,7 @@ opnca explain \
   --show candidate-table,selection-rules,quality-flags
 ```
 
-This will print the evaluated candidate suffix frontier, adjusted $R^2$ values, decaying-slope checks, and the final selection verdict. This is a real, verified capture
-(see `docs/assets/tapes/explain.tape`), not a hand-typed example:
+This prints the evaluated candidate suffix frontier, adjusted $R^2$ values, decaying-slope checks, and the final selection verdict, as in the captured output below:
 
 ```text
 explain: profile=1 metric=lambda_z (candidate frontier via reference-engine RollingSufficientStatistics enumeration for display; `calculate`'s production numbers always come from the tensor engine)
@@ -170,17 +163,14 @@ quality-flags:
   half_life=14.304378 pct_auc_extrapolated_obs=31.5079
 ```
 
-The selected 3-point tail (start_t=9.05) beats the visually "smoother" 6-point candidate
-on adjusted $R^2$ by a very thin margin — a good illustration of why `opnca explain`
-exists: the winning candidate isn't always the one a human would eyeball as best, and
-the tool shows the exact numbers behind the tie-break.
+The selected 3-point tail (start_t=9.05) exceeds the visually smoother 6-point candidate on adjusted $R^2$ by a very thin margin. The winning candidate is thus not necessarily the one that would be chosen by eye, and `opnca explain` reports the exact values behind the selection.
 
 ---
 
 ## Next Steps
 
-- Explore the **[Core Concepts & Architecture]({{ '/guide/02_core_concepts.html' | relative_url }})** to understand how `opnca` vectorizes computations without outer loops.
-- Learn about column formats and observation masks in **[Input Data Formats & Masks]({{ '/guide/03_data_formats.html' | relative_url }})**.
-- See how terminal slope selection rules and PKNCA compatibility are formalized in **[Terminal Slope Selection]({{ '/guide/04_terminal_slope.html' | relative_url }})**.
-- Perform multi-tiered screening in **[Outlier Detection & Sensitivity]({{ '/guide/11_outlier_detection_and_sensitivity.html' | relative_url }})**.
-- Run complete clinical trials in **[Bioequivalence & Statistical Engine]({{ '/guide/12_bioequivalence_and_statistical_engine.html' | relative_url }})**.
+- Core concepts and the execution model, in [Core Concepts & Architecture]({{ '/guide/02_core_concepts.html' | relative_url }}).
+- Column formats and observation masks, in [Input Data Formats & Masks]({{ '/guide/03_data_formats.html' | relative_url }}).
+- Terminal slope selection rules and PKNCA compatibility, in [Terminal Slope Selection]({{ '/guide/04_terminal_slope.html' | relative_url }}).
+- Multi-tiered screening, in [Outlier Detection & Sensitivity]({{ '/guide/11_outlier_detection_and_sensitivity.html' | relative_url }}).
+- Bioequivalence analysis, in [Bioequivalence & Statistical Engine]({{ '/guide/12_bioequivalence_and_statistical_engine.html' | relative_url }}).
