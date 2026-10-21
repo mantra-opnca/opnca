@@ -121,7 +121,7 @@ Key implemented capabilities across the workspace:
   - `opnca-tensor-engine`: Whole-batch tensor operators executing scans, reductions,
     and masked gathers over contiguous memory with no per-profile iteration.
   - `opnca-reference-engine`: Profile-wise reference implementation providing both
-    naive $O(N^2)$ `RefitEachSuffix` and linear-time `RollingSufficientStatistics`
+    naive $O(T^2)$-per-profile `RefitEachSuffix` and linear-time `RollingSufficientStatistics`
     baselines for differential validation and fair benchmarking.
   - `opnca-metric-graph`: Dependency-directed acyclic graph (DAG) planner, shared-node
     pruning, execution plan hashing, and unified `NcaEngine` trait abstraction.
@@ -195,7 +195,7 @@ Key implemented capabilities across the workspace:
   - Production code in `opnca-ml` has zero external machine learning framework
     dependencies.
   - Deliberately negative-result research (neural reconstruction models V1-V5 and
-    Flex tensor backends evaluated as 2.4-4.5x slower than `ndarray`) is isolated in
+    Flex tensor backends evaluated as about 2.5-4.5x slower than `ndarray`) is isolated in
     `crates/opnca-ml-research`, feature-gated under `--features training` / `burn-flex`
     and excluded from the default build graph.
 - **Interfaces & Documentation**:

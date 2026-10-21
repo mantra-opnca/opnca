@@ -35,12 +35,12 @@ monoexponential declines, every segment logarithmic).
 | `layout_simd` | Profile-major, time-major, and blocked AoSoA layouts of the exposure kernel (`*:exposure_only`, the same work in every layout); the layouts that have a terminal-slope kernel are also timed with it (`*:exposure_terminal`). |
 | `missingness` | Missing-gap and deterministic BLQ policy costs. |
 | `likelihood` | Censored likelihood evaluation, optimization, and candidate tiling. |
-| `simulation_resident` | Simulation-resident exposure, bioequivalence, and design optimization. |
+| `simulation_resident` | Three simulation-to-TOST pipelines that make the same exposures (scalar loops, one engine call per design, one `BatchInput` per profile; the last is construction overhead, not a comparison of execution styles) and analytical versus finite-difference design gradients (an algorithm effect). |
 | `associative` | Streaming summaries, segment-tree updates, and segmented scans. |
 | `exposure_apso` | One-shot fused exposure versus APSO reduction. |
 | `sampling_design` | Analytical-gradient versus finite-difference composite sampling-design optimization. |
 | `statistical_tensor` | Bioequivalence, bootstrap, and outlier routines. |
-| `information_geometry` | Tridiagonal versus dense metric inversion. |
+| `information_geometry` | Tridiagonal solve versus dense solve and dense inversion of the same metric (an algorithm effect). |
 | `morphometry` | Cohort morphometry workloads. |
 | `memory_chunking` | Memory-budgeted execution and explicit chunk sizes. |
 | `flex_backend` | Optional `flex-research` backend experiments. |

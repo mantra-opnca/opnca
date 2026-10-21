@@ -9,6 +9,16 @@ policies, and result-equivalence checks. PKNCA was not used as a timing baseline
 Rerun the current harnesses before using any number in a publication or capacity
 estimate.
 
+**Audit note (issue #65).** Several figures below compare an algorithm with a cruder
+algorithm, or used a baseline that did unequal work. They are labelled where they appear;
+none of them is evidence that tensor execution is faster. In summary: the analytical
+versus finite-difference gradient ratios and the tridiagonal-versus-dense ratios are
+algorithm effects that a loop over profiles obtains as well; the simulation-pipeline
+comparison that was quoted as 3.4–4.8× was between a scalar loop and a per-profile
+`BatchInput` construction and is withdrawn (the benchmark now has three matched arms);
+the crossover comparison was made before the reference engine's subject lookup was made
+constant-time. Figures marked "earlier run" have not been re-measured.
+
 ## Main observations
 
 - The original eager exposure graph was roughly 2.0–2.6 times slower than both the
@@ -18,19 +28,20 @@ estimate.
   sweeps, with the advantage increasing as the number of time points grew.
 - Reusing cumulative exposure work for many partial-AUC intervals scaled materially
   better than reintegrating once per interval.
-- Layout results depended on profile count, time count, and conversion cost. Blocked
-  AoSoA was strongest in the measured kernel, but this is not evidence for every
-  backend or end-to-end workload.
+- Layout results depended on profile count, time count, and conversion cost. An earlier
+  version of this benchmark compared layouts that did unequal work; with equal work
+  (issue #64) the blocked AoSoA layout is no faster than profile-major (guide chapter 14).
 - Supplied-parameter censored likelihood evaluation was near parity between the batch
   and profile-wise implementations. Optimizer comparisons use different algorithms
   and therefore do not isolate tensor execution.
 - APSO was beneficial for repeated point updates but slower for a one-shot exposure
   reduction, which is why the fused exposure engine remains the default.
 - The exact analytical gradient for the sampling-design composite objective (issue
-  #36) was substantially faster than central finite differences, with the advantage
-  growing with sample count (roughly 2.9x at 3 points, roughly 20x at 12 points), as
-  expected since finite differences re-evaluates the whole objective twice per
-  interior point per iteration while the analytical path evaluates it once.
+  #36) was faster than central finite differences, with the advantage growing with
+  sample count (earlier run; a lower bound on the finite-difference cost is not claimed,
+  because that arm obtains the loss from the function that also computes the gradient it
+  discards). This is an algorithm effect: it does not distinguish tensor from profile-wise
+  execution, and no figure is quoted.
 
 ## Representative measurements
 
@@ -86,6 +97,10 @@ oral priors; the composite objective weights AUC, Cmax-proximity, and terminal-s
 terms unless noted. The same-result assertion (both optimizers reduce loss, and
 `propose_sampling_design` returns a valid bounded design) ran before each group.
 
+Earlier run; the finite-difference arm computes each loss together with the analytical
+gradient it discards, so the ratios overstate the algorithm effect and are not a tensor
+result.
+
 | Sample points (3 scenarios) | Analytical gradient | Finite difference | Analytical / FD |
 |---:|---:|---:|---:|
 | 3 | 113.9 µs | 327.6 µs | 0.35x (2.9x faster) |
@@ -122,11 +137,15 @@ claim about analytical-vs-finite-difference gradients or about tensor execution.
   materialization, was about 2.5–4.5 times slower than direct eager `ndarray` in the
   measured sweep.
 - Tensor crossover projection was 1.27–1.70 times faster than the matched profile loop
-  over 24–1,024 subjects. Tensor trajectory Mahalanobis calculations were slightly
+  over 24–1,024 subjects (earlier run, before the reference engine's subject-to-profile
+  lookup was made constant-time; it was quadratic in subjects and inflated the ratio at
+  large sizes). Tensor trajectory Mahalanobis calculations were slightly
   slower than the reference implementation in the same run.
-- Tridiagonal information-metric inversion scaled linearly in the measured dimension
-  and ranged from 2.98× faster than dense inversion at 8 points to 1,203× at 128
-  points. This comparison concerns that structured linear solve only.
+- A tridiagonal (Thomas) solve of the information metric scaled linearly in the measured
+  dimension and was faster than a dense inversion of the same matrix, by 2.98× at 8 points
+  to 1,203× at 128 points (earlier run). This is an algorithm effect against the weakest
+  dense baseline (a full inverse, when only a solve is needed); the benchmark now also
+  times a dense elimination solve. It concerns that structured linear solve only.
 - Memory-budgeted chunking reduced peak working memory at a throughput cost; it did
   not change scientific results or arithmetic complexity.
 

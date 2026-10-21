@@ -3,11 +3,12 @@
 //! central-finite-difference gradient computed against the same composite objective,
 //! at increasing sample counts and increasing prior-scenario counts.
 //!
-//! A priori expectation, stated up front rather than assumed after the fact (matching
-//! this project's own established benchmarking discipline -- see `exposure_apso.rs`):
-//! the analytical gradient should be far cheaper than finite differences, since finite
-//! differences re-evaluates the full composite objective `O(k)` times per gradient
-//! (twice per interior sample point) while the analytical path evaluates it once. This
+//! A priori expectation, stated up front: the analytical gradient should be cheaper than
+//! finite differences, which evaluate the composite objective twice per interior sample point.
+//! This is an algorithm effect (a loop over profiles with analytical gradients gets it too),
+//! not a tensor effect. The finite-difference arm obtains the loss from the function that also
+//! computes the analytical gradient and discards it, so its cost is an upper bound on a
+//! loss-only evaluator and no speedup figure from this bench is quoted. This
 //! generalizes the existing `design.rs` unit test
 //! (`gradient_design_optimizer_reduces_loss_and_matches_fd_direction`, which already
 //! asserts fewer function evaluations for the plain AUC-only objective) to the
@@ -135,9 +136,26 @@ fn assert_equivalent(scenarios: &[OneCompParameters], n_samples: usize) {
         analytical.initial_loss,
         analytical.final_loss
     );
+    // The equivalence that matters: at the starting design the finite-difference gradient equals
+    // the analytical one (Adam trajectories may then drift apart, so final losses are not compared
+    // tightly), and the finite-difference optimizer also reduces the loss.
+    let start = ndarray::Array1::from_vec(initial.clone());
+    let (_, g_analytical) =
+        opnca_ml::evaluate_composite_design_loss_and_gradient(&start, scenarios, &weights, &config)
+            .unwrap();
+    let (_, g_fd) = finite_difference_composite_gradient(&start, scenarios, &weights, &config);
+    let gscale = g_analytical.iter().fold(1e-8_f64, |m, g| m.max(g.abs()));
+    for i in 1..n_samples - 1 {
+        assert!(
+            (g_analytical[i] - g_fd[i]).abs() <= 1e-5 * gscale,
+            "gradient mismatch at sample {i}: analytical={}, finite difference={}",
+            g_analytical[i],
+            g_fd[i]
+        );
+    }
     assert!(
-        fd_final_loss.is_finite() && fd_final_loss <= analytical.initial_loss * 2.0 + 1.0,
-        "finite-difference optimizer should also make progress toward a comparable loss: fd_final={}, analytical_initial={}",
+        fd_final_loss.is_finite() && fd_final_loss <= analytical.initial_loss,
+        "finite-difference optimizer should reduce the loss: fd_final={}, initial={}",
         fd_final_loss,
         analytical.initial_loss
     );

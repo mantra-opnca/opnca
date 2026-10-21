@@ -66,7 +66,7 @@ documented in detail in the root `CLAUDE.md`'s "Current stage" history (issues #
   (0.214). None is recommended for use; several are explicitly
   `recommended_for_use = false` in their own output.
 - The `flex_backend` benchmark (`--features flex-nca-experiments`) measured the Flex
-  tensor backend as consistently **2.4-4.5x slower** than direct eager `ndarray` for
+  tensor backend as consistently **about 2.5-4.5x slower** than direct eager `ndarray` for
   an equivalent `f64` linear-AUC kernel across a range of batch sizes — a documented
   negative result, not a stepping stone to a future `TensorNcaBackend` implementation.
 

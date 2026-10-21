@@ -26,7 +26,7 @@ However, optimizing across these spaces in continuous domain workflows faces fun
 3. **Statistical Manifold Curvature**: Asymptotic normality and delta-method approximations in NCA and bioequivalence (TOST) break down when the expectation manifold possesses severe intrinsic non-linear curvature.
 
 This report covers four implemented research areas:
-- **Riemannian Simplex Optimization**: A log-barrier Hessian metric with an $O(K)$ Thomas-algorithm solve. A development-machine benchmark measured up to 1,203× lower latency than dense inversion at $K=128$ for this solve alone.
+- **Riemannian Simplex Optimization**: A log-barrier Hessian metric with an $O(K)$ Thomas-algorithm solve. A development-machine benchmark found the solve faster than a full dense inversion of the same tridiagonal matrix (an algorithm effect any implementation can use, against the weakest dense baseline; see the table below) for this solve alone.
 - **Information Geometry & Natural Gradients**: Fisher Information Matrix (FIM) metric tensors on compartmental PK manifolds providing scale-invariant parameter optimization.
 - **Bates-Watts Intrinsic Curvature Diagnostics**: Tangent/normal acceleration decomposition on the expectation surface.
 - **Amari $\alpha$-Connection Dualism**: Unification of linear trapezoidal ($\alpha = 1$), log-trapezoidal ($\alpha = -1$), and self-dual Fisher-Rao ($\alpha = 0$) exposure operators.
@@ -67,7 +67,10 @@ Using the Thomas algorithm, this tridiagonal system requires $O(d)$ arithmetic r
 than the $O(d^3)$ work of a generic dense inversion. Allocation behavior depends on
 the calling path and is measured separately.
 
-#### Benchmark Scaling ($O(K)$ Thomas vs $O(K^3)$ Dense Inversion):
+#### Benchmark Scaling ($O(K)$ Thomas vs $O(K^3)$ Dense Inversion, earlier run):
+
+The speedup column is an algorithm effect (exploiting the tridiagonal structure), not a tensor-execution effect, and the baseline is a full inverse where only a solve is needed. The benchmark now also times a dense elimination solve (`dense_solve_elimination_ok3`); these figures predate it.
+
 | Schedule Size ($K$) | Dense Matrix Inversion ($O(K^3)$) | Thomas Algorithm Solve ($O(K)$) | Speedup |
 |:---|---:|---:|:---|
 | **$K = 8$** | 293 ns | **98.5 ns** | **3.0x** |

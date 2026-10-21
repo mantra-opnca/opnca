@@ -1,7 +1,10 @@
 //! Information geometry, Riemannian optimization, and curvature diagnostic benchmarks.
 //!
-//! Evaluates speedup and scaling of:
-//! - $O(K)$ Thomas-algorithm tridiagonal Riemannian metric solve vs $O(K^3)$ dense matrix inversion.
+//! Compares:
+//! - the $O(K)$ Thomas-algorithm tridiagonal Riemannian metric solve with an $O(K^3)$ dense
+//!   elimination solve and with a dense inversion of the same matrix. The gap is an algorithm
+//!   effect (exploiting the tridiagonal structure), available to any implementation; the dense
+//!   inversion is the weakest baseline because the solve does not need the inverse.
 //! - Riemannian simplex descent vs Diffeomorphic log-gap Adam vs Euclidean Adam.
 //! - Amari $\alpha$-connection exposure evaluation across linear, log, and Fisher-Rao geodesics.
 
@@ -14,6 +17,38 @@ use opnca_ml::geometry::{
     SamplingSimplexManifold,
 };
 use opnca_ml::optimization::{optimize_sampling_design_gradient, DesignOptimizationConfig};
+
+/// Dense Gaussian elimination with partial pivoting: solves `a x = b` in $O(K^3/3)$ without forming
+/// the inverse.
+fn dense_solve(a: &Array2<f64>, b: &[f64]) -> Vec<f64> {
+    let n = b.len();
+    let mut a = a.clone();
+    let mut x = b.to_vec();
+    for col in 0..n {
+        let pivot = (col..n)
+            .max_by(|&i, &j| a[[i, col]].abs().total_cmp(&a[[j, col]].abs()))
+            .unwrap();
+        if pivot != col {
+            for k in 0..n {
+                a.swap([col, k], [pivot, k]);
+            }
+            x.swap(col, pivot);
+        }
+        for row in col + 1..n {
+            let f = a[[row, col]] / a[[col, col]];
+            for k in col..n {
+                let v = a[[col, k]];
+                a[[row, k]] -= f * v;
+            }
+            x[row] -= f * x[col];
+        }
+    }
+    for row in (0..n).rev() {
+        let tail: f64 = (row + 1..n).map(|k| a[[row, k]] * x[k]).sum();
+        x[row] = (x[row] - tail) / a[[row, row]];
+    }
+    x
+}
 
 fn bench_metric_inversion_scaling(c: &mut Criterion) {
     let mut group = c.benchmark_group("metric_inversion_scaling");
@@ -35,6 +70,17 @@ fn bench_metric_inversion_scaling(c: &mut Criterion) {
             }
         }
 
+        let thomas = manifold.solve_riemannian_gradient(&times, &grad).unwrap();
+        let dense_x = dense_solve(&dense, &grad);
+        for (x, y) in thomas.iter().zip(dense_x.iter()) {
+            assert!(
+                (x - y).abs() <= 1e-8 * (1.0 + y.abs()),
+                "Thomas and dense solves disagree"
+            );
+        }
+        group.bench_function(BenchmarkId::new("dense_solve_elimination_ok3", k), |b| {
+            b.iter(|| dense_solve(&dense, &grad))
+        });
         group.bench_function(BenchmarkId::new("thomas_linear_ok", k), |b| {
             b.iter(|| manifold.solve_riemannian_gradient(&times, &grad).unwrap())
         });
