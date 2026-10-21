@@ -20,6 +20,18 @@ use crate::cli::{
     EngineChoice, IntegrationChoice, LikelihoodCriterionChoice, MissingnessChoice,
 };
 
+/// Distinct ids in order of first appearance, in time linear in the number of rows.
+fn first_seen_ids(ids: &[String]) -> Vec<String> {
+    let mut seen = std::collections::HashSet::new();
+    let mut out = Vec::new();
+    for id in ids {
+        if seen.insert(id.as_str()) {
+            out.push(id.clone());
+        }
+    }
+    out
+}
+
 pub fn run(args: CalculateArgs) -> Result<(), String> {
     let metrics: Vec<MetricId> = args
         .metrics
@@ -363,12 +375,7 @@ pub fn run(args: CalculateArgs) -> Result<(), String> {
         }
     };
 
-    let mut profile_ids: Vec<String> = Vec::new();
-    for id in &raw.ids {
-        if !profile_ids.contains(id) {
-            profile_ids.push(id.clone());
-        }
-    }
+    let profile_ids = first_seen_ids(&raw.ids);
     let envelope = output::to_envelope(&profile_ids, &results, &engine_label);
 
     let format = match &args.format {
@@ -631,4 +638,29 @@ fn write_diagnostics(
     let json = serde_json::to_string_pretty(&entries).map_err(|e| e.to_string())?;
     std::fs::write(path, json).map_err(|e| e.to_string())?;
     Ok(())
+}
+
+#[cfg(test)]
+mod first_seen_ids_tests {
+    use super::first_seen_ids;
+
+    #[test]
+    fn keeps_first_appearance_order_with_interleaved_repeats() {
+        let ids: Vec<String> = ["b", "a", "b", "c", "a", "c", "d"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        assert_eq!(first_seen_ids(&ids), ["b", "a", "c", "d"]);
+    }
+
+    #[test]
+    fn handles_many_profiles() {
+        let ids: Vec<String> = (0..20_000)
+            .flat_map(|p| (0..11).map(move |_| format!("S{p}")))
+            .collect();
+        let out = first_seen_ids(&ids);
+        assert_eq!(out.len(), 20_000);
+        assert_eq!(out[0], "S0");
+        assert_eq!(out[19_999], "S19999");
+    }
 }
