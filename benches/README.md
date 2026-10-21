@@ -32,7 +32,7 @@ monoexponential declines, every segment logarithmic).
 | `terminal` | Reference refit, reference rolling, eager tensor, and staged tensor terminal selection. |
 | `partial_interval` | Cumulative partial-AUC reuse versus repeated integration. |
 | `full_panel` | End-to-end standard NCA metric panels. |
-| `layout_simd` | Profile-major, time-major, and blocked AoSoA layouts. |
+| `layout_simd` | Profile-major, time-major, and blocked AoSoA layouts of the exposure kernel (`*:exposure_only`, the same work in every layout); the layouts that have a terminal-slope kernel are also timed with it (`*:exposure_terminal`). |
 | `missingness` | Missing-gap and deterministic BLQ policy costs. |
 | `likelihood` | Censored likelihood evaluation, optimization, and candidate tiling. |
 | `simulation_resident` | Simulation-resident exposure, bioequivalence, and design optimization. |

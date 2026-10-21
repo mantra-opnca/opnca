@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `--exposure-engine blocked` (`opnca_policy::ExposureStrategy::Blocked`, R interface `exposure_engine = "blocked"`): the fused exposure kernel run on the blocked `[N/8, T, 8]` layout that was previously exercised only by the `layout_simd` benchmark. New `FusedNcaKernels::exposure_metrics_blocked` (default: the profile-major kernel; `NdarrayBackend` packs, runs `exposure_metrics_blocked_aosoa`, and returns profile order) and `TensorEngine::compute_exposure_metrics_blocked`. Results equal those of `fused` to rounding; property tests in `opnca-validation/tests/exposure_blocked_layout.rs` and a CLI test pin it. Rejected with `--engine reference` and with the censored and multiple-imputation modes, as `apso` is (issue #63, R interface: opnca-r#19).
 
+### Fixed
+
+- The `layout_simd` benchmark timed different work in different layouts: the profile-major and time-major `kernel_only` conditions included the terminal-slope candidate selection, the blocked one did not, so the blocked-over-profile-major ratio (about 0.4 to 0.5) was not a layout effect. Every layout now has an `exposure_only` condition doing the same work (and the `exposure_terminal` conditions are named as what they time); on a local check the blocked layout runs at the speed of the profile-major layout and the time-major layout is slower (issue #64).
+
 ### Changed
 
 - `execute_tensor_plan` passes the exposure metrics it has computed (fused or blocked) to the terminal-slope selection (`TensorEngine::compute_terminal_metrics_with_exposure`) instead of computing them a second time; results are unchanged.

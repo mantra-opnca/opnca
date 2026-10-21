@@ -170,9 +170,10 @@ batch is packed before the kernel and the results are returned in profile order.
 results of `fused` to rounding for every policy (a property test covers batch sizes that are
 not multiples of the block width, missing samples, and both AUMC rules), changes only the
 exposure node (the terminal-slope selection is unchanged), and applies to `--engine tensor`
-without censored or imputation modes. In the `layout_simd` benchmark the kernel took about
-half the profile-major time; the packing is included when the option is used through
-`calculate`. In the R interface it is `exposure_engine = "blocked"`.
+without censored or imputation modes. In the `layout_simd` benchmark, with the same work in
+every condition, the blocked kernel ran at the speed of the profile-major kernel and the
+time-major kernel was slower, so the option is not a speed-up; the packing is included when it
+is used through `calculate`. In the R interface it is `exposure_engine = "blocked"`.
 
 APSO is not the default because a head-to-head benchmark found it slower than the fused
 kernel across all the batch sizes and profile lengths tested; the

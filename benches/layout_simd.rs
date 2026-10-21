@@ -1,11 +1,18 @@
 //! Cross-subject layout and SIMD evaluation benchmark (spec §3.4, issues #14 & #15).
 //!
-//! Evaluates:
-//! 1. `profile_major:kernel_only`: standard row-major `[N, T]` layout where time is unit-stride.
-//! 2. `time_major:kernel_only`: transposed column-major `[T, N]` layout where subjects are contiguous at each time step.
-//! 3. `time_major:with_conversion`: layout conversion `[N, T] -> [T, N]` plus time-major kernel execution.
-//! 4. `blocked_aosoa:kernel_only`: `[N/8, T, 8]` AoSoA layout with 8-subject lane width.
-//! 5. `blocked_aosoa:with_conversion`: layout packing `[N, T] -> AoSoA` plus blocked kernel execution.
+//! Evaluates the exposure kernel (extrema, last observation, and the linear, linear-up/log-down
+//! and log-down AUC/AUMC) on three layouts, with the same work in every condition:
+//! 1. `profile_major:exposure_only`: standard row-major `[N, T]` layout where time is unit-stride.
+//! 2. `time_major:exposure_only`: transposed `[T, N]` layout where subjects are contiguous at each time step.
+//! 3. `time_major:exposure_with_conversion`: layout conversion `[N, T] -> [T, N]` plus the time-major kernel.
+//! 4. `blocked_aosoa:exposure_only`: `[N/8, T, 8]` AoSoA layout with 8-subject lane width.
+//! 5. `blocked_aosoa:exposure_with_conversion`: layout packing `[N, T] -> AoSoA` plus the blocked kernel.
+//!
+//! The profile-major and time-major layouts also have a terminal-slope candidate-selection kernel
+//! (there is none for the blocked layout), timed together with the exposure kernel as
+//! `profile_major:exposure_terminal`, `time_major:exposure_terminal` and
+//! `time_major:exposure_terminal_with_conversion`. Compare the blocked layout only with the
+//! `exposure_only` conditions (issue #64).
 
 #[path = "common.rs"]
 mod common;
@@ -181,9 +188,9 @@ fn add_layout_conditions(
         );
     }
 
-    // 1. Profile-Major (Kernel Only)
+    // Profile-Major, exposure and terminal kernels
     group.bench_with_input(
-        BenchmarkId::new("profile_major:kernel_only", parameter),
+        BenchmarkId::new("profile_major:exposure_terminal", parameter),
         batch,
         |b, batch| {
             b.iter(|| {
@@ -212,9 +219,62 @@ fn add_layout_conditions(
         },
     );
 
-    // 2. Time-Major (Kernel Only)
+    // Profile-Major, exposure kernel only (the same work as the blocked kernel below)
     group.bench_with_input(
-        BenchmarkId::new("time_major:kernel_only", parameter),
+        BenchmarkId::new("profile_major:exposure_only", parameter),
+        batch,
+        |b, batch| {
+            b.iter(|| {
+                backend
+                    .exposure_metrics(
+                        &batch.actual_time,
+                        &batch.concentration,
+                        &usable,
+                        &barrier,
+                        AumcLinearRule::default(),
+                    )
+                    .unwrap()
+            })
+        },
+    );
+
+    // Time-Major, exposure kernel only
+    group.bench_with_input(
+        BenchmarkId::new("time_major:exposure_only", parameter),
+        batch,
+        |b, _| {
+            b.iter(|| {
+                exposure_metrics_time_major(
+                    &time_tm,
+                    &conc_tm,
+                    &usable_tm,
+                    &barrier_tm,
+                    AumcLinearRule::default(),
+                )
+                .unwrap()
+            })
+        },
+    );
+
+    // Time-Major, exposure kernel only, with the layout conversion
+    group.bench_with_input(
+        BenchmarkId::new("time_major:exposure_with_conversion", parameter),
+        batch,
+        |b, batch| {
+            b.iter(|| {
+                let t_tm = to_time_major(&batch.actual_time);
+                let c_tm = to_time_major(&batch.concentration);
+                let u_tm = to_time_major_bool(&usable);
+                let b_tm = to_time_major_bool(&barrier);
+                exposure_metrics_time_major(&t_tm, &c_tm, &u_tm, &b_tm, AumcLinearRule::default())
+                    .unwrap()
+            })
+        },
+    );
+
+    // Time-Major, exposure and terminal kernels
+    group.bench_with_input(
+        BenchmarkId::new("time_major:exposure_terminal", parameter),
         batch,
         |b, _| {
             b.iter(|| {
@@ -241,9 +301,9 @@ fn add_layout_conditions(
         },
     );
 
-    // 3. Time-Major (With Layout Conversion)
+    // Time-Major, exposure and terminal kernels, with the layout conversion
     group.bench_with_input(
-        BenchmarkId::new("time_major:with_conversion", parameter),
+        BenchmarkId::new("time_major:exposure_terminal_with_conversion", parameter),
         batch,
         |b, batch| {
             b.iter(|| {
@@ -276,9 +336,9 @@ fn add_layout_conditions(
         },
     );
 
-    // 4. Blocked AoSoA (Kernel Only)
+    // Blocked AoSoA, exposure kernel only
     group.bench_with_input(
-        BenchmarkId::new("blocked_aosoa:kernel_only", parameter),
+        BenchmarkId::new("blocked_aosoa:exposure_only", parameter),
         batch,
         |b, _| {
             b.iter(|| {
@@ -295,9 +355,9 @@ fn add_layout_conditions(
         },
     );
 
-    // 5. Blocked AoSoA (With Conversion)
+    // Blocked AoSoA, exposure kernel only, with the layout packing
     group.bench_with_input(
-        BenchmarkId::new("blocked_aosoa:with_conversion", parameter),
+        BenchmarkId::new("blocked_aosoa:exposure_with_conversion", parameter),
         batch,
         |b, batch| {
             b.iter(|| {
