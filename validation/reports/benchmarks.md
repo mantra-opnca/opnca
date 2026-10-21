@@ -19,6 +19,21 @@ comparison that was quoted as 3.4–4.8× was between a scalar loop and a per-pr
 the crossover comparison was made before the reference engine's subject lookup was made
 constant-time. Figures marked "earlier run" have not been re-measured.
 
+### Audit re-run (2026-10-21, c3-standard-4, one thread, `f64`)
+
+The benchmarks changed by the audit were re-run on a quiet cloud virtual machine (raw Criterion
+output in the opnca-pub repository, `OUTPUTS/validation/raw-audit/`); the same-result assertions
+ran before timing.
+
+| Comparison | Result | Label |
+|---|---|---|
+| Simulation to TOST, 19,200 profiles: scalar loops with an inline trapezoid; one tensor-engine call per design; one `BatchInput` and engine call per profile | 11.3 ms; 21.0 ms (1.9× the scalar loops); 48.3 ms (4.3×) | The 3.4–4.8× once quoted for "tensor-resident" was the first versus the third row, i.e. input-object construction. The matched comparison (first two rows) favours the scalar loop; the simulation itself, shared by all, is a scalar loop. |
+| Crossover bioequivalence, 1,024 subjects: tensor projection vs profile loop | 1.96 ms vs 0.87 ms (tensor 2.2× slower) | Matched (d), after the reference's quadratic subject lookup was fixed; the earlier "1.27–1.70× faster" was an artifact of that lookup. |
+| Observation outlier screening, 2,048 profiles: tensor vs profile-wise | 1.12 ms vs 1.39 ms (1.24×); 1.13–1.25× over 48–2,048 profiles | Matched (d). |
+| Trajectory Mahalanobis distance | not reported | The reference recomputes leave-one-time-point-out AUC by brute force and clones the batch per profile, so it is a correctness oracle, not a timing baseline; only the tensor implementation is timed. |
+| Design-optimisation gradient, 12 sample points: analytical vs central finite differences | 0.49 ms vs 10.0 ms (20×) | Algorithm effect (a), and the finite-difference arm obtains each loss together with the gradient it discards; no tensor claim. |
+| Tridiagonal metric solve at K = 128: Thomas vs dense elimination solve vs dense inversion | 2.3 µs; 503 µs (218×); 1.99 ms (865×) | Algorithm effect (a); at K = 8 the Thomas solve is 1.2× faster than the dense solve. |
+
 ## Main observations
 
 - The original eager exposure graph was roughly 2.0–2.6 times slower than both the
@@ -137,15 +152,15 @@ claim about analytical-vs-finite-difference gradients or about tensor execution.
   materialization, was about 2.5–4.5 times slower than direct eager `ndarray` in the
   measured sweep.
 - Tensor crossover projection was 1.27–1.70 times faster than the matched profile loop
-  over 24–1,024 subjects (earlier run, before the reference engine's subject-to-profile
-  lookup was made constant-time; it was quadratic in subjects and inflated the ratio at
-  large sizes). Tensor trajectory Mahalanobis calculations were slightly
-  slower than the reference implementation in the same run.
+  over 24–1,024 subjects in an earlier run. That ratio is withdrawn: the reference engine's
+  subject-to-profile lookup was quadratic in subjects; with it constant-time the tensor
+  projection is slower (see the audit re-run above). The trajectory Mahalanobis comparison is withdrawn (the reference
+  is a brute-force oracle; see the audit re-run).
 - A tridiagonal (Thomas) solve of the information metric scaled linearly in the measured
   dimension and was faster than a dense inversion of the same matrix, by 2.98× at 8 points
-  to 1,203× at 128 points (earlier run). This is an algorithm effect against the weakest
-  dense baseline (a full inverse, when only a solve is needed); the benchmark now also
-  times a dense elimination solve. It concerns that structured linear solve only.
+  to 1,203× at 128 points (earlier run; on the audit re-run 865× at 128 points, and 218×
+  against a dense elimination solve). This is an algorithm effect, and a full inverse is the
+  weakest dense baseline. It concerns that structured linear solve only.
 - Memory-budgeted chunking reduced peak working memory at a throughput cost; it did
   not change scientific results or arithmetic complexity.
 

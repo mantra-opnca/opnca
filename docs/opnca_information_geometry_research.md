@@ -26,7 +26,7 @@ However, optimizing across these spaces in continuous domain workflows faces fun
 3. **Statistical Manifold Curvature**: Asymptotic normality and delta-method approximations in NCA and bioequivalence (TOST) break down when the expectation manifold possesses severe intrinsic non-linear curvature.
 
 This report covers four implemented research areas:
-- **Riemannian Simplex Optimization**: A log-barrier Hessian metric with an $O(K)$ Thomas-algorithm solve. A development-machine benchmark found the solve faster than a full dense inversion of the same tridiagonal matrix (an algorithm effect any implementation can use, against the weakest dense baseline; see the table below) for this solve alone.
+- **Riemannian Simplex Optimization**: A log-barrier Hessian metric with an $O(K)$ Thomas-algorithm solve. A development-machine benchmark found the solve faster than a full dense inversion of the same tridiagonal matrix (an algorithm effect any implementation can use; 218x against a dense elimination solve and 865x against a full inversion at $K=128$ on a cloud virtual machine, see the table below) for this solve alone.
 - **Information Geometry & Natural Gradients**: Fisher Information Matrix (FIM) metric tensors on compartmental PK manifolds providing scale-invariant parameter optimization.
 - **Bates-Watts Intrinsic Curvature Diagnostics**: Tangent/normal acceleration decomposition on the expectation surface.
 - **Amari $\alpha$-Connection Dualism**: Unification of linear trapezoidal ($\alpha = 1$), log-trapezoidal ($\alpha = -1$), and self-dual Fisher-Rao ($\alpha = 0$) exposure operators.
@@ -67,17 +67,17 @@ Using the Thomas algorithm, this tridiagonal system requires $O(d)$ arithmetic r
 than the $O(d^3)$ work of a generic dense inversion. Allocation behavior depends on
 the calling path and is measured separately.
 
-#### Benchmark Scaling ($O(K)$ Thomas vs $O(K^3)$ Dense Inversion, earlier run):
+#### Benchmark Scaling ($O(K)$ Thomas vs $O(K^3)$ dense solve and dense inversion):
 
-The speedup column is an algorithm effect (exploiting the tridiagonal structure), not a tensor-execution effect, and the baseline is a full inverse where only a solve is needed. The benchmark now also times a dense elimination solve (`dense_solve_elimination_ok3`); these figures predate it.
+The speedups are an algorithm effect (exploiting the tridiagonal structure), not a tensor-execution effect, and are largest against the weakest baseline, a full inverse where only a solve is needed. Re-run on a quiet cloud virtual machine (c3-standard-4, one thread) after the audit of issue #65:
 
-| Schedule Size ($K$) | Dense Matrix Inversion ($O(K^3)$) | Thomas Algorithm Solve ($O(K)$) | Speedup |
-|:---|---:|---:|:---|
-| **$K = 8$** | 293 ns | **98.5 ns** | **3.0x** |
-| **$K = 16$** | 1.83 µs | **151 ns** | **12.1x** |
-| **$K = 32$** | 13.3 µs | **256 ns** | **52.0x** |
-| **$K = 64$** | 104.5 µs | **505 ns** | **207x** |
-| **$K = 128$** | 1.10 ms | **917 ns** | **1,203x** |
+| Schedule Size ($K$) | Dense inversion | Dense elimination solve ($O(K^3)$) | Thomas Algorithm Solve ($O(K)$) | Thomas vs solve | Thomas vs inversion |
+|:---|---:|---:|---:|---:|---:|
+| $K = 8$ | 653 ns | 273 ns | 236 ns | 1.2x | 2.8x |
+| $K = 16$ | 4.60 µs | 1.42 µs | 396 ns | 3.6x | 11.6x |
+| $K = 32$ | 33.8 µs | 9.00 µs | 687 ns | 13x | 49x |
+| $K = 64$ | 258 µs | 66.6 µs | 1.22 µs | 54x | 210x |
+| $K = 128$ | 1.99 ms | 503 µs | 2.30 µs | 218x | 865x |
 
 ---
 

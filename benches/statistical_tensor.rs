@@ -11,9 +11,7 @@ use ndarray::Array2;
 use opnca_backend_ndarray::NdarrayBackend;
 use opnca_policy::ExposureSpec;
 use opnca_reference_engine::bioequivalence::evaluate_bioequivalence_reference;
-use opnca_reference_engine::outliers::{
-    detect_trajectory_outliers_reference, screen_observation_outliers_reference,
-};
+use opnca_reference_engine::outliers::screen_observation_outliers_reference;
 use opnca_reference_engine::{ReferenceEngine, ReferenceTerminalMode};
 use opnca_tensor_engine::bioequivalence::{evaluate_bioequivalence, wild_bootstrap_bioequivalence};
 use opnca_tensor_engine::outliers::{detect_trajectory_outliers, screen_observation_outliers};
@@ -223,6 +221,10 @@ fn bench_outlier_screening(c: &mut Criterion) {
     group.finish();
 }
 
+// Only the tensor implementation is timed. The profile-wise reference recomputes the
+// leave-one-time-point-out AUC of every profile by brute force (it clones the batch for each
+// profile), which makes it a correctness oracle and not a timing baseline; a ratio against it
+// was reported earlier and is withdrawn (issue #65).
 fn bench_trajectory_mahalanobis(c: &mut Criterion) {
     let mut group = c.benchmark_group("trajectory_mahalanobis_distance");
 
@@ -235,22 +237,6 @@ fn bench_trajectory_mahalanobis(c: &mut Criterion) {
                 b.iter(|| {
                     detect_trajectory_outliers(
                         &te(),
-                        &batch,
-                        0.90,
-                        OutlierScale::Identity,
-                        &ExposureSpec::default(),
-                    )
-                    .unwrap()
-                })
-            },
-        );
-
-        group.bench_function(
-            BenchmarkId::new("reference_mahalanobis", n_subjects * 2),
-            |b| {
-                b.iter(|| {
-                    detect_trajectory_outliers_reference(
-                        &re(),
                         &batch,
                         0.90,
                         OutlierScale::Identity,
