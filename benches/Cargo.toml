@@ -108,3 +108,8 @@ harness = false
 path = "sampling_design.rs"
 
 
+
+[[bench]]
+name = "fim_kernel"
+harness = false
+path = "fim_kernel.rs"
