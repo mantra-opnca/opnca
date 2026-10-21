@@ -164,6 +164,16 @@ profile) instead of the fused batch kernel described in Chapters 2-6. Both paths
 same `ExposureMetricsBatch`, which a differential property test covering multi-profile
 batches and both `bridge_missing` settings checks.
 
+A third value, `--exposure-engine blocked`, runs the fused kernel on a blocked layout
+(`[N/8, T, 8]`, the values of eight profiles at one sample index adjacent in memory): the
+batch is packed before the kernel and the results are returned in profile order. It gives the
+results of `fused` to rounding for every policy (a property test covers batch sizes that are
+not multiples of the block width, missing samples, and both AUMC rules), changes only the
+exposure node (the terminal-slope selection is unchanged), and applies to `--engine tensor`
+without censored or imputation modes. In the `layout_simd` benchmark the kernel took about
+half the profile-major time; the packing is included when the option is used through
+`calculate`. In the R interface it is `exposure_engine = "blocked"`.
+
 APSO is not the default because a head-to-head benchmark found it slower than the fused
 kernel across all the batch sizes and profile lengths tested; the
 [benchmark evidence](https://github.com/mantra-opnca/opnca/blob/main/validation/reports/benchmarks.md)

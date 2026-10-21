@@ -244,18 +244,20 @@ pub fn run(args: CalculateArgs) -> Result<(), String> {
         );
     }
 
-    if args.exposure_engine == crate::cli::ExposureEngineChoice::Apso {
+    if args.exposure_engine != crate::cli::ExposureEngineChoice::Fused {
+        let name = match args.exposure_engine {
+            crate::cli::ExposureEngineChoice::Apso => "apso",
+            _ => "blocked",
+        };
         if args.engine == EngineChoice::Reference {
-            return Err(
-                "--exposure-engine apso only applies to --engine tensor (the reference engine has its own independent exposure implementation)"
-                    .into(),
-            );
+            return Err(format!(
+                "--exposure-engine {name} only applies to --engine tensor (the reference engine has its own independent exposure implementation)"
+            ));
         }
         if censored.is_some() || imputation.is_some() {
-            return Err(
-                "--exposure-engine apso is not yet wired into the censored-lognormal or multiple-imputation gather paths; use --exposure-engine fused (the default) with these modes"
-                    .into(),
-            );
+            return Err(format!(
+                "--exposure-engine {name} is not yet wired into the censored-lognormal or multiple-imputation gather paths; use --exposure-engine fused (the default) with these modes"
+            ));
         }
     }
 
@@ -317,6 +319,9 @@ pub fn run(args: CalculateArgs) -> Result<(), String> {
                         crate::cli::ExposureEngineChoice::Apso => {
                             opnca_policy::ExposureStrategy::Apso
                         }
+                        crate::cli::ExposureEngineChoice::Blocked => {
+                            opnca_policy::ExposureStrategy::Blocked
+                        }
                     };
                     gather::gather_tensor_chunked_with_strategy(
                         &engine,
@@ -339,6 +344,8 @@ pub fn run(args: CalculateArgs) -> Result<(), String> {
                 "tensor+censored-lognormal".to_string()
             } else if args.exposure_engine == crate::cli::ExposureEngineChoice::Apso {
                 "tensor+exposure-apso".to_string()
+            } else if args.exposure_engine == crate::cli::ExposureEngineChoice::Blocked {
+                "tensor+exposure-blocked".to_string()
             } else {
                 "tensor".to_string()
             };

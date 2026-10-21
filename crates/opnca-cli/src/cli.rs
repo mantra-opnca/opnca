@@ -93,6 +93,8 @@ pub enum ReferenceTerminalChoice {
 pub enum ExposureEngineChoice {
     Fused,
     Apso,
+    /// The fused kernel on a blocked layout (eight profiles per block).
+    Blocked,
 }
 
 /// Which analysis-tensor snapshot(s) `opnca tensors` exports.
