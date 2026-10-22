@@ -83,10 +83,16 @@ fn blocked_reports_what_fused_reports() {
     let (fl, bl): (Vec<&str>, Vec<&str>) = (f.lines().collect(), b.lines().collect());
     assert!(fl.len() > 11 * 7, "{} rows", fl.len());
     assert_eq!(fl.len(), bl.len());
+    // The plan hash covers the exposure strategy, so it differs between the two runs by design.
+    let plan_hash_column = fl[0].split(',').position(|c| c == "plan_hash");
+    assert!(plan_hash_column.is_some(), "no plan_hash column");
     for (x, y) in fl.iter().zip(bl.iter()) {
         let (xf, yf): (Vec<&str>, Vec<&str>) = (x.split(',').collect(), y.split(',').collect());
         assert_eq!(xf.len(), yf.len(), "{x} | {y}");
-        for (a, c) in xf.iter().zip(yf.iter()) {
+        for (k, (a, c)) in xf.iter().zip(yf.iter()).enumerate() {
+            if Some(k) == plan_hash_column {
+                continue;
+            }
             assert!(numeric_close(a, c), "{x} | {y}");
         }
     }

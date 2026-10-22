@@ -1973,7 +1973,7 @@ Expose:
 - Chosen point count, slope, adjusted $R^2$, and extrapolated fraction.
 - Input units, route, dose, and infusion corrections.
 - Imputation model, convergence, seed, and replicate count.
-- Engine, backend, thread count, plan hash, and package version.
+- Engine, backend, thread count, plan hash, input hash, and package version. The plan hash covers the calculation specification (metrics and policies); the input hash covers the input batch before any policy is applied.
 
 Diagnostics should be generated from tensor results and indexed at the display boundary, not by re-executing a separate subject-level algorithm.
 

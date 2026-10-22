@@ -117,6 +117,7 @@ Every computation in `opnca` is driven by a serialized, self-describing [`Execut
 - Missingness bridging and BLQ substitution rules.
 - Route identifiability constraints.
 
-Every output row embeds a SHA-256 `plan_hash` of the serialized plan. The hash identifies
-the scientific configuration; input hashes and software/toolchain metadata are handled
-separately by reproducibility bundles.
+Every output row embeds a SHA-256 `plan_hash` of the serialized plan and an `input_hash`
+of the input batch. The first identifies the scientific configuration and the second the
+data it was applied to; software and toolchain metadata are handled separately by
+reproducibility bundles.

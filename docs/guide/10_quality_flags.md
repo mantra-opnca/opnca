@@ -80,11 +80,10 @@ Each row carries one of three estimand tags, which keeps model-assisted values d
 
 ## Provenance & Plan Hash
 
-Every output row produced by `opnca` includes a `plan_hash` field. This is a deterministic 64-character SHA-256 digest generated from the full serialized `ExecutionPlan`:
+Every output row produced by `opnca` carries two SHA-256 digests, in the JSON `provenance` object and in the `plan_hash` and `input_hash` columns (the last two) of the CSV output.
 
 $$\text{PlanHash} = \text{SHA256}\left(\text{JSON}(\text{ExecutionPlan})\right)$$
 
-The hash identifies the serialized scientific plan and helps detect configuration
-drift. Reproducing a result also requires the original input, software version,
-toolchain, backend, and relevant external dependencies; `opnca bundle` records those
-additional materials.
+The `plan_hash` identifies the serialized calculation specification (metrics and policies) and helps detect configuration drift. It is the same for the tensor and reference engines, and it changes with the exposure strategy because that is part of the plan. It does not cover the input data.
+
+The `input_hash` identifies the input batch before any policy is applied: concentrations, actual and nominal times, quantification limits, the five observation-state masks, and the profile metadata (identifiers, dose, route, units). Floating-point values enter as their IEEE-754 bit patterns, and values in structural padding cells enter as zero, so the same data give the same hash from the CLI and the R interface whatever the padding value. It does not cover the policies, the software version, or the toolchain. Together the two digests identify what was calculated and on what; reproducing a result also requires the software version, toolchain, backend, and relevant external dependencies, which `opnca bundle` records.
