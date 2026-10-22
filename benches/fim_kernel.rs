@@ -14,9 +14,14 @@
 //! - `c4_profiles`, `c8_profiles`: the same kernel with 4 or 8 profiles in the lanes.
 //! - `d_closed_form`: closed-form concentrations (one-compartment only): an algorithm effect, not a
 //!   competitor for the formulation.
+//!
 //! The step of B, B2 and C is the same arithmetic per profile and is asserted equal before timing; the
 //! step of A is asserted equal to it to 1e-6.
-#![allow(clippy::needless_range_loop, clippy::too_many_arguments)]
+#![allow(
+    clippy::needless_range_loop,
+    clippy::too_many_arguments,
+    clippy::type_complexity
+)]
 
 use std::time::Duration;
 
@@ -446,7 +451,7 @@ fn run_b(pr: &Problem, sched: &Schedule, n: usize) -> Vec<[f64; MAXP]> {
 fn run_b2<const L: usize>(pr: &Problem, sched: &Schedule, n: usize) -> Vec<[f64; MAXP]> {
     let st = pr.st;
     let p = st.p();
-    assert!(2 * p + 1 <= L);
+    assert!(2 * p < L);
     let mut out = Vec::with_capacity(n);
     for idx in 0..n {
         let mut theta = pr.start[idx];

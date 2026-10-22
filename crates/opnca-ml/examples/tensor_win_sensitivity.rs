@@ -25,8 +25,10 @@ use opnca_ml::{
 
 fn read_f64s(bytes: &[u8], at: &mut usize, n: usize) -> Vec<f64> {
     let out = bytes[*at..*at + 8 * n]
-        .chunks_exact(8)
-        .map(|b| f64::from_le_bytes(b.try_into().unwrap()))
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .map(|b| f64::from_le_bytes(*b))
         .collect();
     *at += 8 * n;
     out
@@ -77,10 +79,9 @@ fn main() {
             let k = read_u64(&bytes, &mut at);
             let t = Array2::from_shape_vec((n, k), read_f64s(&bytes, &mut at, n * k)).unwrap();
             let c = Array2::from_shape_vec((n, k), read_f64s(&bytes, &mut at, n * k)).unwrap();
-            let m: Array2<bool> =
-                Array2::from_shape_vec((n, k), read_f64s(&bytes, &mut at, n * k))
-                    .unwrap()
-                    .mapv(|x| x > 0.5);
+            let m: Array2<bool> = Array2::from_shape_vec((n, k), read_f64s(&bytes, &mut at, n * k))
+                .unwrap()
+                .mapv(|x| x > 0.5);
             let usable = Array2::from_elem((n, k), true);
             let auc = hybrid_auc_sensitivity(&t, &c, &usable).unwrap();
             let term = frozen_suffix_terminal_sensitivity(&t, &c, &usable, &m).unwrap();
@@ -97,7 +98,9 @@ fn main() {
             let times = Array1::from_vec(read_f64s(&bytes, &mut at, k));
             let rows = read_f64s(&bytes, &mut at, 5 * s);
             let scenarios: Vec<OneCompParameters> = rows
-                .chunks_exact(5)
+                .as_chunks::<5>()
+                .0
+                .iter()
                 .map(|r| OneCompParameters {
                     dose: r[0],
                     clearance: r[1],
@@ -141,7 +144,7 @@ fn main() {
             let mut run = |grad: &mut Vec<f64>| -> f64 {
                 grad.iter_mut().for_each(|g| *g = 0.0);
                 let mut loss = 0.0;
-                for r in rows.chunks_exact(5) {
+                for r in rows.as_chunks::<5>().0 {
                     let (d, cl, v, ka, f) = (r[0], r[1], r[2], r[3], r[4]);
                     let ke = cl / v;
                     let amp = d * f * ka / (v * (ka - ke));
