@@ -50,7 +50,6 @@ pub struct Envelope<T> {
     pub next_actions: Vec<String>,
 }
 
-
 fn ok<T>(
     result: T,
     warnings: Vec<String>,
@@ -351,6 +350,57 @@ pub struct ReadArtifactInput {
     /// Maximum bytes (default 65536, max 1048576).
     #[serde(default)]
     pub max_bytes: Option<u64>,
+}
+
+/// Kinds of R code.
+#[derive(Debug, Clone, Copy, Deserialize, JsonSchema, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum RCodeKind {
+    /// The R script that reproduces the run with the opnca R package (checks plan_hash
+    /// and values against the run).
+    Script,
+    /// A ggplot2 recipe over the run's artifacts.
+    Ggplot,
+}
+
+/// `r_code` input.
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RCodeInput {
+    /// Completed run handle.
+    pub run: String,
+    /// Script or ggplot recipe.
+    pub kind: RCodeKind,
+    /// Recipe (required for ggplot).
+    #[serde(default)]
+    pub recipe: Option<opnca_application::rcode::Recipe>,
+    /// Recipe options.
+    #[serde(default)]
+    pub options: Option<opnca_application::rcode::RecipeOptions>,
+}
+
+/// `r_api` input.
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RApiInput {
+    /// An R function name (e.g. `opnca`, `terminal_rules`); omit for the whole catalogue.
+    #[serde(default)]
+    pub function: Option<String>,
+}
+
+/// `r_code` output.
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct RCodeOutput {
+    /// R code (deterministic template; no language model generated it).
+    pub code: String,
+    /// Artifacts the code reads from its working directory, with their URIs.
+    pub inputs: Vec<Value>,
+    /// What the code shows or checks.
+    pub shows: String,
+    /// What it does not show or prove.
+    pub does_not_show: String,
+    /// How to run it.
+    pub how_to_run: String,
 }
 
 /// Workspace object kinds.
@@ -1202,6 +1252,101 @@ impl OpncaServer {
         })
         .await?;
         ok(c, vec![], &[])
+    }
+
+    /// R code for a completed run: the reproducing R script for the opnca R package
+    /// (every resolved setting written out; it checks plan_hash, input_hash and values
+    /// against the run), or a ggplot2 recipe (conc_time, terminal_fit, spaghetti,
+    /// metric_distribution, be_forest, outlier_flags, scenario_deltas) over the run's
+    /// artifacts. Templates are deterministic and tested by running them.
+    #[tool(annotations(read_only_hint = true))]
+    async fn r_code(
+        &self,
+        Parameters(input): Parameters<RCodeInput>,
+    ) -> Result<Json<Envelope<RCodeOutput>>, CallToolResult> {
+        let ws = self.ws();
+        let out = blocking(move || {
+            let run = jobs::load(&ws, &input.run)?;
+            if run.state != opnca_application::run::RunState::Completed {
+                return Err(AppError::new(ErrorCode::InvalidState, Stage::RCode, "R code is generated for completed runs"));
+            }
+            let uri = |name: &str| format!("opnca://runs/{}/artifacts/{name}", run.id);
+            let how = format!(
+                "save the listed artifacts into one directory (read_artifact, or export_run for the whole bundle under exports/{}) and run the code there with Rscript; it needs the opnca R package{}",
+                run.id,
+                ", ggplot2 and jsonlite"
+            );
+            match input.kind {
+                RCodeKind::Script => {
+                    let path = match jobs::artifact_path(&ws, &run.id, "analysis.R") {
+                        Ok(p) => p,
+                        Err(_) => {
+                            let plan = plan::load(&ws, &run.plan_id)?;
+                            let ds = dataset::load(&ws, &plan.request.dataset)?;
+                            let reason = opnca_application::rcode::script(&plan, &ds, None)
+                                .err()
+                                .unwrap_or_else(|| "the run did not produce an R script".into());
+                            return Err(AppError::new(ErrorCode::UnsupportedCapability, Stage::RCode, format!("this run cannot be reproduced exactly in R: {reason}")));
+                        }
+                    };
+                    let code = std::fs::read_to_string(path).map_err(|e| AppError::internal(Stage::RCode, e.to_string()))?;
+                    let mut inputs = vec![json!({"name": "data.csv", "uri": uri("data.csv")})];
+                    for n in ["results.csv", "be_summary.csv", "outliers.json"] {
+                        if run.artifacts.iter().any(|a| a.name == n) {
+                            inputs.push(json!({"name": n, "uri": uri(n)}));
+                        }
+                    }
+                    Ok(RCodeOutput {
+                        code,
+                        inputs,
+                        shows: "reruns the analysis with the opnca R package using every setting of the frozen plan, then compares plan_hash, input_hash, values, statuses, estimands and flags with this run and prints PASS or FAIL".into(),
+                        does_not_show: "it does not validate the scientific choices in the plan; it only shows that R reproduces the same computation".into(),
+                        how_to_run: how,
+                    })
+                }
+                RCodeKind::Ggplot => {
+                    let recipe = input.recipe.ok_or_else(|| {
+                        AppError::new(ErrorCode::InvalidSetting, Stage::RCode, "a ggplot request needs a recipe")
+                            .hint("conc_time, terminal_fit, spaghetti, metric_distribution, be_forest, outlier_flags, scenario_deltas")
+                    })?;
+                    let plan = plan::load(&ws, &run.plan_id)?;
+                    let r = opnca_application::rcode::ggplot(recipe, &plan, &input.options.unwrap_or_default())
+                        .map_err(|e| AppError::new(ErrorCode::UnsupportedCapability, Stage::RCode, e))?;
+                    let inputs = r
+                        .inputs
+                        .iter()
+                        .map(|n| {
+                            if run.artifacts.iter().any(|a| &a.name == n) {
+                                json!({"name": n, "uri": uri(n)})
+                            } else {
+                                json!({"name": n, "note": "not an artifact of this run (comparison.csv comes from compare_scenarios: opnca://comparisons/{id}/artifacts/comparison.csv)"})
+                            }
+                        })
+                        .collect();
+                    Ok(RCodeOutput { code: r.code, inputs, shows: r.shows, does_not_show: r.does_not_show, how_to_run: how })
+                }
+            }
+        })
+        .await?;
+        ok(out, vec![], &["read_artifact", "export_run"])
+    }
+
+    /// The opnca R package API reference: signatures, every argument with its default
+    /// and meaning, return values, the opnca_fit result columns and how MCP settings
+    /// keys map to R arguments.
+    #[tool(annotations(read_only_hint = true))]
+    async fn r_api(
+        &self,
+        Parameters(input): Parameters<RApiInput>,
+    ) -> Result<Json<Envelope<Value>>, CallToolResult> {
+        match opnca_application::rcode::r_api(input.function.as_deref()) {
+            Ok(v) => ok(v, vec![], &["r_code"]),
+            Err(e) => Err(tool_error(AppError::new(
+                ErrorCode::NotFound,
+                Stage::RCode,
+                e,
+            ))),
+        }
     }
 
     /// List workspace objects (datasets, plans, runs, comparisons) with brief details.

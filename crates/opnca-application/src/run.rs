@@ -338,7 +338,13 @@ pub fn execute_into(
 
     // R script and methods.
     if plan.r.reproducible {
-        match crate::rcode::script(plan, &loaded.record) {
+        // Calculate runs: the script must reproduce the provenance hashes of the rows just
+        // written (every row shares plan_hash; input_hash is per memory chunk, so the
+        // first row's is embedded and the script also compares every row's).
+        let expected = (plan.request.analysis == AnalysisKind::Calculate)
+            .then(|| crate::rcode::expected_hashes_from_results_csv(&out_dir.join("results.csv")))
+            .flatten();
+        match crate::rcode::script(plan, &loaded.record, expected.as_ref()) {
             Ok(script) => w.put("analysis.R", "text/x-r", script.as_bytes(), Sensitivity::Aggregate,
                 "R script that reproduces this run with the opnca R package from data.csv and checks plan_hash.")?,
             Err(e) => warnings.push(Notice { code: NoticeCode::Warning, key: None, message: format!("no R script: {e}") }),

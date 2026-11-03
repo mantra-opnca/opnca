@@ -1024,3 +1024,156 @@ async fn w15_jobs_idempotency_cancellation_and_restart() {
         c.cancel().await.unwrap();
     }
 }
+
+// W12 ------------------------------------------------------------------------------
+fn current_r() -> bool {
+    let ok = std::process::Command::new("Rscript")
+        .args(["-e", "quit(status = !(requireNamespace('ggplot2', quietly = TRUE) && requireNamespace('jsonlite', quietly = TRUE) && 'exposure_engine' %in% names(formals(opnca::opnca))))"])
+        .output()
+        .map(|o| o.status.success())
+        .unwrap_or(false);
+    if !ok {
+        assert!(
+            std::env::var_os("OPNCA_REQUIRE_R").is_none(),
+            "W12 requires R with a current opnca package, ggplot2 and jsonlite"
+        );
+        eprintln!("note: skipping the R execution part of W12 (no current opnca R package, ggplot2 or jsonlite; set R_LIBS)");
+    }
+    ok
+}
+
+async fn fetch(c: &Client, uri: &str, dir: &std::path::Path, name: &str) {
+    let mut text = String::new();
+    let mut offset = 0u64;
+    loop {
+        let chunk = ok(
+            c,
+            "read_artifact",
+            json!({"uri": uri, "offset": offset, "max_bytes": 1_048_576}),
+        )
+        .await;
+        text.push_str(chunk["text"].as_str().unwrap());
+        match chunk["next_offset"].as_u64() {
+            Some(n) => offset = n,
+            None => break,
+        }
+    }
+    std::fs::write(dir.join(name), text).unwrap();
+}
+
+#[tokio::test]
+async fn w12_r_scripts_and_ggplot_recipes_through_mcp() {
+    let ws = workspace(&[("docs/assets/data/theoph_sample.csv", "theoph.csv")]);
+    let c = start(ws.path(), &[]).await;
+    let api = ok(&c, "r_api", json!({"function": "terminal_rules"})).await;
+    assert!(api.to_string().contains("adjusted_r2_tolerance"));
+    fails(
+        &c,
+        "r_api",
+        json!({"function": "no_such_function"}),
+        "not_found",
+    )
+    .await;
+    let ds = prepared(&c, "theoph.csv", theoph_mapping()).await;
+    let (_, run) = plan_and_run(
+        &c,
+        json!({"dataset": ds, "metrics": ["cmax", "auclast", "lambda_z", "half_life"]}),
+    )
+    .await;
+    let rid = run["id"].as_str().unwrap();
+    let script = ok(&c, "r_code", json!({"run": rid, "kind": "script"})).await;
+    assert!(script["code"].as_str().unwrap().contains("opnca::opnca("));
+    assert!(script["code"].as_str().unwrap().contains("plan_hash"));
+    let conc = ok(&c, "r_code", json!({"run": rid, "kind": "ggplot", "recipe": "conc_time", "options": {"log_scale": true}})).await;
+    let fit = ok(
+        &c,
+        "r_code",
+        json!({"run": rid, "kind": "ggplot", "recipe": "terminal_fit"}),
+    )
+    .await;
+    fails(
+        &c,
+        "r_code",
+        json!({"run": rid, "kind": "ggplot", "recipe": "be_forest"}),
+        "unsupported_capability",
+    )
+    .await;
+    // A plan the R package cannot express gets no script, with the reason.
+    let (_, apso) = plan_and_run(
+        &c,
+        json!({"dataset": ds, "metrics": ["cmax"], "settings": {"engine": {"exposure": "apso"}}}),
+    )
+    .await;
+    let e = fails(
+        &c,
+        "r_code",
+        json!({"run": apso["id"], "kind": "script"}),
+        "unsupported_capability",
+    )
+    .await;
+    assert!(e["message"].as_str().unwrap().contains("apso"));
+
+    if !current_r() {
+        c.cancel().await.unwrap();
+        return;
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let mut names: Vec<String> = Vec::new();
+    for r in [&script, &conc, &fit] {
+        for i in r["inputs"].as_array().unwrap() {
+            names.push(i["name"].as_str().unwrap().to_string());
+        }
+    }
+    names.sort();
+    names.dedup();
+    for n in &names {
+        fetch(
+            &c,
+            &format!("opnca://runs/{rid}/artifacts/{n}"),
+            dir.path(),
+            n,
+        )
+        .await;
+    }
+    std::fs::write(
+        dir.path().join("analysis.R"),
+        script["code"].as_str().unwrap(),
+    )
+    .unwrap();
+    let out = std::process::Command::new("Rscript")
+        .arg("analysis.R")
+        .current_dir(dir.path())
+        .output()
+        .unwrap();
+    let text =
+        String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr);
+    assert!(out.status.success() && text.contains("PASS"), "{text}");
+    for (i, r) in [&conc, &fit].iter().enumerate() {
+        let file = format!("plot{i}.R");
+        std::fs::write(
+            dir.path().join(&file),
+            format!(
+                "{}\nggplot2::ggsave(\"plot{i}.png\", p, width = 6, height = 4)\n",
+                r["code"].as_str().unwrap()
+            ),
+        )
+        .unwrap();
+        let out = std::process::Command::new("Rscript")
+            .arg(&file)
+            .current_dir(dir.path())
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        assert!(
+            std::fs::metadata(dir.path().join(format!("plot{i}.png")))
+                .unwrap()
+                .len()
+                > 1000
+        );
+    }
+    c.cancel().await.unwrap();
+}
