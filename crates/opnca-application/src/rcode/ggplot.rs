@@ -197,10 +197,12 @@ fn check_options(recipe: Recipe, plan: &PlanRecord, o: &RecipeOptions) -> Result
         if recipe != Recipe::Spaghetti {
             return Err(format!("color_by applies to spaghetti only, not {r}"));
         }
-        if !COLOR_COLUMNS.contains(&c.as_str()) {
+        if !COLOR_COLUMNS.contains(&c.as_str()) && !plan.group_columns.iter().any(|g| g == c) {
+            let mut allowed: Vec<&str> = COLOR_COLUMNS.to_vec();
+            allowed.extend(plan.group_columns.iter().map(String::as_str));
             return Err(format!(
-                "color_by must be one of {} (a column of data.csv)",
-                COLOR_COLUMNS.join(", ")
+                "color_by must be one of {} (a column of data.csv or a declared grouping column)",
+                allowed.join(", ")
             ));
         }
     }
@@ -399,10 +401,11 @@ fn spaghetti(plan: &PlanRecord, o: &RecipeOptions) -> (String, Vec<&'static str>
     let colour = match &group {
         Some(g) => format!(
             r##".group <- {g}
-if (!(.group %in% names(d))) {{
-  stop("data.csv has no ", .group, " column (it was not mapped for this dataset)", call. = FALSE)
+.column <- {column}
+if (!(.column %in% names(d))) {{
+  stop("data.csv has no ", .column, " column (it was not mapped for this dataset)", call. = FALSE)
 }}
-d$GROUP <- d[[.group]]
+d$GROUP <- ifelse(is.na(d[[.column]]) | d[[.column]] == "", "(missing)", as.character(d[[.column]]))
 .levels <- sort(unique(d$GROUP), method = "radix")
 if (length(.levels) > 8L) {{
   .note <- sprintf(" More than 8 %s groups (%d): not coloured.", .group, length(.levels))
@@ -415,7 +418,12 @@ d$GROUP <- factor(d$GROUP, levels = .levels)
 p <- ggplot(d, aes(x = ACTUAL_TIME, y = CONC, group = PROFILE_KEY, colour = GROUP)) +
   scale_colour_manual(values = setNames(.palette[seq_along(.levels)], .levels), name = .group)
 "##,
-            g = r_str(g)
+            g = r_str(g),
+            column = r_str(&if plan.group_columns.iter().any(|x| x == g) {
+                crate::dataset::canonical::group_header(g)
+            } else {
+                g.clone()
+            }),
         ),
         None => r##".note <- ""
 p <- ggplot(d, aes(x = ACTUAL_TIME, y = CONC, group = PROFILE_KEY, colour = "profile")) +

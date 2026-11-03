@@ -5,8 +5,9 @@
 use opnca_policy::{BlqPolicy, MissingnessPolicy};
 use opnca_types::{TensorSelection, TensorStage};
 
+use opnca_io::grouping;
 use opnca_io::input::{self, CsvColumns};
-use opnca_io::tensors::{snapshots_for, write_export, ExportContext, SnapshotEngine};
+use opnca_io::tensors::{snapshots_for, write_export_grouped, ExportContext, SnapshotEngine};
 
 use crate::cli::{EngineChoice, MissingnessChoice, TensorStageChoice, TensorsArgs};
 use opnca_application::config::load_config_layer;
@@ -41,6 +42,11 @@ pub fn run(args: TensorsArgs) -> Result<(), String> {
         interval: None,
     };
     let raw = input::read_csv(&args.input, &columns).map_err(|e| e.to_string())?;
+    let groups = grouping::read_profile_groups(&args.input, &args.id_col, &args.group_cols)
+        .map_err(|e| e.to_string())?;
+    for line in groups.missing_notes() {
+        eprintln!("{line}");
+    }
     let batch = input::batch_from_columns(&raw).map_err(|e| e.to_string())?;
 
     let engine = match args.engine {
@@ -49,13 +55,14 @@ pub fn run(args: TensorsArgs) -> Result<(), String> {
     };
     let snapshots = snapshots_for(&batch, stages, &selection, &blq, missingness, engine)?;
 
-    let manifest_path = write_export(
+    let manifest_path = write_export_grouped(
         &args.output,
         &snapshots,
         &ExportContext {
             engine: engine.label().into(),
             input_file: Some(args.input.clone()),
         },
+        &groups,
     )
     .map_err(|e| e.to_string())?;
 

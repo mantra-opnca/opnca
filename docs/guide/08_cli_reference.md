@@ -61,6 +61,7 @@ opnca calculate --input <FILE> --metrics <LIST> --output <FILE> [OPTIONS]
 | `--aumc-linear-rule <RULE>` | `trapezoid-on-moment` | Linear-segment AUMC formula: `trapezoid-on-moment` (trapezoid on the sampled $t\,C$ points; Phoenix/PKNCA convention) or `exact-piecewise-linear` (exact $\int t\,C(t)\,dt$ of the linear interpolant). Log segments unaffected. |
 | `--config <PATH>` | `None` | Optional path to a TOML configuration file. |
 | `--diagnostics <PATH>` | `None` | Optional path to write detailed JSON diagnostics. |
+| `--group-summary <PATH>` | `None` | Write descriptive statistics of every metric by the full tuple of `--group-col` values (one overall group without them) to a `.csv` or `.json` file (`opnca-group-summary/v1`). Each estimand, imputation sensitivity variant and unit is summarised separately; only `ok` results contribute, and every other status is counted. |
 
 ### Column Mapping Flags
 
@@ -78,6 +79,7 @@ opnca calculate --input <FILE> --metrics <LIST> --output <FILE> [OPTIONS]
 | `--excluded-col <NAME>` | `None` | Excluded sample indicator column name. |
 | `--interval-col <NAME>` | `None` | Per-row dosing interval (tau) column; first row per profile is used. Enables steady-state metrics. Conflicts with `--tau`. |
 | `--tau <HOURS>` | `None` | Scalar dosing interval applied to every profile. Enables steady-state metrics. Conflicts with `--interval-col`. |
+| `--group-col <NAME>` | `None` | Grouping column (repeatable): profile metadata such as cohort, arm or dose, written after `profile_id` in the results and used by `--group-summary`. Each value must be constant within a profile; a blank or `NA` value is its own (missing) group. Grouping never changes an estimate or a provenance hash. See [Data Formats](03_data_formats.md). |
 
 ### Terminal Slope Selection Flags
 

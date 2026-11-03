@@ -73,17 +73,21 @@ SUBJ-002,24.00,0.00,100,iv_bolus,0.05,1
 
 ---
 
-## Profile Identifiers & Simulation Batches (Composite Keys)
+## Profile Identifiers, Composite Keys and Grouping Columns
 
-Every observation in `opnca` belongs to a single concentration-time profile identified by the `USUBJID` / `id` column.
+Every observation in `opnca` belongs to a single concentration-time profile identified by the `USUBJID` / `id` column. In clinical trial simulations or population PK datasets, profiles are often indexed by several design variables (e.g. `SIM_ID`, `USUBJID`, `OCCASION`). The CLI reads one identifier column, so such keys are combined into a composite ID in the file (e.g. `SIM_001_SUBJ_01`); the R interface accepts several identity columns directly (`id = c("SIM_ID", "USUBJID")`), and the MCP workflow declares them as identity roles in the mapping. In each case the whole panel is submitted as one batch, which the engine processes as whole-batch operators without a loop over profiles.
 
-In clinical trial simulations or population PK datasets, profiles are often indexed by multiple design variables (e.g. `SIM_ID`, `TREATMENT_ARM`, `USUBJID`, `OCCASION`). Because the engine ingests a single profile identifier key, multi-column design keys are combined into a composite ID before calling `opnca` (e.g., `paste(SIM_ID, USUBJID, sep = "_")` in R or `SIM_001_SUBJ_01` in CSV). The entire simulation panel can then be submitted as one batch in a single call, which the engine processes as whole-batch operators without a loop over profiles.
+Study groupings such as cohort, arm or dose level are a different thing: they describe a profile but do not identify it. They are declared as grouping columns (`--group-col` on the CLI, `group_by` in R, `mapping.groups` over MCP), and any number of them may be selected. A grouping column is profile metadata with the following rules:
 
-### Metadata Decoupling & Re-attachment Principle
+- Each value must be constant within a profile. A value that changes within a profile is an error, since it usually means the identity columns do not separate the profiles (for example, `ARM` varies within `USUBJID` because `SIM_ID` was not part of the key).
+- A blank cell or the exact token `NA` is a missing value. A profile whose value is missing is kept and reported as its own (missing) group, and a note counts such profiles; it is never silently assigned to another group.
+- Numeric values are compared and reported in their shortest exact form, so `10`, `10.0` and `1e1` are one group. This keeps a numeric R column and the same values read from a CSV file in the same groups.
+- A grouping column may also carry a role. `DOSE`, for example, can be both the dose column and a grouping column; the grouping copy is the source label, not the converted amount.
+- Grouping values never enter the batch the engines see. Selecting grouping columns therefore leaves every estimate, `plan_hash` and `input_hash` unchanged.
 
-Non-NCA metadata (e.g., demographic covariates such as `AGE` and `WEIGHT`, trial design factors, or true simulation parameters like `CL_TRUE`) are intentionally decoupled from the numerical tensor graph:
-- During computation, only numerical matrices and orthogonal boolean masks cross the FFI boundary, which keeps the batch in contiguous `f64` arrays (the CPU `ndarray` backend is the only backend assumed to be correct).
-- After computation, output tables are emitted with `profile_id`, and preserved metadata tables are re-joined by standard tabular joins (`left_join(profile_metadata, nca_results, by = "profile_id")` in R/Python) to produce wide summary tables with metrics as columns.
+The selected values are written after `profile_id` in the per-profile results, and grouped summaries use the full tuple of selected values (for example `COHORT x ARM x DOSE`). A grouped summary row is keyed by the group tuple, metric, estimand, imputation sensitivity variant and unit, so observed-only, model-assisted and multiple-imputation results are never pooled. Only results with status `ok` and a finite value contribute to the statistics (`n`, mean, SD, CV%, geometric mean and CV% over strictly positive values, median, minimum, maximum); every other status is counted in its own column (`n_not_identifiable`, `n_insufficient_data`, `n_failed`), together with `n_profiles`, `n_contributing`, `n_flagged` and `n_positive`. An `ok` result without a finite value is counted as failed. The CLI, the MCP server and the R package compute these summaries with the same implementation (`opnca_io::grouping`), so their group labels, counts and values agree.
+
+Other profile-level metadata that is not used for grouping (demographic covariates, true simulation parameters such as `CL_TRUE`) can still be joined to the results on `profile_id` with a standard tabular join.
 
 ---
 

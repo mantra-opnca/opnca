@@ -291,6 +291,10 @@ pub struct PlanRecord {
     pub request: PlanRequest,
     pub dataset_digest: String,
     pub mapping_digest: String,
+    /// The dataset's declared grouping columns (issue #68), shown for review. They are
+    /// part of the mapping, so `mapping_digest` (and through it `digest`) binds them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub group_columns: Vec<String>,
     pub resolved: ResolvedPlan,
     pub resolved_digest: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -693,6 +697,7 @@ pub fn create(
         request: req.clone(),
         dataset_digest: ds.digest.clone(),
         mapping_digest: prepared.mapping_digest.clone(),
+        group_columns: prepared.mapping.groups.clone(),
         notices: resolved.notices.clone(),
         resolved,
         resolved_digest,

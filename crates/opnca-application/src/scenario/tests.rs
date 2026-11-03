@@ -192,3 +192,59 @@ fn be_period_exclusion_reports_population_and_conclusion() {
         panic!("BE branch failed: {:?}", rb.error);
     }
 }
+
+#[test]
+fn comparisons_report_per_group_deltas() {
+    let (_d, ws, ds) = crate::jobs::tests::grouped_workspace();
+    let primary = plan_for(&ws, &ds, AnalysisKind::Calculate, &["cmax", "auclast"]);
+    let ra = run(&ws, &primary);
+    // Source row 2 is S01's 0.5 h sample (cohort 1, arm A, 10 mg).
+    let req = BranchRequest {
+        primary_plan: primary.clone(),
+        label: "exclude row 2".into(),
+        rationale: "post hoc sensitivity".into(),
+        exclusions: vec![Transform::ExcludeRows {
+            rows: vec![2],
+            reason: "handling deviation".into(),
+            authority: "deviation log 7".into(),
+        }],
+        settings: None,
+    };
+    let br = create_branch(
+        &ws,
+        &req,
+        Governance::Exploration,
+        &EvidenceIndex::default(),
+        actor(),
+    )
+    .unwrap();
+    let rb = run(&ws, &br.plan.id);
+    let cmp = compare(&ws, &ra.id, &rb.id).unwrap();
+    assert_eq!(cmp.group_columns, vec!["COHORT", "ARM", "DOSE"]);
+    assert!(!cmp
+        .setting_changes
+        .iter()
+        .any(|c| c.starts_with("grouping")));
+    let g = |cohort: &str, arm: &str, dose: &str, metric: &str| {
+        cmp.groups
+            .iter()
+            .find(|x| {
+                x.group["COHORT"].as_deref() == Some(cohort)
+                    && x.group["ARM"].as_deref() == Some(arm)
+                    && x.group["DOSE"].as_deref() == Some(dose)
+                    && x.delta.metric == metric
+            })
+            .unwrap()
+    };
+    assert_eq!(g("1", "A", "10", "auclast").delta.pairs, 3);
+    assert_eq!(g("1", "A", "10", "auclast").delta.changed, 1);
+    assert_eq!(g("2", "B", "40", "auclast").delta.changed, 0);
+    assert!(cmp.rows_preview.iter().all(|r| r.groups.len() == 3));
+    let csv = std::fs::read_to_string(
+        ws.object_dir(ObjectKind::Comparison, &cmp.id)
+            .unwrap()
+            .join("comparison.csv"),
+    )
+    .unwrap();
+    assert!(csv.starts_with("PROFILE_KEY,COHORT,ARM,DOSE,METRIC,"));
+}

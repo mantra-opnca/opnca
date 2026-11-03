@@ -137,3 +137,22 @@ fn branch_bundles_replay_too() {
     let rep = verify_bundle(&dir, 1e-12, true).unwrap();
     assert!(rep.ok, "{:#?}", rep.checks);
 }
+
+#[test]
+fn grouped_runs_replay_with_their_group_summary() {
+    let (_d, ws, ds) = crate::jobs::tests::grouped_workspace();
+    let pl = plan_for(&ws, &ds, AnalysisKind::Calculate, &["cmax", "auclast"]);
+    let rid = run(&ws, &pl);
+    let (dir, m) = export_run(&ws, &rid, None).unwrap();
+    assert!(
+        m.files.keys().any(|k| k.ends_with("group_summary.json")),
+        "{:?}",
+        m.files.keys()
+    );
+    let rep = verify_bundle(&dir, 1e-12, true).unwrap();
+    assert!(rep.ok, "{:#?}", rep.checks);
+    assert!(rep
+        .checks
+        .iter()
+        .any(|c| c.name == "replay" && c.status == "pass"));
+}

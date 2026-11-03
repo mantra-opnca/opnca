@@ -208,6 +208,15 @@ Key implemented capabilities across the workspace:
   - Documentation: Just-the-docs Jekyll documentation site on GitHub Pages with executable
     guides and VHS-recorded terminal demo tapes.
 
+- **Grouping columns (issue #68, R: opnca-r#21)**:
+  - Arbitrary grouping columns (cohort, arm, dose, ...) are profile metadata, separate from
+    profile identity: `calculate --group-col` (repeatable) + `--group-summary`, `tensors
+    --group-col`, MCP `mapping.groups` + `get_output kind=groups`, R `opnca(group_by =)` +
+    `summary()`. One implementation, `opnca_io::grouping` (validation, normalisation,
+    grouped summaries keyed by tuple x metric x estimand x sensitivity variant x unit).
+  - Grouping never enters `RawColumns`/`BatchMetadata`, so estimates, `plan_hash` and
+    `input_hash` are unchanged; output is byte-identical when no column is selected.
+
 - **MCP Server & Application Service (issue #66)**:
   - `opnca-application`: the protocol-independent service shared by the CLI and the MCP
     server (one settings registry/resolver for CLI flags, TOML v1/v2 and MCP requests;

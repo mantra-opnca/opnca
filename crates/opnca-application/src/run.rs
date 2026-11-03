@@ -129,6 +129,9 @@ pub struct ResultsDocument {
     pub run_id: String,
     pub plan_id: String,
     pub engine: String,
+    /// Declared grouping columns of the dataset (issue #68), in summary order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub group_columns: Vec<String>,
     pub rows: Vec<crate::results::ResultRow>,
 }
 
@@ -147,12 +150,38 @@ pub fn identity_map(
             let key = row.remove(canonical::PROFILE_KEY)?;
             let roles = row
                 .into_iter()
-                .filter(|(k, v)| k != "ROWS" && !v.is_empty())
+                .filter(|(k, v)| {
+                    k != "ROWS" && !k.starts_with(canonical::GROUP_PREFIX) && !v.is_empty()
+                })
                 .map(|(k, v)| (k.to_ascii_lowercase(), v))
                 .collect();
             Some((key, roles))
         })
         .collect())
+}
+
+/// Grouping values of every profile of a prepared dataset, from its profile map.
+pub fn profile_groups(
+    ws: &Workspace,
+    dataset_id: &str,
+    columns: &[String],
+) -> AppResult<opnca_io::grouping::ProfileGroups> {
+    if columns.is_empty() {
+        return Ok(opnca_io::grouping::ProfileGroups::none());
+    }
+    let map = dataset::profile_map(ws, dataset_id)?;
+    let mut ids = Vec::with_capacity(map.len());
+    let mut values: Vec<Vec<Option<String>>> = vec![Vec::with_capacity(map.len()); columns.len()];
+    for row in &map {
+        ids.push(row.get(canonical::PROFILE_KEY).cloned().unwrap_or_default());
+        for (c, col) in columns.iter().enumerate() {
+            let v = row
+                .get(&canonical::group_header(col))
+                .ok_or_else(|| exec_err(format!("profile map has no grouping column {col:?}")))?;
+            values[c].push((!v.is_empty()).then(|| v.clone()));
+        }
+    }
+    opnca_io::grouping::ProfileGroups::from_rows(&ids, columns, &values).map_err(exec_err)
 }
 
 /// SOURCE_ROW of each canonical row, in file order.
@@ -262,6 +291,13 @@ pub fn execute_into(
     }
     let a = plan.resolved.effective()?;
     let identity = identity_map(ws, &plan.request.dataset)?;
+    let group_columns = loaded
+        .record
+        .prepared
+        .as_ref()
+        .map(|p| p.mapping.groups.clone())
+        .unwrap_or_default();
+    let groups = profile_groups(ws, &plan.request.dataset, &group_columns)?;
     let srcrows = source_rows(&loaded.canonical_csv)?;
     let mut w = Writer {
         dir: out_dir,
@@ -283,8 +319,11 @@ pub fn execute_into(
     let summary = match plan.request.analysis {
         AnalysisKind::Calculate => {
             let out = run_calculation(&loaded.raw, &a)?;
-            let rows = crate::results::to_rows(&out.profile_ids, &out.results, &identity);
+            let rows = crate::results::to_rows(&out.profile_ids, &out.results, &identity, &groups);
             let s = crate::results::summarize(&rows);
+            let grouped = (!group_columns.is_empty())
+                .then(|| crate::results::group_summary(&rows, &group_columns, None))
+                .transpose()?;
             w.json(
                 "results.json",
                 &ResultsDocument {
@@ -292,19 +331,34 @@ pub fn execute_into(
                     run_id: run_id.into(),
                     plan_id: plan.id.clone(),
                     engine: out.engine_label.clone(),
+                    group_columns: group_columns.clone(),
                     rows,
                 },
                 Sensitivity::SubjectLevel,
                 "Per-profile metric rows with value, unit, status, flags, estimand and provenance (plan_hash, input_hash).",
             )?;
             let envelope =
-                opnca_io::output::to_envelope(&out.profile_ids, &out.results, &out.engine_label);
+                opnca_io::output::to_envelope(&out.profile_ids, &out.results, &out.engine_label)
+                    .with_groups(&groups)
+                    .map_err(exec_err)?;
             let tmp = out_dir.join(".results.csv.tmp");
             opnca_io::output::write_csv(&tmp, &envelope).map_err(exec_err)?;
             let csv_bytes = std::fs::read(&tmp).map_err(exec_err)?;
             let _ = std::fs::remove_file(&tmp);
             w.put("results.csv", "text/csv", &csv_bytes, Sensitivity::SubjectLevel,
                 "The same results in the opnca CSV format (identical to `opnca calculate` and the R package's result columns).")?;
+            if let Some(summary) = &grouped {
+                w.json("group_summary.json", summary, Sensitivity::Aggregate,
+                    "Descriptive statistics of every metric by the full tuple of the dataset's declared grouping columns, separately per estimand, sensitivity variant and unit; only ok results contribute and every other status is counted (identical to `opnca calculate --group-summary`).")?;
+                let header = opnca_io::grouping::group_summary_header(summary);
+                let header: Vec<&str> = header.iter().map(String::as_str).collect();
+                let bytes = self::csv_bytes(
+                    &header,
+                    opnca_io::grouping::group_summary_records(summary).into_iter(),
+                )?;
+                w.put("group_summary.csv", "text/csv", &bytes, Sensitivity::Aggregate,
+                    "The grouped summary as CSV (missing group values and statistics are empty cells).")?;
+            }
             if let Some(msg) = out.leading_area_warning() {
                 warnings.push(Notice {
                     code: NoticeCode::LeadingAreaMissing,
@@ -324,13 +378,20 @@ pub fn execute_into(
             write_tables(&mut w, &diag)?;
             w.json("diagnostics.json", &diag, Sensitivity::SubjectLevel,
                 "Terminal selection from the run's engine (with intercept anchor), observation states and handling, review warnings, model details and the optional secondary reference table.")?;
-            json!({
+            let mut summary = json!({
                 "engine": out.engine_label,
                 "results": s,
                 "terminal_fits": diag.terminal.iter().filter(|t| t.selected).count(),
                 "warnings": diag.warnings.len(),
                 "secondary_reference_verified": diag.secondary.as_ref().map(|s| s.verified),
-            })
+            });
+            if let Some(g) = &grouped {
+                let tuples: std::collections::BTreeSet<_> =
+                    g.rows.iter().map(|r| r.group.0.clone()).collect();
+                summary["group_columns"] = json!(group_columns);
+                summary["groups"] = json!(tuples.len());
+            }
+            summary
         }
         AnalysisKind::Bioequivalence => run_be(&mut w, plan, &a, &loaded.canonical_csv, out_dir)?,
         AnalysisKind::Outliers => run_outliers(&mut w, plan, &a, &loaded, &srcrows)?,
