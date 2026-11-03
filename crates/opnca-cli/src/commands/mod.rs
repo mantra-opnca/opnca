@@ -4,11 +4,16 @@ pub mod bundle;
 pub mod calculate;
 pub mod cqt;
 pub mod dose_proportionality;
+pub mod evidence;
 pub mod explain;
 pub mod fim;
+#[cfg(feature = "mcp")]
+pub mod mcp;
 pub mod metabolite;
 pub mod morphometry;
 pub mod outliers;
+pub mod review;
+pub mod run_bundle;
 pub mod sampling_design;
 pub mod tensors;
 pub mod validate;

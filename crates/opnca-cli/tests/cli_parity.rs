@@ -7,6 +7,9 @@
 //! normalised: the repository root becomes `{ROOT}` and the case's temporary directory
 //! `{TMP}`. Resolver `note:` lines on stderr are ignored (they are new and informational).
 //!
+//! Intentional, CHANGELOG-recorded re-blesses: `explain_theoph` (issue #66: `explain` now
+//! gives every candidate's rejection reasons and the production selection).
+//!
 //! Re-bless only for an intentional, CHANGELOG-recorded change:
 //! `OPNCA_PARITY_BLESS=1 cargo test -p opnca-cli --test cli_parity`.
 

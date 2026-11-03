@@ -65,6 +65,154 @@ pub enum Command {
     /// preclinical/IVIVE), an explicit sample-count constraint, and exposure-metric weights
     #[command(alias = "design", alias = "optimal-sampling")]
     SamplingDesign(SamplingDesignArgs),
+    /// Record a scientific review decision on an MCP/workspace plan (interactive
+    /// terminal only), or show its signoff status
+    Review(ReviewArgs),
+    /// Maintain the curated evidence corpus: list, review claims, publish and verify bundles
+    Evidence(EvidenceArgs),
+    /// Verify an exported run bundle (digests, bindings and offline replay)
+    Run(RunArgs),
+    /// Serve the opnca Model Context Protocol server over stdio (feature `mcp`)
+    #[cfg(feature = "mcp")]
+    Mcp(opnca_mcp::ServerArgs),
+    /// Execute one queued run (started by `opnca mcp`; not for direct use)
+    #[cfg(feature = "mcp")]
+    #[command(hide = true)]
+    McpWorker(opnca_mcp::WorkerArgs),
+}
+
+#[derive(Args)]
+pub struct ReviewArgs {
+    #[command(subcommand)]
+    pub action: ReviewAction,
+}
+
+#[derive(Subcommand)]
+pub enum ReviewAction {
+    /// Approve a plan (requires an interactive terminal and confirmation)
+    Approve(ReviewDecisionArgs),
+    /// Reject a plan (requires an interactive terminal and confirmation)
+    Reject(ReviewDecisionArgs),
+    /// Show a plan's review requests, decisions and signoff status
+    Status(ReviewStatusArgs),
+}
+
+#[derive(Args)]
+pub struct ReviewDecisionArgs {
+    /// Workspace root used by the MCP server
+    #[arg(long)]
+    pub workspace: PathBuf,
+    /// Plan handle (pl_...)
+    #[arg(long)]
+    pub plan: String,
+    /// What was reviewed and why (required)
+    #[arg(long)]
+    pub note: String,
+}
+
+#[derive(Args)]
+pub struct ReviewStatusArgs {
+    #[arg(long)]
+    pub workspace: PathBuf,
+    #[arg(long)]
+    pub plan: String,
+}
+
+#[derive(Args)]
+pub struct EvidenceArgs {
+    #[command(subcommand)]
+    pub action: EvidenceAction,
+}
+
+#[derive(Subcommand)]
+pub enum EvidenceAction {
+    /// List claims with their review state
+    List(EvidenceListArgs),
+    /// Record a review decision on a claim (interactive terminal only)
+    Review(EvidenceReviewArgs),
+    /// Publish an immutable bundle manifest of the corpus
+    Publish(EvidencePublishArgs),
+    /// Verify the corpus against a published bundle (or print its current digest)
+    Verify(EvidenceVerifyArgs),
+}
+
+#[derive(Args)]
+pub struct EvidenceListArgs {
+    /// Only claims in this review state
+    #[arg(long)]
+    pub state: Option<String>,
+    /// Corpus directory (default: the source corpus of this build)
+    #[arg(long)]
+    pub corpus: Option<PathBuf>,
+}
+
+#[derive(Args)]
+pub struct EvidenceReviewArgs {
+    /// Claim id
+    #[arg(long)]
+    pub claim: String,
+    /// Decision: reviewed, withdrawn or superseded
+    #[arg(long, value_parser = ["reviewed", "withdrawn", "superseded"])]
+    pub state: String,
+    /// Reviewer name
+    #[arg(long)]
+    pub reviewer: String,
+    /// Review note (what was checked)
+    #[arg(long)]
+    pub note: String,
+    /// Review date (YYYY-MM-DD, default today)
+    #[arg(long)]
+    pub date: Option<String>,
+    #[arg(long)]
+    pub corpus: Option<PathBuf>,
+}
+
+#[derive(Args)]
+pub struct EvidencePublishArgs {
+    /// Bundle version (e.g. 2026.11.0)
+    #[arg(long)]
+    pub version: String,
+    /// Publication date (YYYY-MM-DD, default today)
+    #[arg(long)]
+    pub date: Option<String>,
+    #[arg(long)]
+    pub corpus: Option<PathBuf>,
+}
+
+#[derive(Args)]
+pub struct EvidenceVerifyArgs {
+    /// Bundle version to verify against (default: print the current digest)
+    #[arg(long)]
+    pub version: Option<String>,
+    #[arg(long)]
+    pub corpus: Option<PathBuf>,
+}
+
+#[derive(Args)]
+pub struct RunArgs {
+    #[command(subcommand)]
+    pub action: RunAction,
+}
+
+#[derive(Subcommand)]
+pub enum RunAction {
+    /// Verify a run bundle exported by `export_run`
+    Verify(RunVerifyArgs),
+}
+
+#[derive(Args)]
+pub struct RunVerifyArgs {
+    /// Bundle directory
+    pub bundle: PathBuf,
+    /// Skip the offline replay (digest and binding checks only)
+    #[arg(long)]
+    pub no_replay: bool,
+    /// Relative tolerance for replayed values
+    #[arg(long, default_value_t = 1e-12)]
+    pub tolerance: f64,
+    /// Output format
+    #[arg(long, default_value = "text", value_parser = ["text", "json"])]
+    pub format: String,
 }
 
 #[derive(Clone, Copy, ValueEnum, Debug, PartialEq, Eq)]
@@ -455,22 +603,62 @@ pub struct ExplainArgs {
         default_value = "candidate-table,selection-rules,quality-flags"
     )]
     pub show: Vec<String>,
+    /// Output format: `text` (default) or `json`.
+    #[arg(long, default_value = "text", value_parser = ["text", "json"])]
+    pub format: String,
     #[arg(long, default_value = "USUBJID")]
     pub id_col: String,
     #[arg(long, default_value = "ACTUAL_TIME")]
     pub time_col: String,
+    #[arg(long)]
+    pub nominal_time_col: Option<String>,
     #[arg(long, default_value = "CONC")]
     pub conc_col: String,
     #[arg(long, default_value = "DOSE")]
     pub dose_col: String,
     #[arg(long, default_value = "ROUTE")]
     pub route_col: String,
+    #[arg(long)]
+    pub lloq_col: Option<String>,
+    #[arg(long)]
+    pub blq_col: Option<String>,
+    #[arg(long)]
+    pub missing_col: Option<String>,
+    #[arg(long)]
+    pub excluded_col: Option<String>,
+    #[arg(long, value_enum, default_value = "zero")]
+    pub blq_predose: BlqChoice,
+    #[arg(long, value_enum, default_value = "exclude")]
+    pub blq_postdose: BlqChoice,
+    #[arg(long, value_enum, default_value = "exclude")]
+    pub blq_terminal: BlqChoice,
+    #[arg(
+        long = "missing-policy",
+        visible_alias = "missingness",
+        value_enum,
+        default_value = "exclude-and-bridge"
+    )]
+    pub missingness: MissingnessChoice,
+    #[arg(long, value_enum, default_value = "linear-up-log-down")]
+    pub integration: IntegrationChoice,
     #[arg(long, value_enum, default_value = "rolling")]
     pub reference_terminal: ReferenceTerminalChoice,
     #[arg(long, default_value_t = 3)]
     pub terminal_min_points: usize,
+    #[arg(long, default_value_t = 1e-4)]
+    pub terminal_adjusted_r2_tolerance: f64,
     #[arg(long, default_value_t = false)]
     pub terminal_exclude_tmax: bool,
+    #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
+    pub terminal_require_positive_lambda: bool,
+    #[arg(long)]
+    pub terminal_min_r2_adjusted: Option<f64>,
+    #[arg(long)]
+    pub terminal_min_half_life_span: Option<f64>,
+    #[arg(long)]
+    pub terminal_max_auc_extrapolated_pct: Option<f64>,
+    #[arg(long, value_enum, default_value = "pknca")]
+    pub terminal_compatibility: CompatibilityChoice,
 }
 
 #[derive(Parser)]
