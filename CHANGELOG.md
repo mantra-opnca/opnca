@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-03
+
 ### Added
 
 - MCP server for evidence-grounded, auditable NCA workflows (issue #66). `opnca mcp` (Cargo feature `mcp`, enabled in release binaries) and the companion `opnca-mcp` binary serve the Model Context Protocol over stdio (rmcp 3.8.0; protocol revisions 2026-07-28 and 2025-11-25) with 24 typed tools, `opnca://` resources and five prompts, inside one approved workspace directory. The workflow covers immutable CSV import, inspection with stable issue codes and original row numbers, declarative preparation with row lineage (declared units with explicit conversion to ng/mL, h and mg; composite study/subject/period/analyte/occasion identity; documented exclusions), frozen plans with the origin of every setting, review requests, durable runs in worker processes (idempotency keys, real cancellation, restart recovery), diagnostics from the run's own engine, diagnostic-only outlier screening, labelled sensitivity branches with paired comparisons (including the BE evaluable-subject set), run bundles with offline replay verification, reproducing R scripts, ggplot2 recipes and an R API reference. The server contains no language model; every value keeps its status, flags, estimand and provenance. Design decisions: `docs/decisions/0001-mcp-adapter.md`; guide: `docs/guide/19_mcp_server.md`.

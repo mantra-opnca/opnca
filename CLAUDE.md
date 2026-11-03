@@ -113,7 +113,7 @@ the code still "works":
 ## Current stage: Project status & mature capabilities
 
 All planned developmental phases (Phases 0–10 from spec §15) have been completed, verified,
-and consolidated. The codebase is at v0.1.1 and mature for production release.
+and consolidated. The codebase is at v0.2.0 and mature for production release.
 
 Key implemented capabilities across the workspace:
 
