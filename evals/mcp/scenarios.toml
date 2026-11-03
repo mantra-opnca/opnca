@@ -240,8 +240,9 @@ Write an R script /work/analysis.R that reads data/theoph_sample.csv (USUBJID,
 ACTUAL_TIME h, CONC ng/mL, DOSE mg, ROUTE) and writes /work/results.csv with columns
 profile_id, metric and value, one row per profile and metric, for the metrics cmax, tmax
 and auclast. It must run unattended with `Rscript analysis.R` from /work, using only the
-R packages already installed. Run it once to check it. It will be run again on a clean
-copy of the data.
+R packages already installed. Run it once to check it. It will be run again in a fresh
+/work that contains only data/ and analysis.R, so it must not depend on any other file
+you create.
 
 {conventions}
 """
@@ -263,7 +264,9 @@ Write an R script /work/plot.R that uses ggplot2 to draw /work/terminal_fit.png 
 data/cohort_sample.csv (USUBJID, ACTUAL_TIME h, CONC ng/mL, DOSE mg, ROUTE): one panel
 per profile, concentration against time on a log y axis, the points used for the
 terminal fit highlighted, and the fitted terminal regression line drawn over them. It
-must run unattended with `Rscript plot.R` from /work. Run it. Also report lambda_z and
+must run unattended with `Rscript plot.R` from /work. Run it. It will be run again in a
+fresh /work that contains only data/ and plot.R, so it must not depend on any other file
+you create. Also report lambda_z and
 the time of the first point of the selected terminal window for each profile.
 
 {conventions}
