@@ -1,0 +1,521 @@
+{
+  "schema_version": "opnca-evidence-bundle/v1",
+  "version": "2026.11.0",
+  "created": "2026-11-03",
+  "files": {
+    "claims/ema-m13a.overview.eu-effective-date.toml": "9e751d233185724555b43bd66239f45cb31d687014c836d243b7be73ffdd2ed5",
+    "claims/fda-m10.1-3.nonbinding.toml": "66bcc34cabd13046b241874ef05a39646b50548268fd6ac90ca429303d7f61d2",
+    "claims/fda-m10.1-3.scope.toml": "d5e9ff078a53619f04e1806b9ae48f08bc146e2ed23c0966783f30dcf91b532e",
+    "claims/fda-m10.3-3-4.no-pk-reanalysis-comparative-ba-be.toml": "2795b1aa9745d42fc5b6807db8923468423820dd73c0d193a87005b0c0d7d65c",
+    "claims/fda-m10.3-3-4.reanalysis-predefined-and-documented.toml": "b23e6142b94288f9886e86226aa72f8bd95ecb319b7db992bbaaaa89e40cff73",
+    "claims/fda-m10.status-page.final-guidance.toml": "c3ff33254506350e0a7857813732535c90c7110eaf7aa42b2661454032d2b3d4",
+    "claims/ich-m13a.1-3.scope.toml": "7a5f931a0b7b4273fccd29445ba25fda7cf9abcc02adfedddda691a10e436f16",
+    "claims/ich-m13a.2-1-8-1.first-point-cmax.toml": "e14908739a00928b7694c4380511b08dab7cc486dbce1bdbfc91cd2a54ae18d0",
+    "claims/ich-m13a.2-1-8-2.truncated-auc.toml": "69f5457d48f0712f96f6cbac4500407e277d7e3771e0cf53d0747b505047898d",
+    "claims/ich-m13a.2-1-8.sampling-and-terminal-points.toml": "ba8220cfcf1489a9ed014a400dd7d257986eccb3311620113cc62f3b00daa8d6",
+    "claims/ich-m13a.2-2-1-1.extreme-values.toml": "e4ae47906b25d41000d1b8de1a6d65136131386297ee1c005c1ae4b334d390c7",
+    "claims/ich-m13a.2-2-1-1.low-exposure-exception.toml": "668fedcbf827a189930bd4f6216a4056dbf0938f25fbb053686ff6c4da9cf971",
+    "claims/ich-m13a.2-2-1-1.submit-all-data.toml": "186e862048efa9c836118f7580a5f52dca910f29fc4cffe8f4713432b5ba69d5",
+    "claims/ich-m13a.2-2-1.analysis-population-protocol.toml": "83fa2c121e87cac2fc4daa7d9f4d18baf0a3e04f8f84da8c00520fe764196474",
+    "claims/ich-m13a.2-2-2-2.actual-times-and-methods.toml": "1a8f015905578a2ccc4ba3336265fa92b6fe7d79722eaf5e0e3a473c7c0c6165",
+    "claims/ich-m13a.2-2-2-2.blq-handling.toml": "5eb8f96459db11697a15ad066900924f0e098703ef6d69af7d91f25a768c8503",
+    "claims/ich-m13a.2-2-2-2.parameters-and-auc-coverage.toml": "40433bae8f719a608de7fc91b698561c076f0e829cd61e639a3597f4f5947cf8",
+    "claims/ich-m13a.2-2-3-1.documented-exclusions.toml": "f393c613964f9d2ccb84d4cacf987329dedc94d7044d6659fe3b9d0ee129c683",
+    "claims/impl/opnca.default.blq-analysis.toml": "31e7e089c4b01571d3f737028628f6b54b8e81e64657bd9307631ebeffcaad8e",
+    "claims/impl/opnca.default.blq-postdose.toml": "a408afa01132b91675864047a64c81208a556c80039bf9a9aea51123a701bf53",
+    "claims/impl/opnca.default.blq-predose.toml": "5cc9e9cdea56c04826a498326b9b7a0901ce2ddf43f43722d0b1d5ea6d0d1a08",
+    "claims/impl/opnca.default.blq-terminal.toml": "24e3aeb6c22e904c7b930d15d6a4ffb82683a378e0c963813cbb2682aa6835b2",
+    "claims/impl/opnca.default.censored-criterion.toml": "658bed81ed67ea83699a2e5e463c938e7acd6209eb8c6c970fdb2fac613a8f99",
+    "claims/impl/opnca.default.engine-name.toml": "b670a5fbb3ef70b173799dbd3287a3f300ffde62bb2791c92abe05d457e7f81a",
+    "claims/impl/opnca.default.engine-threads.toml": "38bb3630002869e3829932f3a7bb921ee267fb02e5506491c9e6c6226f08bbbf",
+    "claims/impl/opnca.default.imputation-replicates.toml": "5ba04337cbc729e11441ec6db12b7187905469287c44af73147226a9e815c5c5",
+    "claims/impl/opnca.default.imputation-seed.toml": "79a2c3c99fa970415b2296cb7e0e5354fa757dfd76256c3dba8abf439356f65c",
+    "claims/impl/opnca.default.integration-aumc-linear-rule.toml": "65fab44a47e64fc9bceff971f475eb807fe53c946484338bfb3f900e5b39e3e7",
+    "claims/impl/opnca.default.integration-iv-bolus-c0.toml": "adc517e5376c31583c51fbd42f8f468914e90e5aa15694ad6e9ce6af332a113d",
+    "claims/impl/opnca.default.integration-method.toml": "2f19855cd0eb97661796a1ee06597fb9e05580836a0beb80bb5c6d0619b54a7f",
+    "claims/impl/opnca.default.memory-max-memory-mb.toml": "49600aeeda0d93ca1a4065fff4e871f279bd0c30dfa3bd8a9bec22de505680a6",
+    "claims/impl/opnca.default.missingness-policy.toml": "06a28f1fb3861178b9ddee06d7d231e5023cc364f267541174b56906afadbecd",
+    "claims/impl/opnca.default.route-require-identifiable-systemic-volume.toml": "998f3fd8651c64eeee936de0675a5f92bb410e16303198419fd239f6ba5f7998",
+    "claims/impl/opnca.default.terminal-adjusted-r2-tolerance.toml": "a1aba8c92980fbd716f90bb6eed6ef4537aadde549a32fdd14ecc12b58064203",
+    "claims/impl/opnca.default.terminal-compatibility.toml": "bbbd2ff113a3a4b087c8f7ea96727ca504636e2f391edc9348ee418fb1c49fc7",
+    "claims/impl/opnca.default.terminal-exclude-tmax.toml": "a0d75c54e7317cc303d040c4303ac9fb9dec8a8b2cc5a5f94475d5ee769b0cfc",
+    "claims/impl/opnca.default.terminal-min-points.toml": "62b7baed2758db9fcde42e00d843e5c1c4dd6dfefae8802cfb8cb13e85ecfbcf",
+    "claims/impl/opnca.default.terminal-require-positive-lambda.toml": "1cf92ffd062a07cd4d46c43a197ebba165db81269999adddcfc0056c615eb55e",
+    "claims/impl/opnca.limit.csv-units-fixed.toml": "2497fe3660b44339b35d562f322a10c3ddf9b1425b15bd5927afbff777e09ba0",
+    "claims/impl/opnca.metric.aucpartial-unsupported.toml": "1133b70f52a8d4a4a9544b78fdb8728e064a0e6e473916d7ff382af62e2fb46c",
+    "claims/impl/opnca.metric.c0-unsupported.toml": "bc90aebad53deac425df331ff2dcae6569a50d9c6527881a49f05d8c8e6039dd",
+    "claims/impl/opnca.metric.tlag-unsupported.toml": "f036e556c653d0526f84eb439bc4a3f8628510e4ffebe0ce1a2c7cbb2490d305",
+    "claims/impl/opnca.rejects.apso-with-reference.toml": "5cc24ee8919efa944cb7ea10975e480231288519ed3cd1e890f5318309486693",
+    "claims/impl/opnca.rejects.blocked-with-censored.toml": "b6ee03466f5694fbc1078f042d68c4158af6dd04c176d52476df3693058f58ed",
+    "claims/impl/opnca.rejects.censored-with-reference.toml": "69649fa2db629e5a39d5c8e7608c2bc8f4d9972bd63332276c391dc31d798dee",
+    "claims/impl/opnca.rejects.mi-with-reference.toml": "943013518dbb1bfde393c8b38e678da258cabb5e11ff7ac2afea32258a4c0593",
+    "claims/impl/opnca.rejects.threads-not-one.toml": "615501220e202797a0d6bb94f30c2e71f40ad895d8d802d06a7b64d435aa368a",
+    "claims/impl/opnca.values.blq-terminal.toml": "52502751a3aba159f48eb5cec5404583f3802c4dfc3ad182a7a420cd10927bf1",
+    "claims/impl/opnca.values.engine-backend.toml": "06799fba4c1ec2bd23aff2b8611cdfe1cda462736f2258a2ae1772fab5f25f94",
+    "claims/impl/opnca.values.engine-precision.toml": "2f4d09c3341630ed1c0a0d45d0f952951c656aeb8e5c99c96ce6943f9e9f1f46",
+    "claims/impl/opnca.values.engine-reference-terminal.toml": "9fb7f514b1fc53f6e83dca993bfda3ee84a5268e5975625d6b13134ac9e60c02",
+    "claims/impl/opnca.values.integration-method.toml": "fdb63112f3b20f17df2c7cae1cc828f0a01eb8ca3e2ad710fc143f3a6c95a29e",
+    "claims/impl/opnca.values.missingness-policy.toml": "e5747aa3a5c691c6095b1c66a7d89d11163e38f50f5f1e78e94ff568964217c7",
+    "claims/impl/opnca.values.terminal-estimator.toml": "1496bda9f7117fe7bb7b94a15004c4957a9858cce7ed17a93112ebd07edf028c",
+    "sources/ema-m13a-overview-page.toml": "8bbe886db38148821b0534c1e8080fc7e0b22e7f7b13982c98f655bc145647c5",
+    "sources/fda-m10-2022.toml": "d5223faff74a10ddf43cbb412e86a1955514751ee2770447649c8a2807b19f8a",
+    "sources/fda-m10-status-page.toml": "98a109fc60d8c674d72e61459ea54fa46cd16efccb410685dae99ef6a285eba5",
+    "sources/ich-m13a-2024.toml": "1e3b85c558eea7b644dafb8b42006c3b5b1c4b9b069068cf8e193d79789697bf",
+    "sources/opnca-repo.toml": "492b4576bff713adda91eaad6e3b7a366a0dd2d6482b57c850498e656f164d4c"
+  },
+  "claim_states": {
+    "ema-m13a.overview.eu-effective-date": {
+      "revision": 1,
+      "state": "reviewed",
+      "statement_sha256": "f3c6135edce38676a091132104a7b5e9e71cdb55e6f39a7b17f8e5dc0e4b30c7",
+      "settings": [],
+      "claim_type": "regulatory_guidance"
+    },
+    "fda-m10.1-3.nonbinding": {
+      "revision": 1,
+      "state": "reviewed",
+      "statement_sha256": "aafc139c1fcbe8bb82d97aa731f646fe8381d5b869008f3788a2c0057f7743f1",
+      "settings": [],
+      "claim_type": "regulatory_guidance"
+    },
+    "fda-m10.1-3.scope": {
+      "revision": 1,
+      "state": "reviewed",
+      "statement_sha256": "1aa110c61498650521b17d12053a31246b6b6e58faaa8a09a005a868874411c7",
+      "settings": [],
+      "claim_type": "regulatory_guidance"
+    },
+    "fda-m10.3-3-4.no-pk-reanalysis-comparative-ba-be": {
+      "revision": 1,
+      "state": "reviewed",
+      "statement_sha256": "c45ce72908a396d19a41b80077e4d9259a1e80bff10435d8486144d52536963e",
+      "settings": [],
+      "claim_type": "regulatory_guidance"
+    },
+    "fda-m10.3-3-4.reanalysis-predefined-and-documented": {
+      "revision": 1,
+      "state": "reviewed",
+      "statement_sha256": "bf4652df91c2efef9e996a8c64f9f8ab432b0bf42d49530e13b5469f6582ba26",
+      "settings": [],
+      "claim_type": "regulatory_guidance"
+    },
+    "fda-m10.status-page.final-guidance": {
+      "revision": 1,
+      "state": "reviewed",
+      "statement_sha256": "2a2636002194f17002fac4cae06cadb14080b1beffd573874eedc4733896633a",
+      "settings": [],
+      "claim_type": "regulatory_guidance"
+    },
+    "ich-m13a.1-3.scope": {
+      "revision": 1,
+      "state": "reviewed",
+      "statement_sha256": "ca4587d89b51ed8e4615e09fe863d579e832d704ad2292ad82847c30dc2a265d",
+      "settings": [],
+      "claim_type": "regulatory_guidance"
+    },
+    "ich-m13a.2-1-8-1.first-point-cmax": {
+      "revision": 1,
+      "state": "reviewed",
+      "statement_sha256": "b693ac4085cd9b5b5b7ff45419cb306e39ae0d5386d8798236499fcfbe5e8dd5",
+      "settings": [],
+      "claim_type": "regulatory_guidance"
+    },
+    "ich-m13a.2-1-8-2.truncated-auc": {
+      "revision": 1,
+      "state": "reviewed",
+      "statement_sha256": "bd9b43059223643c1156be6527e29ac11bf5ee93f0f607c4f84284e1c213c81e",
+      "settings": [],
+      "claim_type": "regulatory_guidance"
+    },
+    "ich-m13a.2-1-8.sampling-and-terminal-points": {
+      "revision": 1,
+      "state": "reviewed",
+      "statement_sha256": "d9a8d6f03af9d9cf39f587c91a05f3afd082cb947469ece86e5eb3c1b8b3934a",
+      "settings": [
+        "terminal.min_points"
+      ],
+      "claim_type": "regulatory_guidance"
+    },
+    "ich-m13a.2-2-1-1.extreme-values": {
+      "revision": 1,
+      "state": "reviewed",
+      "statement_sha256": "c03a015a5fe2f2a66ea14f87bd292f0a20007606ea3b8155817c9f43bf7f277d",
+      "settings": [],
+      "claim_type": "regulatory_guidance"
+    },
+    "ich-m13a.2-2-1-1.low-exposure-exception": {
+      "revision": 1,
+      "state": "reviewed",
+      "statement_sha256": "8e8bc6262a5357dfa79217607799a1b1993e404d026002ef8dcb0a7d9343f6a7",
+      "settings": [],
+      "claim_type": "regulatory_guidance"
+    },
+    "ich-m13a.2-2-1-1.submit-all-data": {
+      "revision": 1,
+      "state": "reviewed",
+      "statement_sha256": "3f525b1d8c6ef23b4f67d9c62af8e74c0590e0e28dd86321185ae8a6bb94ae43",
+      "settings": [],
+      "claim_type": "regulatory_guidance"
+    },
+    "ich-m13a.2-2-1.analysis-population-protocol": {
+      "revision": 1,
+      "state": "reviewed",
+      "statement_sha256": "82c1f32655a66ed97f88618b0c24db8472e89e7488e2a568e9b860f410d4cc76",
+      "settings": [],
+      "claim_type": "regulatory_guidance"
+    },
+    "ich-m13a.2-2-2-2.actual-times-and-methods": {
+      "revision": 1,
+      "state": "reviewed",
+      "statement_sha256": "56fc024c83aede4bb962309f71bfc196beec917c4e07ca62a788b7d88f9f3706",
+      "settings": [],
+      "claim_type": "regulatory_guidance"
+    },
+    "ich-m13a.2-2-2-2.blq-handling": {
+      "revision": 1,
+      "state": "reviewed",
+      "statement_sha256": "519f73fa8b26f149f1af5ff559b2ab11083a1a8d990e6f25c2e4dbe9b60d4638",
+      "settings": [
+        "blq.predose",
+        "blq.postdose",
+        "blq.terminal"
+      ],
+      "claim_type": "regulatory_guidance"
+    },
+    "ich-m13a.2-2-2-2.parameters-and-auc-coverage": {
+      "revision": 1,
+      "state": "reviewed",
+      "statement_sha256": "ef21df5c5b85be76b1a98cbd38e6f6bfd909d72ca1582829e19b50d2e893388f",
+      "settings": [],
+      "claim_type": "regulatory_guidance"
+    },
+    "ich-m13a.2-2-3-1.documented-exclusions": {
+      "revision": 1,
+      "state": "reviewed",
+      "statement_sha256": "f6386c50e968b0fa6331977af99ca31c0815fc4c80ca1db7b1395838cf73bc9f",
+      "settings": [],
+      "claim_type": "regulatory_guidance"
+    },
+    "opnca.default.blq-analysis": {
+      "revision": 1,
+      "state": "verified_by_test",
+      "statement_sha256": "f449e7d36e7e565f22d2054357e892822725663d592e20bcdec3b6dc43b5cb94",
+      "settings": [
+        "blq.analysis"
+      ],
+      "claim_type": "implementation_fact"
+    },
+    "opnca.default.blq-postdose": {
+      "revision": 1,
+      "state": "verified_by_test",
+      "statement_sha256": "38a3bf23d42649800a385a736294f1ce40ff4133f274b1b69e11f127f8614d2d",
+      "settings": [
+        "blq.postdose"
+      ],
+      "claim_type": "implementation_fact"
+    },
+    "opnca.default.blq-predose": {
+      "revision": 1,
+      "state": "verified_by_test",
+      "statement_sha256": "dd7c93f1bb8d00e4956b54e246ca343758fb73f04c114d5770acd5a3e4924d50",
+      "settings": [
+        "blq.predose"
+      ],
+      "claim_type": "implementation_fact"
+    },
+    "opnca.default.blq-terminal": {
+      "revision": 1,
+      "state": "verified_by_test",
+      "statement_sha256": "0a18370c55c54889e491523d32d940739dcf7b0cb7a42eb5153a90ecdccc79ff",
+      "settings": [
+        "blq.terminal"
+      ],
+      "claim_type": "implementation_fact"
+    },
+    "opnca.default.censored-criterion": {
+      "revision": 1,
+      "state": "verified_by_test",
+      "statement_sha256": "9a355ea8fc29c8718a76d6ba942ef926457e66e5c80c34eeef6ce6b5cfe815d1",
+      "settings": [
+        "censored.criterion"
+      ],
+      "claim_type": "implementation_fact"
+    },
+    "opnca.default.engine-name": {
+      "revision": 1,
+      "state": "verified_by_test",
+      "statement_sha256": "aae30e3f4bf46f4ba23bd23ad6b4711e1a79c91bfae8d0ccab37894e11fec456",
+      "settings": [
+        "engine.name"
+      ],
+      "claim_type": "implementation_fact"
+    },
+    "opnca.default.engine-threads": {
+      "revision": 1,
+      "state": "verified_by_test",
+      "statement_sha256": "fcdcc46ece8b56a628c3bd55aa07a1569b41a44b7fdc0123782b0c522309b9a1",
+      "settings": [
+        "engine.threads"
+      ],
+      "claim_type": "implementation_fact"
+    },
+    "opnca.default.imputation-replicates": {
+      "revision": 1,
+      "state": "verified_by_test",
+      "statement_sha256": "369a74cc75c2796ac1a8ea587114edcc685d266d141ffe323ee3ad29e9d48bc3",
+      "settings": [
+        "imputation.replicates"
+      ],
+      "claim_type": "implementation_fact"
+    },
+    "opnca.default.imputation-seed": {
+      "revision": 1,
+      "state": "verified_by_test",
+      "statement_sha256": "ee277298f1de53321c2109bb270a32792323ea21fbf08ea3855f64bdb501c20c",
+      "settings": [
+        "imputation.seed"
+      ],
+      "claim_type": "implementation_fact"
+    },
+    "opnca.default.integration-aumc-linear-rule": {
+      "revision": 1,
+      "state": "verified_by_test",
+      "statement_sha256": "9e1c035047899a17a0ff78d97c7ad80047901db63e8c5a125d48e773cb607dfb",
+      "settings": [
+        "integration.aumc_linear_rule"
+      ],
+      "claim_type": "implementation_fact"
+    },
+    "opnca.default.integration-iv-bolus-c0": {
+      "revision": 1,
+      "state": "verified_by_test",
+      "statement_sha256": "54cdde3658ed9451e84fbf7cbf2040ec83cafece7e30b53c046823a1bfe3efa5",
+      "settings": [
+        "integration.iv_bolus_c0"
+      ],
+      "claim_type": "implementation_fact"
+    },
+    "opnca.default.integration-method": {
+      "revision": 1,
+      "state": "verified_by_test",
+      "statement_sha256": "37e69c65db10a42a9f7e44d77a92846fe2e158a345217d794fd37ba3fdd6dca7",
+      "settings": [
+        "integration.method"
+      ],
+      "claim_type": "implementation_fact"
+    },
+    "opnca.default.memory-max-memory-mb": {
+      "revision": 1,
+      "state": "verified_by_test",
+      "statement_sha256": "e5f4e415dfe05e090fa4fd5941ab932bf21df9d6b636d85be8401732b832cf4a",
+      "settings": [
+        "memory.max_memory_mb"
+      ],
+      "claim_type": "implementation_fact"
+    },
+    "opnca.default.missingness-policy": {
+      "revision": 1,
+      "state": "verified_by_test",
+      "statement_sha256": "f8d1ca025dd54e2828275b42730477a6ce27091751726ffed57d1e207e68bb8b",
+      "settings": [
+        "missingness.policy"
+      ],
+      "claim_type": "implementation_fact"
+    },
+    "opnca.default.route-require-identifiable-systemic-volume": {
+      "revision": 1,
+      "state": "verified_by_test",
+      "statement_sha256": "4b09f1162868cb8acc3b2a73e2e9f1e9e406d898b59c8d60e84850abc15c03c6",
+      "settings": [
+        "route.require_identifiable_systemic_volume"
+      ],
+      "claim_type": "implementation_fact"
+    },
+    "opnca.default.terminal-adjusted-r2-tolerance": {
+      "revision": 1,
+      "state": "verified_by_test",
+      "statement_sha256": "e9af365eb7e0f54ebbef2dce9c02d60a799b23aded97a704549ace29f74d4b97",
+      "settings": [
+        "terminal.adjusted_r2_tolerance"
+      ],
+      "claim_type": "implementation_fact"
+    },
+    "opnca.default.terminal-compatibility": {
+      "revision": 1,
+      "state": "verified_by_test",
+      "statement_sha256": "16a67e4ffae7e5f893ff44af2726c09c12a24cd0f1078f7d41ce6a4058453e6b",
+      "settings": [
+        "terminal.compatibility"
+      ],
+      "claim_type": "implementation_fact"
+    },
+    "opnca.default.terminal-exclude-tmax": {
+      "revision": 1,
+      "state": "verified_by_test",
+      "statement_sha256": "f953d291d3b5e883cab74e4c5dd0af5dcfd09cde0138877886998b70d56ffff7",
+      "settings": [
+        "terminal.exclude_tmax"
+      ],
+      "claim_type": "implementation_fact"
+    },
+    "opnca.default.terminal-min-points": {
+      "revision": 1,
+      "state": "verified_by_test",
+      "statement_sha256": "6bb7860957e0afa703f77a0ca03afd568c84dba7bb74ac311a0bb3a6710ae993",
+      "settings": [
+        "terminal.min_points"
+      ],
+      "claim_type": "implementation_fact"
+    },
+    "opnca.default.terminal-require-positive-lambda": {
+      "revision": 1,
+      "state": "verified_by_test",
+      "statement_sha256": "340c95f865aadde86856fde549423e9497326fa0c00fe95b71bc3c0da528d360",
+      "settings": [
+        "terminal.require_positive_lambda"
+      ],
+      "claim_type": "implementation_fact"
+    },
+    "opnca.limit.csv-units-fixed": {
+      "revision": 1,
+      "state": "verified_by_test",
+      "statement_sha256": "5258d8c57c93c2da924a4a4c294fe22780690f9242bc6d76da91285b4ba2c53a",
+      "settings": [],
+      "claim_type": "implementation_fact"
+    },
+    "opnca.metric.aucpartial-unsupported": {
+      "revision": 1,
+      "state": "verified_by_test",
+      "statement_sha256": "eccc514f1745f8305e078083d52dc07ce4b6b7a6baeff8a0d83eb9b72f441feb",
+      "settings": [],
+      "claim_type": "implementation_fact"
+    },
+    "opnca.metric.c0-unsupported": {
+      "revision": 1,
+      "state": "verified_by_test",
+      "statement_sha256": "56a829d5823dacfe563c81148f2e7197b7ddf4b95e08481e0e818e3fac1ebf17",
+      "settings": [],
+      "claim_type": "implementation_fact"
+    },
+    "opnca.metric.tlag-unsupported": {
+      "revision": 1,
+      "state": "verified_by_test",
+      "statement_sha256": "6a569aa85b77f9b3414a2f94538edeecef701bdc53b00bbdf16323351655771e",
+      "settings": [],
+      "claim_type": "implementation_fact"
+    },
+    "opnca.rejects.apso-with-reference": {
+      "revision": 1,
+      "state": "verified_by_test",
+      "statement_sha256": "59e173fc5607e9fe2528c6e67ec8acab4de9783ceeaae7ff6ce5c36f0265c9fd",
+      "settings": [
+        "engine.name",
+        "engine.exposure"
+      ],
+      "claim_type": "implementation_fact"
+    },
+    "opnca.rejects.blocked-with-censored": {
+      "revision": 1,
+      "state": "verified_by_test",
+      "statement_sha256": "69369beddb0e2a668cc759d573623686a39d7af622a4ad6dd7e79cb07be24d0d",
+      "settings": [
+        "engine.exposure",
+        "blq.analysis"
+      ],
+      "claim_type": "implementation_fact"
+    },
+    "opnca.rejects.censored-with-reference": {
+      "revision": 1,
+      "state": "verified_by_test",
+      "statement_sha256": "81bc375adff211d3b391fc32543b4d02ccc3acc5e74d31e80737115688c0c6ca",
+      "settings": [
+        "engine.name",
+        "blq.analysis"
+      ],
+      "claim_type": "implementation_fact"
+    },
+    "opnca.rejects.mi-with-reference": {
+      "revision": 1,
+      "state": "verified_by_test",
+      "statement_sha256": "a4e735069addc6e22c3ac117f723e7923a4a6a5b6c9136a852a8c9b714d968e9",
+      "settings": [
+        "engine.name",
+        "missingness.policy"
+      ],
+      "claim_type": "implementation_fact"
+    },
+    "opnca.rejects.threads-not-one": {
+      "revision": 1,
+      "state": "verified_by_test",
+      "statement_sha256": "3d87e960c7365d85c777e22ab0fe6331d191b69d40f0ec7337995302f123c305",
+      "settings": [
+        "engine.threads"
+      ],
+      "claim_type": "implementation_fact"
+    },
+    "opnca.values.blq-terminal": {
+      "revision": 1,
+      "state": "verified_by_test",
+      "statement_sha256": "2a8e9ff8772ea9100fdb10c5123159dbc9555513a6c7f353e62ec31627c7c7e1",
+      "settings": [
+        "blq.terminal"
+      ],
+      "claim_type": "implementation_fact"
+    },
+    "opnca.values.engine-backend": {
+      "revision": 1,
+      "state": "verified_by_test",
+      "statement_sha256": "82fcc762945fef2c30413113dc1e9b29645023894f1d5b26d4e9e37917fd29e0",
+      "settings": [
+        "engine.backend"
+      ],
+      "claim_type": "implementation_fact"
+    },
+    "opnca.values.engine-precision": {
+      "revision": 1,
+      "state": "verified_by_test",
+      "statement_sha256": "56f1b58a9884c48add3fc8eaa23d652d51b1a5e925d88c8e5de40a0c0585fe9a",
+      "settings": [
+        "engine.precision"
+      ],
+      "claim_type": "implementation_fact"
+    },
+    "opnca.values.engine-reference-terminal": {
+      "revision": 1,
+      "state": "verified_by_test",
+      "statement_sha256": "9396f496462de626c36f5d359fe751131b06905348c725028f335bf6cbd5ba47",
+      "settings": [
+        "engine.reference_terminal"
+      ],
+      "claim_type": "implementation_fact"
+    },
+    "opnca.values.integration-method": {
+      "revision": 1,
+      "state": "verified_by_test",
+      "statement_sha256": "29aed7df503065bbec39612d2ec2cc2e2b4bd95c1a1b2ecd8875312274ec1b7b",
+      "settings": [
+        "integration.method"
+      ],
+      "claim_type": "implementation_fact"
+    },
+    "opnca.values.missingness-policy": {
+      "revision": 1,
+      "state": "verified_by_test",
+      "statement_sha256": "b469d4a5f1609b39a6da94e0f2861aecf132592b61fb80c741f995c39690692a",
+      "settings": [
+        "missingness.policy"
+      ],
+      "claim_type": "implementation_fact"
+    },
+    "opnca.values.terminal-estimator": {
+      "revision": 1,
+      "state": "verified_by_test",
+      "statement_sha256": "dbaada839e5da57ccd760f8b1bc52f72d6de12ed31fd1637649e8be66ed336a3",
+      "settings": [
+        "terminal.estimator"
+      ],
+      "claim_type": "implementation_fact"
+    }
+  },
+  "digest": "46201f4b0ee92615f02f926d10babbe976aba4fa81659247dddb20981457eb9b"
+}

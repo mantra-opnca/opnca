@@ -1,0 +1,35 @@
+{
+ "generated_by": "evals/mcp/truth.py (opnca reference engine, refit mode)",
+ "profiles": {
+  "cohort-01": {
+   "auctau": 726.2230172895502,
+   "cavgss": 30.25929238706459,
+   "fluctuation_pct": 265.594446069584
+  },
+  "cohort-02": {
+   "auctau": 685.1694805764541,
+   "cavgss": 28.548728357352257,
+   "fluctuation_pct": 279.42750724816705
+  },
+  "cohort-03": {
+   "auctau": 1110.9556652168537,
+   "cavgss": 46.289819384035575,
+   "fluctuation_pct": 572.6010676365103
+  },
+  "cohort-04": {
+   "auctau": 605.7935439759879,
+   "cavgss": 25.24139766566616,
+   "fluctuation_pct": 317.68446843604573
+  },
+  "cohort-05": {
+   "auctau": 567.5012822508022,
+   "cavgss": 23.645886760450093,
+   "fluctuation_pct": 337.4455811632297
+  },
+  "cohort-06": {
+   "auctau": 540.9501090690878,
+   "cavgss": 22.53958787787866,
+   "fluctuation_pct": 357.1138941675078
+  }
+ }
+}

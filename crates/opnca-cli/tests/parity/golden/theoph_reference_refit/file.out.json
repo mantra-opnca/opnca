@@ -1,0 +1,131 @@
+{
+  "schema_version": "opnca-results/v4",
+  "engine": "reference:refit",
+  "profiles": [
+    {
+      "profile_id": "1",
+      "results": [
+        {
+          "metric": "Cmax",
+          "estimand": "ObservedOnly",
+          "value": 10.5,
+          "unit": "ng/mL",
+          "status": "Ok",
+          "flags": [],
+          "provenance": {
+            "engine": "reference:refit",
+            "backend": "reference",
+            "plan_hash": "47bec302f8360042fc6a0fcc9f175ea99f7c1fb7ab758e76fb55cba879a3053a",
+            "input_hash": "6c61ce66b12487097b94f682e7c1956a97f34152c97380f04135bb4609da743c",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 0,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 0,
+              "unbridged_gaps": 0
+            }
+          }
+        },
+        {
+          "metric": "AucLast",
+          "estimand": "ObservedOnly",
+          "value": 147.1422485370038,
+          "unit": "ng/mL*h",
+          "status": "Ok",
+          "flags": [],
+          "provenance": {
+            "engine": "reference:refit",
+            "backend": "reference",
+            "plan_hash": "47bec302f8360042fc6a0fcc9f175ea99f7c1fb7ab758e76fb55cba879a3053a",
+            "input_hash": "6c61ce66b12487097b94f682e7c1956a97f34152c97380f04135bb4609da743c",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 0,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 0,
+              "unbridged_gaps": 0
+            }
+          }
+        },
+        {
+          "metric": "AucInfObs",
+          "estimand": "ObservedOnly",
+          "value": 214.83113157522962,
+          "unit": "ng/mL*h",
+          "status": "Ok",
+          "flags": [],
+          "provenance": {
+            "engine": "reference:refit",
+            "backend": "reference",
+            "plan_hash": "47bec302f8360042fc6a0fcc9f175ea99f7c1fb7ab758e76fb55cba879a3053a",
+            "input_hash": "6c61ce66b12487097b94f682e7c1956a97f34152c97380f04135bb4609da743c",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 0,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 0,
+              "unbridged_gaps": 0
+            }
+          }
+        },
+        {
+          "metric": "LambdaZ",
+          "estimand": "ObservedOnly",
+          "value": 0.04845699696577488,
+          "unit": "1/h",
+          "status": "Ok",
+          "flags": [],
+          "provenance": {
+            "engine": "reference:refit",
+            "backend": "reference",
+            "plan_hash": "47bec302f8360042fc6a0fcc9f175ea99f7c1fb7ab758e76fb55cba879a3053a",
+            "input_hash": "6c61ce66b12487097b94f682e7c1956a97f34152c97380f04135bb4609da743c",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 0,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 0,
+              "unbridged_gaps": 0
+            }
+          }
+        },
+        {
+          "metric": "HalfLife",
+          "estimand": "ObservedOnly",
+          "value": 14.304377571096994,
+          "unit": "h",
+          "status": "Ok",
+          "flags": [],
+          "provenance": {
+            "engine": "reference:refit",
+            "backend": "reference",
+            "plan_hash": "47bec302f8360042fc6a0fcc9f175ea99f7c1fb7ab758e76fb55cba879a3053a",
+            "input_hash": "6c61ce66b12487097b94f682e7c1956a97f34152c97380f04135bb4609da743c",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 0,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 0,
+              "unbridged_gaps": 0
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

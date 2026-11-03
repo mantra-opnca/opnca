@@ -1,0 +1,19 @@
+id = "opnca-repo"
+issuer = "opnca project"
+title = "opnca source repository (settings registry, resolver, metric table and ingestion code)"
+document_version = "The repository commit this corpus is compiled into (workspace version 0.1.4 at drafting)"
+status = "final"
+url = "https://github.com/mantra-opnca/opnca"
+publication_date = ""
+jurisdiction = "none"
+language = "en"
+retrieved_at = "2026-11-02"
+verified_at = "2026-11-02"
+sha256 = ""
+bytes = 0
+media_type = "application/x-git-repository"
+extraction_tool = "none (claims are checked mechanically by the opnca-application evidence test)"
+redistribution = "redistributable"
+supersedes = []
+superseded_by = []
+notes = "Source for implementation_fact claims. It is pinned by the commit the corpus is compiled into rather than by a fetched-file hash, so sha256 is empty; this is the only public source allowed an empty sha256 (REPOSITORY_SOURCE_ID in opnca-evidence). Locators use section = workspace-relative file path, page = empty, paragraph = symbol. These claims state what the software does; they are not regulatory or scientific endorsement of any default."

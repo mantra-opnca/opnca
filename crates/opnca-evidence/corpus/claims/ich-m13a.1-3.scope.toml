@@ -1,0 +1,42 @@
+id = "ich-m13a.1-3.scope"
+revision = 1
+type = "regulatory_guidance"
+strength = "scope"
+statement = "ICH M13A addresses the scientific and technical aspects of study design and data analysis for bioequivalence assessment based on pharmacokinetic endpoints for orally administered immediate-release solid dosage forms. How regulators make decisions from a BE assessment, and acceptance of comparator products across regions, are outside its scope. The M13 series does not cover PK study design or analysis for bioavailability assessment in new drug development (for example relative BA, food-effect, drug-drug interaction or special-population studies, bridging without a need to show BE, or dosing-regimen or route changes)."
+tags = ["scope", "bioequivalence", "immediate_release", "oral", "applicability"]
+exceptions = [
+  "Highly variable drugs, narrow therapeutic index drugs and complex designs (e.g. adaptive) are deferred to M13C (section 1.3, paragraph 4), not covered by M13A.",
+  "Biowaivers for additional strengths are deferred to M13B (section 1.3, paragraph 3).",
+  "Section 1.2.1 (printed p.1, pdf p.5, paragraph 1) says the PK principles are generally applicable to e.g. oral solutions when BE studies are needed and to certain non-oral products relying on systemic exposure (rectal, inhalation, nasal); that extension is a separate statement and is not asserted by this claim.",
+]
+conflicts = []
+related = ["ich-m13a.2-2-1.analysis-population-protocol", "ema-m13a.overview.eu-effective-date", "fda-m10.1-3.scope"]
+notes = "Use this claim to refuse or limit answers for IV, modified-release, nonclinical, new-drug relative-BA or descriptive NCA questions: M13A content should not be served as general NCA guidance outside this scope. Paragraph 2 also notes that multi-comparator and multi-test designs are included without prejudice to regional law."
+
+[source]
+id = "ich-m13a-2024"
+section = "1.3"
+page = "2 (pdf p.6)"
+paragraph = "1, 2, 5"
+excerpt = ""
+
+[applicability]
+purpose = ["bioequivalence"]
+dosage_form = ["oral_immediate_release"]
+route = ["extravascular"]
+population = ["human"]
+jurisdiction = ["ich", "eu", "us"]
+
+[review]
+state = "reviewed"
+drafted_by = "Claude (drafting assistant, issue #66)"
+drafted_at = "2026-11-02"
+reviewer = "John Prybylski"
+reviewed_at = "2026-11-03"
+
+[[review.history]]
+state = "reviewed"
+reviewer = "John Prybylski"
+date = "2026-11-03"
+revision = 1
+note = "Accepted as drafted; M13A and M10 apply to ich, eu and us"

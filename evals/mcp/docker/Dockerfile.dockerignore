@@ -1,0 +1,14 @@
+# Build context is the repository root; keep it small and free of local state.
+.git
+**/target
+**/.DS_Store
+evals/mcp/results
+reports
+research_notes
+publication
+docs/assets/img
+bindings/r/src/rust/target
+bindings/r/src/*.so
+bindings/r/src/*.o
+**/.opnca
+**/node_modules

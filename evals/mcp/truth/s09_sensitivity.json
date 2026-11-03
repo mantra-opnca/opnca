@@ -1,0 +1,30 @@
+{
+ "generated_by": "evals/mcp/truth.py (opnca reference engine, refit mode)",
+ "max_rel_diff": 0.1624923842014066,
+ "profiles": {
+  "cohort-01": {
+   "linear": 760.69525,
+   "linear_up_log_down": 726.2230172895502
+  },
+  "cohort-02": {
+   "linear": 719.99975,
+   "linear_up_log_down": 685.1694805764541
+  },
+  "cohort-03": {
+   "linear": 1291.4775,
+   "linear_up_log_down": 1110.9556652168537
+  },
+  "cohort-04": {
+   "linear": 640.056,
+   "linear_up_log_down": 605.7935439759879
+  },
+  "cohort-05": {
+   "linear": 600.9495000000001,
+   "linear_up_log_down": 567.5012822508022
+  },
+  "cohort-06": {
+   "linear": 573.9655,
+   "linear_up_log_down": 540.9501090690878
+  }
+ }
+}

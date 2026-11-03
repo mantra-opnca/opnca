@@ -1,0 +1,35 @@
+id = "fda-m10.status-page.final-guidance"
+revision = 1
+type = "regulatory_guidance"
+strength = "legal_status"
+statement = "FDA's guidance page lists M10 Bioanalytical Method Validation and Study Sample Analysis as a final guidance dated November 2022 (docket FDA-2019-D-1469, issued by CDER and CBER), replacing the June 2019 draft M10 guidance."
+tags = ["version_status", "final", "fda", "us", "bioanalysis"]
+exceptions = []
+conflicts = []
+related = ["fda-m10.1-3.nonbinding", "fda-m10.1-3.scope"]
+notes = "Page reports 'Content current as of 06/12/2024'. The replacement of the 2019 draft is also stated in the PDF, section 1.1 (printed p.1, pdf p.6, paragraph 2). Re-verify status on each corpus refresh, since FDA may revise or withdraw guidance."
+
+[source]
+id = "fda-m10-status-page"
+section = "Guidance document summary"
+page = ""
+paragraph = "header block and summary paragraph"
+excerpt = ""
+
+[applicability]
+purpose = ["bioanalysis"]
+jurisdiction = ["ich", "eu", "us"]
+
+[review]
+state = "reviewed"
+drafted_by = "Claude (drafting assistant, issue #66)"
+drafted_at = "2026-11-02"
+reviewer = "John Prybylski"
+reviewed_at = "2026-11-03"
+
+[[review.history]]
+state = "reviewed"
+reviewer = "John Prybylski"
+date = "2026-11-03"
+revision = 1
+note = "Accepted as drafted; M13A and M10 apply to ich, eu and us"

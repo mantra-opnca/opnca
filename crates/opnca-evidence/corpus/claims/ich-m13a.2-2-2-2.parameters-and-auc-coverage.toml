@@ -1,0 +1,44 @@
+id = "ich-m13a.2-2-2-2.parameters-and-auc-coverage"
+revision = 1
+type = "regulatory_guidance"
+strength = "recommendation"
+statement = "For single-dose BE studies under M13A, AUC(0-t) and Cmax (plus early-exposure parameters where applicable) are the primary parameters, while AUC(0-inf), AUC(0-t)/AUC(0-inf), tmax, kel and t1/2 are additional parameters for judging study acceptability. AUC(0-t) should cover at least 80% of AUC(0-inf); if this ratio is below 80% in more than 20% of observations, the study's validity may need to be discussed."
+tags = ["primary_endpoints", "auc", "cmax", "auc_inf", "extrapolation", "percent_extrapolated", "terminal_phase", "single_dose", "bioequivalence"]
+exceptions = [
+  "When AUC is truncated at 72 hours for long half-life drugs, AUC(0-72h) is the primary AUC and AUC(0-inf), the AUC ratio, kel and t1/2 are not required (same paragraph; see ich-m13a.2-1-8-2.truncated-auc).",
+  "Steady-state studies use CmaxSS and AUC(0-tauSS) as primary parameters (paragraph 3), not covered by this claim.",
+  "Scoped to BE studies with non-replicate designs under M13A section 2.2.",
+]
+conflicts = []
+related = ["ich-m13a.2-1-8-2.truncated-auc", "ich-m13a.2-1-8.sampling-and-terminal-points", "ich-m13a.2-2-2-2.actual-times-and-methods"]
+notes = "The 80% coverage expectation also appears in section 2.1.8, paragraph 1 (printed p.8, pdf p.12). Equivalent in opnca terms: percent AUC extrapolated at most 20% per profile, with a study-level 20%-of-observations trigger for discussion; reviewer should confirm that framing before any tool reports it. Section 2.2.4 (printed p.13, pdf p.17) restates Cmax and AUC(0-t) as the BE parameters for most products, with a 90% CI acceptance range of 80.00-125.00%."
+
+[source]
+id = "ich-m13a-2024"
+section = "2.2.2.2"
+page = "11 (pdf p.15)"
+paragraph = "1"
+excerpt = ""
+
+[applicability]
+purpose = ["bioequivalence"]
+dosage_form = ["oral_immediate_release"]
+route = ["extravascular"]
+population = ["human"]
+regimen = ["single_dose"]
+design = ["crossover", "parallel"]
+jurisdiction = ["ich", "eu", "us"]
+
+[review]
+state = "reviewed"
+drafted_by = "Claude (drafting assistant, issue #66)"
+drafted_at = "2026-11-02"
+reviewer = "John Prybylski"
+reviewed_at = "2026-11-03"
+
+[[review.history]]
+state = "reviewed"
+reviewer = "John Prybylski"
+date = "2026-11-03"
+revision = 1
+note = "Accepted as drafted; M13A and M10 apply to ich, eu and us"

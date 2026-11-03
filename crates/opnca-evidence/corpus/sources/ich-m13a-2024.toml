@@ -1,0 +1,26 @@
+id = "ich-m13a-2024"
+issuer = "ICH"
+title = "ICH Harmonised Guideline M13A: Bioequivalence for Immediate-Release Solid Oral Dosage Forms"
+document_version = "Final version (Step 4), adopted on 23 July 2024"
+status = "final"
+url = "https://database.ich.org/sites/default/files/ICH_M13A_Step4_Final_Guideline_2024_0723.pdf"
+publication_date = "2024-07-23"
+jurisdiction = "ich"
+language = "en"
+retrieved_at = "2026-11-02"
+verified_at = "2026-11-02"
+sha256 = "97504546d6d4fc8c9626ae9f606d26ba6466c2e131fd4f3aa010a5222f084ec8"
+bytes = 575978
+media_type = "application/pdf"
+extraction_tool = "pdftotext 26.09.0 (poppler, -layout)"
+redistribution = "link_only"
+supersedes = []
+superseded_by = []
+notes = "25-page PDF. Printed page numbers start at the Introduction: printed page N = PDF page N+4 for the body (printed 1 = pdf p.5); title, history and TOC pages carry no or roman page numbers. Document history: Step 2 endorsement 20 December 2022; Step 4 endorsement 23 July 2024. Section 2.2 covers data analysis for non-replicate designs only; highly variable drugs, narrow therapeutic index drugs and complex designs are deferred to M13C (section 1.3). The ICH legal notice permits reproduction with acknowledgement, but the corpus stores no text from the document (link_only). Claims from this source apply to ICH, EU and US by maintainer decision (2026-11-03): M13A is treated as one harmonised guideline in every jurisdiction. A separate FDA adoption record has not been added."
+
+[[adoption]]
+jurisdiction = "eu"
+body = "EMA"
+effective_date = "2025-01-25"
+url = "https://www.ema.europa.eu/en/scientific-guidelines/ich-guideline-m13a-bioequivalence-immediate-release-solid-oral-dosage-forms"
+scope_note = "EMA lists the M13A Step 5 guideline (EMA/CHMP/ICH/953493/2022) with legal effective date 25/01/2025. From that date it supersedes the applicable parts of the EMA Guideline on the investigation of bioequivalence that concern BE study considerations and data analysis for a non-replicate study design. EMA also lists an M13A Q&A document (EMA/CHMP/ICH/325575/2024, effective 25/01/2025) and EU implementation considerations (EMA/531548/2024, first published 26/02/2025); neither was fetched or reviewed in this pass. See source ema-m13a-overview-page and claim ema-m13a.overview.eu-effective-date."

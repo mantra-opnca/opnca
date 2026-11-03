@@ -1,0 +1,41 @@
+id = "ich-m13a.2-1-8-1.first-point-cmax"
+revision = 1
+type = "regulatory_guidance"
+strength = "recommendation"
+statement = "M13A notes that when a subject's Cmax occurs at the first post-dose sample, the true Cmax may have been missed; in that case the robustness of the BE results to the possibly missed Cmax should be discussed, which may include an additional analysis with the affected subjects' data removed."
+tags = ["cmax", "first_point_cmax", "sampling_schedule", "sensitivity_analysis", "diagnostics", "bioequivalence"]
+exceptions = [
+  "The additional analysis is described as something the discussion could include, not as a replacement for the primary analysis.",
+  "Paragraph 1 is a design recommendation (frequent early sampling to avoid first-point Cmax), not covered by this claim.",
+]
+conflicts = []
+related = ["ich-m13a.2-1-8.sampling-and-terminal-points", "ich-m13a.2-2-1-1.extreme-values"]
+notes = "Relevant to the first-observation-peak warning proposed in the issue #66 research report (no such flag was found in opnca crates at drafting time): the guideline supports flagging and a sensitivity discussion, not automatic exclusion. Reviewer should confirm 'additional analysis' is best read as a supportive/sensitivity analysis."
+
+[source]
+id = "ich-m13a-2024"
+section = "2.1.8.1"
+page = "9 (pdf p.13)"
+paragraph = "2"
+excerpt = ""
+
+[applicability]
+purpose = ["bioequivalence"]
+dosage_form = ["oral_immediate_release"]
+route = ["extravascular"]
+population = ["human"]
+jurisdiction = ["ich", "eu", "us"]
+
+[review]
+state = "reviewed"
+drafted_by = "Claude (drafting assistant, issue #66)"
+drafted_at = "2026-11-02"
+reviewer = "John Prybylski"
+reviewed_at = "2026-11-03"
+
+[[review.history]]
+state = "reviewed"
+reviewer = "John Prybylski"
+date = "2026-11-03"
+revision = 1
+note = "Accepted as drafted; M13A and M10 apply to ich, eu and us"

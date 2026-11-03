@@ -1,0 +1,31 @@
+id = "be.outliers"
+revision = 1
+type = "regulatory_guidance"
+strength = "recommendation"
+statement = "In a bioequivalence study, extreme values should not be removed from the statistical analysis solely because a statistical outlier test flags them."
+tags = ["outliers", "extreme_values", "exclusion"]
+exceptions = ["Documented protocol violations are handled separately."]
+conflicts = []
+related = ["be.blq"]
+notes = "fixture"
+
+[source]
+id = "guide-final"
+section = "2.1"
+page = "3"
+paragraph = "1"
+excerpt = ""
+
+[applicability]
+purpose = ["bioequivalence"]
+dosage_form = ["oral_immediate_release"]
+route = ["extravascular"]
+population = ["human"]
+jurisdiction = ["ich", "eu"]
+
+[review]
+state = "reviewed"
+drafted_by = "fixture"
+drafted_at = "2026-11-01"
+reviewer = "Fixture Reviewer"
+reviewed_at = "2026-11-02"

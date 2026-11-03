@@ -1,0 +1,34 @@
+id = "opnca.default.terminal-adjusted-r2-tolerance"
+revision = 1
+type = "implementation_fact"
+strength = "software_default"
+statement = "opnca's default adjusted R-squared tolerance for terminal-phase selection is 0.0001 (setting terminal.adjusted_r2_tolerance, CLI flag --terminal-adjusted-r2-tolerance): candidates within this distance of the best adjusted R-squared are treated as tied and the longest tied suffix is selected (PKNCA-compatible rule)."
+tags = ["default", "terminal_phase", "lambda_z", "adjusted_r2", "tolerance", "suffix_selection", "pknca"]
+exceptions = [
+  "TOML config schema_version = 1 keeps a legacy default for this key (see the ConfigV1Deprecated notice in resolve.rs); schema_version = 2, CLI flags and MCP requests use the canonical default. The schema_version = 1 default is 0.",
+  "This is the software default only; it is not a recommendation for any particular study, and a protocol or SAP may require a different value.",
+]
+conflicts = []
+related = []
+notes = "Implementation fact checked mechanically by the opnca-application evidence test against the code at the pinned commit."
+material = "implemented_tested"
+settings = ["terminal.adjusted_r2_tolerance"]
+
+[implementation_check]
+kind = "setting_default"
+key = "terminal.adjusted_r2_tolerance"
+value = 0.0001
+
+[source]
+id = "opnca-repo"
+section = "crates/opnca-application/src/settings.rs"
+page = ""
+paragraph = "REGISTRY: terminal.adjusted_r2_tolerance"
+excerpt = ""
+
+[review]
+state = "verified_by_test"
+drafted_by = "Claude (drafting assistant, issue #66)"
+drafted_at = "2026-11-02"
+reviewer = ""
+reviewed_at = ""

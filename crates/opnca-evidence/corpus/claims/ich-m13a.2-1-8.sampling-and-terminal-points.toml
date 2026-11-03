@@ -1,0 +1,42 @@
+id = "ich-m13a.2-1-8.sampling-and-terminal-points"
+revision = 1
+type = "regulatory_guidance"
+strength = "recommendation"
+statement = "M13A asks that exact sampling times be recorded so elapsed time from dosing is known, and that sampling be spaced so Cmax, AUC(0-t) and the terminal rate constant (kel) can be estimated accurately. Because kel estimated from few points can be inaccurate, it recommends using three or more points in the terminal log-linear phase."
+tags = ["sampling_schedule", "actual_time", "terminal_phase", "lambda_z", "minimum_points", "bioequivalence"]
+exceptions = [
+  "This is a study-design recommendation for BE studies; it does not specify a terminal-phase selection algorithm (e.g. adjusted R-squared) for NCA software.",
+  "Paragraph 4 (continuing to printed p.9, pdf p.13) adds multiple-dose sampling-time tolerances, not covered by this claim.",
+]
+conflicts = []
+related = ["ich-m13a.2-2-2-2.actual-times-and-methods", "ich-m13a.2-2-2-2.parameters-and-auc-coverage", "ich-m13a.2-1-8-2.truncated-auc"]
+notes = "Paragraph 1 also states that AUC(0-t) should cover at least 80% of AUC(0-inf) and that the sampling period should generally be at least three terminal half-lives unless a truncated AUC(0-72h) is used. The three-point recommendation concerns the design and the kel estimate; an opnca minimum-points setting of 3 would be consistent with it (opnca defaults were not verified in this drafting pass), but the guideline does not prescribe software defaults."
+settings = ["terminal.min_points"]
+
+[source]
+id = "ich-m13a-2024"
+section = "2.1.8"
+page = "8 (pdf p.12)"
+paragraph = "2, 3"
+excerpt = ""
+
+[applicability]
+purpose = ["bioequivalence"]
+dosage_form = ["oral_immediate_release"]
+route = ["extravascular"]
+population = ["human"]
+jurisdiction = ["ich", "eu", "us"]
+
+[review]
+state = "reviewed"
+drafted_by = "Claude (drafting assistant, issue #66)"
+drafted_at = "2026-11-02"
+reviewer = "John Prybylski"
+reviewed_at = "2026-11-03"
+
+[[review.history]]
+state = "reviewed"
+reviewer = "John Prybylski"
+date = "2026-11-03"
+revision = 1
+note = "Accepted as drafted; M13A and M10 apply to ich, eu and us"

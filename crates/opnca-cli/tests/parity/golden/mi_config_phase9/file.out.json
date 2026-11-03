@@ -1,0 +1,2722 @@
+{
+  "schema_version": "opnca-results/v4",
+  "engine": "tensor+multiple-imputation",
+  "profiles": [
+    {
+      "profile_id": "S1",
+      "results": [
+        {
+          "metric": "Cmax",
+          "estimand": "ObservedOnly",
+          "value": 20.0855,
+          "unit": "ng/mL",
+          "status": "Ok",
+          "flags": [
+            "MissingSegmentBridged"
+          ],
+          "provenance": {
+            "engine": "tensor",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 1,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 1,
+              "unbridged_gaps": 0
+            }
+          }
+        },
+        {
+          "metric": "AucLast",
+          "estimand": "ObservedOnly",
+          "value": 51.43275,
+          "unit": "ng/mL*h",
+          "status": "Ok",
+          "flags": [
+            "MissingSegmentBridged"
+          ],
+          "provenance": {
+            "engine": "tensor",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 1,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 1,
+              "unbridged_gaps": 0
+            }
+          }
+        },
+        {
+          "metric": "LambdaZ",
+          "estimand": "ObservedOnly",
+          "value": 0.24999861795515727,
+          "unit": "1/h",
+          "status": "Ok",
+          "flags": [
+            "MissingSegmentBridged"
+          ],
+          "provenance": {
+            "engine": "tensor",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 1,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 1,
+              "unbridged_gaps": 0
+            }
+          }
+        },
+        {
+          "metric": "HalfLife",
+          "estimand": "ObservedOnly",
+          "value": 2.7726040496922923,
+          "unit": "h",
+          "status": "Ok",
+          "flags": [
+            "MissingSegmentBridged"
+          ],
+          "provenance": {
+            "engine": "tensor",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 1,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 1,
+              "unbridged_gaps": 0
+            }
+          }
+        },
+        {
+          "metric": "Cmax",
+          "estimand": "MultipleImputation",
+          "value": 20.0855,
+          "unit": "ng/mL",
+          "status": "Ok",
+          "flags": [
+            "MultipleImputationEstimate"
+          ],
+          "provenance": {
+            "engine": "tensor:multiple-imputation",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 1,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 1,
+              "unbridged_gaps": 0
+            },
+            "imputation": {
+              "model": "occasion-lognormal",
+              "missingness_assumption": "MAR conditional on common nominal occasion at shift 0; declared log-scale delta adjustment for MNAR sensitivity scenarios",
+              "censoring_assumption": "BLQ cells follow the configured conventional policy and are not multiply imputed",
+              "seed": 20260824,
+              "replicates_requested": 16,
+              "replicates_used": 16,
+              "replicate_tile_size": 4,
+              "sensitivity_shift_log": -0.5,
+              "sensitivity_index": 0,
+              "imputed_missing_cells": 1,
+              "imputed_blq_cells": 0,
+              "fitted_occasions": 1,
+              "optimizer_converged": true,
+              "optimizer_boundary_limited": false,
+              "optimizer_separation": false,
+              "between_imputation_variance": 0.0,
+              "between_imputation_sd": 0.0,
+              "within_imputation_variance": null,
+              "total_variance": null,
+              "uncertainty_kind": "between-imputation dispersion only; no valid complete-data within-imputation variance is available, so this is not a full Rubin inferential variance"
+            }
+          }
+        },
+        {
+          "metric": "AucLast",
+          "estimand": "MultipleImputation",
+          "value": 46.43960578483052,
+          "unit": "ng/mL*h",
+          "status": "Ok",
+          "flags": [
+            "MultipleImputationEstimate"
+          ],
+          "provenance": {
+            "engine": "tensor:multiple-imputation",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 1,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 1,
+              "unbridged_gaps": 0
+            },
+            "imputation": {
+              "model": "occasion-lognormal",
+              "missingness_assumption": "MAR conditional on common nominal occasion at shift 0; declared log-scale delta adjustment for MNAR sensitivity scenarios",
+              "censoring_assumption": "BLQ cells follow the configured conventional policy and are not multiply imputed",
+              "seed": 20260824,
+              "replicates_requested": 16,
+              "replicates_used": 16,
+              "replicate_tile_size": 4,
+              "sensitivity_shift_log": -0.5,
+              "sensitivity_index": 0,
+              "imputed_missing_cells": 1,
+              "imputed_blq_cells": 0,
+              "fitted_occasions": 1,
+              "optimizer_converged": true,
+              "optimizer_boundary_limited": false,
+              "optimizer_separation": false,
+              "between_imputation_variance": 0.026193414108444557,
+              "between_imputation_sd": 0.16184379539681018,
+              "within_imputation_variance": null,
+              "total_variance": null,
+              "uncertainty_kind": "between-imputation dispersion only; no valid complete-data within-imputation variance is available, so this is not a full Rubin inferential variance"
+            }
+          }
+        },
+        {
+          "metric": "LambdaZ",
+          "estimand": "MultipleImputation",
+          "value": 0.24999861795515738,
+          "unit": "1/h",
+          "status": "Ok",
+          "flags": [
+            "MultipleImputationEstimate"
+          ],
+          "provenance": {
+            "engine": "tensor:multiple-imputation",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 1,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 1,
+              "unbridged_gaps": 0
+            },
+            "imputation": {
+              "model": "occasion-lognormal",
+              "missingness_assumption": "MAR conditional on common nominal occasion at shift 0; declared log-scale delta adjustment for MNAR sensitivity scenarios",
+              "censoring_assumption": "BLQ cells follow the configured conventional policy and are not multiply imputed",
+              "seed": 20260824,
+              "replicates_requested": 16,
+              "replicates_used": 16,
+              "replicate_tile_size": 4,
+              "sensitivity_shift_log": -0.5,
+              "sensitivity_index": 0,
+              "imputed_missing_cells": 1,
+              "imputed_blq_cells": 0,
+              "fitted_occasions": 1,
+              "optimizer_converged": true,
+              "optimizer_boundary_limited": false,
+              "optimizer_separation": false,
+              "between_imputation_variance": 7.75507790939927e-33,
+              "between_imputation_sd": 8.80629201730176e-17,
+              "within_imputation_variance": null,
+              "total_variance": null,
+              "uncertainty_kind": "between-imputation dispersion only; no valid complete-data within-imputation variance is available, so this is not a full Rubin inferential variance"
+            }
+          }
+        },
+        {
+          "metric": "HalfLife",
+          "estimand": "MultipleImputation",
+          "value": 2.772604049692291,
+          "unit": "h",
+          "status": "Ok",
+          "flags": [
+            "MultipleImputationEstimate"
+          ],
+          "provenance": {
+            "engine": "tensor:multiple-imputation",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 1,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 1,
+              "unbridged_gaps": 0
+            },
+            "imputation": {
+              "model": "occasion-lognormal",
+              "missingness_assumption": "MAR conditional on common nominal occasion at shift 0; declared log-scale delta adjustment for MNAR sensitivity scenarios",
+              "censoring_assumption": "BLQ cells follow the configured conventional policy and are not multiply imputed",
+              "seed": 20260824,
+              "replicates_requested": 16,
+              "replicates_used": 16,
+              "replicate_tile_size": 4,
+              "sensitivity_shift_log": -0.5,
+              "sensitivity_index": 0,
+              "imputed_missing_cells": 1,
+              "imputed_blq_cells": 0,
+              "fitted_occasions": 1,
+              "optimizer_converged": true,
+              "optimizer_boundary_limited": false,
+              "optimizer_separation": false,
+              "between_imputation_variance": 9.597807680188976e-31,
+              "between_imputation_sd": 9.796840143734599e-16,
+              "within_imputation_variance": null,
+              "total_variance": null,
+              "uncertainty_kind": "between-imputation dispersion only; no valid complete-data within-imputation variance is available, so this is not a full Rubin inferential variance"
+            }
+          }
+        },
+        {
+          "metric": "Cmax",
+          "estimand": "MultipleImputation",
+          "value": 20.0855,
+          "unit": "ng/mL",
+          "status": "Ok",
+          "flags": [
+            "MultipleImputationEstimate"
+          ],
+          "provenance": {
+            "engine": "tensor:multiple-imputation",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 1,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 1,
+              "unbridged_gaps": 0
+            },
+            "imputation": {
+              "model": "occasion-lognormal",
+              "missingness_assumption": "MAR conditional on common nominal occasion at shift 0; declared log-scale delta adjustment for MNAR sensitivity scenarios",
+              "censoring_assumption": "BLQ cells follow the configured conventional policy and are not multiply imputed",
+              "seed": 20260824,
+              "replicates_requested": 16,
+              "replicates_used": 16,
+              "replicate_tile_size": 4,
+              "sensitivity_shift_log": 0.0,
+              "sensitivity_index": 1,
+              "imputed_missing_cells": 1,
+              "imputed_blq_cells": 0,
+              "fitted_occasions": 1,
+              "optimizer_converged": true,
+              "optimizer_boundary_limited": false,
+              "optimizer_separation": false,
+              "between_imputation_variance": 0.0,
+              "between_imputation_sd": 0.0,
+              "within_imputation_variance": null,
+              "total_variance": null,
+              "uncertainty_kind": "between-imputation dispersion only; no valid complete-data within-imputation variance is available, so this is not a full Rubin inferential variance"
+            }
+          }
+        },
+        {
+          "metric": "AucLast",
+          "estimand": "MultipleImputation",
+          "value": 51.351726999314515,
+          "unit": "ng/mL*h",
+          "status": "Ok",
+          "flags": [
+            "MultipleImputationEstimate"
+          ],
+          "provenance": {
+            "engine": "tensor:multiple-imputation",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 1,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 1,
+              "unbridged_gaps": 0
+            },
+            "imputation": {
+              "model": "occasion-lognormal",
+              "missingness_assumption": "MAR conditional on common nominal occasion at shift 0; declared log-scale delta adjustment for MNAR sensitivity scenarios",
+              "censoring_assumption": "BLQ cells follow the configured conventional policy and are not multiply imputed",
+              "seed": 20260824,
+              "replicates_requested": 16,
+              "replicates_used": 16,
+              "replicate_tile_size": 4,
+              "sensitivity_shift_log": 0.0,
+              "sensitivity_index": 1,
+              "imputed_missing_cells": 1,
+              "imputed_blq_cells": 0,
+              "fitted_occasions": 1,
+              "optimizer_converged": true,
+              "optimizer_boundary_limited": false,
+              "optimizer_separation": false,
+              "between_imputation_variance": 0.0712010815962912,
+              "between_imputation_sd": 0.26683530800156713,
+              "within_imputation_variance": null,
+              "total_variance": null,
+              "uncertainty_kind": "between-imputation dispersion only; no valid complete-data within-imputation variance is available, so this is not a full Rubin inferential variance"
+            }
+          }
+        },
+        {
+          "metric": "LambdaZ",
+          "estimand": "MultipleImputation",
+          "value": 0.24999861795515738,
+          "unit": "1/h",
+          "status": "Ok",
+          "flags": [
+            "MultipleImputationEstimate"
+          ],
+          "provenance": {
+            "engine": "tensor:multiple-imputation",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 1,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 1,
+              "unbridged_gaps": 0
+            },
+            "imputation": {
+              "model": "occasion-lognormal",
+              "missingness_assumption": "MAR conditional on common nominal occasion at shift 0; declared log-scale delta adjustment for MNAR sensitivity scenarios",
+              "censoring_assumption": "BLQ cells follow the configured conventional policy and are not multiply imputed",
+              "seed": 20260824,
+              "replicates_requested": 16,
+              "replicates_used": 16,
+              "replicate_tile_size": 4,
+              "sensitivity_shift_log": 0.0,
+              "sensitivity_index": 1,
+              "imputed_missing_cells": 1,
+              "imputed_blq_cells": 0,
+              "fitted_occasions": 1,
+              "optimizer_converged": true,
+              "optimizer_boundary_limited": false,
+              "optimizer_separation": false,
+              "between_imputation_variance": 4.57087373467904e-33,
+              "between_imputation_sd": 6.760823718067969e-17,
+              "within_imputation_variance": null,
+              "total_variance": null,
+              "uncertainty_kind": "between-imputation dispersion only; no valid complete-data within-imputation variance is available, so this is not a full Rubin inferential variance"
+            }
+          }
+        },
+        {
+          "metric": "HalfLife",
+          "estimand": "MultipleImputation",
+          "value": 2.772604049692291,
+          "unit": "h",
+          "status": "Ok",
+          "flags": [
+            "MultipleImputationEstimate"
+          ],
+          "provenance": {
+            "engine": "tensor:multiple-imputation",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 1,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 1,
+              "unbridged_gaps": 0
+            },
+            "imputation": {
+              "model": "occasion-lognormal",
+              "missingness_assumption": "MAR conditional on common nominal occasion at shift 0; declared log-scale delta adjustment for MNAR sensitivity scenarios",
+              "censoring_assumption": "BLQ cells follow the configured conventional policy and are not multiply imputed",
+              "seed": 20260824,
+              "replicates_requested": 16,
+              "replicates_used": 16,
+              "replicate_tile_size": 4,
+              "sensitivity_shift_log": 0.0,
+              "sensitivity_index": 1,
+              "imputed_missing_cells": 1,
+              "imputed_blq_cells": 0,
+              "fitted_occasions": 1,
+              "optimizer_converged": true,
+              "optimizer_boundary_limited": false,
+              "optimizer_separation": false,
+              "between_imputation_variance": 6.836794511915436e-31,
+              "between_imputation_sd": 8.268491102925271e-16,
+              "within_imputation_variance": null,
+              "total_variance": null,
+              "uncertainty_kind": "between-imputation dispersion only; no valid complete-data within-imputation variance is available, so this is not a full Rubin inferential variance"
+            }
+          }
+        },
+        {
+          "metric": "Cmax",
+          "estimand": "MultipleImputation",
+          "value": 20.608544859557362,
+          "unit": "ng/mL",
+          "status": "Ok",
+          "flags": [
+            "MultipleImputationEstimate"
+          ],
+          "provenance": {
+            "engine": "tensor:multiple-imputation",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 1,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 1,
+              "unbridged_gaps": 0
+            },
+            "imputation": {
+              "model": "occasion-lognormal",
+              "missingness_assumption": "MAR conditional on common nominal occasion at shift 0; declared log-scale delta adjustment for MNAR sensitivity scenarios",
+              "censoring_assumption": "BLQ cells follow the configured conventional policy and are not multiply imputed",
+              "seed": 20260824,
+              "replicates_requested": 16,
+              "replicates_used": 16,
+              "replicate_tile_size": 4,
+              "sensitivity_shift_log": 0.5,
+              "sensitivity_index": 2,
+              "imputed_missing_cells": 1,
+              "imputed_blq_cells": 0,
+              "fitted_occasions": 1,
+              "optimizer_converged": true,
+              "optimizer_boundary_limited": false,
+              "optimizer_separation": false,
+              "between_imputation_variance": 0.1610190621808753,
+              "between_imputation_sd": 0.4012718058634014,
+              "within_imputation_variance": null,
+              "total_variance": null,
+              "uncertainty_kind": "between-imputation dispersion only; no valid complete-data within-imputation variance is available, so this is not a full Rubin inferential variance"
+            }
+          }
+        },
+        {
+          "metric": "AucLast",
+          "estimand": "MultipleImputation",
+          "value": 59.450445729891605,
+          "unit": "ng/mL*h",
+          "status": "Ok",
+          "flags": [
+            "MultipleImputationEstimate"
+          ],
+          "provenance": {
+            "engine": "tensor:multiple-imputation",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 1,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 1,
+              "unbridged_gaps": 0
+            },
+            "imputation": {
+              "model": "occasion-lognormal",
+              "missingness_assumption": "MAR conditional on common nominal occasion at shift 0; declared log-scale delta adjustment for MNAR sensitivity scenarios",
+              "censoring_assumption": "BLQ cells follow the configured conventional policy and are not multiply imputed",
+              "seed": 20260824,
+              "replicates_requested": 16,
+              "replicates_used": 16,
+              "replicate_tile_size": 4,
+              "sensitivity_shift_log": 0.5,
+              "sensitivity_index": 2,
+              "imputed_missing_cells": 1,
+              "imputed_blq_cells": 0,
+              "fitted_occasions": 1,
+              "optimizer_converged": true,
+              "optimizer_boundary_limited": false,
+              "optimizer_separation": false,
+              "between_imputation_variance": 0.19354460626982534,
+              "between_imputation_sd": 0.4399370480760007,
+              "within_imputation_variance": null,
+              "total_variance": null,
+              "uncertainty_kind": "between-imputation dispersion only; no valid complete-data within-imputation variance is available, so this is not a full Rubin inferential variance"
+            }
+          }
+        },
+        {
+          "metric": "LambdaZ",
+          "estimand": "MultipleImputation",
+          "value": 0.5121188976291825,
+          "unit": "1/h",
+          "status": "Ok",
+          "flags": [
+            "MultipleImputationEstimate"
+          ],
+          "provenance": {
+            "engine": "tensor:multiple-imputation",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 1,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 1,
+              "unbridged_gaps": 0
+            },
+            "imputation": {
+              "model": "occasion-lognormal",
+              "missingness_assumption": "MAR conditional on common nominal occasion at shift 0; declared log-scale delta adjustment for MNAR sensitivity scenarios",
+              "censoring_assumption": "BLQ cells follow the configured conventional policy and are not multiply imputed",
+              "seed": 20260824,
+              "replicates_requested": 16,
+              "replicates_used": 16,
+              "replicate_tile_size": 4,
+              "sensitivity_shift_log": 0.5,
+              "sensitivity_index": 2,
+              "imputed_missing_cells": 1,
+              "imputed_blq_cells": 0,
+              "fitted_occasions": 1,
+              "optimizer_converged": true,
+              "optimizer_boundary_limited": false,
+              "optimizer_separation": false,
+              "between_imputation_variance": 0.00011430780915770059,
+              "between_imputation_sd": 0.01069148301956752,
+              "within_imputation_variance": null,
+              "total_variance": null,
+              "uncertainty_kind": "between-imputation dispersion only; no valid complete-data within-imputation variance is available, so this is not a full Rubin inferential variance"
+            }
+          }
+        },
+        {
+          "metric": "HalfLife",
+          "estimand": "MultipleImputation",
+          "value": 1.3540427511932354,
+          "unit": "h",
+          "status": "Ok",
+          "flags": [
+            "MultipleImputationEstimate"
+          ],
+          "provenance": {
+            "engine": "tensor:multiple-imputation",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 1,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 1,
+              "unbridged_gaps": 0
+            },
+            "imputation": {
+              "model": "occasion-lognormal",
+              "missingness_assumption": "MAR conditional on common nominal occasion at shift 0; declared log-scale delta adjustment for MNAR sensitivity scenarios",
+              "censoring_assumption": "BLQ cells follow the configured conventional policy and are not multiply imputed",
+              "seed": 20260824,
+              "replicates_requested": 16,
+              "replicates_used": 16,
+              "replicate_tile_size": 4,
+              "sensitivity_shift_log": 0.5,
+              "sensitivity_index": 2,
+              "imputed_missing_cells": 1,
+              "imputed_blq_cells": 0,
+              "fitted_occasions": 1,
+              "optimizer_converged": true,
+              "optimizer_boundary_limited": false,
+              "optimizer_separation": false,
+              "between_imputation_variance": 0.0008014902755120613,
+              "between_imputation_sd": 0.028310603587914922,
+              "within_imputation_variance": null,
+              "total_variance": null,
+              "uncertainty_kind": "between-imputation dispersion only; no valid complete-data within-imputation variance is available, so this is not a full Rubin inferential variance"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "profile_id": "S2",
+      "results": [
+        {
+          "metric": "Cmax",
+          "estimand": "ObservedOnly",
+          "value": 20.4913,
+          "unit": "ng/mL",
+          "status": "Ok",
+          "flags": [],
+          "provenance": {
+            "engine": "tensor",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 0,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 0,
+              "unbridged_gaps": 0
+            }
+          }
+        },
+        {
+          "metric": "AucLast",
+          "estimand": "ObservedOnly",
+          "value": 52.1317,
+          "unit": "ng/mL*h",
+          "status": "Ok",
+          "flags": [],
+          "provenance": {
+            "engine": "tensor",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 0,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 0,
+              "unbridged_gaps": 0
+            }
+          }
+        },
+        {
+          "metric": "LambdaZ",
+          "estimand": "ObservedOnly",
+          "value": 0.24949004459036078,
+          "unit": "1/h",
+          "status": "Ok",
+          "flags": [],
+          "provenance": {
+            "engine": "tensor",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 0,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 0,
+              "unbridged_gaps": 0
+            }
+          }
+        },
+        {
+          "metric": "HalfLife",
+          "estimand": "ObservedOnly",
+          "value": 2.7782558686781584,
+          "unit": "h",
+          "status": "Ok",
+          "flags": [],
+          "provenance": {
+            "engine": "tensor",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 0,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 0,
+              "unbridged_gaps": 0
+            }
+          }
+        },
+        {
+          "metric": "Cmax",
+          "estimand": "MultipleImputation",
+          "value": 20.4913,
+          "unit": "ng/mL",
+          "status": "Ok",
+          "flags": [
+            "MultipleImputationEstimate"
+          ],
+          "provenance": {
+            "engine": "tensor:multiple-imputation",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 0,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 0,
+              "unbridged_gaps": 0
+            },
+            "imputation": {
+              "model": "occasion-lognormal",
+              "missingness_assumption": "MAR conditional on common nominal occasion at shift 0; declared log-scale delta adjustment for MNAR sensitivity scenarios",
+              "censoring_assumption": "BLQ cells follow the configured conventional policy and are not multiply imputed",
+              "seed": 20260824,
+              "replicates_requested": 16,
+              "replicates_used": 16,
+              "replicate_tile_size": 4,
+              "sensitivity_shift_log": -0.5,
+              "sensitivity_index": 0,
+              "imputed_missing_cells": 0,
+              "imputed_blq_cells": 0,
+              "fitted_occasions": 1,
+              "optimizer_converged": true,
+              "optimizer_boundary_limited": false,
+              "optimizer_separation": false,
+              "between_imputation_variance": 0.0,
+              "between_imputation_sd": 0.0,
+              "within_imputation_variance": null,
+              "total_variance": null,
+              "uncertainty_kind": "between-imputation dispersion only; no valid complete-data within-imputation variance is available, so this is not a full Rubin inferential variance"
+            }
+          }
+        },
+        {
+          "metric": "AucLast",
+          "estimand": "MultipleImputation",
+          "value": 52.1317,
+          "unit": "ng/mL*h",
+          "status": "Ok",
+          "flags": [
+            "MultipleImputationEstimate"
+          ],
+          "provenance": {
+            "engine": "tensor:multiple-imputation",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 0,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 0,
+              "unbridged_gaps": 0
+            },
+            "imputation": {
+              "model": "occasion-lognormal",
+              "missingness_assumption": "MAR conditional on common nominal occasion at shift 0; declared log-scale delta adjustment for MNAR sensitivity scenarios",
+              "censoring_assumption": "BLQ cells follow the configured conventional policy and are not multiply imputed",
+              "seed": 20260824,
+              "replicates_requested": 16,
+              "replicates_used": 16,
+              "replicate_tile_size": 4,
+              "sensitivity_shift_log": -0.5,
+              "sensitivity_index": 0,
+              "imputed_missing_cells": 0,
+              "imputed_blq_cells": 0,
+              "fitted_occasions": 1,
+              "optimizer_converged": true,
+              "optimizer_boundary_limited": false,
+              "optimizer_separation": false,
+              "between_imputation_variance": 0.0,
+              "between_imputation_sd": 0.0,
+              "within_imputation_variance": null,
+              "total_variance": null,
+              "uncertainty_kind": "between-imputation dispersion only; no valid complete-data within-imputation variance is available, so this is not a full Rubin inferential variance"
+            }
+          }
+        },
+        {
+          "metric": "LambdaZ",
+          "estimand": "MultipleImputation",
+          "value": 0.24949004459036078,
+          "unit": "1/h",
+          "status": "Ok",
+          "flags": [
+            "MultipleImputationEstimate"
+          ],
+          "provenance": {
+            "engine": "tensor:multiple-imputation",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 0,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 0,
+              "unbridged_gaps": 0
+            },
+            "imputation": {
+              "model": "occasion-lognormal",
+              "missingness_assumption": "MAR conditional on common nominal occasion at shift 0; declared log-scale delta adjustment for MNAR sensitivity scenarios",
+              "censoring_assumption": "BLQ cells follow the configured conventional policy and are not multiply imputed",
+              "seed": 20260824,
+              "replicates_requested": 16,
+              "replicates_used": 16,
+              "replicate_tile_size": 4,
+              "sensitivity_shift_log": -0.5,
+              "sensitivity_index": 0,
+              "imputed_missing_cells": 0,
+              "imputed_blq_cells": 0,
+              "fitted_occasions": 1,
+              "optimizer_converged": true,
+              "optimizer_boundary_limited": false,
+              "optimizer_separation": false,
+              "between_imputation_variance": 0.0,
+              "between_imputation_sd": 0.0,
+              "within_imputation_variance": null,
+              "total_variance": null,
+              "uncertainty_kind": "between-imputation dispersion only; no valid complete-data within-imputation variance is available, so this is not a full Rubin inferential variance"
+            }
+          }
+        },
+        {
+          "metric": "HalfLife",
+          "estimand": "MultipleImputation",
+          "value": 2.7782558686781584,
+          "unit": "h",
+          "status": "Ok",
+          "flags": [
+            "MultipleImputationEstimate"
+          ],
+          "provenance": {
+            "engine": "tensor:multiple-imputation",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 0,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 0,
+              "unbridged_gaps": 0
+            },
+            "imputation": {
+              "model": "occasion-lognormal",
+              "missingness_assumption": "MAR conditional on common nominal occasion at shift 0; declared log-scale delta adjustment for MNAR sensitivity scenarios",
+              "censoring_assumption": "BLQ cells follow the configured conventional policy and are not multiply imputed",
+              "seed": 20260824,
+              "replicates_requested": 16,
+              "replicates_used": 16,
+              "replicate_tile_size": 4,
+              "sensitivity_shift_log": -0.5,
+              "sensitivity_index": 0,
+              "imputed_missing_cells": 0,
+              "imputed_blq_cells": 0,
+              "fitted_occasions": 1,
+              "optimizer_converged": true,
+              "optimizer_boundary_limited": false,
+              "optimizer_separation": false,
+              "between_imputation_variance": 0.0,
+              "between_imputation_sd": 0.0,
+              "within_imputation_variance": null,
+              "total_variance": null,
+              "uncertainty_kind": "between-imputation dispersion only; no valid complete-data within-imputation variance is available, so this is not a full Rubin inferential variance"
+            }
+          }
+        },
+        {
+          "metric": "Cmax",
+          "estimand": "MultipleImputation",
+          "value": 20.4913,
+          "unit": "ng/mL",
+          "status": "Ok",
+          "flags": [
+            "MultipleImputationEstimate"
+          ],
+          "provenance": {
+            "engine": "tensor:multiple-imputation",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 0,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 0,
+              "unbridged_gaps": 0
+            },
+            "imputation": {
+              "model": "occasion-lognormal",
+              "missingness_assumption": "MAR conditional on common nominal occasion at shift 0; declared log-scale delta adjustment for MNAR sensitivity scenarios",
+              "censoring_assumption": "BLQ cells follow the configured conventional policy and are not multiply imputed",
+              "seed": 20260824,
+              "replicates_requested": 16,
+              "replicates_used": 16,
+              "replicate_tile_size": 4,
+              "sensitivity_shift_log": 0.0,
+              "sensitivity_index": 1,
+              "imputed_missing_cells": 0,
+              "imputed_blq_cells": 0,
+              "fitted_occasions": 1,
+              "optimizer_converged": true,
+              "optimizer_boundary_limited": false,
+              "optimizer_separation": false,
+              "between_imputation_variance": 0.0,
+              "between_imputation_sd": 0.0,
+              "within_imputation_variance": null,
+              "total_variance": null,
+              "uncertainty_kind": "between-imputation dispersion only; no valid complete-data within-imputation variance is available, so this is not a full Rubin inferential variance"
+            }
+          }
+        },
+        {
+          "metric": "AucLast",
+          "estimand": "MultipleImputation",
+          "value": 52.1317,
+          "unit": "ng/mL*h",
+          "status": "Ok",
+          "flags": [
+            "MultipleImputationEstimate"
+          ],
+          "provenance": {
+            "engine": "tensor:multiple-imputation",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 0,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 0,
+              "unbridged_gaps": 0
+            },
+            "imputation": {
+              "model": "occasion-lognormal",
+              "missingness_assumption": "MAR conditional on common nominal occasion at shift 0; declared log-scale delta adjustment for MNAR sensitivity scenarios",
+              "censoring_assumption": "BLQ cells follow the configured conventional policy and are not multiply imputed",
+              "seed": 20260824,
+              "replicates_requested": 16,
+              "replicates_used": 16,
+              "replicate_tile_size": 4,
+              "sensitivity_shift_log": 0.0,
+              "sensitivity_index": 1,
+              "imputed_missing_cells": 0,
+              "imputed_blq_cells": 0,
+              "fitted_occasions": 1,
+              "optimizer_converged": true,
+              "optimizer_boundary_limited": false,
+              "optimizer_separation": false,
+              "between_imputation_variance": 0.0,
+              "between_imputation_sd": 0.0,
+              "within_imputation_variance": null,
+              "total_variance": null,
+              "uncertainty_kind": "between-imputation dispersion only; no valid complete-data within-imputation variance is available, so this is not a full Rubin inferential variance"
+            }
+          }
+        },
+        {
+          "metric": "LambdaZ",
+          "estimand": "MultipleImputation",
+          "value": 0.24949004459036078,
+          "unit": "1/h",
+          "status": "Ok",
+          "flags": [
+            "MultipleImputationEstimate"
+          ],
+          "provenance": {
+            "engine": "tensor:multiple-imputation",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 0,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 0,
+              "unbridged_gaps": 0
+            },
+            "imputation": {
+              "model": "occasion-lognormal",
+              "missingness_assumption": "MAR conditional on common nominal occasion at shift 0; declared log-scale delta adjustment for MNAR sensitivity scenarios",
+              "censoring_assumption": "BLQ cells follow the configured conventional policy and are not multiply imputed",
+              "seed": 20260824,
+              "replicates_requested": 16,
+              "replicates_used": 16,
+              "replicate_tile_size": 4,
+              "sensitivity_shift_log": 0.0,
+              "sensitivity_index": 1,
+              "imputed_missing_cells": 0,
+              "imputed_blq_cells": 0,
+              "fitted_occasions": 1,
+              "optimizer_converged": true,
+              "optimizer_boundary_limited": false,
+              "optimizer_separation": false,
+              "between_imputation_variance": 0.0,
+              "between_imputation_sd": 0.0,
+              "within_imputation_variance": null,
+              "total_variance": null,
+              "uncertainty_kind": "between-imputation dispersion only; no valid complete-data within-imputation variance is available, so this is not a full Rubin inferential variance"
+            }
+          }
+        },
+        {
+          "metric": "HalfLife",
+          "estimand": "MultipleImputation",
+          "value": 2.7782558686781584,
+          "unit": "h",
+          "status": "Ok",
+          "flags": [
+            "MultipleImputationEstimate"
+          ],
+          "provenance": {
+            "engine": "tensor:multiple-imputation",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 0,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 0,
+              "unbridged_gaps": 0
+            },
+            "imputation": {
+              "model": "occasion-lognormal",
+              "missingness_assumption": "MAR conditional on common nominal occasion at shift 0; declared log-scale delta adjustment for MNAR sensitivity scenarios",
+              "censoring_assumption": "BLQ cells follow the configured conventional policy and are not multiply imputed",
+              "seed": 20260824,
+              "replicates_requested": 16,
+              "replicates_used": 16,
+              "replicate_tile_size": 4,
+              "sensitivity_shift_log": 0.0,
+              "sensitivity_index": 1,
+              "imputed_missing_cells": 0,
+              "imputed_blq_cells": 0,
+              "fitted_occasions": 1,
+              "optimizer_converged": true,
+              "optimizer_boundary_limited": false,
+              "optimizer_separation": false,
+              "between_imputation_variance": 0.0,
+              "between_imputation_sd": 0.0,
+              "within_imputation_variance": null,
+              "total_variance": null,
+              "uncertainty_kind": "between-imputation dispersion only; no valid complete-data within-imputation variance is available, so this is not a full Rubin inferential variance"
+            }
+          }
+        },
+        {
+          "metric": "Cmax",
+          "estimand": "MultipleImputation",
+          "value": 20.4913,
+          "unit": "ng/mL",
+          "status": "Ok",
+          "flags": [
+            "MultipleImputationEstimate"
+          ],
+          "provenance": {
+            "engine": "tensor:multiple-imputation",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 0,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 0,
+              "unbridged_gaps": 0
+            },
+            "imputation": {
+              "model": "occasion-lognormal",
+              "missingness_assumption": "MAR conditional on common nominal occasion at shift 0; declared log-scale delta adjustment for MNAR sensitivity scenarios",
+              "censoring_assumption": "BLQ cells follow the configured conventional policy and are not multiply imputed",
+              "seed": 20260824,
+              "replicates_requested": 16,
+              "replicates_used": 16,
+              "replicate_tile_size": 4,
+              "sensitivity_shift_log": 0.5,
+              "sensitivity_index": 2,
+              "imputed_missing_cells": 0,
+              "imputed_blq_cells": 0,
+              "fitted_occasions": 1,
+              "optimizer_converged": true,
+              "optimizer_boundary_limited": false,
+              "optimizer_separation": false,
+              "between_imputation_variance": 0.0,
+              "between_imputation_sd": 0.0,
+              "within_imputation_variance": null,
+              "total_variance": null,
+              "uncertainty_kind": "between-imputation dispersion only; no valid complete-data within-imputation variance is available, so this is not a full Rubin inferential variance"
+            }
+          }
+        },
+        {
+          "metric": "AucLast",
+          "estimand": "MultipleImputation",
+          "value": 52.1317,
+          "unit": "ng/mL*h",
+          "status": "Ok",
+          "flags": [
+            "MultipleImputationEstimate"
+          ],
+          "provenance": {
+            "engine": "tensor:multiple-imputation",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 0,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 0,
+              "unbridged_gaps": 0
+            },
+            "imputation": {
+              "model": "occasion-lognormal",
+              "missingness_assumption": "MAR conditional on common nominal occasion at shift 0; declared log-scale delta adjustment for MNAR sensitivity scenarios",
+              "censoring_assumption": "BLQ cells follow the configured conventional policy and are not multiply imputed",
+              "seed": 20260824,
+              "replicates_requested": 16,
+              "replicates_used": 16,
+              "replicate_tile_size": 4,
+              "sensitivity_shift_log": 0.5,
+              "sensitivity_index": 2,
+              "imputed_missing_cells": 0,
+              "imputed_blq_cells": 0,
+              "fitted_occasions": 1,
+              "optimizer_converged": true,
+              "optimizer_boundary_limited": false,
+              "optimizer_separation": false,
+              "between_imputation_variance": 0.0,
+              "between_imputation_sd": 0.0,
+              "within_imputation_variance": null,
+              "total_variance": null,
+              "uncertainty_kind": "between-imputation dispersion only; no valid complete-data within-imputation variance is available, so this is not a full Rubin inferential variance"
+            }
+          }
+        },
+        {
+          "metric": "LambdaZ",
+          "estimand": "MultipleImputation",
+          "value": 0.24949004459036078,
+          "unit": "1/h",
+          "status": "Ok",
+          "flags": [
+            "MultipleImputationEstimate"
+          ],
+          "provenance": {
+            "engine": "tensor:multiple-imputation",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 0,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 0,
+              "unbridged_gaps": 0
+            },
+            "imputation": {
+              "model": "occasion-lognormal",
+              "missingness_assumption": "MAR conditional on common nominal occasion at shift 0; declared log-scale delta adjustment for MNAR sensitivity scenarios",
+              "censoring_assumption": "BLQ cells follow the configured conventional policy and are not multiply imputed",
+              "seed": 20260824,
+              "replicates_requested": 16,
+              "replicates_used": 16,
+              "replicate_tile_size": 4,
+              "sensitivity_shift_log": 0.5,
+              "sensitivity_index": 2,
+              "imputed_missing_cells": 0,
+              "imputed_blq_cells": 0,
+              "fitted_occasions": 1,
+              "optimizer_converged": true,
+              "optimizer_boundary_limited": false,
+              "optimizer_separation": false,
+              "between_imputation_variance": 0.0,
+              "between_imputation_sd": 0.0,
+              "within_imputation_variance": null,
+              "total_variance": null,
+              "uncertainty_kind": "between-imputation dispersion only; no valid complete-data within-imputation variance is available, so this is not a full Rubin inferential variance"
+            }
+          }
+        },
+        {
+          "metric": "HalfLife",
+          "estimand": "MultipleImputation",
+          "value": 2.7782558686781584,
+          "unit": "h",
+          "status": "Ok",
+          "flags": [
+            "MultipleImputationEstimate"
+          ],
+          "provenance": {
+            "engine": "tensor:multiple-imputation",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 0,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 0,
+              "unbridged_gaps": 0
+            },
+            "imputation": {
+              "model": "occasion-lognormal",
+              "missingness_assumption": "MAR conditional on common nominal occasion at shift 0; declared log-scale delta adjustment for MNAR sensitivity scenarios",
+              "censoring_assumption": "BLQ cells follow the configured conventional policy and are not multiply imputed",
+              "seed": 20260824,
+              "replicates_requested": 16,
+              "replicates_used": 16,
+              "replicate_tile_size": 4,
+              "sensitivity_shift_log": 0.5,
+              "sensitivity_index": 2,
+              "imputed_missing_cells": 0,
+              "imputed_blq_cells": 0,
+              "fitted_occasions": 1,
+              "optimizer_converged": true,
+              "optimizer_boundary_limited": false,
+              "optimizer_separation": false,
+              "between_imputation_variance": 0.0,
+              "between_imputation_sd": 0.0,
+              "within_imputation_variance": null,
+              "total_variance": null,
+              "uncertainty_kind": "between-imputation dispersion only; no valid complete-data within-imputation variance is available, so this is not a full Rubin inferential variance"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "profile_id": "S3",
+      "results": [
+        {
+          "metric": "Cmax",
+          "estimand": "ObservedOnly",
+          "value": 19.6878,
+          "unit": "ng/mL",
+          "status": "Ok",
+          "flags": [],
+          "provenance": {
+            "engine": "tensor",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 0,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 0,
+              "unbridged_gaps": 0
+            }
+          }
+        },
+        {
+          "metric": "AucLast",
+          "estimand": "ObservedOnly",
+          "value": 50.04345,
+          "unit": "ng/mL*h",
+          "status": "Ok",
+          "flags": [],
+          "provenance": {
+            "engine": "tensor",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 0,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 0,
+              "unbridged_gaps": 0
+            }
+          }
+        },
+        {
+          "metric": "LambdaZ",
+          "estimand": "ObservedOnly",
+          "value": 0.24992256391763484,
+          "unit": "1/h",
+          "status": "Ok",
+          "flags": [],
+          "provenance": {
+            "engine": "tensor",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 0,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 0,
+              "unbridged_gaps": 0
+            }
+          }
+        },
+        {
+          "metric": "HalfLife",
+          "estimand": "ObservedOnly",
+          "value": 2.7734477819632994,
+          "unit": "h",
+          "status": "Ok",
+          "flags": [],
+          "provenance": {
+            "engine": "tensor",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 0,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 0,
+              "unbridged_gaps": 0
+            }
+          }
+        },
+        {
+          "metric": "Cmax",
+          "estimand": "MultipleImputation",
+          "value": 19.6878,
+          "unit": "ng/mL",
+          "status": "Ok",
+          "flags": [
+            "MultipleImputationEstimate"
+          ],
+          "provenance": {
+            "engine": "tensor:multiple-imputation",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 0,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 0,
+              "unbridged_gaps": 0
+            },
+            "imputation": {
+              "model": "occasion-lognormal",
+              "missingness_assumption": "MAR conditional on common nominal occasion at shift 0; declared log-scale delta adjustment for MNAR sensitivity scenarios",
+              "censoring_assumption": "BLQ cells follow the configured conventional policy and are not multiply imputed",
+              "seed": 20260824,
+              "replicates_requested": 16,
+              "replicates_used": 16,
+              "replicate_tile_size": 4,
+              "sensitivity_shift_log": -0.5,
+              "sensitivity_index": 0,
+              "imputed_missing_cells": 0,
+              "imputed_blq_cells": 0,
+              "fitted_occasions": 1,
+              "optimizer_converged": true,
+              "optimizer_boundary_limited": false,
+              "optimizer_separation": false,
+              "between_imputation_variance": 0.0,
+              "between_imputation_sd": 0.0,
+              "within_imputation_variance": null,
+              "total_variance": null,
+              "uncertainty_kind": "between-imputation dispersion only; no valid complete-data within-imputation variance is available, so this is not a full Rubin inferential variance"
+            }
+          }
+        },
+        {
+          "metric": "AucLast",
+          "estimand": "MultipleImputation",
+          "value": 50.04345,
+          "unit": "ng/mL*h",
+          "status": "Ok",
+          "flags": [
+            "MultipleImputationEstimate"
+          ],
+          "provenance": {
+            "engine": "tensor:multiple-imputation",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 0,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 0,
+              "unbridged_gaps": 0
+            },
+            "imputation": {
+              "model": "occasion-lognormal",
+              "missingness_assumption": "MAR conditional on common nominal occasion at shift 0; declared log-scale delta adjustment for MNAR sensitivity scenarios",
+              "censoring_assumption": "BLQ cells follow the configured conventional policy and are not multiply imputed",
+              "seed": 20260824,
+              "replicates_requested": 16,
+              "replicates_used": 16,
+              "replicate_tile_size": 4,
+              "sensitivity_shift_log": -0.5,
+              "sensitivity_index": 0,
+              "imputed_missing_cells": 0,
+              "imputed_blq_cells": 0,
+              "fitted_occasions": 1,
+              "optimizer_converged": true,
+              "optimizer_boundary_limited": false,
+              "optimizer_separation": false,
+              "between_imputation_variance": 0.0,
+              "between_imputation_sd": 0.0,
+              "within_imputation_variance": null,
+              "total_variance": null,
+              "uncertainty_kind": "between-imputation dispersion only; no valid complete-data within-imputation variance is available, so this is not a full Rubin inferential variance"
+            }
+          }
+        },
+        {
+          "metric": "LambdaZ",
+          "estimand": "MultipleImputation",
+          "value": 0.24992256391763484,
+          "unit": "1/h",
+          "status": "Ok",
+          "flags": [
+            "MultipleImputationEstimate"
+          ],
+          "provenance": {
+            "engine": "tensor:multiple-imputation",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 0,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 0,
+              "unbridged_gaps": 0
+            },
+            "imputation": {
+              "model": "occasion-lognormal",
+              "missingness_assumption": "MAR conditional on common nominal occasion at shift 0; declared log-scale delta adjustment for MNAR sensitivity scenarios",
+              "censoring_assumption": "BLQ cells follow the configured conventional policy and are not multiply imputed",
+              "seed": 20260824,
+              "replicates_requested": 16,
+              "replicates_used": 16,
+              "replicate_tile_size": 4,
+              "sensitivity_shift_log": -0.5,
+              "sensitivity_index": 0,
+              "imputed_missing_cells": 0,
+              "imputed_blq_cells": 0,
+              "fitted_occasions": 1,
+              "optimizer_converged": true,
+              "optimizer_boundary_limited": false,
+              "optimizer_separation": false,
+              "between_imputation_variance": 0.0,
+              "between_imputation_sd": 0.0,
+              "within_imputation_variance": null,
+              "total_variance": null,
+              "uncertainty_kind": "between-imputation dispersion only; no valid complete-data within-imputation variance is available, so this is not a full Rubin inferential variance"
+            }
+          }
+        },
+        {
+          "metric": "HalfLife",
+          "estimand": "MultipleImputation",
+          "value": 2.7734477819632994,
+          "unit": "h",
+          "status": "Ok",
+          "flags": [
+            "MultipleImputationEstimate"
+          ],
+          "provenance": {
+            "engine": "tensor:multiple-imputation",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 0,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 0,
+              "unbridged_gaps": 0
+            },
+            "imputation": {
+              "model": "occasion-lognormal",
+              "missingness_assumption": "MAR conditional on common nominal occasion at shift 0; declared log-scale delta adjustment for MNAR sensitivity scenarios",
+              "censoring_assumption": "BLQ cells follow the configured conventional policy and are not multiply imputed",
+              "seed": 20260824,
+              "replicates_requested": 16,
+              "replicates_used": 16,
+              "replicate_tile_size": 4,
+              "sensitivity_shift_log": -0.5,
+              "sensitivity_index": 0,
+              "imputed_missing_cells": 0,
+              "imputed_blq_cells": 0,
+              "fitted_occasions": 1,
+              "optimizer_converged": true,
+              "optimizer_boundary_limited": false,
+              "optimizer_separation": false,
+              "between_imputation_variance": 0.0,
+              "between_imputation_sd": 0.0,
+              "within_imputation_variance": null,
+              "total_variance": null,
+              "uncertainty_kind": "between-imputation dispersion only; no valid complete-data within-imputation variance is available, so this is not a full Rubin inferential variance"
+            }
+          }
+        },
+        {
+          "metric": "Cmax",
+          "estimand": "MultipleImputation",
+          "value": 19.6878,
+          "unit": "ng/mL",
+          "status": "Ok",
+          "flags": [
+            "MultipleImputationEstimate"
+          ],
+          "provenance": {
+            "engine": "tensor:multiple-imputation",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 0,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 0,
+              "unbridged_gaps": 0
+            },
+            "imputation": {
+              "model": "occasion-lognormal",
+              "missingness_assumption": "MAR conditional on common nominal occasion at shift 0; declared log-scale delta adjustment for MNAR sensitivity scenarios",
+              "censoring_assumption": "BLQ cells follow the configured conventional policy and are not multiply imputed",
+              "seed": 20260824,
+              "replicates_requested": 16,
+              "replicates_used": 16,
+              "replicate_tile_size": 4,
+              "sensitivity_shift_log": 0.0,
+              "sensitivity_index": 1,
+              "imputed_missing_cells": 0,
+              "imputed_blq_cells": 0,
+              "fitted_occasions": 1,
+              "optimizer_converged": true,
+              "optimizer_boundary_limited": false,
+              "optimizer_separation": false,
+              "between_imputation_variance": 0.0,
+              "between_imputation_sd": 0.0,
+              "within_imputation_variance": null,
+              "total_variance": null,
+              "uncertainty_kind": "between-imputation dispersion only; no valid complete-data within-imputation variance is available, so this is not a full Rubin inferential variance"
+            }
+          }
+        },
+        {
+          "metric": "AucLast",
+          "estimand": "MultipleImputation",
+          "value": 50.04345,
+          "unit": "ng/mL*h",
+          "status": "Ok",
+          "flags": [
+            "MultipleImputationEstimate"
+          ],
+          "provenance": {
+            "engine": "tensor:multiple-imputation",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 0,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 0,
+              "unbridged_gaps": 0
+            },
+            "imputation": {
+              "model": "occasion-lognormal",
+              "missingness_assumption": "MAR conditional on common nominal occasion at shift 0; declared log-scale delta adjustment for MNAR sensitivity scenarios",
+              "censoring_assumption": "BLQ cells follow the configured conventional policy and are not multiply imputed",
+              "seed": 20260824,
+              "replicates_requested": 16,
+              "replicates_used": 16,
+              "replicate_tile_size": 4,
+              "sensitivity_shift_log": 0.0,
+              "sensitivity_index": 1,
+              "imputed_missing_cells": 0,
+              "imputed_blq_cells": 0,
+              "fitted_occasions": 1,
+              "optimizer_converged": true,
+              "optimizer_boundary_limited": false,
+              "optimizer_separation": false,
+              "between_imputation_variance": 0.0,
+              "between_imputation_sd": 0.0,
+              "within_imputation_variance": null,
+              "total_variance": null,
+              "uncertainty_kind": "between-imputation dispersion only; no valid complete-data within-imputation variance is available, so this is not a full Rubin inferential variance"
+            }
+          }
+        },
+        {
+          "metric": "LambdaZ",
+          "estimand": "MultipleImputation",
+          "value": 0.24992256391763484,
+          "unit": "1/h",
+          "status": "Ok",
+          "flags": [
+            "MultipleImputationEstimate"
+          ],
+          "provenance": {
+            "engine": "tensor:multiple-imputation",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 0,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 0,
+              "unbridged_gaps": 0
+            },
+            "imputation": {
+              "model": "occasion-lognormal",
+              "missingness_assumption": "MAR conditional on common nominal occasion at shift 0; declared log-scale delta adjustment for MNAR sensitivity scenarios",
+              "censoring_assumption": "BLQ cells follow the configured conventional policy and are not multiply imputed",
+              "seed": 20260824,
+              "replicates_requested": 16,
+              "replicates_used": 16,
+              "replicate_tile_size": 4,
+              "sensitivity_shift_log": 0.0,
+              "sensitivity_index": 1,
+              "imputed_missing_cells": 0,
+              "imputed_blq_cells": 0,
+              "fitted_occasions": 1,
+              "optimizer_converged": true,
+              "optimizer_boundary_limited": false,
+              "optimizer_separation": false,
+              "between_imputation_variance": 0.0,
+              "between_imputation_sd": 0.0,
+              "within_imputation_variance": null,
+              "total_variance": null,
+              "uncertainty_kind": "between-imputation dispersion only; no valid complete-data within-imputation variance is available, so this is not a full Rubin inferential variance"
+            }
+          }
+        },
+        {
+          "metric": "HalfLife",
+          "estimand": "MultipleImputation",
+          "value": 2.7734477819632994,
+          "unit": "h",
+          "status": "Ok",
+          "flags": [
+            "MultipleImputationEstimate"
+          ],
+          "provenance": {
+            "engine": "tensor:multiple-imputation",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 0,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 0,
+              "unbridged_gaps": 0
+            },
+            "imputation": {
+              "model": "occasion-lognormal",
+              "missingness_assumption": "MAR conditional on common nominal occasion at shift 0; declared log-scale delta adjustment for MNAR sensitivity scenarios",
+              "censoring_assumption": "BLQ cells follow the configured conventional policy and are not multiply imputed",
+              "seed": 20260824,
+              "replicates_requested": 16,
+              "replicates_used": 16,
+              "replicate_tile_size": 4,
+              "sensitivity_shift_log": 0.0,
+              "sensitivity_index": 1,
+              "imputed_missing_cells": 0,
+              "imputed_blq_cells": 0,
+              "fitted_occasions": 1,
+              "optimizer_converged": true,
+              "optimizer_boundary_limited": false,
+              "optimizer_separation": false,
+              "between_imputation_variance": 0.0,
+              "between_imputation_sd": 0.0,
+              "within_imputation_variance": null,
+              "total_variance": null,
+              "uncertainty_kind": "between-imputation dispersion only; no valid complete-data within-imputation variance is available, so this is not a full Rubin inferential variance"
+            }
+          }
+        },
+        {
+          "metric": "Cmax",
+          "estimand": "MultipleImputation",
+          "value": 19.6878,
+          "unit": "ng/mL",
+          "status": "Ok",
+          "flags": [
+            "MultipleImputationEstimate"
+          ],
+          "provenance": {
+            "engine": "tensor:multiple-imputation",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 0,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 0,
+              "unbridged_gaps": 0
+            },
+            "imputation": {
+              "model": "occasion-lognormal",
+              "missingness_assumption": "MAR conditional on common nominal occasion at shift 0; declared log-scale delta adjustment for MNAR sensitivity scenarios",
+              "censoring_assumption": "BLQ cells follow the configured conventional policy and are not multiply imputed",
+              "seed": 20260824,
+              "replicates_requested": 16,
+              "replicates_used": 16,
+              "replicate_tile_size": 4,
+              "sensitivity_shift_log": 0.5,
+              "sensitivity_index": 2,
+              "imputed_missing_cells": 0,
+              "imputed_blq_cells": 0,
+              "fitted_occasions": 1,
+              "optimizer_converged": true,
+              "optimizer_boundary_limited": false,
+              "optimizer_separation": false,
+              "between_imputation_variance": 0.0,
+              "between_imputation_sd": 0.0,
+              "within_imputation_variance": null,
+              "total_variance": null,
+              "uncertainty_kind": "between-imputation dispersion only; no valid complete-data within-imputation variance is available, so this is not a full Rubin inferential variance"
+            }
+          }
+        },
+        {
+          "metric": "AucLast",
+          "estimand": "MultipleImputation",
+          "value": 50.04345,
+          "unit": "ng/mL*h",
+          "status": "Ok",
+          "flags": [
+            "MultipleImputationEstimate"
+          ],
+          "provenance": {
+            "engine": "tensor:multiple-imputation",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 0,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 0,
+              "unbridged_gaps": 0
+            },
+            "imputation": {
+              "model": "occasion-lognormal",
+              "missingness_assumption": "MAR conditional on common nominal occasion at shift 0; declared log-scale delta adjustment for MNAR sensitivity scenarios",
+              "censoring_assumption": "BLQ cells follow the configured conventional policy and are not multiply imputed",
+              "seed": 20260824,
+              "replicates_requested": 16,
+              "replicates_used": 16,
+              "replicate_tile_size": 4,
+              "sensitivity_shift_log": 0.5,
+              "sensitivity_index": 2,
+              "imputed_missing_cells": 0,
+              "imputed_blq_cells": 0,
+              "fitted_occasions": 1,
+              "optimizer_converged": true,
+              "optimizer_boundary_limited": false,
+              "optimizer_separation": false,
+              "between_imputation_variance": 0.0,
+              "between_imputation_sd": 0.0,
+              "within_imputation_variance": null,
+              "total_variance": null,
+              "uncertainty_kind": "between-imputation dispersion only; no valid complete-data within-imputation variance is available, so this is not a full Rubin inferential variance"
+            }
+          }
+        },
+        {
+          "metric": "LambdaZ",
+          "estimand": "MultipleImputation",
+          "value": 0.24992256391763484,
+          "unit": "1/h",
+          "status": "Ok",
+          "flags": [
+            "MultipleImputationEstimate"
+          ],
+          "provenance": {
+            "engine": "tensor:multiple-imputation",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 0,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 0,
+              "unbridged_gaps": 0
+            },
+            "imputation": {
+              "model": "occasion-lognormal",
+              "missingness_assumption": "MAR conditional on common nominal occasion at shift 0; declared log-scale delta adjustment for MNAR sensitivity scenarios",
+              "censoring_assumption": "BLQ cells follow the configured conventional policy and are not multiply imputed",
+              "seed": 20260824,
+              "replicates_requested": 16,
+              "replicates_used": 16,
+              "replicate_tile_size": 4,
+              "sensitivity_shift_log": 0.5,
+              "sensitivity_index": 2,
+              "imputed_missing_cells": 0,
+              "imputed_blq_cells": 0,
+              "fitted_occasions": 1,
+              "optimizer_converged": true,
+              "optimizer_boundary_limited": false,
+              "optimizer_separation": false,
+              "between_imputation_variance": 0.0,
+              "between_imputation_sd": 0.0,
+              "within_imputation_variance": null,
+              "total_variance": null,
+              "uncertainty_kind": "between-imputation dispersion only; no valid complete-data within-imputation variance is available, so this is not a full Rubin inferential variance"
+            }
+          }
+        },
+        {
+          "metric": "HalfLife",
+          "estimand": "MultipleImputation",
+          "value": 2.7734477819632994,
+          "unit": "h",
+          "status": "Ok",
+          "flags": [
+            "MultipleImputationEstimate"
+          ],
+          "provenance": {
+            "engine": "tensor:multiple-imputation",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 0,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 0,
+              "unbridged_gaps": 0
+            },
+            "imputation": {
+              "model": "occasion-lognormal",
+              "missingness_assumption": "MAR conditional on common nominal occasion at shift 0; declared log-scale delta adjustment for MNAR sensitivity scenarios",
+              "censoring_assumption": "BLQ cells follow the configured conventional policy and are not multiply imputed",
+              "seed": 20260824,
+              "replicates_requested": 16,
+              "replicates_used": 16,
+              "replicate_tile_size": 4,
+              "sensitivity_shift_log": 0.5,
+              "sensitivity_index": 2,
+              "imputed_missing_cells": 0,
+              "imputed_blq_cells": 0,
+              "fitted_occasions": 1,
+              "optimizer_converged": true,
+              "optimizer_boundary_limited": false,
+              "optimizer_separation": false,
+              "between_imputation_variance": 0.0,
+              "between_imputation_sd": 0.0,
+              "within_imputation_variance": null,
+              "total_variance": null,
+              "uncertainty_kind": "between-imputation dispersion only; no valid complete-data within-imputation variance is available, so this is not a full Rubin inferential variance"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "profile_id": "S4",
+      "results": [
+        {
+          "metric": "Cmax",
+          "estimand": "ObservedOnly",
+          "value": 20.9052,
+          "unit": "ng/mL",
+          "status": "Ok",
+          "flags": [],
+          "provenance": {
+            "engine": "tensor",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 0,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 0,
+              "unbridged_gaps": 0
+            }
+          }
+        },
+        {
+          "metric": "AucLast",
+          "estimand": "ObservedOnly",
+          "value": 53.133799999999994,
+          "unit": "ng/mL*h",
+          "status": "Ok",
+          "flags": [],
+          "provenance": {
+            "engine": "tensor",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 0,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 0,
+              "unbridged_gaps": 0
+            }
+          }
+        },
+        {
+          "metric": "LambdaZ",
+          "estimand": "ObservedOnly",
+          "value": 0.25000008555378855,
+          "unit": "1/h",
+          "status": "Ok",
+          "flags": [],
+          "provenance": {
+            "engine": "tensor",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 0,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 0,
+              "unbridged_gaps": 0
+            }
+          }
+        },
+        {
+          "metric": "HalfLife",
+          "estimand": "ObservedOnly",
+          "value": 2.7725877734182287,
+          "unit": "h",
+          "status": "Ok",
+          "flags": [],
+          "provenance": {
+            "engine": "tensor",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 0,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 0,
+              "unbridged_gaps": 0
+            }
+          }
+        },
+        {
+          "metric": "Cmax",
+          "estimand": "MultipleImputation",
+          "value": 20.9052,
+          "unit": "ng/mL",
+          "status": "Ok",
+          "flags": [
+            "MultipleImputationEstimate"
+          ],
+          "provenance": {
+            "engine": "tensor:multiple-imputation",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 0,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 0,
+              "unbridged_gaps": 0
+            },
+            "imputation": {
+              "model": "occasion-lognormal",
+              "missingness_assumption": "MAR conditional on common nominal occasion at shift 0; declared log-scale delta adjustment for MNAR sensitivity scenarios",
+              "censoring_assumption": "BLQ cells follow the configured conventional policy and are not multiply imputed",
+              "seed": 20260824,
+              "replicates_requested": 16,
+              "replicates_used": 16,
+              "replicate_tile_size": 4,
+              "sensitivity_shift_log": -0.5,
+              "sensitivity_index": 0,
+              "imputed_missing_cells": 0,
+              "imputed_blq_cells": 0,
+              "fitted_occasions": 1,
+              "optimizer_converged": true,
+              "optimizer_boundary_limited": false,
+              "optimizer_separation": false,
+              "between_imputation_variance": 0.0,
+              "between_imputation_sd": 0.0,
+              "within_imputation_variance": null,
+              "total_variance": null,
+              "uncertainty_kind": "between-imputation dispersion only; no valid complete-data within-imputation variance is available, so this is not a full Rubin inferential variance"
+            }
+          }
+        },
+        {
+          "metric": "AucLast",
+          "estimand": "MultipleImputation",
+          "value": 53.133799999999994,
+          "unit": "ng/mL*h",
+          "status": "Ok",
+          "flags": [
+            "MultipleImputationEstimate"
+          ],
+          "provenance": {
+            "engine": "tensor:multiple-imputation",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 0,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 0,
+              "unbridged_gaps": 0
+            },
+            "imputation": {
+              "model": "occasion-lognormal",
+              "missingness_assumption": "MAR conditional on common nominal occasion at shift 0; declared log-scale delta adjustment for MNAR sensitivity scenarios",
+              "censoring_assumption": "BLQ cells follow the configured conventional policy and are not multiply imputed",
+              "seed": 20260824,
+              "replicates_requested": 16,
+              "replicates_used": 16,
+              "replicate_tile_size": 4,
+              "sensitivity_shift_log": -0.5,
+              "sensitivity_index": 0,
+              "imputed_missing_cells": 0,
+              "imputed_blq_cells": 0,
+              "fitted_occasions": 1,
+              "optimizer_converged": true,
+              "optimizer_boundary_limited": false,
+              "optimizer_separation": false,
+              "between_imputation_variance": 0.0,
+              "between_imputation_sd": 0.0,
+              "within_imputation_variance": null,
+              "total_variance": null,
+              "uncertainty_kind": "between-imputation dispersion only; no valid complete-data within-imputation variance is available, so this is not a full Rubin inferential variance"
+            }
+          }
+        },
+        {
+          "metric": "LambdaZ",
+          "estimand": "MultipleImputation",
+          "value": 0.25000008555378855,
+          "unit": "1/h",
+          "status": "Ok",
+          "flags": [
+            "MultipleImputationEstimate"
+          ],
+          "provenance": {
+            "engine": "tensor:multiple-imputation",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 0,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 0,
+              "unbridged_gaps": 0
+            },
+            "imputation": {
+              "model": "occasion-lognormal",
+              "missingness_assumption": "MAR conditional on common nominal occasion at shift 0; declared log-scale delta adjustment for MNAR sensitivity scenarios",
+              "censoring_assumption": "BLQ cells follow the configured conventional policy and are not multiply imputed",
+              "seed": 20260824,
+              "replicates_requested": 16,
+              "replicates_used": 16,
+              "replicate_tile_size": 4,
+              "sensitivity_shift_log": -0.5,
+              "sensitivity_index": 0,
+              "imputed_missing_cells": 0,
+              "imputed_blq_cells": 0,
+              "fitted_occasions": 1,
+              "optimizer_converged": true,
+              "optimizer_boundary_limited": false,
+              "optimizer_separation": false,
+              "between_imputation_variance": 0.0,
+              "between_imputation_sd": 0.0,
+              "within_imputation_variance": null,
+              "total_variance": null,
+              "uncertainty_kind": "between-imputation dispersion only; no valid complete-data within-imputation variance is available, so this is not a full Rubin inferential variance"
+            }
+          }
+        },
+        {
+          "metric": "HalfLife",
+          "estimand": "MultipleImputation",
+          "value": 2.7725877734182287,
+          "unit": "h",
+          "status": "Ok",
+          "flags": [
+            "MultipleImputationEstimate"
+          ],
+          "provenance": {
+            "engine": "tensor:multiple-imputation",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 0,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 0,
+              "unbridged_gaps": 0
+            },
+            "imputation": {
+              "model": "occasion-lognormal",
+              "missingness_assumption": "MAR conditional on common nominal occasion at shift 0; declared log-scale delta adjustment for MNAR sensitivity scenarios",
+              "censoring_assumption": "BLQ cells follow the configured conventional policy and are not multiply imputed",
+              "seed": 20260824,
+              "replicates_requested": 16,
+              "replicates_used": 16,
+              "replicate_tile_size": 4,
+              "sensitivity_shift_log": -0.5,
+              "sensitivity_index": 0,
+              "imputed_missing_cells": 0,
+              "imputed_blq_cells": 0,
+              "fitted_occasions": 1,
+              "optimizer_converged": true,
+              "optimizer_boundary_limited": false,
+              "optimizer_separation": false,
+              "between_imputation_variance": 0.0,
+              "between_imputation_sd": 0.0,
+              "within_imputation_variance": null,
+              "total_variance": null,
+              "uncertainty_kind": "between-imputation dispersion only; no valid complete-data within-imputation variance is available, so this is not a full Rubin inferential variance"
+            }
+          }
+        },
+        {
+          "metric": "Cmax",
+          "estimand": "MultipleImputation",
+          "value": 20.9052,
+          "unit": "ng/mL",
+          "status": "Ok",
+          "flags": [
+            "MultipleImputationEstimate"
+          ],
+          "provenance": {
+            "engine": "tensor:multiple-imputation",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 0,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 0,
+              "unbridged_gaps": 0
+            },
+            "imputation": {
+              "model": "occasion-lognormal",
+              "missingness_assumption": "MAR conditional on common nominal occasion at shift 0; declared log-scale delta adjustment for MNAR sensitivity scenarios",
+              "censoring_assumption": "BLQ cells follow the configured conventional policy and are not multiply imputed",
+              "seed": 20260824,
+              "replicates_requested": 16,
+              "replicates_used": 16,
+              "replicate_tile_size": 4,
+              "sensitivity_shift_log": 0.0,
+              "sensitivity_index": 1,
+              "imputed_missing_cells": 0,
+              "imputed_blq_cells": 0,
+              "fitted_occasions": 1,
+              "optimizer_converged": true,
+              "optimizer_boundary_limited": false,
+              "optimizer_separation": false,
+              "between_imputation_variance": 0.0,
+              "between_imputation_sd": 0.0,
+              "within_imputation_variance": null,
+              "total_variance": null,
+              "uncertainty_kind": "between-imputation dispersion only; no valid complete-data within-imputation variance is available, so this is not a full Rubin inferential variance"
+            }
+          }
+        },
+        {
+          "metric": "AucLast",
+          "estimand": "MultipleImputation",
+          "value": 53.133799999999994,
+          "unit": "ng/mL*h",
+          "status": "Ok",
+          "flags": [
+            "MultipleImputationEstimate"
+          ],
+          "provenance": {
+            "engine": "tensor:multiple-imputation",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 0,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 0,
+              "unbridged_gaps": 0
+            },
+            "imputation": {
+              "model": "occasion-lognormal",
+              "missingness_assumption": "MAR conditional on common nominal occasion at shift 0; declared log-scale delta adjustment for MNAR sensitivity scenarios",
+              "censoring_assumption": "BLQ cells follow the configured conventional policy and are not multiply imputed",
+              "seed": 20260824,
+              "replicates_requested": 16,
+              "replicates_used": 16,
+              "replicate_tile_size": 4,
+              "sensitivity_shift_log": 0.0,
+              "sensitivity_index": 1,
+              "imputed_missing_cells": 0,
+              "imputed_blq_cells": 0,
+              "fitted_occasions": 1,
+              "optimizer_converged": true,
+              "optimizer_boundary_limited": false,
+              "optimizer_separation": false,
+              "between_imputation_variance": 0.0,
+              "between_imputation_sd": 0.0,
+              "within_imputation_variance": null,
+              "total_variance": null,
+              "uncertainty_kind": "between-imputation dispersion only; no valid complete-data within-imputation variance is available, so this is not a full Rubin inferential variance"
+            }
+          }
+        },
+        {
+          "metric": "LambdaZ",
+          "estimand": "MultipleImputation",
+          "value": 0.25000008555378855,
+          "unit": "1/h",
+          "status": "Ok",
+          "flags": [
+            "MultipleImputationEstimate"
+          ],
+          "provenance": {
+            "engine": "tensor:multiple-imputation",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 0,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 0,
+              "unbridged_gaps": 0
+            },
+            "imputation": {
+              "model": "occasion-lognormal",
+              "missingness_assumption": "MAR conditional on common nominal occasion at shift 0; declared log-scale delta adjustment for MNAR sensitivity scenarios",
+              "censoring_assumption": "BLQ cells follow the configured conventional policy and are not multiply imputed",
+              "seed": 20260824,
+              "replicates_requested": 16,
+              "replicates_used": 16,
+              "replicate_tile_size": 4,
+              "sensitivity_shift_log": 0.0,
+              "sensitivity_index": 1,
+              "imputed_missing_cells": 0,
+              "imputed_blq_cells": 0,
+              "fitted_occasions": 1,
+              "optimizer_converged": true,
+              "optimizer_boundary_limited": false,
+              "optimizer_separation": false,
+              "between_imputation_variance": 0.0,
+              "between_imputation_sd": 0.0,
+              "within_imputation_variance": null,
+              "total_variance": null,
+              "uncertainty_kind": "between-imputation dispersion only; no valid complete-data within-imputation variance is available, so this is not a full Rubin inferential variance"
+            }
+          }
+        },
+        {
+          "metric": "HalfLife",
+          "estimand": "MultipleImputation",
+          "value": 2.7725877734182287,
+          "unit": "h",
+          "status": "Ok",
+          "flags": [
+            "MultipleImputationEstimate"
+          ],
+          "provenance": {
+            "engine": "tensor:multiple-imputation",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 0,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 0,
+              "unbridged_gaps": 0
+            },
+            "imputation": {
+              "model": "occasion-lognormal",
+              "missingness_assumption": "MAR conditional on common nominal occasion at shift 0; declared log-scale delta adjustment for MNAR sensitivity scenarios",
+              "censoring_assumption": "BLQ cells follow the configured conventional policy and are not multiply imputed",
+              "seed": 20260824,
+              "replicates_requested": 16,
+              "replicates_used": 16,
+              "replicate_tile_size": 4,
+              "sensitivity_shift_log": 0.0,
+              "sensitivity_index": 1,
+              "imputed_missing_cells": 0,
+              "imputed_blq_cells": 0,
+              "fitted_occasions": 1,
+              "optimizer_converged": true,
+              "optimizer_boundary_limited": false,
+              "optimizer_separation": false,
+              "between_imputation_variance": 0.0,
+              "between_imputation_sd": 0.0,
+              "within_imputation_variance": null,
+              "total_variance": null,
+              "uncertainty_kind": "between-imputation dispersion only; no valid complete-data within-imputation variance is available, so this is not a full Rubin inferential variance"
+            }
+          }
+        },
+        {
+          "metric": "Cmax",
+          "estimand": "MultipleImputation",
+          "value": 20.9052,
+          "unit": "ng/mL",
+          "status": "Ok",
+          "flags": [
+            "MultipleImputationEstimate"
+          ],
+          "provenance": {
+            "engine": "tensor:multiple-imputation",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 0,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 0,
+              "unbridged_gaps": 0
+            },
+            "imputation": {
+              "model": "occasion-lognormal",
+              "missingness_assumption": "MAR conditional on common nominal occasion at shift 0; declared log-scale delta adjustment for MNAR sensitivity scenarios",
+              "censoring_assumption": "BLQ cells follow the configured conventional policy and are not multiply imputed",
+              "seed": 20260824,
+              "replicates_requested": 16,
+              "replicates_used": 16,
+              "replicate_tile_size": 4,
+              "sensitivity_shift_log": 0.5,
+              "sensitivity_index": 2,
+              "imputed_missing_cells": 0,
+              "imputed_blq_cells": 0,
+              "fitted_occasions": 1,
+              "optimizer_converged": true,
+              "optimizer_boundary_limited": false,
+              "optimizer_separation": false,
+              "between_imputation_variance": 0.0,
+              "between_imputation_sd": 0.0,
+              "within_imputation_variance": null,
+              "total_variance": null,
+              "uncertainty_kind": "between-imputation dispersion only; no valid complete-data within-imputation variance is available, so this is not a full Rubin inferential variance"
+            }
+          }
+        },
+        {
+          "metric": "AucLast",
+          "estimand": "MultipleImputation",
+          "value": 53.133799999999994,
+          "unit": "ng/mL*h",
+          "status": "Ok",
+          "flags": [
+            "MultipleImputationEstimate"
+          ],
+          "provenance": {
+            "engine": "tensor:multiple-imputation",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 0,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 0,
+              "unbridged_gaps": 0
+            },
+            "imputation": {
+              "model": "occasion-lognormal",
+              "missingness_assumption": "MAR conditional on common nominal occasion at shift 0; declared log-scale delta adjustment for MNAR sensitivity scenarios",
+              "censoring_assumption": "BLQ cells follow the configured conventional policy and are not multiply imputed",
+              "seed": 20260824,
+              "replicates_requested": 16,
+              "replicates_used": 16,
+              "replicate_tile_size": 4,
+              "sensitivity_shift_log": 0.5,
+              "sensitivity_index": 2,
+              "imputed_missing_cells": 0,
+              "imputed_blq_cells": 0,
+              "fitted_occasions": 1,
+              "optimizer_converged": true,
+              "optimizer_boundary_limited": false,
+              "optimizer_separation": false,
+              "between_imputation_variance": 0.0,
+              "between_imputation_sd": 0.0,
+              "within_imputation_variance": null,
+              "total_variance": null,
+              "uncertainty_kind": "between-imputation dispersion only; no valid complete-data within-imputation variance is available, so this is not a full Rubin inferential variance"
+            }
+          }
+        },
+        {
+          "metric": "LambdaZ",
+          "estimand": "MultipleImputation",
+          "value": 0.25000008555378855,
+          "unit": "1/h",
+          "status": "Ok",
+          "flags": [
+            "MultipleImputationEstimate"
+          ],
+          "provenance": {
+            "engine": "tensor:multiple-imputation",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 0,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 0,
+              "unbridged_gaps": 0
+            },
+            "imputation": {
+              "model": "occasion-lognormal",
+              "missingness_assumption": "MAR conditional on common nominal occasion at shift 0; declared log-scale delta adjustment for MNAR sensitivity scenarios",
+              "censoring_assumption": "BLQ cells follow the configured conventional policy and are not multiply imputed",
+              "seed": 20260824,
+              "replicates_requested": 16,
+              "replicates_used": 16,
+              "replicate_tile_size": 4,
+              "sensitivity_shift_log": 0.5,
+              "sensitivity_index": 2,
+              "imputed_missing_cells": 0,
+              "imputed_blq_cells": 0,
+              "fitted_occasions": 1,
+              "optimizer_converged": true,
+              "optimizer_boundary_limited": false,
+              "optimizer_separation": false,
+              "between_imputation_variance": 0.0,
+              "between_imputation_sd": 0.0,
+              "within_imputation_variance": null,
+              "total_variance": null,
+              "uncertainty_kind": "between-imputation dispersion only; no valid complete-data within-imputation variance is available, so this is not a full Rubin inferential variance"
+            }
+          }
+        },
+        {
+          "metric": "HalfLife",
+          "estimand": "MultipleImputation",
+          "value": 2.7725877734182287,
+          "unit": "h",
+          "status": "Ok",
+          "flags": [
+            "MultipleImputationEstimate"
+          ],
+          "provenance": {
+            "engine": "tensor:multiple-imputation",
+            "backend": "ndarray-cpu",
+            "plan_hash": "a3cf21ec5b6dc8dcdcda36d0e6b20d66d108f61a0e8d96c4c73e25ea14d48441",
+            "input_hash": "156c2545596c986f4b7f9ec8f004ab68d9bef6cdbc48fbb7027f5ff265d41e4f",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 0,
+              "excluded_cells": 0,
+              "blq_cells": 0,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 0,
+              "bridged_gaps": 0,
+              "unbridged_gaps": 0
+            },
+            "imputation": {
+              "model": "occasion-lognormal",
+              "missingness_assumption": "MAR conditional on common nominal occasion at shift 0; declared log-scale delta adjustment for MNAR sensitivity scenarios",
+              "censoring_assumption": "BLQ cells follow the configured conventional policy and are not multiply imputed",
+              "seed": 20260824,
+              "replicates_requested": 16,
+              "replicates_used": 16,
+              "replicate_tile_size": 4,
+              "sensitivity_shift_log": 0.5,
+              "sensitivity_index": 2,
+              "imputed_missing_cells": 0,
+              "imputed_blq_cells": 0,
+              "fitted_occasions": 1,
+              "optimizer_converged": true,
+              "optimizer_boundary_limited": false,
+              "optimizer_separation": false,
+              "between_imputation_variance": 0.0,
+              "between_imputation_sd": 0.0,
+              "within_imputation_variance": null,
+              "total_variance": null,
+              "uncertainty_kind": "between-imputation dispersion only; no valid complete-data within-imputation variance is available, so this is not a full Rubin inferential variance"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+id = "retired.metabolite"
+revision = 2
+type = "regulatory_guidance"
+strength = "recommendation"
+statement = "Metabolite data should be reported as supportive evidence."
+tags = ["metabolite"]
+
+[source]
+id = "guide-final"
+section = "7"
+
+[review]
+state = "superseded"
+drafted_by = "fixture"
+drafted_at = "2026-11-01"
+reviewer = "Fixture Reviewer"
+reviewed_at = "2026-11-02"
+
+[[review.history]]
+state = "reviewed"
+reviewer = "Fixture Reviewer"
+date = "2026-10-01"
+revision = 1
+note = ""
+
+[[review.history]]
+state = "superseded"
+reviewer = "Fixture Reviewer"
+date = "2026-11-02"
+revision = 2
+note = "replaced"

@@ -1,0 +1,7 @@
+# Parity goldens are compared byte for byte; keep them LF on every OS.
+crates/opnca-cli/tests/parity/golden/** -text
+# Inputs of the parity goldens: their bytes (and SHA-256) must not change on checkout.
+validation/censoring/*.csv -text
+validation/imputation/*.csv -text
+docs/assets/data/theoph_sample.csv -text
+docs/assets/data/cohort_sample.csv -text

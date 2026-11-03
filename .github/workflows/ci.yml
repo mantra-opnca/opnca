@@ -57,3 +57,94 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo clippy -p opnca-ml-research --all-targets --features training -- -D warnings
       - run: cargo test -p opnca-ml-research --features training
+
+  mcp:
+    name: mcp feature (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [blacksmith-4vcpu-ubuntu-2404, blacksmith-6vcpu-macos-15, blacksmith-4vcpu-windows-2025]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo clippy -p opnca-cli --features mcp --all-targets -- -D warnings
+      - run: cargo test -p opnca-cli --features mcp
+      - run: cargo test -p opnca-mcp -p opnca-application -p opnca-evidence
+
+  # opnca-r is private: these two jobs fetch it at the pinned submodule commit with the
+  # OPNCA_R_TOKEN secret (read access to mantra-opnca/opnca-r). Without the secret, for
+  # example on a fork, the R-specific checks are skipped with a notice.
+  isolation:
+    name: R and default-CLI isolation
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    env:
+      HAS_R_TOKEN: ${{ secrets.OPNCA_R_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: rsub
+        run: echo "sha=$(git ls-tree HEAD bindings/r | awk '{print $3}')" >> "$GITHUB_OUTPUT"
+      - if: env.HAS_R_TOKEN == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: mantra-opnca/opnca-r
+          ref: ${{ steps.rsub.outputs.sha }}
+          path: bindings/r
+          token: ${{ secrets.OPNCA_R_TOKEN }}
+      - if: env.HAS_R_TOKEN != 'true'
+        run: echo "::notice::OPNCA_R_TOKEN is not set; the R package's own Rust workspace is not checked"
+      - uses: dtolnay/rust-toolchain@stable
+      - run: ./scripts/check_r_isolation.sh
+
+  r-integration:
+    name: R integration (generated R scripts and ggplot recipes)
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    env:
+      HAS_R_TOKEN: ${{ secrets.OPNCA_R_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: rsub
+        run: echo "sha=$(git ls-tree HEAD bindings/r | awk '{print $3}')" >> "$GITHUB_OUTPUT"
+      - if: env.HAS_R_TOKEN != 'true'
+        run: echo "::notice::OPNCA_R_TOKEN is not set; R integration is skipped"
+      - if: env.HAS_R_TOKEN == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: mantra-opnca/opnca-r
+          ref: ${{ steps.rsub.outputs.sha }}
+          path: bindings/r
+          token: ${{ secrets.OPNCA_R_TOKEN }}
+      - uses: dtolnay/rust-toolchain@stable
+        if: env.HAS_R_TOKEN == 'true'
+      - uses: Swatinem/rust-cache@v2
+        if: env.HAS_R_TOKEN == 'true'
+      - uses: r-lib/actions/setup-r@v2
+        if: env.HAS_R_TOKEN == 'true'
+        with:
+          use-public-rspm: true
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        if: env.HAS_R_TOKEN == 'true'
+        with:
+          working-directory: bindings/r
+          extra-packages: |
+            any::ggplot2
+            any::jsonlite
+            any::testthat
+            any::devtools
+      - name: Sync the current crates into the R package (scratch, not committed)
+        if: env.HAS_R_TOKEN == 'true'
+        run: ./scripts/sync_r_crates.sh
+      - name: Install the R package (no MCP prerequisites)
+        if: env.HAS_R_TOKEN == 'true'
+        run: R CMD INSTALL bindings/r
+      - name: R package tests
+        if: env.HAS_R_TOKEN == 'true'
+        run: Rscript -e 'devtools::test("bindings/r", stop_on_failure = TRUE)'
+      - name: Generated R scripts and ggplot recipes reproduce runs
+        if: env.HAS_R_TOKEN == 'true'
+        env:
+          OPNCA_REQUIRE_R: "1"
+        run: cargo test -p opnca-application rcode -- --nocapture

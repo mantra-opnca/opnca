@@ -1,0 +1,26 @@
+{
+ "generated_by": "evals/mcp/truth.py (opnca reference engine, refit mode)",
+ "note": "closed form (monoexponential); reference engine agrees to 1e-6",
+ "profiles": {
+  "P1": {
+   "cl": 5.0,
+   "vss": 20.0,
+   "vz": 20.0
+  },
+  "P2": {
+   "cl": 3.75,
+   "vss": 25.0,
+   "vz": 25.0
+  },
+  "P3": {
+   "cl": 7.0,
+   "vss": 20.0,
+   "vz": 20.0
+  }
+ },
+ "units": {
+  "cl": "L/h",
+  "vss": "L",
+  "vz": "L"
+ }
+}

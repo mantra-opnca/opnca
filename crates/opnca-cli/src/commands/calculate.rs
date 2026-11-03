@@ -1,265 +1,304 @@
-use std::path::Path;
+//! `opnca calculate`. Settings are resolved by the shared `opnca-application` resolver
+//! (the same one the MCP adapter uses); this module only maps command-line flags to
+//! settings, reads the CSV, and writes the outputs.
 
-use opnca_backend_ndarray::NdarrayBackend;
-use opnca_likelihood::{CensoredTerminalConfig, LikelihoodCriterion, MultipleImputationConfig};
+use clap::parser::ValueSource;
+use clap::{ArgMatches, Parser, ValueEnum};
+use opnca_application::config::load_config_layer;
+use opnca_application::execute::{legacy_diagnostics, run_calculation};
+use opnca_application::resolve::{parse_metrics, resolve, Layer, LayerKind, ResolveInput};
 use opnca_policy::{
-    AumcLinearRule, BlqPolicy, BlqSubstitution, CompatibilityMode, ExposureSpec, IntegrationMethod,
-    IntegrationPolicy, MemoryPolicy, MissingnessPolicy, RoutePolicy, TerminalEstimator,
-    TerminalSelectionPolicy,
+    BlqPolicy, BlqSubstitution, ExposureSpec, IntegrationMethod, IntegrationPolicy,
+    MissingnessPolicy,
 };
-use opnca_reference_engine::{ReferenceEngine, ReferenceTerminalMode};
-use opnca_tensor_engine::TensorEngine;
-use opnca_types::MetricId;
+use serde_json::{json, Value};
 
 use opnca_io::input::{self, CsvColumns};
 use opnca_io::output;
-use opnca_io::{gather, metric_id};
 
-use crate::cli::{
-    AumcLinearRuleChoice, BlqAnalysisChoice, BlqChoice, CalculateArgs, CompatibilityChoice,
-    EngineChoice, IntegrationChoice, LikelihoodCriterionChoice, MissingnessChoice,
-};
+use crate::cli::{BlqChoice, CalculateArgs, IntegrationChoice, MissingnessChoice};
 
-/// Distinct ids in order of first appearance, in time linear in the number of rows.
-fn first_seen_ids(ids: &[String]) -> Vec<String> {
-    let mut seen = std::collections::HashSet::new();
-    let mut out = Vec::new();
-    for id in ids {
-        if seen.insert(id.as_str()) {
-            out.push(id.clone());
-        }
-    }
-    out
+fn tok<T: ValueEnum>(v: T) -> Value {
+    json!(v
+        .to_possible_value()
+        .expect("value enums have no skipped variants")
+        .get_name())
 }
 
-pub fn run(args: CalculateArgs) -> Result<(), String> {
-    let metrics: Vec<MetricId> = args
-        .metrics
-        .iter()
-        .map(|token| {
-            metric_id::parse(token)
-                .filter(|&m| metric_id::is_supported(m))
-                .ok_or_else(|| {
-                    format!(
-                        "unrecognized or not-yet-computed metric {token:?} \
-                         (not yet computed by either engine this phase, omit it from --metrics)"
-                    )
-                })
-        })
-        .collect::<Result<_, _>>()?;
-
-    let (integration, terminal, route, blq, missingness, censored, imputation, memory_policy) =
-        if let Some(config_path) = &args.config {
-            let config = input::load_config(config_path).map_err(|e| e.to_string())?;
-            let multiple_imputation = config
-                .missingness
-                .as_ref()
-                .is_some_and(|section| section.policy == "multiple-imputation");
-            let imputation = if multiple_imputation {
-                Some(
-                    config
-                        .imputation
-                        .as_ref()
-                        .ok_or("[missingness].policy = \"multiple-imputation\" requires an [imputation] section")?
-                        .to_policy()
-                        .map_err(|e| e.to_string())?,
-                )
-            } else {
-                None
-            };
-            let censored = if multiple_imputation {
-                None
-            } else {
-                config
-                    .censored
-                    .as_ref()
-                    .map(|section| section.to_policy())
-                    .transpose()
-                    .map_err(|e| e.to_string())?
-            };
-            (
-                config.integration.to_policy().map_err(|e| e.to_string())?,
-                config.terminal.to_policy().map_err(|e| e.to_string())?,
-                config
-                    .route
-                    .as_ref()
-                    .map(|r| r.to_policy())
-                    .unwrap_or(RoutePolicy {
-                        require_identifiable_systemic_volume: true,
-                    }),
-                config
-                    .blq
-                    .as_ref()
-                    .map(|b| b.to_policy())
-                    .transpose()
-                    .map_err(|e| e.to_string())?
-                    .unwrap_or(default_blq_policy()),
-                config
-                    .missingness
-                    .as_ref()
-                    .map(|m| m.to_policy())
-                    .transpose()
-                    .map_err(|e| e.to_string())?
-                    .unwrap_or(MissingnessPolicy::ExcludeAndBridge),
-                censored,
-                imputation,
-                config
-                    .memory
-                    .as_ref()
-                    .map(|m| m.to_policy())
-                    .unwrap_or_else(|| {
-                        let max_bytes = match args.max_memory_mb {
-                            Some(mb) if mb > 0.0 && mb.is_finite() => {
-                                Some((mb * 1024.0 * 1024.0) as usize)
-                            }
-                            Some(_) => None,
-                            None => Some(512 * 1024 * 1024),
-                        };
-                        MemoryPolicy {
-                            max_memory_bytes: max_bytes,
-                            profile_chunk_size: args.chunk_size,
-                        }
-                    }),
-            )
-        } else {
-            let multiple_imputation =
-                matches!(args.missingness, MissingnessChoice::MultipleImputation);
-            let censored = if multiple_imputation {
-                None
-            } else {
-                match args.blq_policy {
-                    BlqAnalysisChoice::Conventional => None,
-                    BlqAnalysisChoice::CensoredLognormal => {
-                        let defaults = CensoredTerminalConfig::default();
-                        let criterion = match args.censored_criterion {
-                            LikelihoodCriterionChoice::Aic => LikelihoodCriterion::Aic,
-                            LikelihoodCriterionChoice::Aicc => LikelihoodCriterion::Aicc,
-                            LikelihoodCriterionChoice::Bic => LikelihoodCriterion::Bic,
-                        };
-                        let config = CensoredTerminalConfig {
-                            optimizer: opnca_likelihood::BoundedOptimizerConfig {
-                                max_iterations: args.censored_max_iterations,
-                                ..defaults.optimizer
-                            },
-                            shortlist_size: args.censored_shortlist_size,
-                            tile_size: args.censored_tile_size,
-                            min_observed: args.censored_min_observed,
-                            exclude_tmax: args.terminal_exclude_tmax,
-                            criterion,
-                            ..defaults
-                        };
-                        Some(gather::CensoredOutputPolicy {
-                            config,
-                            include_observed_only: args.include_observed_only,
-                        })
-                    }
-                }
-            };
-            let imputation = multiple_imputation.then(|| {
-                let defaults = MultipleImputationConfig::default();
-                gather::ImputationOutputPolicy {
-                    config: MultipleImputationConfig {
-                        replicates: args.imputation_replicates,
-                        seed: args.imputation_seed,
-                        replicate_tile_size: args.imputation_tile_size,
-                        sensitivity_shifts: args.imputation_sensitivity_shifts.clone(),
-                        optimizer: opnca_likelihood::BoundedOptimizerConfig {
-                            max_iterations: args.imputation_max_iterations,
-                            ..defaults.optimizer
-                        },
-                    },
-                    include_observed_only: args.include_observed_only,
-                    impute_blq: args.blq_policy == BlqAnalysisChoice::CensoredLognormal,
-                }
-            });
-            (
-                IntegrationPolicy {
-                    method: match args.integration {
-                        IntegrationChoice::Linear => IntegrationMethod::Linear,
-                        IntegrationChoice::LogDown => IntegrationMethod::LogDown,
-                        IntegrationChoice::LinearUpLogDown => IntegrationMethod::LinearUpLogDown,
-                    },
-                    bridge_missing: true,
-                    actual_time_required: true,
-                    aumc_linear_rule: match args.aumc_linear_rule {
-                        AumcLinearRuleChoice::TrapezoidOnMoment => {
-                            AumcLinearRule::TrapezoidOnMoment
-                        }
-                        AumcLinearRuleChoice::ExactPiecewiseLinear => {
-                            AumcLinearRule::ExactPiecewiseLinear
-                        }
-                    },
-                    iv_bolus_c0: args.iv_bolus_c0.to_policy(),
-                },
-                TerminalSelectionPolicy {
-                    min_points: args.terminal_min_points,
-                    adjusted_r2_tolerance: args.terminal_adjusted_r2_tolerance,
-                    exclude_tmax: args.terminal_exclude_tmax,
-                    require_positive_lambda: args.terminal_require_positive_lambda,
-                    min_adjusted_r2: args.terminal_min_r2_adjusted,
-                    min_half_life_span: args.terminal_min_half_life_span,
-                    max_auc_extrapolated_pct: args.terminal_max_auc_extrapolated_pct,
-                    estimator: TerminalEstimator::Ols,
-                    compatibility: match args.terminal_compatibility {
-                        CompatibilityChoice::Pknca => CompatibilityMode::Pknca,
-                        CompatibilityChoice::SignFirst => CompatibilityMode::SignFirst,
-                    },
-                },
-                RoutePolicy {
-                    require_identifiable_systemic_volume: args
-                        .route_require_identifiable_systemic_volume,
-                },
-                BlqPolicy {
-                    predose: blq_choice(args.blq_predose),
-                    postdose: blq_choice(args.blq_postdose),
-                    terminal: blq_choice(args.blq_terminal),
-                },
-                match args.missingness {
-                    MissingnessChoice::ExcludeAndBridge => MissingnessPolicy::ExcludeAndBridge,
-                    MissingnessChoice::ExcludeNoBridge => MissingnessPolicy::ExcludeNoBridge,
-                    MissingnessChoice::MultipleImputation => MissingnessPolicy::ExcludeAndBridge,
-                },
-                censored,
-                imputation,
-                {
-                    let max_bytes = match args.max_memory_mb {
-                        Some(mb) if mb > 0.0 && mb.is_finite() => {
-                            Some((mb * 1024.0 * 1024.0) as usize)
-                        }
-                        Some(_) => None,
-                        None => Some(512 * 1024 * 1024),
-                    };
-                    MemoryPolicy {
-                        max_memory_bytes: max_bytes,
-                        profile_chunk_size: args.chunk_size,
-                    }
-                },
-            )
+/// The command-line flags of `calculate` as a settings layer. Only flags for which
+/// `explicit(arg_id)` is true are included; unset flags fall back to the canonical
+/// defaults (identical to the clap defaults, see the `cli_defaults_are_canonical` test).
+pub(crate) fn cli_layer(args: &CalculateArgs, explicit: &dyn Fn(&str) -> bool) -> Layer {
+    let mut l = Layer::new(LayerKind::Cli, "the command line");
+    macro_rules! put {
+        ($id:literal, $key:literal, $flag:literal, $val:expr) => {
+            if explicit($id) {
+                l.set_flag($key, $val, $flag);
+            }
         };
-
-    if (censored.is_some() || imputation.is_some()) && args.engine == EngineChoice::Reference {
-        return Err(
-            "censored-lognormal and multiple-imputation analyses are tensor production modes; use --engine tensor (reference model fits remain validation controls)"
-                .into(),
+    }
+    put!("engine", "engine.name", "--engine", tok(args.engine));
+    put!(
+        "reference_terminal",
+        "engine.reference_terminal",
+        "--reference-terminal",
+        tok(args.reference_terminal)
+    );
+    put!(
+        "exposure_engine",
+        "engine.exposure",
+        "--exposure-engine",
+        tok(args.exposure_engine)
+    );
+    put!(
+        "integration",
+        "integration.method",
+        "--integration",
+        tok(args.integration)
+    );
+    put!(
+        "aumc_linear_rule",
+        "integration.aumc_linear_rule",
+        "--aumc-linear-rule",
+        tok(args.aumc_linear_rule)
+    );
+    put!(
+        "iv_bolus_c0",
+        "integration.iv_bolus_c0",
+        "--iv-bolus-c0",
+        tok(args.iv_bolus_c0)
+    );
+    put!(
+        "terminal_min_points",
+        "terminal.min_points",
+        "--terminal-min-points",
+        json!(args.terminal_min_points)
+    );
+    put!(
+        "terminal_adjusted_r2_tolerance",
+        "terminal.adjusted_r2_tolerance",
+        "--terminal-adjusted-r2-tolerance",
+        json!(args.terminal_adjusted_r2_tolerance)
+    );
+    put!(
+        "terminal_exclude_tmax",
+        "terminal.exclude_tmax",
+        "--terminal-exclude-tmax",
+        json!(args.terminal_exclude_tmax)
+    );
+    put!(
+        "terminal_require_positive_lambda",
+        "terminal.require_positive_lambda",
+        "--terminal-require-positive-lambda",
+        json!(args.terminal_require_positive_lambda)
+    );
+    put!(
+        "terminal_min_r2_adjusted",
+        "terminal.min_adjusted_r2",
+        "--terminal-min-r2-adjusted",
+        json!(args.terminal_min_r2_adjusted)
+    );
+    put!(
+        "terminal_min_half_life_span",
+        "terminal.min_half_life_span",
+        "--terminal-min-half-life-span",
+        json!(args.terminal_min_half_life_span)
+    );
+    put!(
+        "terminal_max_auc_extrapolated_pct",
+        "terminal.max_auc_extrapolated_pct",
+        "--terminal-max-auc-extrapolated-pct",
+        json!(args.terminal_max_auc_extrapolated_pct)
+    );
+    put!(
+        "terminal_compatibility",
+        "terminal.compatibility",
+        "--terminal-compatibility",
+        tok(args.terminal_compatibility)
+    );
+    put!(
+        "route_require_identifiable_systemic_volume",
+        "route.require_identifiable_systemic_volume",
+        "--route-require-identifiable-systemic-volume",
+        json!(args.route_require_identifiable_systemic_volume)
+    );
+    put!(
+        "blq_policy",
+        "blq.analysis",
+        "--blq-policy",
+        tok(args.blq_policy)
+    );
+    put!(
+        "blq_predose",
+        "blq.predose",
+        "--blq-predose",
+        tok(args.blq_predose)
+    );
+    put!(
+        "blq_postdose",
+        "blq.postdose",
+        "--blq-postdose",
+        tok(args.blq_postdose)
+    );
+    put!(
+        "blq_terminal",
+        "blq.terminal",
+        "--blq-terminal",
+        tok(args.blq_terminal)
+    );
+    put!(
+        "missingness",
+        "missingness.policy",
+        "--missing-policy",
+        tok(args.missingness)
+    );
+    // One flag feeds both model-assisted comparators.
+    put!(
+        "include_observed_only",
+        "censored.include_observed_only",
+        "--include-observed-only",
+        json!(args.include_observed_only)
+    );
+    put!(
+        "include_observed_only",
+        "imputation.include_observed_only",
+        "--include-observed-only",
+        json!(args.include_observed_only)
+    );
+    put!(
+        "censored_shortlist_size",
+        "censored.shortlist_size",
+        "--censored-shortlist-size",
+        json!(args.censored_shortlist_size)
+    );
+    put!(
+        "censored_tile_size",
+        "censored.tile_size",
+        "--censored-tile-size",
+        json!(args.censored_tile_size)
+    );
+    put!(
+        "censored_min_observed",
+        "censored.min_observed",
+        "--censored-min-observed",
+        json!(args.censored_min_observed)
+    );
+    put!(
+        "censored_criterion",
+        "censored.criterion",
+        "--censored-criterion",
+        tok(args.censored_criterion)
+    );
+    put!(
+        "censored_max_iterations",
+        "censored.max_iterations",
+        "--censored-max-iterations",
+        json!(args.censored_max_iterations)
+    );
+    put!(
+        "imputation_replicates",
+        "imputation.replicates",
+        "--imputation-replicates",
+        json!(args.imputation_replicates)
+    );
+    put!(
+        "imputation_seed",
+        "imputation.seed",
+        "--imputation-seed",
+        json!(args.imputation_seed)
+    );
+    put!(
+        "imputation_tile_size",
+        "imputation.replicate_tile_size",
+        "--imputation-tile-size",
+        json!(args.imputation_tile_size)
+    );
+    put!(
+        "imputation_sensitivity_shifts",
+        "imputation.sensitivity_shifts",
+        "--imputation-sensitivity-shifts",
+        json!(args.imputation_sensitivity_shifts)
+    );
+    put!(
+        "imputation_max_iterations",
+        "imputation.max_iterations",
+        "--imputation-max-iterations",
+        json!(args.imputation_max_iterations)
+    );
+    if let Some(mb) = args.max_memory_mb {
+        put!(
+            "max_memory_mb",
+            "memory.max_memory_mb",
+            "--max-memory-mb",
+            json!(mb)
         );
     }
+    if let Some(n) = args.chunk_size {
+        put!("chunk_size", "memory.chunk_size", "--chunk-size", json!(n));
+    }
+    l
+}
 
-    if args.exposure_engine != crate::cli::ExposureEngineChoice::Fused {
-        let name = match args.exposure_engine {
-            crate::cli::ExposureEngineChoice::Apso => "apso",
-            _ => "blocked",
-        };
-        if args.engine == EngineChoice::Reference {
-            return Err(format!(
-                "--exposure-engine {name} only applies to --engine tensor (the reference engine has its own independent exposure implementation)"
-            ));
-        }
-        if censored.is_some() || imputation.is_some() {
-            return Err(format!(
-                "--exposure-engine {name} is not yet wired into the censored-lognormal or multiple-imputation gather paths; use --exposure-engine fused (the default) with these modes"
-            ));
+fn default_args() -> CalculateArgs {
+    CalculateArgs::try_parse_from([
+        "calculate",
+        "--input",
+        "_",
+        "--metrics",
+        "_",
+        "--output",
+        "_",
+    ])
+    .expect("default calculate arguments parse")
+}
+
+/// Explicitness predicate: from clap's value sources when available, otherwise (library
+/// callers that construct `CalculateArgs` directly) every value that differs from its
+/// clap default.
+fn explicit_flags(args: &CalculateArgs, matches: Option<&ArgMatches>) -> Layer {
+    match matches {
+        Some(m) => cli_layer(args, &|id| {
+            m.value_source(id) == Some(ValueSource::CommandLine)
+        }),
+        None => {
+            let all = cli_layer(args, &|_| true);
+            let defaults = cli_layer(&default_args(), &|_| true);
+            let mut l = Layer::new(LayerKind::Cli, "the command line");
+            for (key, entry) in all.entries {
+                if defaults.entries.get(&key).map(|d| &d.value) != Some(&entry.value) {
+                    l.entries.insert(key, entry);
+                }
+            }
+            l
         }
     }
+}
+
+/// Library entry point (the binary passes clap matches via [`run_with_matches`]).
+#[allow(dead_code)]
+pub fn run(args: CalculateArgs) -> Result<(), String> {
+    run_with_matches(args, None)
+}
+
+pub fn run_with_matches(args: CalculateArgs, matches: Option<&ArgMatches>) -> Result<(), String> {
+    parse_metrics(&args.metrics).map_err(|e| e.to_string())?;
+    let config = args
+        .config
+        .as_deref()
+        .map(load_config_layer)
+        .transpose()
+        .map_err(|e| e.to_string())?;
+    let plan = resolve(&ResolveInput {
+        metrics: args.metrics.clone(),
+        config,
+        cli: Some(explicit_flags(&args, matches)),
+        request: None,
+    })
+    .map_err(|e| e.to_string())?;
+    for line in plan.notice_lines() {
+        eprintln!("{line}");
+    }
+    let analysis = plan.effective().map_err(|e| e.to_string())?;
 
     let columns = CsvColumns {
         id: args.id_col.clone(),
@@ -283,107 +322,8 @@ pub fn run(args: CalculateArgs) -> Result<(), String> {
         raw.interval = Some(vec![tau; raw.ids.len()]);
     }
 
-    let (results, engine_label) = match args.engine {
-        EngineChoice::Tensor => {
-            let engine = TensorEngine::new(NdarrayBackend);
-            let r = match (&imputation, &censored) {
-                (Some(policy), _) => gather::gather_tensor_imputed_chunked(
-                    &engine,
-                    &raw,
-                    &metrics,
-                    &integration,
-                    &terminal,
-                    &route,
-                    &blq,
-                    missingness,
-                    policy,
-                    &memory_policy,
-                ),
-                (None, Some(policy)) => gather::gather_tensor_censored_chunked(
-                    &engine,
-                    &raw,
-                    &metrics,
-                    &integration,
-                    &terminal,
-                    &route,
-                    &blq,
-                    missingness,
-                    policy,
-                    &memory_policy,
-                ),
-                (None, None) => {
-                    let exposure_strategy = match args.exposure_engine {
-                        crate::cli::ExposureEngineChoice::Fused => {
-                            opnca_policy::ExposureStrategy::Fused
-                        }
-                        crate::cli::ExposureEngineChoice::Apso => {
-                            opnca_policy::ExposureStrategy::Apso
-                        }
-                        crate::cli::ExposureEngineChoice::Blocked => {
-                            opnca_policy::ExposureStrategy::Blocked
-                        }
-                    };
-                    gather::gather_tensor_chunked_with_strategy(
-                        &engine,
-                        &raw,
-                        &metrics,
-                        &integration,
-                        &terminal,
-                        &route,
-                        &blq,
-                        missingness,
-                        &memory_policy,
-                        exposure_strategy,
-                    )
-                }
-            }
-            .map_err(|e| e.to_string())?;
-            let label = if imputation.is_some() {
-                "tensor+multiple-imputation".to_string()
-            } else if censored.is_some() {
-                "tensor+censored-lognormal".to_string()
-            } else if args.exposure_engine == crate::cli::ExposureEngineChoice::Apso {
-                "tensor+exposure-apso".to_string()
-            } else if args.exposure_engine == crate::cli::ExposureEngineChoice::Blocked {
-                "tensor+exposure-blocked".to_string()
-            } else {
-                "tensor".to_string()
-            };
-            (r, label)
-        }
-        EngineChoice::Reference => {
-            let mode = match args.reference_terminal {
-                crate::cli::ReferenceTerminalChoice::Refit => {
-                    ReferenceTerminalMode::RefitEachSuffix
-                }
-                crate::cli::ReferenceTerminalChoice::Rolling => {
-                    ReferenceTerminalMode::RollingSufficientStatistics
-                }
-            };
-            let label = match mode {
-                ReferenceTerminalMode::RefitEachSuffix => "reference:refit",
-                ReferenceTerminalMode::RollingSufficientStatistics => "reference:rolling",
-            };
-            let engine = ReferenceEngine::new(mode);
-            let r = gather::gather_reference_chunked(
-                &engine,
-                &raw,
-                &metrics,
-                &integration,
-                &terminal,
-                &route,
-                &blq,
-                missingness,
-                label,
-                &memory_policy,
-            )
-            .map_err(|e| e.to_string())?;
-            (r, label.to_string())
-        }
-    };
-
-    let profile_ids = first_seen_ids(&raw.ids);
-    let envelope = output::to_envelope(&profile_ids, &results, &engine_label);
+    let out = run_calculation(&raw, &analysis).map_err(|e| e.to_string())?;
+    let envelope = output::to_envelope(&out.profile_ids, &out.results, &out.engine_label);
 
     let format = match &args.format {
         Some(f) => f.clone(),
@@ -403,37 +343,20 @@ pub fn run(args: CalculateArgs) -> Result<(), String> {
 
     if let Some(diag_path) = &args.diagnostics {
         let diag_batch = input::batch_from_columns(&raw).map_err(|e| e.to_string())?;
-        write_diagnostics(
-            diag_path,
-            &args,
-            &diag_batch,
-            &integration,
-            &terminal,
-            &route,
-            &blq,
-            missingness,
-            censored.as_ref(),
-            imputation.as_ref(),
-        )?;
+        let entries = legacy_diagnostics(&diag_batch, &analysis).map_err(|e| e.to_string())?;
+        let json = serde_json::to_string_pretty(&entries).map_err(|e| e.to_string())?;
+        std::fs::write(diag_path, json).map_err(|e| e.to_string())?;
     }
 
-    let missing_leading = output::leading_area_missing_profiles(&profile_ids, &results);
-    if !missing_leading.is_empty() {
-        eprintln!(
-            "warning: {} IV-bolus profile(s) have no sample at the dose time and the area from the \
-             dose time to the first sample was not added (flag leading_area_missing; AUC-derived \
-             metrics are biased low, CL/Vz/Vss high): {}. Use --iv-bolus-c0 back-extrapolate or add a \
-             t = 0 row.",
-            missing_leading.len(),
-            missing_leading.join(", ")
-        );
+    if let Some(warning) = out.leading_area_warning() {
+        eprintln!("warning: {warning}");
     }
 
     println!(
         "wrote {} profile(s), {} requested metric(s), {} result variant row(s) to {}",
-        profile_ids.len(),
-        metrics.len(),
-        results.iter().map(Vec::len).sum::<usize>(),
+        out.profile_ids.len(),
+        analysis.metrics.len(),
+        out.row_count(),
         args.output.display()
     );
     Ok(())
@@ -482,192 +405,39 @@ pub(crate) fn exposure_spec(opts: &crate::cli::ExposureOptions) -> Result<Exposu
     })
 }
 
-pub(crate) fn default_blq_policy() -> BlqPolicy {
-    BlqPolicy {
-        predose: BlqSubstitution::Zero,
-        postdose: BlqSubstitution::Exclude,
-        terminal: BlqSubstitution::Exclude,
-    }
-}
-
-/// `--diagnostics`: terminal selection details for conventional/censored analyses, or
-/// fitted occasion/model/axis details for multiple imputation (spec §13.7).
-#[allow(clippy::too_many_arguments)]
-fn write_diagnostics(
-    path: &Path,
-    args: &CalculateArgs,
-    batch: &opnca_types::BatchInput,
-    integration: &IntegrationPolicy,
-    terminal: &TerminalSelectionPolicy,
-    _route: &RoutePolicy,
-    blq: &BlqPolicy,
-    missingness: MissingnessPolicy,
-    censored: Option<&gather::CensoredOutputPolicy>,
-    imputation: Option<&gather::ImputationOutputPolicy>,
-) -> Result<(), String> {
-    let n_profiles = batch.metadata.profile_ids.len();
-    let mut effective_integration = *integration;
-    effective_integration.bridge_missing = missingness == MissingnessPolicy::ExcludeAndBridge;
-    let integration = &effective_integration;
-    let mut entries = Vec::with_capacity(n_profiles);
-
-    match args.engine {
-        EngineChoice::Tensor => {
-            if let Some(policy) = imputation {
-                let engine = TensorEngine::new(NdarrayBackend);
-                let prepared = engine.apply_conventional_policies(batch, blq, missingness)?;
-                let model_batch = if policy.impute_blq {
-                    batch
-                } else {
-                    &prepared.batch
-                };
-                let model =
-                    opnca_likelihood::fit_occasion_imputation_model(model_batch, &policy.config)
-                        .map_err(|e| e.to_string())?;
-                for (time, &required) in model.required_occasion.iter().enumerate() {
-                    if !required {
-                        continue;
-                    }
-                    entries.push(serde_json::json!({
-                        "nominal_occasion_index": time,
-                        "model": "occasion-lognormal",
-                        "mean_log_concentration": model.fit.parameters.mean[[0, time]],
-                        "sigma_log_concentration": model.fit.parameters.sigma[[0, time]],
-                        "observed_count": model.fit.likelihood.observed_count[[0, time]],
-                        "blq_count": model.fit.likelihood.blq_count[[0, time]],
-                        "converged": model.fit.diagnostics.converged[[0, time]],
-                        "iterations": model.fit.diagnostics.iterations[[0, time]],
-                        "projected_gradient_norm": model.fit.diagnostics.projected_gradient_norm[[0, time]],
-                        "boundary_limited": model.fit.diagnostics.boundary_limited[[0, time]],
-                        "separation": model.fit.diagnostics.separation[[0, time]],
-                        "replicates": policy.config.replicates,
-                        "replicate_tile_size": policy.config.replicate_tile_size,
-                        "seed": policy.config.seed,
-                        "sensitivity_shifts_log": policy.config.sensitivity_shifts,
-                        "impute_blq": policy.impute_blq,
-                    }));
-                }
-            } else if let Some(policy) = censored {
-                let fit = opnca_likelihood::fit_censored_terminal_candidates(batch, &policy.config)
-                    .map_err(|e| e.to_string())?;
-                for i in 0..n_profiles {
-                    let mut candidates = Vec::new();
-                    for slot in 0..policy.config.shortlist_size {
-                        if fit.prescreen.start_index[[i, slot]] < 0 {
-                            continue;
-                        }
-                        candidates.push(serde_json::json!({
-                            "slot": slot,
-                            "start_index": fit.prescreen.start_index[[i, slot]],
-                            "ols_adjusted_r2": fit.prescreen.adjusted_r2[[i, slot]],
-                            "observed_count": fit.observed_count[[i, slot]],
-                            "blq_count": fit.blq_count[[i, slot]],
-                            "lambda_z": -fit.slope[[i, slot]],
-                            "sigma": fit.sigma[[i, slot]],
-                            "log_likelihood": fit.log_likelihood[[i, slot]],
-                            "criterion_value": fit.criterion_value[[i, slot]],
-                            "converged": fit.diagnostics.converged[[i, slot]],
-                            "iterations": fit.diagnostics.iterations[[i, slot]],
-                            "projected_gradient_norm": fit.diagnostics.projected_gradient_norm[[i, slot]],
-                            "boundary_limited": fit.diagnostics.boundary_limited[[i, slot]],
-                            "separation": fit.diagnostics.separation[[i, slot]],
-                            "insufficient_quantifiable_information": fit.diagnostics.insufficient_quantifiable_information[[i, slot]],
-                            "selected": fit.selected_slot[[i, 0]] == slot as i64,
-                        }));
-                    }
-                    entries.push(serde_json::json!({
-                        "profile_id": batch.metadata.profile_ids[i].0,
-                        "model": "terminal-lognormal-tobit",
-                        "censoring_assumption": "independent left-censored normal residuals on log concentration at the reported per-cell LLOQ",
-                        "selected_slot": fit.selected_slot[[i, 0]],
-                        "selected_start_index": fit.selected_start_index[[i, 0]],
-                        "candidates": candidates,
-                    }));
-                }
-            } else {
-                let engine = TensorEngine::new(NdarrayBackend);
-                let prepared = engine.apply_conventional_policies(batch, blq, missingness)?;
-                let batch = &prepared.batch;
-                let term = engine
-                    .compute_terminal_metrics(batch, integration, terminal)
-                    .map_err(|e| e.to_string())?;
-                for i in 0..n_profiles {
-                    entries.push(serde_json::json!({
-                        "profile_id": batch.metadata.profile_ids[i].0,
-                        "selected": term.selected[[i, 0]],
-                        "n_points": term.n_points[[i, 0]],
-                        "lambda_z": term.lambda_z[[i, 0]],
-                        "half_life": term.half_life[[i, 0]],
-                        "start_time": term.start_time[[i, 0]],
-                        "terminal_span": term.terminal_span[[i, 0]],
-                        "n_half_lives": term.n_half_lives[[i, 0]],
-                        "pct_auc_extrapolated_obs": term.pct_auc_extrapolated_obs[[i, 0]],
-                    }));
-                }
-            }
-        }
-        EngineChoice::Reference => {
-            let mode = match args.reference_terminal {
-                crate::cli::ReferenceTerminalChoice::Refit => {
-                    ReferenceTerminalMode::RefitEachSuffix
-                }
-                crate::cli::ReferenceTerminalChoice::Rolling => {
-                    ReferenceTerminalMode::RollingSufficientStatistics
-                }
-            };
-            let engine = ReferenceEngine::new(mode);
-            let prepared = engine.apply_conventional_policies(batch, blq, missingness)?;
-            let batch = &prepared.batch;
-            let term = engine.compute_terminal(batch, integration, terminal);
-            for (i, t) in term.iter().enumerate() {
-                match t {
-                    Some(t) => entries.push(serde_json::json!({
-                        "profile_id": batch.metadata.profile_ids[i].0,
-                        "selected": true,
-                        "n_points": t.n_points,
-                        "lambda_z": t.lambda_z,
-                        "adjusted_r2": t.adjusted_r2,
-                        "half_life": t.half_life,
-                        "start_time": t.start_time,
-                        "terminal_span": t.terminal_span,
-                        "n_half_lives": t.n_half_lives,
-                        "pct_auc_extrapolated_obs": t.pct_auc_extrapolated_obs,
-                    })),
-                    None => entries.push(serde_json::json!({
-                        "profile_id": batch.metadata.profile_ids[i].0,
-                        "selected": false,
-                    })),
-                }
-            }
-        }
-    }
-
-    let json = serde_json::to_string_pretty(&entries).map_err(|e| e.to_string())?;
-    std::fs::write(path, json).map_err(|e| e.to_string())?;
-    Ok(())
-}
-
 #[cfg(test)]
-mod first_seen_ids_tests {
-    use super::first_seen_ids;
+mod tests {
+    use super::*;
+    use opnca_application::settings::REGISTRY;
 
+    /// Every clap default of `calculate` equals the canonical registry default, so an
+    /// omitted flag and an omitted MCP/TOML-v2 field mean the same thing.
     #[test]
-    fn keeps_first_appearance_order_with_interleaved_repeats() {
-        let ids: Vec<String> = ["b", "a", "b", "c", "a", "c", "d"]
-            .iter()
-            .map(|s| s.to_string())
-            .collect();
-        assert_eq!(first_seen_ids(&ids), ["b", "a", "c", "d"]);
+    fn cli_defaults_are_canonical() {
+        let layer = cli_layer(&default_args(), &|_| true);
+        for (key, entry) in &layer.entries {
+            let spec = REGISTRY.iter().find(|s| s.key == key).unwrap();
+            let default = match spec.default_rule {
+                opnca_application::settings::DefaultRule::Fixed => (spec.default)(),
+                // Derived defaults: the CLI's values equal them with default inputs.
+                _ => continue,
+            };
+            let canonical = opnca_application::settings::canonicalize(spec, &entry.value).unwrap();
+            assert_eq!(
+                canonical, default,
+                "clap default for {key} differs from the registry"
+            );
+        }
     }
 
     #[test]
-    fn handles_many_profiles() {
-        let ids: Vec<String> = (0..20_000)
-            .flat_map(|p| (0..11).map(move |_| format!("S{p}")))
-            .collect();
-        let out = first_seen_ids(&ids);
-        assert_eq!(out.len(), 20_000);
-        assert_eq!(out[0], "S0");
-        assert_eq!(out[19_999], "S19999");
+    fn library_callers_get_only_changed_flags() {
+        let mut args = default_args();
+        args.integration = IntegrationChoice::Linear;
+        let layer = explicit_flags(&args, None);
+        assert_eq!(
+            layer.entries.keys().collect::<Vec<_>>(),
+            ["integration.method"]
+        );
     }
 }

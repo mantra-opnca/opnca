@@ -1,0 +1,1 @@
+error: censored-lognormal and multiple-imputation analyses are tensor production modes; use --engine tensor (reference model fits remain validation controls)

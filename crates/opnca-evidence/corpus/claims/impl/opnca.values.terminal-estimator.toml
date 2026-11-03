@@ -1,0 +1,33 @@
+id = "opnca.values.terminal-estimator"
+revision = 1
+type = "implementation_fact"
+strength = "method"
+statement = "The only terminal-phase regression estimator implemented (setting terminal.estimator) is ordinary least squares on log concentration (`ols`)."
+tags = ["allowed_values", "options", "terminal_phase", "lambda_z", "regression", "ols", "estimator"]
+exceptions = [
+  "The separately labelled censored-lognormal analysis (blq.analysis = censored-lognormal) fits a left-censored likelihood model for the model-assisted estimand; it does not change terminal.estimator.",
+]
+conflicts = []
+related = []
+notes = "Implementation fact checked mechanically by the opnca-application evidence test against the code at the pinned commit."
+material = "implemented_tested"
+settings = ["terminal.estimator"]
+
+[implementation_check]
+kind = "setting_values"
+key = "terminal.estimator"
+values = ["ols"]
+
+[source]
+id = "opnca-repo"
+section = "crates/opnca-application/src/settings.rs"
+page = ""
+paragraph = "REGISTRY: terminal.estimator"
+excerpt = ""
+
+[review]
+state = "verified_by_test"
+drafted_by = "Claude (drafting assistant, issue #66)"
+drafted_at = "2026-11-02"
+reviewer = ""
+reviewed_at = ""

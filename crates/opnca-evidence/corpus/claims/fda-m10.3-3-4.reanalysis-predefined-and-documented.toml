@@ -1,0 +1,38 @@
+id = "fda-m10.3-3-4.reanalysis-predefined-and-documented"
+revision = 1
+type = "regulatory_guidance"
+strength = "recommendation"
+statement = "For chromatographic bioanalysis under M10, the possible reasons for reanalysing study samples, the number of replicates, and the criteria for choosing the reported value should be predefined in the protocol, study plan or SOP before study sample analysis starts. Each reanalysed sample should be identified in the bioanalytical report with its initial value, the reason for reanalysis, the reanalysis values, the finally accepted value and a justification."
+tags = ["reanalysis", "bioanalysis", "prespecification", "documentation", "data_provenance"]
+exceptions = [
+  "Reanalysis for subject-safety investigations may be necessary in other circumstances (final paragraph of the section).",
+  "Section 3.3.4 applies to chromatographic methods; the ligand-binding counterpart is section 4.3.4 (printed p.25-26, pdf p.30-31) with closely parallel text.",
+]
+conflicts = []
+related = ["fda-m10.3-3-4.no-pk-reanalysis-comparative-ba-be", "fda-m10.1-3.scope"]
+notes = "Section number and title verified in the FDA PDF: 'III.C.4 Reanalysis of Study Samples (3.3.4)'. Paragraphs are counted within section 3.3.4, treating the bulleted example list as part of paragraph 3: 1 predefined criteria (p.15); 2 report number and percentage reanalysed, and for comparative BA/BE a separate table of values from rejected runs (p.15); 3 example reasons (p.16); 4 BA/BE PK-reason statement (p.16); 5 documentation of initial, repeat and accepted values (p.16); 6 safety (p.16). This is an assay/laboratory process, distinct from recomputing NCA under an alternative analysis setting."
+
+[source]
+id = "fda-m10-2022"
+section = "3.3.4"
+page = "15-16 (pdf p.20-21)"
+paragraph = "1, 5"
+excerpt = ""
+
+[applicability]
+purpose = ["bioanalysis"]
+jurisdiction = ["ich", "eu", "us"]
+
+[review]
+state = "reviewed"
+drafted_by = "Claude (drafting assistant, issue #66)"
+drafted_at = "2026-11-02"
+reviewer = "John Prybylski"
+reviewed_at = "2026-11-03"
+
+[[review.history]]
+state = "reviewed"
+reviewer = "John Prybylski"
+date = "2026-11-03"
+revision = 1
+note = "Accepted as drafted; M13A and M10 apply to ich, eu and us"

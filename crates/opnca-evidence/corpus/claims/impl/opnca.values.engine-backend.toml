@@ -1,0 +1,31 @@
+id = "opnca.values.engine-backend"
+revision = 1
+type = "implementation_fact"
+strength = "method"
+statement = "The only supported tensor backend (setting engine.backend) is `ndarray-cpu`, the f64 CPU ndarray backend; no GPU or accelerator backend is selectable."
+tags = ["allowed_values", "options", "engine", "backend", "cpu", "gpu"]
+exceptions = []
+conflicts = []
+related = []
+notes = "Implementation fact checked mechanically by the opnca-application evidence test against the code at the pinned commit."
+material = "implemented_tested"
+settings = ["engine.backend"]
+
+[implementation_check]
+kind = "setting_values"
+key = "engine.backend"
+values = ["ndarray-cpu"]
+
+[source]
+id = "opnca-repo"
+section = "crates/opnca-application/src/settings.rs"
+page = ""
+paragraph = "REGISTRY: engine.backend"
+excerpt = ""
+
+[review]
+state = "verified_by_test"
+drafted_by = "Claude (drafting assistant, issue #66)"
+drafted_at = "2026-11-02"
+reviewer = ""
+reviewed_at = ""

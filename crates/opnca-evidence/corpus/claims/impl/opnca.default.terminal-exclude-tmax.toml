@@ -1,0 +1,34 @@
+id = "opnca.default.terminal-exclude-tmax"
+revision = 1
+type = "implementation_fact"
+strength = "software_default"
+statement = "By default opnca does not exclude the Tmax point from terminal-phase candidates (setting terminal.exclude_tmax = false, CLI flag --terminal-exclude-tmax)."
+tags = ["default", "terminal_phase", "lambda_z", "tmax", "exclude_tmax", "suffix_selection"]
+exceptions = [
+  "censored.exclude_tmax (censored-lognormal analyses) follows terminal.exclude_tmax by default. TOML config schema_version = 1 keeps a legacy default for this key (see the ConfigV1Deprecated notice in resolve.rs); schema_version = 2, CLI flags and MCP requests use the canonical default. For censored.exclude_tmax the schema_version = 1 default is true.",
+  "This is the software default only; it is not a recommendation for any particular study, and a protocol or SAP may require a different value.",
+]
+conflicts = []
+related = []
+notes = "Implementation fact checked mechanically by the opnca-application evidence test against the code at the pinned commit."
+material = "implemented_tested"
+settings = ["terminal.exclude_tmax"]
+
+[implementation_check]
+kind = "setting_default"
+key = "terminal.exclude_tmax"
+value = false
+
+[source]
+id = "opnca-repo"
+section = "crates/opnca-application/src/settings.rs"
+page = ""
+paragraph = "REGISTRY: terminal.exclude_tmax"
+excerpt = ""
+
+[review]
+state = "verified_by_test"
+drafted_by = "Claude (drafting assistant, issue #66)"
+drafted_at = "2026-11-02"
+reviewer = ""
+reviewed_at = ""

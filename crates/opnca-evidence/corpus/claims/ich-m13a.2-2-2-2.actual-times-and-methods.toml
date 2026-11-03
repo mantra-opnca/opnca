@@ -1,0 +1,42 @@
+id = "ich-m13a.2-2-2-2.actual-times-and-methods"
+revision = 1
+type = "regulatory_guidance"
+strength = "recommendation"
+statement = "For BE studies under M13A, each PK parameter should be calculated using the actual sampling time of each concentration, and the non-compartmental methods used to derive the parameters should be reported, for example the trapezoidal method used for AUC and the number of terminal log-linear points used to estimate the terminal rate constant (kel)."
+tags = ["actual_time", "nca_methods", "reporting", "auc", "terminal_phase", "lambda_z", "bioequivalence"]
+exceptions = [
+  "Section 2.2.2.1 (printed p.10, pdf p.14, paragraph 2) separately asks for mean concentration-time graphs to be plotted against nominal times; that is a presentation rule for mean plots, not for parameter calculation.",
+  "Scoped to BE studies with non-replicate designs under M13A section 2.2.",
+]
+conflicts = []
+related = ["ich-m13a.2-2-2-2.blq-handling", "ich-m13a.2-2-2-2.parameters-and-auc-coverage", "ich-m13a.2-1-8.sampling-and-terminal-points"]
+notes = "The linear trapezoidal method is named only as an example of a method to report, not as a mandated method. This claim concerns reporting whichever method was used; opnca supports linear, log and linear-up/log-down rules. M13A uses 'kel' for the apparent terminal elimination rate constant (opnca: lambda_z). Same paragraph lists the summary statistics to report (n, geometric mean, CV, median, arithmetic mean, SD, min, max)."
+
+[source]
+id = "ich-m13a-2024"
+section = "2.2.2.2"
+page = "11 (pdf p.15)"
+paragraph = "2"
+excerpt = ""
+
+[applicability]
+purpose = ["bioequivalence"]
+dosage_form = ["oral_immediate_release"]
+route = ["extravascular"]
+population = ["human"]
+design = ["crossover", "parallel"]
+jurisdiction = ["ich", "eu", "us"]
+
+[review]
+state = "reviewed"
+drafted_by = "Claude (drafting assistant, issue #66)"
+drafted_at = "2026-11-02"
+reviewer = "John Prybylski"
+reviewed_at = "2026-11-03"
+
+[[review.history]]
+state = "reviewed"
+reviewer = "John Prybylski"
+date = "2026-11-03"
+revision = 1
+note = "Accepted as drafted; M13A and M10 apply to ich, eu and us"

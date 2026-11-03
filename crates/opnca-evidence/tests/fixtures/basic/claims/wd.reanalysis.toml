@@ -1,0 +1,17 @@
+id = "wd.reanalysis"
+revision = 1
+type = "regulatory_guidance"
+strength = "recommendation"
+statement = "Study samples should not be reanalysed for pharmacokinetic reasons."
+tags = ["reanalysis", "bioanalysis"]
+
+[source]
+id = "guide-withdrawn"
+section = "6"
+
+[review]
+state = "reviewed"
+drafted_by = "fixture"
+drafted_at = "2026-11-01"
+reviewer = "Fixture Reviewer"
+reviewed_at = "2026-11-02"

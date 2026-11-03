@@ -1,0 +1,31 @@
+id = "opnca.values.missingness-policy"
+revision = 1
+type = "implementation_fact"
+strength = "method"
+statement = "The missing-sample policies accepted by setting missingness.policy are `exclude-and-bridge` (default), `exclude-no-bridge` and `multiple-imputation` (occasion-lognormal multiple imputation, a separately labelled estimand)."
+tags = ["allowed_values", "options", "missing_data", "missingness", "multiple_imputation", "bridge"]
+exceptions = []
+conflicts = []
+related = []
+notes = "Implementation fact checked mechanically by the opnca-application evidence test against the code at the pinned commit."
+material = "implemented_tested"
+settings = ["missingness.policy"]
+
+[implementation_check]
+kind = "setting_values"
+key = "missingness.policy"
+values = ["exclude-and-bridge", "exclude-no-bridge", "multiple-imputation"]
+
+[source]
+id = "opnca-repo"
+section = "crates/opnca-application/src/settings.rs"
+page = ""
+paragraph = "REGISTRY: missingness.policy"
+excerpt = ""
+
+[review]
+state = "verified_by_test"
+drafted_by = "Claude (drafting assistant, issue #66)"
+drafted_at = "2026-11-02"
+reviewer = ""
+reviewed_at = ""

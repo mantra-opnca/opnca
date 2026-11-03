@@ -1,0 +1,31 @@
+id = "opnca.values.engine-precision"
+revision = 1
+type = "implementation_fact"
+strength = "method"
+statement = "The only supported floating-point precision (setting engine.precision) is f64 (double precision)."
+tags = ["allowed_values", "options", "engine", "precision", "f64", "double_precision"]
+exceptions = []
+conflicts = []
+related = []
+notes = "Implementation fact checked mechanically by the opnca-application evidence test against the code at the pinned commit."
+material = "implemented_tested"
+settings = ["engine.precision"]
+
+[implementation_check]
+kind = "setting_values"
+key = "engine.precision"
+values = ["f64"]
+
+[source]
+id = "opnca-repo"
+section = "crates/opnca-application/src/settings.rs"
+page = ""
+paragraph = "REGISTRY: engine.precision"
+excerpt = ""
+
+[review]
+state = "verified_by_test"
+drafted_by = "Claude (drafting assistant, issue #66)"
+drafted_at = "2026-11-02"
+reviewer = ""
+reviewed_at = ""

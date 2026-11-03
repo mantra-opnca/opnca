@@ -1,0 +1,39 @@
+id = "fda-m10.1-3.scope"
+revision = 1
+type = "regulatory_guidance"
+strength = "scope"
+statement = "FDA's M10 guidance covers validation of bioanalytical methods and the analysis of study samples by chromatographic and ligand-binding assays for drug and metabolite concentrations in biological samples from GLP nonclinical toxicokinetic studies, nonclinical PK studies that substitute for clinical studies, and all clinical phases including comparative BA/BE studies submitted for regulatory decisions. Biomarker bioanalysis and immunogenicity methods are outside its scope."
+tags = ["scope", "bioanalysis", "method_validation", "study_sample_analysis", "applicability"]
+exceptions = [
+  "For studies not submitted for regulatory approval or regulatory decisions (e.g. exploratory work), the applicant may decide the level of qualification (paragraph 2).",
+  "Biomarkers and immunogenicity assays are excluded (paragraph 4).",
+]
+conflicts = []
+related = ["fda-m10.1-3.nonbinding", "fda-m10.3-3-4.reanalysis-predefined-and-documented", "ich-m13a.1-3.scope"]
+notes = "FDA heading I.C, Scope (1.3). Drafter's inference, not a statement in the source: M10 concerns producing reliable concentration data; it does not address NCA method selection or PK parameter calculation, so it should not be served as guidance on NCA settings. M13A section 2.2.2.1 (printed p.10, pdf p.14) points to M10 for measuring BE study concentrations. Matrices are listed by example (blood, plasma, serum, other body fluids or tissues), so matrix is not restricted. Population covers human and nonclinical."
+
+[source]
+id = "fda-m10-2022"
+section = "1.3"
+page = "2 (pdf p.7)"
+paragraph = "1, 3, 4"
+excerpt = ""
+
+[applicability]
+purpose = ["bioanalysis"]
+population = ["human", "nonclinical"]
+jurisdiction = ["ich", "eu", "us"]
+
+[review]
+state = "reviewed"
+drafted_by = "Claude (drafting assistant, issue #66)"
+drafted_at = "2026-11-02"
+reviewer = "John Prybylski"
+reviewed_at = "2026-11-03"
+
+[[review.history]]
+state = "reviewed"
+reviewer = "John Prybylski"
+date = "2026-11-03"
+revision = 1
+note = "Accepted as drafted; M13A and M10 apply to ich, eu and us"

@@ -1,0 +1,41 @@
+id = "ema-m13a.overview.eu-effective-date"
+revision = 1
+type = "regulatory_guidance"
+strength = "legal_status"
+statement = "EMA lists ICH M13A (Step 5, EMA/CHMP/ICH/953493/2022) with a legal effective date in the EU of 25 January 2025. From that date it supersedes the applicable parts of the EMA Guideline on the investigation of bioequivalence that concern BE study considerations and data analysis for non-replicate designs; it does not replace that EMA guideline as a whole."
+tags = ["adoption", "effective_date", "supersession", "eu", "bioequivalence", "version_status"]
+exceptions = [
+  "Supersession is partial: parts of the EMA bioequivalence guideline outside M13A's scope (e.g. replicate designs and other topics; the page refers to Tier 1 of the ICH M13 concept paper) are not stated to be superseded.",
+  "EMA notes that Appendix III of the EMA bioequivalence guideline was already superseded by ICH M9.",
+]
+conflicts = []
+related = ["ich-m13a.1-3.scope"]
+notes = "The page also lists a Q&A document (EMA/CHMP/ICH/325575/2024, legal effective date 25/01/2025, first published 02/08/2024) and 'Considerations regarding the implementation of ICH M13A' (EMA/531548/2024, first published 26/02/2025) covering the transition from the EMA guideline. Neither linked PDF was fetched or reviewed; EU-specific claims from them would need separate sources. The page says 'will supersede' (future tense) even though the effective date has passed. Locator is the overview text under the page title, paragraph 3, and the 'Current version - effective from 25/01/2025' document listing."
+
+[source]
+id = "ema-m13a-overview-page"
+section = "Overview; Current version - effective from 25/01/2025"
+page = ""
+paragraph = "3 (overview); first document entry"
+excerpt = ""
+
+[applicability]
+purpose = ["bioequivalence"]
+dosage_form = ["oral_immediate_release"]
+route = ["extravascular"]
+population = ["human"]
+jurisdiction = ["ich", "eu", "us"]
+
+[review]
+state = "reviewed"
+drafted_by = "Claude (drafting assistant, issue #66)"
+drafted_at = "2026-11-02"
+reviewer = "John Prybylski"
+reviewed_at = "2026-11-03"
+
+[[review.history]]
+state = "reviewed"
+reviewer = "John Prybylski"
+date = "2026-11-03"
+revision = 1
+note = "Accepted as drafted; M13A and M10 apply to ich, eu and us"

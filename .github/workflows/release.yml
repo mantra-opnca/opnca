@@ -99,7 +99,13 @@ jobs:
       - name: Sync workspace version from VERSION pre-build
         shell: bash
         run: ./scripts/sync_version.sh
-      - run: cargo build --release --package opnca-cli --target ${{ matrix.target }}
+      - name: Build (with the MCP server, `opnca mcp`)
+        env:
+          OPNCA_BUILD_COMMIT: ${{ github.sha }}
+        run: cargo build --release --package opnca-cli --features mcp --target ${{ matrix.target }}
+      - name: Third-party licence list
+        shell: bash
+        run: cargo tree -p opnca-cli --features mcp -e normal --target ${{ matrix.target }} --prefix none --format '{p} {l}' | sort -u > THIRD_PARTY_LICENSES.txt
       - name: Package binary
         shell: bash
         env:
@@ -107,9 +113,11 @@ jobs:
         run: |
           mkdir -p dist
           if [ "${{ matrix.asset_os }}" = "windows" ]; then
-            7z a "dist/$ASSET.zip" "./target/${{ matrix.target }}/release/opnca.exe"
+            cp THIRD_PARTY_LICENSES.txt "./target/${{ matrix.target }}/release/"
+            7z a "dist/$ASSET.zip" "./target/${{ matrix.target }}/release/opnca.exe" "./target/${{ matrix.target }}/release/THIRD_PARTY_LICENSES.txt"
           else
-            tar -czf "dist/$ASSET.tar.gz" -C "target/${{ matrix.target }}/release" opnca
+            cp THIRD_PARTY_LICENSES.txt "target/${{ matrix.target }}/release/"
+            tar -czf "dist/$ASSET.tar.gz" -C "target/${{ matrix.target }}/release" opnca THIRD_PARTY_LICENSES.txt
           fi
       - uses: actions/upload-artifact@v4
         with:

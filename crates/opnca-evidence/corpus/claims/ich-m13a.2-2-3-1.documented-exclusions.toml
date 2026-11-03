@@ -1,0 +1,42 @@
+id = "ich-m13a.2-2-3-1.documented-exclusions"
+revision = 1
+type = "regulatory_guidance"
+strength = "recommendation"
+statement = "In BE statistical analyses under M13A, all data from all subjects with evaluable data for the products compared should be included, and any decision to exclude a subject from the BE analysis population (for example for incomplete sampling or a protocol violation) should be documented at the end of the clinical sampling portion and before study samples are analysed."
+tags = ["analysis_population", "exclusion", "documentation", "timing", "bioequivalence"]
+exceptions = [
+  "Scoped to BE studies with non-replicate designs under M13A section 2.2.",
+  "Period-level exclusion for pre-dose concentration above 5% of Cmax is a separate provision (section 2.2.3.3, printed p.12, pdf p.16, paragraph 2).",
+]
+conflicts = []
+related = ["ich-m13a.2-2-1.analysis-population-protocol", "ich-m13a.2-2-1-1.extreme-values"]
+notes = "Paragraph 1 continues onto printed p.12 (pdf p.16), where it adds that a study is not acceptable with fewer than 12 evaluable subjects (crossover) or per arm (parallel). Later paragraphs of 2.2.3.1 are candidate claims not drafted here: paragraph 4 (model pre-specified; post hoc and data-driven adjustments not acceptable for the primary analysis) and paragraph 5 (report detailed enough to repeat PK and statistical analyses, including actual sampling times)."
+
+[source]
+id = "ich-m13a-2024"
+section = "2.2.3.1"
+page = "11-12 (pdf p.15-16)"
+paragraph = "1"
+excerpt = ""
+
+[applicability]
+purpose = ["bioequivalence"]
+dosage_form = ["oral_immediate_release"]
+route = ["extravascular"]
+population = ["human"]
+design = ["crossover", "parallel"]
+jurisdiction = ["ich", "eu", "us"]
+
+[review]
+state = "reviewed"
+drafted_by = "Claude (drafting assistant, issue #66)"
+drafted_at = "2026-11-02"
+reviewer = "John Prybylski"
+reviewed_at = "2026-11-03"
+
+[[review.history]]
+state = "reviewed"
+reviewer = "John Prybylski"
+date = "2026-11-03"
+revision = 1
+note = "Accepted as drafted; M13A and M10 apply to ich, eu and us"

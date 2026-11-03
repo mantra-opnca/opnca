@@ -127,10 +127,10 @@ opnca explain \
   --show candidate-table,selection-rules,quality-flags
 ```
 
-This prints the evaluated candidate suffix frontier, adjusted $R^2$ values, decaying-slope checks, and the final selection verdict, as in the captured output below:
+This prints the evaluated candidate suffixes with their adjusted $R^2$ values, the selection rules, the reason each candidate was not selected, and the production selection, as in the captured output below:
 
 ```text
-explain: profile=1 metric=lambda_z (candidate frontier via reference-engine RollingSufficientStatistics enumeration for display; `calculate`'s production numbers always come from the tensor engine)
+explain: profile=1 metric=lambda_z (production selection from the tensor engine; candidate table from the reference engine (RollingSufficientStatistics) on its own preparation of the same data, shown as a secondary diagnostic)
 
 candidate-table (10 eligible point(s), 8 candidate(s)):
   start_t       n   lambda_z     adj_r2       r2   selected
@@ -145,25 +145,29 @@ candidate-table (10 eligible point(s), 8 candidate(s)):
 
 selection-rules (compatibility=Pknca):
   min_points = 3
+  adjusted_r2_tolerance = 0.0001
   min_adjusted_r2 = None
   min_half_life_span = None
   max_auc_extrapolated_pct = None
   require_positive_lambda = true
-  start_t=0.2500   n=10   -> eligible
-  start_t=0.5700   n=9    -> eligible
-  start_t=1.1200   n=8    -> eligible
-  start_t=2.0200   n=7    -> eligible
-  start_t=3.8200   n=6    -> eligible
-  start_t=5.1000   n=5    -> eligible
-  start_t=7.0300   n=4    -> eligible
-  start_t=9.0500   n=3    -> eligible
+  exclude_tmax = false
+  start_t=0.2500   n=10   -> adjusted_r2=0.096338 more than 0.0001 below the best (0.999999)
+  start_t=0.5700   n=9    -> adjusted_r2=0.796906 more than 0.0001 below the best (0.999999)
+  start_t=1.1200   n=8    -> adjusted_r2=0.996534 more than 0.0001 below the best (0.999999)
+  start_t=2.0200   n=7    -> adjusted_r2=0.998562 more than 0.0001 below the best (0.999999)
+  start_t=3.8200   n=6    -> adjusted_r2=0.998413 more than 0.0001 below the best (0.999999)
+  start_t=5.1000   n=5    -> adjusted_r2=0.999423 more than 0.0001 below the best (0.999999)
+  start_t=7.0300   n=4    -> adjusted_r2=0.999416 more than 0.0001 below the best (0.999999)
+  start_t=9.0500   n=3    -> selected
 
 quality-flags:
-  selected candidate: n=3 lambda_z=0.048457
+  production selection (tensor engine): start_t=9.0500 n=3 lambda_z=0.048457
   half_life=14.304378 pct_auc_extrapolated_obs=31.5079
+  reference candidate table agrees with the production selection: yes
+  warning high_extrapolation: 31.5% of AUCinf is extrapolated (20% is a common review threshold, not an opnca rule)
 ```
 
-The selected 3-point tail (start_t=9.05) exceeds the visually smoother 6-point candidate on adjusted $R^2$ by a very thin margin. The winning candidate is thus not necessarily the one that would be chosen by eye, and `opnca explain` reports the exact values behind the selection.
+The selected 3-point tail (start_t=9.05) has the highest adjusted $R^2$, and every longer suffix falls more than the 0.0001 tolerance below it, so the PKNCA-compatible rule cannot prefer a longer one. The winning candidate is thus not necessarily the one that would be chosen by eye, and `opnca explain` reports the exact values behind the selection, along with the warning that 31.5% of AUCinf is extrapolated.
 
 ---
 
