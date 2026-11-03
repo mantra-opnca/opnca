@@ -73,8 +73,10 @@ jobs:
           # Asset names follow `opnca_<version>_<os>_<arch>` (matching this
           # workspace's own lengua-derived convention) rather than raw Rust
           # target triples.
+          # Linux: a static musl binary, so it runs on any x86_64 Linux regardless of
+          # the system glibc (a glibc build only runs on glibc >= the build host's).
           - os: blacksmith-4vcpu-ubuntu-2404
-            target: x86_64-unknown-linux-gnu
+            target: x86_64-unknown-linux-musl
             asset_os: linux
             asset_arch: amd64
           - os: blacksmith-6vcpu-macos-15
@@ -96,6 +98,9 @@ jobs:
         with:
           targets: ${{ matrix.target }}
       - uses: Swatinem/rust-cache@v2
+      - name: Install the musl toolchain
+        if: contains(matrix.target, 'musl')
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
       - name: Sync workspace version from VERSION pre-build
         shell: bash
         run: ./scripts/sync_version.sh
@@ -103,6 +108,12 @@ jobs:
         env:
           OPNCA_BUILD_COMMIT: ${{ github.sha }}
         run: cargo build --release --package opnca-cli --features mcp --target ${{ matrix.target }}
+      - name: Check the Linux binary is static
+        if: contains(matrix.target, 'musl')
+        run: |
+          file "target/${{ matrix.target }}/release/opnca"
+          file "target/${{ matrix.target }}/release/opnca" | grep -qE 'static(ally)?[- ]linked|static-pie'
+          "target/${{ matrix.target }}/release/opnca" --version
       - name: Third-party licence list
         shell: bash
         run: cargo tree -p opnca-cli --features mcp -e normal --target ${{ matrix.target }} --prefix none --format '{p} {l}' | sort -u > THIRD_PARTY_LICENSES.txt
