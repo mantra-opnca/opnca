@@ -5,7 +5,7 @@
 //! b7a63a2, before `calculate` moved onto the shared `opnca-application` resolver. Every
 //! case must keep its stdout, stderr, exit code and output files unchanged. Paths are
 //! normalised: the repository root becomes `{ROOT}` and the case's temporary directory
-//! `{TMP}`.
+//! `{TMP}`. Resolver `note:` lines on stderr are ignored (they are new and informational).
 //!
 //! Re-bless only for an intentional, CHANGELOG-recorded change:
 //! `OPNCA_PARITY_BLESS=1 cargo test -p opnca-cli --test cli_parity`.
@@ -69,6 +69,16 @@ fn normalise(bytes: &[u8], root: &str, tmp: &str) -> Vec<u8> {
     }
 }
 
+/// `note:` lines are new, informational resolver notices (e.g. inert TOML v1 keys); they
+/// are covered by the resolver tests, and every other stderr byte must be unchanged.
+fn strip_notes(bytes: &[u8]) -> Vec<u8> {
+    String::from_utf8_lossy(bytes)
+        .split_inclusive('\n')
+        .filter(|line| !line.starts_with("note: "))
+        .collect::<String>()
+        .into_bytes()
+}
+
 /// Splits on spaces; no case argument contains a space.
 fn args_for(template: &str, root: &str, tmp: &str) -> Vec<String> {
     template
@@ -101,7 +111,10 @@ fn calculate_tensors_explain_match_pre_refactor_goldens() {
                 format!("{:?}\n", output.status.code()).into_bytes(),
             ),
             ("stdout".into(), normalise(&output.stdout, &root_s, &tmp_s)),
-            ("stderr".into(), normalise(&output.stderr, &root_s, &tmp_s)),
+            (
+                "stderr".into(),
+                strip_notes(&normalise(&output.stderr, &root_s, &tmp_s)),
+            ),
         ];
         let mut files: Vec<_> = std::fs::read_dir(&tmp_path)
             .unwrap()

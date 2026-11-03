@@ -11,6 +11,7 @@ members = [
     "crates/opnca-likelihood",
     "crates/opnca-validation",
     "crates/opnca-io",
+    "crates/opnca-application",
     "crates/opnca-cli",
     "crates/opnca-ml",
     "crates/opnca-ml-research",

@@ -2,12 +2,15 @@ mod cli;
 mod commands;
 mod ml_io;
 
-use clap::Parser;
+use clap::{CommandFactory, FromArgMatches};
 
 fn main() {
-    let cli = cli::Cli::parse();
+    let matches = cli::Cli::command().get_matches();
+    let cli = cli::Cli::from_arg_matches(&matches).unwrap_or_else(|e| e.exit());
     let result = match cli.command {
-        cli::Command::Calculate(args) => commands::calculate::run(args),
+        cli::Command::Calculate(args) => {
+            commands::calculate::run_with_matches(args, matches.subcommand_matches("calculate"))
+        }
         cli::Command::Tensors(args) => commands::tensors::run(args),
         cli::Command::Validate(args) => commands::validate::run(args),
         cli::Command::Benchmark(args) => commands::benchmark::run(args),
