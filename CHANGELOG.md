@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The Linux release binary required glibc 2.39 or newer, because it was built on Ubuntu 24.04, and failed on older systems with missing `GLIBC_2.3x` symbols. It is now a static musl build (`x86_64-unknown-linux-musl`) and runs on any x86_64 Linux. The asset name `opnca_<version>_linux_amd64.tar.gz` is unchanged.
 - The `[engine]` section of a TOML config (`name`, `reference_terminal`) was parsed and then ignored; `calculate` always used the CLI flags. It is now honoured, so a config with `name = "reference"` runs the reference engine.
 
 ### Added
