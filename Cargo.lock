@@ -4189,7 +4189,10 @@ dependencies = [
 name = "opnca-mcp"
 version = "0.1.4"
 dependencies = [
+ "clap",
  "opnca-application",
+ "opnca-evidence",
+ "opnca-io",
  "rmcp",
  "schemars",
  "serde",
