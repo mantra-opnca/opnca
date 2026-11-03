@@ -75,9 +75,60 @@ fn normalise(bytes: &[u8], root: &str, tmp: &str) -> Vec<u8> {
         Ok(text) => text
             .replace(tmp, "{TMP}")
             .replace(root, "{ROOT}")
+            // JSON escapes the backslashes of a Windows path.
+            .replace(&tmp.replace('\\', "\\\\"), "{TMP}")
+            .replace(&root.replace('\\', "\\\\"), "{ROOT}")
+            .replace("{TMP}\\", "{TMP}/")
+            .replace("{ROOT}\\", "{ROOT}/")
+            .replace("Usage: opnca.exe ", "Usage: opnca ")
             .into_bytes(),
         Err(_) => bytes.to_vec(),
     }
+}
+
+/// Byte equality, except that decimal numbers may differ by a relative 1e-13 or an
+/// absolute 1e-10: the goldens were written on macOS, and another platform's libm can
+/// change the last bits of a logarithm (and so an optimizer's near-zero gradient norm).
+/// Everything that is not a decimal number must match exactly.
+fn equivalent(golden: &[u8], now: &[u8]) -> bool {
+    if golden == now {
+        return true;
+    }
+    let (Ok(a), Ok(b)) = (std::str::from_utf8(golden), std::str::from_utf8(now)) else {
+        return false;
+    };
+    let ta = tokens(a);
+    let tb = tokens(b);
+    ta.len() == tb.len()
+        && ta.iter().zip(&tb).all(|(x, y)| {
+            if x == y {
+                return true;
+            }
+            match (x.parse::<f64>(), y.parse::<f64>()) {
+                (Ok(u), Ok(v)) if x.contains('.') && y.contains('.') => {
+                    (u - v).abs() <= (1e-13 * u.abs().max(v.abs())).max(1e-10)
+                }
+                _ => false,
+            }
+        })
+}
+
+/// Splits text into runs of number characters and runs of everything else.
+fn tokens(s: &str) -> Vec<&str> {
+    let is_num = |c: char| c.is_ascii_digit() || matches!(c, '.' | 'e' | 'E' | '-' | '+');
+    let mut out = Vec::new();
+    let mut start = 0;
+    let mut kind = None;
+    for (i, c) in s.char_indices() {
+        let k = is_num(c);
+        if kind.is_some_and(|prev| prev != k) {
+            out.push(&s[start..i]);
+            start = i;
+        }
+        kind = Some(k);
+    }
+    out.push(&s[start..]);
+    out
 }
 
 /// `note:` lines are new, informational resolver notices (e.g. inert TOML v1 keys); they
@@ -162,7 +213,7 @@ fn calculate_tensors_explain_match_pre_refactor_goldens() {
         }
         for (fname, bytes) in &produced {
             let golden = std::fs::read(dir.join(fname)).unwrap();
-            if &golden != bytes {
+            if !equivalent(&golden, bytes) {
                 failures.push(format!(
                     "{name}/{fname} differs\n--- golden\n{}\n--- now\n{}",
                     String::from_utf8_lossy(&golden),
