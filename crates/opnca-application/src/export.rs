@@ -112,17 +112,30 @@ pub fn export_run(
             } else {
                 ws.root().join(p)
             };
-            let parent = target
-                .parent()
-                .unwrap_or(ws.root())
-                .canonicalize()
-                .map_err(|e| ex_err(ErrorCode::NotFound, e.to_string()))?;
-            if !parent.starts_with(ws.root()) || parent.starts_with(ws.state_dir()) {
-                return Err(AppError::new(
+            let denied = || {
+                AppError::new(
                     ErrorCode::AccessDenied,
                     Stage::Export,
                     "the bundle destination must be inside the workspace (and outside .opnca)",
-                ));
+                )
+            };
+            let parent_raw = target.parent().unwrap_or(ws.root());
+            // A destination outside the workspace is refused whether or not it exists
+            // (on Windows, "/tmp/x" is drive-relative and its parent may be missing).
+            let parent = match parent_raw.canonicalize() {
+                Ok(p) => p,
+                Err(_)
+                    if !parent_raw.starts_with(ws.root())
+                        || parent_raw
+                            .components()
+                            .any(|c| matches!(c, std::path::Component::ParentDir)) =>
+                {
+                    return Err(denied());
+                }
+                Err(e) => return Err(ex_err(ErrorCode::NotFound, e.to_string())),
+            };
+            if !parent.starts_with(ws.root()) || parent.starts_with(ws.state_dir()) {
+                return Err(denied());
             }
             parent.join(target.file_name().unwrap_or_default())
         }

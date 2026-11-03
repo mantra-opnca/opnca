@@ -77,10 +77,29 @@ fn tampering_and_substitution_are_detected() {
     let rep = verify_bundle(&dir, 1e-12, true).unwrap();
     assert!(!rep.ok);
 
-    // Destinations outside the workspace are refused.
+    // Destinations outside the workspace are refused, whether or not their parent exists.
+    let outside = std::env::temp_dir().join("opnca-export-outside");
+    for d in [
+        "/tmp/x".to_string(),
+        "../x".to_string(),
+        "missing/../../x".to_string(),
+        outside.to_string_lossy().into_owned(),
+        outside
+            .join("missing")
+            .join("x")
+            .to_string_lossy()
+            .into_owned(),
+    ] {
+        assert_eq!(
+            export_run(&ws, &rid, Some(&d)).unwrap_err().code,
+            ErrorCode::AccessDenied,
+            "{d}"
+        );
+    }
+    // A missing directory inside the workspace is reported as not found.
     assert_eq!(
-        export_run(&ws, &rid, Some("/tmp/x")).unwrap_err().code,
-        ErrorCode::AccessDenied
+        export_run(&ws, &rid, Some("missing/x")).unwrap_err().code,
+        ErrorCode::NotFound
     );
 }
 

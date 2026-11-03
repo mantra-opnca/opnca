@@ -50,16 +50,20 @@ if ! cargo tree -p opnca-cli -e normal --features mcp --prefix none 2>/dev/null 
 fi
 
 R_MANIFEST="bindings/r/src/rust/Cargo.toml"
-if [ -f "${R_MANIFEST}" ]; then
-    hits=$(cargo tree --manifest-path "${R_MANIFEST}" -e normal --prefix none --offline 2>/dev/null | grep -E "${r_forbidden}" | sort -u || true)
+if [ ! -f "${R_MANIFEST}" ]; then
+    echo "skip: ${R_MANIFEST} not checked out"
+elif ! tree=$(cargo tree --manifest-path "${R_MANIFEST}" -e normal --prefix none 2>&1); then
+    echo "FAIL: cargo tree could not resolve ${R_MANIFEST}:"
+    echo "${tree}" | tail -5
+    fail=1
+else
+    hits=$(echo "${tree}" | grep -E "${r_forbidden}" | sort -u || true)
     if [ -n "${hits}" ]; then
         echo "FAIL: the R package's Rust workspace depends on: ${hits//$'\n'/, }"
         fail=1
     else
         echo "ok:   ${R_MANIFEST}"
     fi
-else
-    echo "skip: ${R_MANIFEST} not checked out"
 fi
 
 if [ "${fail}" -ne 0 ]; then
