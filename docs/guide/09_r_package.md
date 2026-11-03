@@ -501,3 +501,10 @@ as the CLI's `opnca sampling-design`, so R and CLI output are expected to agree 
 same input. Multiple prior scenarios are optimized jointly, and the returned design
 minimizes the mean composite loss across all supplied scenarios.
 
+
+## Using the R package with the MCP server
+
+The [MCP server]({{ '/guide/19_mcp_server.html' | relative_url }}) generates R scripts
+that reproduce a run with this package (every setting of the frozen plan written out, and
+a check that `plan_hash`, `input_hash` and the values match the run), and ggplot2 recipes
+over a run's artifacts. Ask an MCP client for `r_code` on a completed run.

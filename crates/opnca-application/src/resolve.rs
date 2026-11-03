@@ -233,6 +233,7 @@ pub fn parse_metrics(tokens: &[String]) -> AppResult<Vec<MetricId>> {
                         ),
                     )
                     .field("metrics")
+                    .hint("the capabilities tool (metrics) and `opnca calculate --help` list the executable metrics")
                 })
         })
         .collect()

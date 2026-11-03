@@ -10,7 +10,7 @@ nav_order: 8
 
 ## Command Overview
 
-The `opnca` CLI provides fourteen subcommands:
+The `opnca` CLI provides eighteen subcommands (`mcp` only in builds with the `mcp` feature, which includes the release binaries):
 
 ```
 opnca <COMMAND> [OPTIONS]
@@ -30,6 +30,10 @@ Commands:
   metabolite            Metabolite-to-parent ratio, MIST screening, kinetics, unbound (fu) exposure
   fim                   Information-geometric FIM diagnostics and base model identification
   sampling-design       Propose sampling times from prior PK expectations, N, and metric weights
+  review                Record or show the scientific review of a workspace plan
+  evidence              List, review, publish and verify the curated evidence corpus
+  run                   Verify an exported run bundle (digests, bindings, offline replay)
+  mcp                   Serve the Model Context Protocol server over stdio
 ```
 
 ---
@@ -122,15 +126,26 @@ opnca calculate --input <FILE> --metrics <LIST> --output <FILE> [OPTIONS]
 
 ## 2. `opnca explain`
 
-Audits the complete terminal candidate frontier and filter rejections for a specific profile.
+Shows the terminal-phase candidate table, the selection rules and the reason each
+candidate was not selected for one profile. It reads the same columns and accepts the same
+BLQ, missingness, integration and terminal options as `calculate`
+(`--nominal-time-col`, `--lloq-col`, `--blq-col`, `--missing-col`, `--excluded-col`,
+`--blq-predose|postdose|terminal`, `--missing-policy`, `--integration` and the
+`--terminal-*` flags), so the profile is prepared exactly as in a calculation.
 
 ```bash
 opnca explain \
   --input clinical_data.csv \
   --profile SUBJ-042 \
-  --metric lambda_z \
+  --lloq-col LLOQ --blq-col BLQ \
   --show candidate-table,selection-rules,quality-flags
 ```
+
+The production selection comes from the tensor engine, as in `calculate`. Because the
+tensor engine selects the suffix with a linear scan that never builds a candidate table,
+the table comes from the independently implemented reference engine, which prepares the
+same data with its own code; the output states whether the two selections agree.
+`--format json` returns the same content as JSON.
 
 ---
 
@@ -389,15 +404,31 @@ opnca outliers --input study_data.csv --format json --output outlier_report.json
 
 ## TOML Configuration File Example (`plan.toml`)
 
-Instead of passing dozens of CLI flags, you can define a declarative TOML configuration.
-When given, `--config` replaces the CLI-flag policy values entirely, but it does not
-cover which metrics to compute. `--metrics` is always a required CLI flag, and its
-token spelling matches the CSV/JSON output column names (lowercase, with no underscore
-before a metric-name suffix, e.g. `auclast` rather than `auc_last`, and `cl_f` rather
-than `ClOverF`). Every other value below must also match the exact token spelling of
-its parser (lowercase, hyphenated where noted), and `AnalysisConfig` does not accept
-alternate casing. There is no `[numerical]` section; time-origin centering is applied
-unconditionally and is not configurable through `--config`:
+Instead of passing many CLI flags, you can write the analysis settings in a TOML file
+and pass it with `--config`. The config does not cover which metrics to compute:
+`--metrics` is always a CLI flag, and its token spelling matches the CSV/JSON output column
+names (lowercase, e.g. `auclast`, `cl_f`). Every value must match the exact token
+spelling of its parser (lowercase, hyphenated where noted). There is no `[numerical]`
+section; time-origin centering is applied unconditionally.
+
+A config fixes every setting it contains. A CLI flag may add a setting the config leaves
+unset (for example `--exposure-engine` or `--chunk-size`); a flag that repeats a config
+value prints a note, and a flag that contradicts the config is an error. Unknown keys and
+settings that would have no effect are errors rather than being ignored. Two schema
+versions are accepted:
+
+- `schema_version = 1` keeps its historical defaults for keys it leaves out
+  (`terminal.adjusted_r2_tolerance = 0`, `terminal.require_positive_lambda = false`, and a
+  `[censored]` section's `exclude_tmax = true`), so existing v1 files give the same
+  results as before. Its `[engine]` `name` and `reference_terminal` are honoured. The keys
+  `integration.bridge_missing` and `integration.actual_time_required` are accepted for
+  compatibility but read by no engine, and a section that does not apply (for example
+  `[imputation]` without multiple imputation) has no effect; both print a `note:`.
+- `schema_version = 2` uses the same defaults as the CLI flags and the MCP server, has no
+  inert keys, rejects a section that would have no effect, and adds `[engine] exposure`
+  and `[blq] analysis` (`conventional` or `censored-lognormal`). Every key is optional.
+
+A schema version 1 example:
 
 ```toml
 schema_version = 1
@@ -430,6 +461,16 @@ policy = "exclude-and-bridge"
 
 [route]
 require_identifiable_systemic_volume = true
+```
+
+The equivalent `schema_version = 2` file only lists what differs from the defaults:
+
+```toml
+schema_version = 2
+
+[terminal]
+exclude_tmax = true
+min_adjusted_r2 = 0.85
 ```
 
 Run with:
@@ -685,3 +726,67 @@ opnca tensors --input <FILE> [--output analysis-tensors.npz] [--stage input|prep
 | `--nominal-time-col`, `--lloq-col`, `--blq-col`, `--missing-col`, `--excluded-col` | `None` | Optional columns, as in `calculate`. |
 | `--blq-predose`, `--blq-postdose`, `--blq-terminal` | `zero` / `exclude` / `exclude` | Deterministic BLQ rules (`exclude`, `zero`, `half-lloq`, `lloq-over-sqrt2`). |
 | `--missing-policy <POLICY>` | `exclude-and-bridge` | `exclude-and-bridge` or `exclude-no-bridge`. |
+
+---
+
+## 15. `opnca review`
+
+Records a scientific review decision on a plan created through the MCP server, or shows
+its status. Decisions require an interactive terminal and a typed confirmation of the plan
+digest, so a script or an agent cannot record one. The reviewer is recorded as the local
+user (and git `user.name`) with `identity_verified: false`; this is not an electronic
+signature.
+
+```bash
+opnca review approve --workspace /path/to/study --plan pl_… --note "settings checked against SAP 6.3"
+opnca review reject  --workspace /path/to/study --plan pl_… --note "BLQ rule differs from the protocol"
+opnca review status  --workspace /path/to/study --plan pl_…
+```
+
+A decision binds the plan, dataset, mapping, settings, evidence digest and build; if any
+of them changes, the status of later runs is `unverified`. See
+[MCP Server]({{ '/guide/19_mcp_server.html' | relative_url }}).
+
+---
+
+## 16. `opnca evidence`
+
+Maintains the curated evidence corpus served by the MCP server.
+
+| Command | Purpose |
+|---|---|
+| `opnca evidence list [--state proposed]` | Claims with their review state and type, and the corpus digest |
+| `opnca evidence review --claim <ID> --state reviewed\|withdrawn\|superseded --reviewer <NAME> --note <TEXT>` | Record a review decision (interactive terminal only) |
+| `opnca evidence publish --version <V>` | Write an immutable bundle manifest with a semantic diff to the previous one |
+| `opnca evidence verify [--version <V>]` | Check the corpus against a published bundle, or print its current digest |
+
+All commands take `--corpus <DIR>` (default: the corpus in the source tree).
+
+---
+
+## 17. `opnca run verify`
+
+Verifies a run bundle exported by the MCP server's `export_run`: every file digest, the
+consistency of the recorded hashes (raw file, dataset chain, plan, settings, mapping,
+artifacts, reviews), the build and evidence identity, and an offline replay that
+re-imports, re-prepares and re-executes the run and compares values, statuses, flags and
+estimands. The exit status is 1 when verification fails.
+
+```bash
+opnca run verify exports/run_… [--no-replay] [--tolerance 1e-12] [--format text|json]
+```
+
+---
+
+## 18. `opnca mcp`
+
+Serves the Model Context Protocol server over standard input and output for one client.
+Available in release binaries and in builds with `--features mcp`.
+
+```bash
+opnca mcp --workspace /path/to/study [--governance exploration|primary] \
+  [--max-input-mb 256] [--max-rows 5000000] [--run-timeout-s 900] [--max-concurrent-runs 1]
+```
+
+The server, its tools and its safety model are described in
+[MCP Server]({{ '/guide/19_mcp_server.html' | relative_url }}).

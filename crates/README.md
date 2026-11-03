@@ -16,6 +16,9 @@ implemented reference engine.
 | `opnca-likelihood` | Censored-likelihood fitting and multiple-imputation machinery. |
 | `opnca-io` | CSV/config parsing, batch construction, result gathering, output, and custom-design loading. |
 | `opnca-validation` | Analytical, differential, property, comparator, and simulation validation. |
+| `opnca-application` | Protocol-independent application service shared by the CLI and the MCP server: settings resolver, capabilities, datasets with lineage, plans, reviews, runs, diagnostics, scenarios, bundles and R code generation. No scientific algorithms. |
+| `opnca-evidence` | Curated, versioned evidence corpus with applicability-filtered, abstaining retrieval and review states. No engine dependencies. |
+| `opnca-mcp` | Optional Model Context Protocol (stdio) server over `opnca-application`; enabled by `opnca-cli`'s `mcp` feature. |
 | `opnca-cli` | The `opnca` command-line application. |
 | `opnca-ml` | C-QTc, dose-proportionality, metabolite/unbound, morphometry, and other model-assisted NCA extensions used unconditionally by `opnca-cli`. No optional features, no `burn` dependency. |
 | `opnca-ml-research` | Burn/Flex-gated neural-reconstruction and tensor-backend research; empty by default, documented negative results (issues #18/#19). |

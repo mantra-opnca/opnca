@@ -626,6 +626,9 @@ pub fn create(
     }
 
     let mut change_summary = describe(&resolved);
+    if change_summary.is_empty() {
+        change_summary.push("all settings at their canonical defaults".into());
+    }
     if let Some(parent) = &lineage.parent {
         let p = load(ws, parent)?;
         change_summary = diff(&p.resolved, &resolved);

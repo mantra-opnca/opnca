@@ -346,8 +346,12 @@ pub fn compare(ws: &Workspace, primary_run: &str, branch_run: &str) -> AppResult
                 }) {
                     let ca = x["is_be_regulatory"].as_bool();
                     let cb = y["is_be_regulatory"].as_bool();
+                    let metric =
+                        serde_json::from_value::<opnca_types::MetricId>(x["metric"].clone())
+                            .map(|m| json!(opnca_io::metric_id::token(m)))
+                            .unwrap_or_else(|_| x["metric"].clone());
                     per.push(json!({
-                        "metric": x["metric"], "test_treatment": x["test_treatment"],
+                        "metric": metric, "test_treatment": x["test_treatment"],
                         "primary": {"gmr": x["geometric_mean_ratio"], "ci": [x["ci_lower"], x["ci_upper"]], "within_limits": ca},
                         "branch": {"gmr": y["geometric_mean_ratio"], "ci": [y["ci_lower"], y["ci_upper"]], "within_limits": cb},
                         "conclusion_changed": ca != cb,

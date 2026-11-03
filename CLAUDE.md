@@ -208,6 +208,24 @@ Key implemented capabilities across the workspace:
   - Documentation: Just-the-docs Jekyll documentation site on GitHub Pages with executable
     guides and VHS-recorded terminal demo tapes.
 
+- **MCP Server & Application Service (issue #66)**:
+  - `opnca-application`: the protocol-independent service shared by the CLI and the MCP
+    server (one settings registry/resolver for CLI flags, TOML v1/v2 and MCP requests;
+    capability matrix; immutable datasets with lineage; frozen plans; review records;
+    durable runs; run diagnostics; scenarios; bundles with offline replay; R/ggplot2 code).
+    It contains no scientific algorithm; every number comes from the engines via `opnca-io`.
+  - `opnca-evidence`: curated evidence corpus with deterministic, abstaining retrieval.
+    Regulatory claims stay `proposed` until a human records a review
+    (`opnca evidence review`); implementation facts are `verified_by_test`.
+  - `opnca-mcp` (Cargo feature `mcp` on `opnca-cli`, on in releases): stdio server, no LLM.
+    The server can only *request* a plan review; `opnca review approve` needs a TTY.
+  - Isolation: no scientific or R-vendored crate may depend on rmcp/tokio/HTTP/schemars or
+    the new crates, and the default CLI build has no MCP stack
+    (`scripts/check_r_isolation.sh`). Parity of `calculate`/`tensors`/`explain` with the
+    pre-refactor binary is pinned by `crates/opnca-cli/tests/cli_parity.rs`.
+  - Agent evaluation harness: `evals/mcp/` (opt-in; evaluated agents must use Sonnet 5 or
+    Opus < 5, never the Opus 5.x family).
+
 ## Known limitations & deliberately deferred items
 
 - **Multi-dose profile segmentation**: Current implementation assumes each input profile
@@ -284,6 +302,9 @@ opnca/
     opnca-likelihood/      # Censored-likelihood fitting and multiple imputation
     opnca-io/              # CSV/YAML parsing, result gathering, output formatting
     opnca-validation/      # Analytical, differential, and comparator test suites
+    opnca-application/     # Protocol-independent service shared by the CLI and MCP server
+    opnca-evidence/        # Curated evidence corpus and retrieval (no engine dependencies)
+    opnca-mcp/             # Optional stdio MCP server (feature `mcp` of opnca-cli)
     opnca-cli/             # Command-line application binary
     opnca-ml/              # Production NCA extensions (C-QTc, morphometry, etc.)
     opnca-ml-research/     # Feature-gated research experiments (negative results)
