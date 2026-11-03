@@ -1,0 +1,35 @@
+id = "ich-m13a.2-2-1.analysis-population-protocol"
+revision = 1
+type = "regulatory_guidance"
+strength = "recommendation"
+statement = "For a non-replicate BE study under M13A, the criteria for including subjects in, and excluding them from, the BE analysis population should be defined in the study protocol, and any exclusions (for example withdrawals, protocol violations, or GI disturbances that may affect absorption) should be documented before bioanalytical analysis."
+tags = ["analysis_population", "protocol", "prespecification", "exclusion", "bioequivalence"]
+exceptions = [
+  "Applies to the BE analysis population of non-replicate designs (section 2.2 heading); replicate and complex designs are outside M13A (M13C).",
+  "Section 1.1 allows deviations from the guideline's recommendations with appropriate scientific justification.",
+]
+conflicts = []
+related = ["ich-m13a.2-2-1-1.extreme-values", "ich-m13a.2-2-3-1.documented-exclusions", "ich-m13a.1-3.scope"]
+notes = "Section-content correction: the research notes describe section 2.2.1 as 'prospective plans'. Its actual heading is 'Considerations for the Bioequivalence Analysis Population' and it concerns protocol-defined inclusion/exclusion criteria and documenting exclusions before bioanalysis. The explicit phrase about a prospective plan for removing data is in section 2.2.1.1, paragraph 1 (see ich-m13a.2-2-1-1.extreme-values). The source wording ('It is imperative') is emphatic; reviewer may prefer strength requirement_if_applicable."
+
+[source]
+id = "ich-m13a-2024"
+section = "2.2.1"
+page = "9 (pdf p.13)"
+paragraph = "1"
+excerpt = ""
+
+[applicability]
+purpose = ["bioequivalence"]
+dosage_form = ["oral_immediate_release"]
+route = ["extravascular"]
+population = ["human"]
+design = ["crossover", "parallel"]
+jurisdiction = ["ich", "eu"]
+
+[review]
+state = "proposed"
+drafted_by = "Claude (drafting assistant, issue #66)"
+drafted_at = "2026-11-02"
+reviewer = ""
+reviewed_at = ""

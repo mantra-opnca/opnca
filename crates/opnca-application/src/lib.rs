@@ -16,13 +16,18 @@
 
 #![deny(clippy::print_stdout, clippy::print_stderr)]
 
+pub mod build_info;
 pub mod capabilities;
 pub mod config;
 pub mod dataset;
+pub mod diagnostics;
 pub mod error;
+pub mod evidence;
 pub mod execute;
+pub mod plan;
 pub mod resolve;
 pub mod results;
+pub mod review;
 pub mod settings;
 pub mod store;
 

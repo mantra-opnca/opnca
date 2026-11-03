@@ -1,0 +1,34 @@
+id = "opnca.rejects.blocked-with-censored"
+revision = 1
+type = "implementation_fact"
+strength = "method"
+statement = "The non-default exposure strategies are not wired into the censored-lognormal or multiple-imputation paths: engine.exposure = blocked with blq.analysis = censored-lognormal is rejected (unsupported_capability)."
+tags = ["rejected", "unsupported_capability", "combination", "blocked", "exposure", "censored", "engine"]
+exceptions = []
+conflicts = []
+related = []
+notes = "Implementation fact checked mechanically by the opnca-application evidence test against the code at the pinned commit."
+material = "implemented_tested"
+settings = ["engine.exposure", "blq.analysis"]
+
+[implementation_check]
+kind = "combination_rejected"
+error_code = "unsupported_capability"
+
+[implementation_check.settings]
+"engine.exposure" = "blocked"
+"blq.analysis" = "censored-lognormal"
+
+[source]
+id = "opnca-repo"
+section = "crates/opnca-application/src/resolve.rs"
+page = ""
+paragraph = "ResolvedPlan::effective / resolve"
+excerpt = ""
+
+[review]
+state = "verified_by_test"
+drafted_by = "Claude (drafting assistant, issue #66)"
+drafted_at = "2026-11-02"
+reviewer = ""
+reviewed_at = ""

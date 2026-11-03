@@ -1,0 +1,20 @@
+id = "old.sampling"
+revision = 1
+type = "regulatory_guidance"
+strength = "recommendation"
+statement = "The sampling schedule should cover at least three terminal half-lives."
+tags = ["sampling_schedule", "half_life"]
+
+[source]
+id = "guide-old"
+section = "5"
+
+[applicability]
+purpose = ["bioequivalence"]
+
+[review]
+state = "reviewed"
+drafted_by = "fixture"
+drafted_at = "2026-11-01"
+reviewer = "Fixture Reviewer"
+reviewed_at = "2026-11-02"

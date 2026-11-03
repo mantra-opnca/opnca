@@ -1,0 +1,31 @@
+id = "fda-m10.3-3-4.no-pk-reanalysis-comparative-ba-be"
+revision = 1
+type = "regulatory_guidance"
+strength = "recommendation"
+statement = "For comparative BA/BE studies, M10 says study samples should not be reanalysed for a pharmacokinetic reason, such as a concentration that does not fit the expected profile, because doing so may bias the study result."
+tags = ["reanalysis", "bioanalysis", "outliers", "bias", "bioequivalence", "relative_bioavailability"]
+exceptions = [
+  "Applies only to comparative BA/BE studies; reanalysis for predefined analytical reasons (e.g. failed run, concentration above ULOQ, equipment malfunction) remains possible per the same section.",
+  "Reanalysis for subject-safety investigations is addressed separately (final paragraph).",
+]
+conflicts = []
+related = ["fda-m10.3-3-4.reanalysis-predefined-and-documented", "ich-m13a.2-2-1-1.extreme-values"]
+notes = "FDA heading III.C.4, Reanalysis of Study Samples (3.3.4). Applicability conjunction that the schema cannot express: the claim needs both a bioanalysis context and a comparative BA/BE study; purpose lists both sides so either query framing retrieves it, and the BA/BE condition is stated in the statement and exceptions. 'Comparative BA' mapped to relative_bioavailability; reviewer to confirm. Identical sentence also in section 4.3.4 for ligand-binding assays (printed p.25, pdf p.30, paragraph 4 of that section). An MCP tool must not offer assay reanalysis as a data-cleaning response to an unexpected PK value."
+
+[source]
+id = "fda-m10-2022"
+section = "3.3.4"
+page = "16 (pdf p.21)"
+paragraph = "4"
+excerpt = ""
+
+[applicability]
+purpose = ["bioanalysis", "bioequivalence", "relative_bioavailability"]
+jurisdiction = ["us"]
+
+[review]
+state = "proposed"
+drafted_by = "Claude (drafting assistant, issue #66)"
+drafted_at = "2026-11-02"
+reviewer = ""
+reviewed_at = ""

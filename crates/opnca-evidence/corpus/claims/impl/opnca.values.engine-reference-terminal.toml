@@ -1,0 +1,31 @@
+id = "opnca.values.engine-reference-terminal"
+revision = 1
+type = "implementation_fact"
+strength = "method"
+statement = "The reference engine's terminal-slope mode (setting engine.reference_terminal, CLI flag --reference-terminal) accepts `rolling` (rolling sufficient statistics, linear time; the default) and `refit` (refit every suffix, quadratic time). The setting applies only with engine.name = reference."
+tags = ["allowed_values", "options", "engine", "reference_engine", "terminal_phase", "rolling", "refit"]
+exceptions = []
+conflicts = []
+related = []
+notes = "Implementation fact checked mechanically by the opnca-application evidence test against the code at the pinned commit."
+material = "implemented_tested"
+settings = ["engine.reference_terminal"]
+
+[implementation_check]
+kind = "setting_values"
+key = "engine.reference_terminal"
+values = ["rolling", "refit"]
+
+[source]
+id = "opnca-repo"
+section = "crates/opnca-application/src/settings.rs"
+page = ""
+paragraph = "REGISTRY: engine.reference_terminal"
+excerpt = ""
+
+[review]
+state = "verified_by_test"
+drafted_by = "Claude (drafting assistant, issue #66)"
+drafted_at = "2026-11-02"
+reviewer = ""
+reviewed_at = ""

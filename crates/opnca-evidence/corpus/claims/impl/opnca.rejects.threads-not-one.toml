@@ -1,0 +1,33 @@
+id = "opnca.rejects.threads-not-one"
+revision = 1
+type = "implementation_fact"
+strength = "method"
+statement = "Any engine.threads value other than 1 is rejected as not executable (error code unsupported_capability) rather than silently ignored."
+tags = ["rejected", "unsupported_capability", "combination", "engine", "threads", "parallelism"]
+exceptions = []
+conflicts = []
+related = []
+notes = "Implementation fact checked mechanically by the opnca-application evidence test against the code at the pinned commit."
+material = "implemented_tested"
+settings = ["engine.threads"]
+
+[implementation_check]
+kind = "combination_rejected"
+error_code = "unsupported_capability"
+
+[implementation_check.settings]
+"engine.threads" = 4
+
+[source]
+id = "opnca-repo"
+section = "crates/opnca-application/src/resolve.rs"
+page = ""
+paragraph = "ResolvedPlan::effective / resolve"
+excerpt = ""
+
+[review]
+state = "verified_by_test"
+drafted_by = "Claude (drafting assistant, issue #66)"
+drafted_at = "2026-11-02"
+reviewer = ""
+reviewed_at = ""

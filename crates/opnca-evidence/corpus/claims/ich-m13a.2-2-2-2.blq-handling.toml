@@ -1,0 +1,37 @@
+id = "ich-m13a.2-2-2-2.blq-handling"
+revision = 1
+type = "regulatory_guidance"
+strength = "recommendation"
+statement = "For BE studies under M13A, concentrations reported as below the lower limit of quantification (LLOQ) should be set to zero when calculating PK parameters, and BLQ values should be left out of the estimation of the terminal rate constant (kel) and half-life."
+tags = ["blq", "lloq", "missing_data", "terminal_phase", "lambda_z", "half_life", "bioequivalence"]
+exceptions = [
+  "Scoped to BE analyses under M13A section 2.2 (non-replicate designs); not a general NCA rule and not stated for descriptive, nonclinical, IV or modified-release analyses.",
+  "The paragraph does not distinguish BLQ values by position (pre-dose, before tmax, between quantifiable values, or after the last quantifiable value).",
+  "Endogenous compounds: section 3.1 separately sets negative baseline-corrected concentrations to zero; that is a different rule.",
+]
+conflicts = []
+related = ["ich-m13a.2-2-2-2.actual-times-and-methods", "ich-m13a.2-2-2-2.parameters-and-auc-coverage"]
+notes = "Reviewer must check before any mapping to opnca BLQ presets (rules M1-M7): this text is a single scoped rule, and a broadly named opnca BLQ preset must not be presented as equivalent without confirming the semantics (e.g. how zeros after Clast interact with AUC(0-t), which M13A defines as ending at the last quantifiable concentration). Also check whether the EMA M13A Q&A (EMA/CHMP/ICH/325575/2024) refines this paragraph."
+settings = ["blq.predose", "blq.postdose", "blq.terminal"]
+
+[source]
+id = "ich-m13a-2024"
+section = "2.2.2.2"
+page = "11 (pdf p.15)"
+paragraph = "4"
+excerpt = ""
+
+[applicability]
+purpose = ["bioequivalence"]
+dosage_form = ["oral_immediate_release"]
+route = ["extravascular"]
+population = ["human"]
+design = ["crossover", "parallel"]
+jurisdiction = ["ich", "eu"]
+
+[review]
+state = "proposed"
+drafted_by = "Claude (drafting assistant, issue #66)"
+drafted_at = "2026-11-02"
+reviewer = ""
+reviewed_at = ""

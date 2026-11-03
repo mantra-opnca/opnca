@@ -1,0 +1,33 @@
+id = "opnca.default.integration-method"
+revision = 1
+type = "implementation_fact"
+strength = "software_default"
+statement = "opnca's default AUC/AUMC integration rule (setting integration.method, CLI flag --integration) is `linear-up-log-down`: the linear trapezoid on rising segments and the log trapezoid on falling segments."
+tags = ["default", "integration", "auc", "aumc", "trapezoidal", "linear_up_log_down"]
+exceptions = [
+  "This is the software default only; it is not a recommendation for any particular study, and a protocol or SAP may require a different value.",
+]
+conflicts = []
+related = ["opnca.values.integration-method"]
+notes = "Implementation fact checked mechanically by the opnca-application evidence test against the code at the pinned commit."
+material = "implemented_tested"
+settings = ["integration.method"]
+
+[implementation_check]
+kind = "setting_default"
+key = "integration.method"
+value = "linear-up-log-down"
+
+[source]
+id = "opnca-repo"
+section = "crates/opnca-application/src/settings.rs"
+page = ""
+paragraph = "REGISTRY: integration.method"
+excerpt = ""
+
+[review]
+state = "verified_by_test"
+drafted_by = "Claude (drafting assistant, issue #66)"
+drafted_at = "2026-11-02"
+reviewer = ""
+reviewed_at = ""

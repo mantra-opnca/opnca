@@ -1,0 +1,25 @@
+id = "impl.tolerance"
+revision = 1
+type = "implementation_fact"
+strength = "software_default"
+statement = "The default adjusted R-squared tolerance for terminal-phase selection is 0.0001."
+tags = ["terminal_phase", "adjusted_r2", "tolerance"]
+material = "implemented_tested"
+settings = ["terminal.adjusted_r2_tolerance"]
+
+[implementation_check]
+kind = "setting_default"
+key = "terminal.adjusted_r2_tolerance"
+value = 0.0001
+
+[source]
+id = "opnca-repo"
+section = "crates/opnca-application/src/settings.rs"
+paragraph = "REGISTRY"
+
+[review]
+state = "verified_by_test"
+drafted_by = "fixture"
+drafted_at = "2026-11-01"
+reviewer = ""
+reviewed_at = ""

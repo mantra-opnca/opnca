@@ -1,0 +1,33 @@
+id = "opnca.default.integration-aumc-linear-rule"
+revision = 1
+type = "implementation_fact"
+strength = "software_default"
+statement = "On linear segments opnca computes AUMC by default with the trapezoid applied to t*C (setting integration.aumc_linear_rule = trapezoid-on-moment, the Phoenix WinNonlin / PKNCA convention); `exact-piecewise-linear`, the exact integral of t*C(t) for linearly interpolated C, is the alternative."
+tags = ["default", "integration", "aumc", "trapezoidal", "moment", "pknca", "winnonlin"]
+exceptions = [
+  "This is the software default only; it is not a recommendation for any particular study, and a protocol or SAP may require a different value.",
+]
+conflicts = []
+related = []
+notes = "Implementation fact checked mechanically by the opnca-application evidence test against the code at the pinned commit."
+material = "implemented_tested"
+settings = ["integration.aumc_linear_rule"]
+
+[implementation_check]
+kind = "setting_default"
+key = "integration.aumc_linear_rule"
+value = "trapezoid-on-moment"
+
+[source]
+id = "opnca-repo"
+section = "crates/opnca-application/src/settings.rs"
+page = ""
+paragraph = "REGISTRY: integration.aumc_linear_rule"
+excerpt = ""
+
+[review]
+state = "verified_by_test"
+drafted_by = "Claude (drafting assistant, issue #66)"
+drafted_at = "2026-11-02"
+reviewer = ""
+reviewed_at = ""

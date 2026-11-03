@@ -1,0 +1,33 @@
+id = "opnca.default.missingness-policy"
+revision = 1
+type = "implementation_fact"
+strength = "software_default"
+statement = "opnca's default handling of missing samples (setting missingness.policy, CLI flag --missing-policy) is `exclude-and-bridge`: the missing sample is excluded and the integration spans the gap."
+tags = ["default", "missing_data", "missingness", "bridge", "integration"]
+exceptions = [
+  "This is the software default only; it is not a recommendation for any particular study, and a protocol or SAP may require a different value.",
+]
+conflicts = []
+related = ["opnca.values.missingness-policy"]
+notes = "Implementation fact checked mechanically by the opnca-application evidence test against the code at the pinned commit."
+material = "implemented_tested"
+settings = ["missingness.policy"]
+
+[implementation_check]
+kind = "setting_default"
+key = "missingness.policy"
+value = "exclude-and-bridge"
+
+[source]
+id = "opnca-repo"
+section = "crates/opnca-application/src/settings.rs"
+page = ""
+paragraph = "REGISTRY: missingness.policy"
+excerpt = ""
+
+[review]
+state = "verified_by_test"
+drafted_by = "Claude (drafting assistant, issue #66)"
+drafted_at = "2026-11-02"
+reviewer = ""
+reviewed_at = ""

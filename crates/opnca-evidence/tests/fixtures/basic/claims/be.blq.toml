@@ -1,0 +1,31 @@
+id = "be.blq"
+revision = 1
+type = "regulatory_guidance"
+strength = "recommendation"
+statement = "In a bioequivalence study, concentrations below the lower limit of quantification are set to zero for parameter calculation."
+tags = ["blq", "lloq"]
+exceptions = []
+conflicts = []
+related = []
+notes = "fixture"
+settings = ["blq.terminal", "blq.postdose"]
+
+[source]
+id = "guide-final"
+section = "2.2"
+page = "4"
+paragraph = "2"
+
+[applicability]
+purpose = ["bioequivalence"]
+dosage_form = ["oral_immediate_release"]
+route = ["extravascular"]
+population = ["human"]
+jurisdiction = ["ich", "eu"]
+
+[review]
+state = "proposed"
+drafted_by = "fixture"
+drafted_at = "2026-11-01"
+reviewer = ""
+reviewed_at = ""

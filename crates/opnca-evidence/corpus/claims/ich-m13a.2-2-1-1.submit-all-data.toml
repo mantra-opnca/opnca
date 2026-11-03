@@ -1,0 +1,32 @@
+id = "ich-m13a.2-2-1-1.submit-all-data"
+revision = 1
+type = "regulatory_guidance"
+strength = "recommendation"
+statement = "Under M13A, data from a redosing study (re-dosing a subgroup of the original subjects) do not support removing extreme values from the BE statistical analysis, and all subject data should be submitted with potential extreme values flagged and documented in the application."
+tags = ["outliers", "extreme_values", "redosing", "data_retention", "documentation", "bioequivalence"]
+exceptions = ["Scoped to BE studies with non-replicate designs under M13A section 2.2."]
+conflicts = []
+related = ["ich-m13a.2-2-1-1.extreme-values", "ich-m13a.2-2-1-1.low-exposure-exception"]
+notes = "Supports an MCP design where flagged values are retained and annotated rather than deleted. Combines paragraphs 3 (redosing) and 4 (submit all data, flag extremes)."
+
+[source]
+id = "ich-m13a-2024"
+section = "2.2.1.1"
+page = "10 (pdf p.14)"
+paragraph = "3, 4"
+excerpt = ""
+
+[applicability]
+purpose = ["bioequivalence"]
+dosage_form = ["oral_immediate_release"]
+route = ["extravascular"]
+population = ["human"]
+design = ["crossover", "parallel"]
+jurisdiction = ["ich", "eu"]
+
+[review]
+state = "proposed"
+drafted_by = "Claude (drafting assistant, issue #66)"
+drafted_at = "2026-11-02"
+reviewer = ""
+reviewed_at = ""

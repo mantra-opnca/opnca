@@ -1,0 +1,22 @@
+id = "draft.washout"
+revision = 1
+type = "regulatory_guidance"
+strength = "recommendation"
+statement = "The washout period between treatment periods should be long enough for concentrations to fall below quantification."
+tags = ["washout", "crossover"]
+conflicts = []
+related = []
+
+[source]
+id = "guide-draft"
+section = "4"
+
+[applicability]
+purpose = ["bioequivalence"]
+
+[review]
+state = "reviewed"
+drafted_by = "fixture"
+drafted_at = "2026-11-01"
+reviewer = "Fixture Reviewer"
+reviewed_at = "2026-11-02"

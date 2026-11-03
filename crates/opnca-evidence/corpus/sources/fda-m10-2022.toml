@@ -1,0 +1,19 @@
+id = "fda-m10-2022"
+issuer = "FDA (CDER, CBER)"
+title = "M10 Bioanalytical Method Validation and Study Sample Analysis: Guidance for Industry"
+document_version = "Final guidance, November 2022 (ICH)"
+status = "final"
+url = "https://www.fda.gov/media/162903/download"
+publication_date = "2022-11-07"
+jurisdiction = "us"
+language = "en"
+retrieved_at = "2026-11-02"
+verified_at = "2026-11-02"
+sha256 = "589229be2ca6c83dc7762c9479cf644fea0a437c4bdb13bc6af199d2b6051a82"
+bytes = 659359
+media_type = "application/pdf"
+extraction_tool = "pdftotext 26.09.0 (poppler, -layout)"
+redistribution = "link_only"
+supersedes = []
+superseded_by = []
+notes = "FDA implementation of ICH M10. Title page prints only 'November 2022'; publication_date 2022-11-07 is taken from the Federal Register notice URL linked on the FDA status page (federalregister.gov/documents/2022/11/07/2022-24113) and should be confirmed by the reviewer. Footnote 1 states the ICH Regulatory Members endorsed the text at Step 4 on 24 May 2022. Section 1.1 states this guidance replaces the ICH draft guidance M10 issued 27 June 2019 (not in this corpus, so supersedes is empty). FDA numbering uses roman/letter headings with the ICH section number in parentheses, e.g. 'III.C.4 Reanalysis of Study Samples (3.3.4)'; corpus locators use the ICH number. Page mapping: printed page N = PDF page N+5 for the body (printed 1 = pdf p.6). Every page carries the header 'Contains Nonbinding Recommendations'. PDF metadata: CreationDate 2022-11-03, ModDate 2025-02-03; the reviewer should check whether the February 2025 modification changed content (no revision is indicated on the document itself). Claims from this source are scoped to US jurisdiction; the harmonised ICH M10 text and its EMA adoption were not fetched."

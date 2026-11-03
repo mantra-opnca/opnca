@@ -408,7 +408,7 @@ token_enum!(
 );
 
 /// Engine settings.
-#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct EngineSettings {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -427,7 +427,7 @@ pub struct EngineSettings {
 }
 
 /// Integration settings.
-#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct IntegrationSettings {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -439,7 +439,7 @@ pub struct IntegrationSettings {
 }
 
 /// Terminal-phase selection settings.
-#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct TerminalSettings {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -468,7 +468,7 @@ pub struct TerminalSettings {
 }
 
 /// Route settings.
-#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct RouteSettings {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -476,7 +476,7 @@ pub struct RouteSettings {
 }
 
 /// BLQ settings.
-#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct BlqSettings {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -490,7 +490,7 @@ pub struct BlqSettings {
 }
 
 /// Missing-sample settings.
-#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct MissingnessSettings {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -498,7 +498,7 @@ pub struct MissingnessSettings {
 }
 
 /// Censored-lognormal terminal settings (model-assisted estimand).
-#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CensoredSettings {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -526,7 +526,7 @@ pub struct CensoredSettings {
 }
 
 /// Multiple-imputation settings (multiple-imputation estimand).
-#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ImputationSettings {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -551,7 +551,7 @@ pub struct ImputationSettings {
 }
 
 /// Memory/chunking settings (execution only; never change values).
-#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct MemorySettings {
     /// Megabytes per chunk; 0 means unlimited.
@@ -565,7 +565,7 @@ pub struct MemorySettings {
 /// Analysis settings as accepted by TOML `schema_version = 2` and MCP requests. Every
 /// field is optional; omitted fields take the canonical default (the same as the CLI).
 /// Unknown fields are rejected.
-#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct AnalysisSettings {
     #[serde(default, skip_serializing_if = "Option::is_none")]

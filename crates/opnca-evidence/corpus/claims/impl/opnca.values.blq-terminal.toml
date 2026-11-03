@@ -1,0 +1,31 @@
+id = "opnca.values.blq-terminal"
+revision = 1
+type = "implementation_fact"
+strength = "method"
+statement = "The conventional BLQ rules accepted for blq.terminal are `exclude`, `zero`, `half-lloq` (LLOQ/2) and `lloq-over-sqrt2` (LLOQ/sqrt(2))."
+tags = ["allowed_values", "options", "blq", "lloq", "substitution", "half_lloq", "lloq_over_sqrt2", "zero", "exclude"]
+exceptions = []
+conflicts = []
+related = []
+notes = "Implementation fact checked mechanically by the opnca-application evidence test against the code at the pinned commit."
+material = "implemented_tested"
+settings = ["blq.terminal"]
+
+[implementation_check]
+kind = "setting_values"
+key = "blq.terminal"
+values = ["exclude", "zero", "half-lloq", "lloq-over-sqrt2"]
+
+[source]
+id = "opnca-repo"
+section = "crates/opnca-application/src/settings.rs"
+page = ""
+paragraph = "REGISTRY: blq.terminal"
+excerpt = ""
+
+[review]
+state = "verified_by_test"
+drafted_by = "Claude (drafting assistant, issue #66)"
+drafted_at = "2026-11-02"
+reviewer = ""
+reviewed_at = ""

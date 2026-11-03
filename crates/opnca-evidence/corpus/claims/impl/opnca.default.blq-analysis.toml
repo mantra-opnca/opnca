@@ -1,0 +1,33 @@
+id = "opnca.default.blq-analysis"
+revision = 1
+type = "implementation_fact"
+strength = "software_default"
+statement = "opnca's default BLQ analysis family (setting blq.analysis, CLI flag --blq-policy) is `conventional` substitution/exclusion, which yields the observed-only estimand; `censored-lognormal` instead fits a terminal likelihood and yields a separately labelled model-assisted estimand."
+tags = ["default", "blq", "lloq", "censored", "observed_only", "model_assisted", "estimand"]
+exceptions = [
+  "This is the software default only; it is not a recommendation for any particular study, and a protocol or SAP may require a different value.",
+]
+conflicts = []
+related = []
+notes = "Implementation fact checked mechanically by the opnca-application evidence test against the code at the pinned commit."
+material = "implemented_tested"
+settings = ["blq.analysis"]
+
+[implementation_check]
+kind = "setting_default"
+key = "blq.analysis"
+value = "conventional"
+
+[source]
+id = "opnca-repo"
+section = "crates/opnca-application/src/settings.rs"
+page = ""
+paragraph = "REGISTRY: blq.analysis"
+excerpt = ""
+
+[review]
+state = "verified_by_test"
+drafted_by = "Claude (drafting assistant, issue #66)"
+drafted_at = "2026-11-02"
+reviewer = ""
+reviewed_at = ""

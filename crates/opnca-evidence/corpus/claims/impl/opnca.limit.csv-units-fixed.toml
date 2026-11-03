@@ -1,0 +1,31 @@
+id = "opnca.limit.csv-units-fixed"
+revision = 1
+type = "implementation_fact"
+strength = "method"
+statement = "When opnca builds a calculation batch from CSV columns it labels units as ng/mL for concentration, h for time and mg for dose; these labels are fixed in the ingestion code, not read from the data, so data must already be in those units for the reported unit labels to be correct."
+tags = ["units", "csv", "ingestion", "concentration_units", "dose_units", "time_units", "limitation"]
+exceptions = []
+conflicts = []
+related = []
+notes = "Implementation fact checked mechanically by the opnca-application evidence test against the code at the pinned commit."
+material = "implemented_tested"
+settings = []
+
+[implementation_check]
+kind = "documented_limit"
+path = "crates/opnca-io/src/input.rs"
+needle = "concentration: \"ng/mL\".into(),"
+
+[source]
+id = "opnca-repo"
+section = "crates/opnca-io/src/input.rs"
+page = ""
+paragraph = "UnitSpecification in the batch builder"
+excerpt = ""
+
+[review]
+state = "verified_by_test"
+drafted_by = "Claude (drafting assistant, issue #66)"
+drafted_at = "2026-11-02"
+reviewer = ""
+reviewed_at = ""

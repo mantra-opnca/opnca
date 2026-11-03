@@ -1,0 +1,16 @@
+id = "study:exclusions"
+revision = 1
+type = "study_protocol"
+strength = "requirement_if_applicable"
+statement = "Study 001 prespecifies that subjects with emesis before 2 x median tmax are excluded from the pharmacokinetic analysis population."
+tags = ["exclusion", "emesis", "analysis_population"]
+
+[source]
+id = "study:protocol-001"
+section = "9.4"
+
+[review]
+state = "reviewed"
+drafted_by = "sponsor"
+reviewer = "Study statistician"
+reviewed_at = "2026-11-02"

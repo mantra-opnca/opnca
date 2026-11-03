@@ -1,0 +1,31 @@
+id = "opnca.metric.c0-unsupported"
+revision = 1
+type = "implementation_fact"
+strength = "method"
+statement = "The metric token c0 (initial concentration C0) is recognised but not computed by either engine; requesting it is an error rather than a silently missing value."
+tags = ["metric", "unsupported", "c0", "c0", "initial_concentration", "iv_bolus"]
+exceptions = []
+conflicts = []
+related = []
+notes = "Implementation fact checked mechanically by the opnca-application evidence test against the code at the pinned commit."
+material = "implemented_tested"
+settings = []
+
+[implementation_check]
+kind = "metric_supported"
+metric = "c0"
+supported = false
+
+[source]
+id = "opnca-repo"
+section = "crates/opnca-io/src/metric_id.rs"
+page = ""
+paragraph = "is_supported"
+excerpt = ""
+
+[review]
+state = "verified_by_test"
+drafted_by = "Claude (drafting assistant, issue #66)"
+drafted_at = "2026-11-02"
+reviewer = ""
+reviewed_at = ""

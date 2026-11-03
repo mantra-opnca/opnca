@@ -1,0 +1,35 @@
+id = "ich-m13a.2-2-1-1.extreme-values"
+revision = 1
+type = "regulatory_guidance"
+strength = "recommendation"
+statement = "In the statistical analysis of a BE study under M13A, a PK value should not be removed merely because a statistical test identifies it as extreme. Data should be removed only on the basis of contemporaneously documented protocol violations, and the protocol should contain a prospective plan for removing data from the BE statistical analysis."
+tags = ["outliers", "extreme_values", "exclusion", "protocol", "prespecification", "bioequivalence"]
+exceptions = [
+  "Stated exception in the same section (paragraph 2): a subject with no measurable or only very low concentrations after test or comparator administration; see ich-m13a.2-2-1-1.low-exposure-exception.",
+  "Scoped to the statistical analysis of BE studies with non-replicate designs (section 2.2); not a general rule for descriptive NCA or other study types.",
+]
+conflicts = []
+related = ["ich-m13a.2-2-1-1.low-exposure-exception", "ich-m13a.2-2-1-1.submit-all-data", "ich-m13a.2-2-1.analysis-population-protocol", "ich-m13a.2-2-3-1.documented-exclusions", "fda-m10.3-3-4.no-pk-reanalysis-comparative-ba-be"]
+notes = "Section title correction: the research notes label 2.2.1.1 as 'removal of data / extreme values'; the printed title is 'Removal of Data Due to Low Exposure'. Paragraph 1 nonetheless contains the general extreme-value statement summarised here. Relevance to opnca: outlier screening (opnca diagnostics tiers) can flag values but, under this claim, a statistical flag alone is not a basis for excluding BE data."
+
+[source]
+id = "ich-m13a-2024"
+section = "2.2.1.1"
+page = "10 (pdf p.14)"
+paragraph = "1"
+excerpt = ""
+
+[applicability]
+purpose = ["bioequivalence"]
+dosage_form = ["oral_immediate_release"]
+route = ["extravascular"]
+population = ["human"]
+design = ["crossover", "parallel"]
+jurisdiction = ["ich", "eu"]
+
+[review]
+state = "proposed"
+drafted_by = "Claude (drafting assistant, issue #66)"
+drafted_at = "2026-11-02"
+reviewer = ""
+reviewed_at = ""

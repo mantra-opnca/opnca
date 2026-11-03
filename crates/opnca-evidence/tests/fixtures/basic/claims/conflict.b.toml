@@ -1,0 +1,21 @@
+id = "conflict.b"
+revision = 1
+type = "recommendation"
+strength = "recommendation"
+statement = "Fixture position b on truncated partial AUC windows for long half-life drugs."
+tags = ["truncated_auc", "partial_auc"]
+conflicts = ["conflict.a"]
+
+[source]
+id = "guide-final"
+section = "8.b"
+
+[applicability]
+purpose = ["bioequivalence"]
+
+[review]
+state = "reviewed"
+drafted_by = "fixture"
+drafted_at = "2026-11-01"
+reviewer = "Fixture Reviewer"
+reviewed_at = "2026-11-02"

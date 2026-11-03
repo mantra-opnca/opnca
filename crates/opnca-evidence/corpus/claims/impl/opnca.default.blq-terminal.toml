@@ -1,0 +1,33 @@
+id = "opnca.default.blq-terminal"
+revision = 1
+type = "implementation_fact"
+strength = "software_default"
+statement = "opnca's default conventional handling of BLQ samples after the last quantifiable sample is to exclude them (setting blq.terminal = exclude, CLI flag --blq-terminal)."
+tags = ["default", "blq", "lloq", "terminal_phase", "substitution", "exclude"]
+exceptions = [
+  "This is the software default only; it is not a recommendation for any particular study, and a protocol or SAP may require a different value.",
+]
+conflicts = []
+related = ["opnca.values.blq-terminal"]
+notes = "Implementation fact checked mechanically by the opnca-application evidence test against the code at the pinned commit."
+material = "implemented_tested"
+settings = ["blq.terminal"]
+
+[implementation_check]
+kind = "setting_default"
+key = "blq.terminal"
+value = "exclude"
+
+[source]
+id = "opnca-repo"
+section = "crates/opnca-application/src/settings.rs"
+page = ""
+paragraph = "REGISTRY: blq.terminal"
+excerpt = ""
+
+[review]
+state = "verified_by_test"
+drafted_by = "Claude (drafting assistant, issue #66)"
+drafted_at = "2026-11-02"
+reviewer = ""
+reviewed_at = ""

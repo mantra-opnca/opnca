@@ -1,0 +1,35 @@
+id = "ich-m13a.2-2-1-1.low-exposure-exception"
+revision = 1
+type = "regulatory_guidance"
+strength = "recommendation"
+statement = "M13A permits an exception to the no-removal principle for a subject with no measurable, or only very low, concentrations after test or comparator administration. Very low means that period's AUC is below 5% of the geometric mean AUC of that drug product, computed without the subject's data; such data are attributed to non-compliance, and their exclusion is accepted only exceptionally, generally for no more than one subject per study."
+tags = ["outliers", "low_exposure", "exclusion", "non_compliance", "auc", "bioequivalence"]
+exceptions = [
+  "Exceptional use only; the text says it may call the reliability of dose administration into question.",
+  "Scoped to BE studies with non-replicate designs under M13A section 2.2.",
+]
+conflicts = []
+related = ["ich-m13a.2-2-1-1.extreme-values", "ich-m13a.2-2-1-1.submit-all-data"]
+notes = "Numeric threshold (5% of geometric mean AUC, leave-one-out; at most about 1 subject per study) is stated in the source. The text does not specify which AUC (AUC(0-t) vs AUC(0-inf)); reviewer should confirm whether the EMA M13A Q&A clarifies this before any tool encodes the threshold. The text also recommends documented mouth checks to avoid this situation. Do not hard-code this as an opnca default without domain review (see research notes, Gaps)."
+
+[source]
+id = "ich-m13a-2024"
+section = "2.2.1.1"
+page = "10 (pdf p.14)"
+paragraph = "2"
+excerpt = ""
+
+[applicability]
+purpose = ["bioequivalence"]
+dosage_form = ["oral_immediate_release"]
+route = ["extravascular"]
+population = ["human"]
+design = ["crossover", "parallel"]
+jurisdiction = ["ich", "eu"]
+
+[review]
+state = "proposed"
+drafted_by = "Claude (drafting assistant, issue #66)"
+drafted_at = "2026-11-02"
+reviewer = ""
+reviewed_at = ""

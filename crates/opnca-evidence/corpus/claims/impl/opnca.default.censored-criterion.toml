@@ -1,0 +1,33 @@
+id = "opnca.default.censored-criterion"
+revision = 1
+type = "implementation_fact"
+strength = "software_default"
+statement = "In censored-lognormal terminal analyses opnca selects among candidates by BIC by default (setting censored.criterion = bic; `aic` and `aicc` are the alternatives)."
+tags = ["default", "censored", "blq", "terminal_phase", "information_criterion", "bic", "model_assisted"]
+exceptions = [
+  "This is the software default only; it is not a recommendation for any particular study, and a protocol or SAP may require a different value.",
+]
+conflicts = []
+related = []
+notes = "Implementation fact checked mechanically by the opnca-application evidence test against the code at the pinned commit."
+material = "implemented_tested"
+settings = ["censored.criterion"]
+
+[implementation_check]
+kind = "setting_default"
+key = "censored.criterion"
+value = "bic"
+
+[source]
+id = "opnca-repo"
+section = "crates/opnca-application/src/settings.rs"
+page = ""
+paragraph = "REGISTRY: censored.criterion"
+excerpt = ""
+
+[review]
+state = "verified_by_test"
+drafted_by = "Claude (drafting assistant, issue #66)"
+drafted_at = "2026-11-02"
+reviewer = ""
+reviewed_at = ""

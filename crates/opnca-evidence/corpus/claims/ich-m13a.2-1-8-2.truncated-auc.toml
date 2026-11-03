@@ -1,0 +1,35 @@
+id = "ich-m13a.2-1-8-2.truncated-auc"
+revision = 1
+type = "regulatory_guidance"
+strength = "recommendation"
+statement = "For orally administered IR products with long elimination half-lives (24 hours or longer), M13A allows AUC(0-72h) to be used in place of AUC(0-t) to compare extent of absorption, on the rationale that 72 hours covers GI transit and absorption."
+tags = ["truncated_auc", "partial_auc", "long_half_life", "auc", "sampling_schedule", "bioequivalence"]
+exceptions = [
+  "Applies only to drugs with half-life of about 24 hours or longer, per the text.",
+  "When truncation is used, AUC(0-inf), AUC(0-t)/AUC(0-inf), kel and t1/2 are not required (section 2.2.2.2, paragraph 1).",
+]
+conflicts = []
+related = ["ich-m13a.2-2-2-2.parameters-and-auc-coverage", "ich-m13a.2-1-8.sampling-and-terminal-points"]
+notes = "Supporting locators: section 2.1.8, paragraph 1 (sampling period at least three half-lives unless a truncated AUC is used); section 2.2.4, paragraph 2 (printed p.13, pdf p.17). In opnca terms this is a partial-interval AUC from dose to 72 h; whether the 72 h endpoint must be interpolated or observed is not stated in this paragraph and should be checked against the EMA Q&A by the reviewer."
+
+[source]
+id = "ich-m13a-2024"
+section = "2.1.8.2"
+page = "9 (pdf p.13)"
+paragraph = "1"
+excerpt = ""
+
+[applicability]
+purpose = ["bioequivalence"]
+dosage_form = ["oral_immediate_release"]
+route = ["extravascular"]
+population = ["human"]
+regimen = ["single_dose"]
+jurisdiction = ["ich", "eu"]
+
+[review]
+state = "proposed"
+drafted_by = "Claude (drafting assistant, issue #66)"
+drafted_at = "2026-11-02"
+reviewer = ""
+reviewed_at = ""

@@ -1,0 +1,29 @@
+id = "fda-m10.1-3.nonbinding"
+revision = 1
+type = "regulatory_guidance"
+strength = "legal_status"
+statement = "FDA states that its guidance documents, including this M10 guidance, do not establish legally enforceable responsibilities and should be read as recommendations unless specific regulatory or statutory requirements are cited; 'should' in the guidance means recommended, not required. Alternative approaches are acceptable if they satisfy applicable statutes and regulations."
+tags = ["legal_status", "nonbinding", "guidance_strength", "fda", "us"]
+exceptions = [
+  "Where the guidance cites specific statutory or regulatory requirements (e.g. GLP or GCP requirements, which section 1.3 says bioanalysis must conform to where applicable), those requirements are binding by virtue of the cited law, not the guidance.",
+]
+conflicts = []
+related = ["fda-m10.1-3.scope", "fda-m10.status-page.final-guidance"]
+notes = "FDA heading I.C, Scope (1.3). FDA-specific boilerplate; not part of the harmonised ICH text, so it applies to the US issuance only. Also supported by the boxed statement on printed p.1 (pdf p.6) and the 'Contains Nonbinding Recommendations' header on each page. Use this claim to stop any tool output from labelling M10 'should' statements as legal requirements."
+
+[source]
+id = "fda-m10-2022"
+section = "1.3"
+page = "2 (pdf p.7)"
+paragraph = "5"
+excerpt = ""
+
+[applicability]
+jurisdiction = ["us"]
+
+[review]
+state = "proposed"
+drafted_by = "Claude (drafting assistant, issue #66)"
+drafted_at = "2026-11-02"
+reviewer = ""
+reviewed_at = ""
