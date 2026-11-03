@@ -111,7 +111,7 @@ fn review_then_publish_then_verify() {
     assert!(v.manifest_digest_valid);
 
     // CRLF checkouts hash the same as LF.
-    fs::write(&washout, text.replace('\n', "\r\n")).unwrap();
+    fs::write(&washout, text.replace("\r\n", "\n").replace('\n', "\r\n")).unwrap();
     let v = Corpus::from_dir(&dir)
         .unwrap()
         .verify_bundle("2026.11.0")

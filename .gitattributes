@@ -1,0 +1,2 @@
+# Parity goldens are compared byte for byte; keep them LF on every OS.
+crates/opnca-cli/tests/parity/golden/** -text

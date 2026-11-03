@@ -51,11 +51,19 @@ const CASES: &[(&str, &str)] = &[
     ("explain_theoph", "explain --input {ROOT}/docs/assets/data/theoph_sample.csv --profile 1 --metric lambda_z --show candidate-table,selection-rules,quality-flags"),
 ];
 
+/// Canonical path without the Windows verbatim prefix (`\\?\`), under which `/` in
+/// `{TMP}/out.csv` would not be read as a separator.
+fn canonical(p: &Path) -> PathBuf {
+    let c = p.canonicalize().expect("canonical path");
+    let s = c.to_string_lossy();
+    match s.strip_prefix(r"\\?\") {
+        Some(rest) => PathBuf::from(rest),
+        None => c,
+    }
+}
+
 fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .canonicalize()
-        .expect("repository root")
+    canonical(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
 }
 
 fn golden_dir() -> PathBuf {
@@ -99,7 +107,7 @@ fn calculate_tensors_explain_match_pre_refactor_goldens() {
 
     for (name, template) in CASES {
         let tmp = tempfile::tempdir().unwrap();
-        let tmp_path = tmp.path().canonicalize().unwrap();
+        let tmp_path = canonical(tmp.path());
         let tmp_s = tmp_path.to_string_lossy().to_string();
         let output = Command::new(env!("CARGO_BIN_EXE_opnca"))
             .args(args_for(template, &root_s, &tmp_s))
