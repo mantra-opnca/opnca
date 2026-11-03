@@ -25,7 +25,7 @@ fn main() {
         .filter(|s| !s.is_empty())
         .or_else(|| git(&["rev-parse", "HEAD"]))
         .unwrap_or_else(|| "unknown".into());
-    let dirty = git(&["status", "--porcelain", "--untracked-files=no"])
+    let dirty = git(&["status", "--porcelain", "--untracked-files=no", "--ignore-submodules"])
         .map(|s| !s.is_empty())
         .unwrap_or(false);
     println!("cargo:rustc-env=OPNCA_BUILD_COMMIT={commit}");
