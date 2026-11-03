@@ -1427,6 +1427,8 @@ impl ServerHandler for OpncaServer {
                 .enable_prompts()
                 .build(),
         );
+        info.server_info = rmcp::model::Implementation::new("opnca", env!("CARGO_PKG_VERSION"))
+            .with_title("opnca noncompartmental analysis");
         info.instructions = Some(INSTRUCTIONS.into());
         info
     }
