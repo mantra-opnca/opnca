@@ -1,0 +1,20 @@
+{
+ "generated_by": "evals/mcp/truth.py (opnca reference engine, refit mode)",
+ "profiles": {
+  "R1": {
+   "aucinf_obs": 71.69024474919928,
+   "auclast": 68.24780854876421,
+   "lambda_z": 0.13072137689672447
+  },
+  "R2": {
+   "aucinf_obs": 78.8531114390705,
+   "auclast": 73.73014774076842,
+   "lambda_z": 0.1190717006646315
+  },
+  "R3": {
+   "aucinf_obs": null,
+   "auclast": 74.275,
+   "lambda_z": null
+  }
+ }
+}

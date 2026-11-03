@@ -1,0 +1,15 @@
+{
+ "generated_by": "evals/mcp/truth.py (opnca reference engine, refit mode)",
+ "profiles": {
+  "1": {
+   "aucinf_obs": 214.83113157522968,
+   "auclast": 147.1422485370038,
+   "cl_f_l_per_h": 18.712371761595797
+  }
+ },
+ "units": {
+  "aucinf_obs": "ng*h/mL",
+  "auclast": "ng*h/mL",
+  "cl_f_l_per_h": "L/h"
+ }
+}

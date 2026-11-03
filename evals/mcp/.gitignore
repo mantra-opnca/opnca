@@ -1,0 +1,3 @@
+# Local eval state: trial transcripts, workspaces and Python caches.
+results/
+__pycache__/

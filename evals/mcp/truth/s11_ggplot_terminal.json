@@ -1,0 +1,29 @@
+{
+ "generated_by": "evals/mcp/truth.py (opnca reference engine, refit mode)",
+ "profiles": {
+  "cohort-01": {
+   "lambda_z": 0.12997017527504845,
+   "start_time": 4.0
+  },
+  "cohort-02": {
+   "lambda_z": 0.13934760030134016,
+   "start_time": 2.0
+  },
+  "cohort-03": {
+   "lambda_z": 0.14999373625043028,
+   "start_time": 8.0
+  },
+  "cohort-04": {
+   "lambda_z": 0.1595432817764402,
+   "start_time": 2.0
+  },
+  "cohort-05": {
+   "lambda_z": 0.16961523431579392,
+   "start_time": 2.0
+  },
+  "cohort-06": {
+   "lambda_z": 0.1796794730623336,
+   "start_time": 2.0
+  }
+ }
+}

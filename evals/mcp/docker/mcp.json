@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "opnca": {
+      "command": "opnca",
+      "args": ["mcp", "--transport", "stdio", "--workspace", "/work"]
+    }
+  }
+}

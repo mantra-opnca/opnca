@@ -1,0 +1,17 @@
+{
+ "generated_by": "evals/mcp/truth.py (opnca reference engine, refit mode)",
+ "metrics": {
+  "auclast": {
+   "ci_lower": 0.8265747211222882,
+   "ci_upper": 1.1291865613601673,
+   "gmr": 0.9661040663672398,
+   "passes": true
+  },
+  "cmax": {
+   "ci_lower": 0.8212934637792301,
+   "ci_upper": 1.1445788188254402,
+   "gmr": 0.9695540741400067,
+   "passes": true
+  }
+ }
+}

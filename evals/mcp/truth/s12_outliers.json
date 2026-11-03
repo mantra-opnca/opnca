@@ -1,0 +1,6 @@
+{
+ "excluded_from_primary": [],
+ "generated_by": "evals/mcp/truth.py (opnca reference engine, refit mode)",
+ "geometric_mean_auclast": 684.440302662363,
+ "n_profiles": 6
+}

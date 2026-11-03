@@ -1,0 +1,41 @@
+{
+ "generated_by": "evals/mcp/truth.py (opnca reference engine, refit mode)",
+ "profiles": {
+  "cohort-01": {
+   "aucinf_obs": 762.6929227118443,
+   "auclast": 726.2230172895502,
+   "half_life": 5.33312491956772,
+   "lambda_z": 0.12997017527504845
+  },
+  "cohort-02": {
+   "aucinf_obs": 712.1308347144189,
+   "auclast": 685.1694805764541,
+   "half_life": 4.974231196382354,
+   "lambda_z": 0.13934760030134016
+  },
+  "cohort-03": {
+   "aucinf_obs": 1130.516482043907,
+   "auclast": 1110.9556652168537,
+   "half_life": 4.621174176251356,
+   "lambda_z": 0.14999373625043028
+  },
+  "cohort-04": {
+   "aucinf_obs": 620.3663920088991,
+   "auclast": 605.7935439759879,
+   "half_life": 4.344571409350955,
+   "lambda_z": 0.1595432817764402
+  },
+  "cohort-05": {
+   "aucinf_obs": 578.2019720050066,
+   "auclast": 567.5012822508022,
+   "half_life": 4.086585638112119,
+   "lambda_z": 0.16961523431579392
+  },
+  "cohort-06": {
+   "aucinf_obs": 548.9532491912827,
+   "auclast": 540.9501090690878,
+   "half_life": 3.857687073244487,
+   "lambda_z": 0.1796794730623336
+  }
+ }
+}

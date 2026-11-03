@@ -1,0 +1,9 @@
+{
+ "generated_by": "evals/mcp/truth.py (opnca reference engine, refit mode)",
+ "profiles": {
+  "S1": {
+   "auclast": 56.00194899634835,
+   "lambda_z": 0.32228559406436946
+  }
+ }
+}

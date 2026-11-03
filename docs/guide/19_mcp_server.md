@@ -381,6 +381,7 @@ request assay reanalysis or search exclusions or settings for a desired outcome.
 limited to mass-per-volume concentrations and mass doses, and times must be numeric
 elapsed times since dose.
 
-A three-arm agent evaluation (the server, the CLI and R package without the server, and
-a general agent without opnca) is described in
-`validation/reports/mcp_agent_eval.md`.
+A three-arm agent evaluation compares the server with the CLI and R package without
+the server, and with a general agent that has no opnca. The harness is in `evals/mcp/`
+(see its README for the arms, validity gates and graders). It is opt-in and uses model
+quota. When it has been run, its report is `validation/reports/mcp_agent_eval.md`.

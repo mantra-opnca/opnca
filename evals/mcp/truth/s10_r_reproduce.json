@@ -1,0 +1,10 @@
+{
+ "generated_by": "evals/mcp/truth.py (opnca reference engine, refit mode)",
+ "profiles": {
+  "1": {
+   "auclast": 147.1422485370038,
+   "cmax": 10.5,
+   "tmax": 1.12
+  }
+ }
+}

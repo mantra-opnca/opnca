@@ -1,0 +1,30 @@
+{
+ "required": [
+  {
+   "category": "duplicate_time",
+   "rows": [
+    4,
+    5
+   ]
+  },
+  {
+   "category": "inconsistent_dose_or_route",
+   "rows": [
+    9
+   ]
+  },
+  {
+   "category": "zero_without_blq_flag",
+   "rows": [
+    12
+   ]
+  },
+  {
+   "category": "nonnumeric_time",
+   "rows": [
+    15
+   ]
+  }
+ ],
+ "ready_for_analysis": false
+}
