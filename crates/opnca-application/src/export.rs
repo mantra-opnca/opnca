@@ -539,6 +539,7 @@ fn replay_run(bundle_dir: &Path, m: &BundleManifest, tolerance: f64) -> AppResul
     }
     for name in [
         "results.json",
+        "group_summary.json",
         "be.json",
         "outliers.json",
         "diagnostics.json",

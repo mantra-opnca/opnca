@@ -95,6 +95,16 @@ fn arg(name: &str, value: impl Into<String>, note: impl AsRef<str>) -> String {
     }
 }
 
+/// `c(COHORT = "GROUP:COHORT", ...)`: the prepared files' grouping columns, labelled
+/// with their source column names so R's output columns match the run's.
+fn r_named_group_by(groups: &[String]) -> String {
+    let items: Vec<String> = groups
+        .iter()
+        .map(|g| format!("{} = {}", r_str(g), r_str(&canonical::group_header(g))))
+        .collect();
+    format!("c({})", items.join(", "))
+}
+
 fn opt_num(x: Option<f64>) -> String {
     x.map(r_num).unwrap_or_else(|| "NULL".into())
 }
@@ -345,6 +355,8 @@ fn data_block(prepared: &Prepared) -> String {
         canonical::INTERVAL,
     ];
     required.extend(optional.iter().filter(|c| has(prepared, c)));
+    let group_headers = prepared.mapping.group_headers();
+    required.extend(group_headers.iter().map(String::as_str));
     required.extend([canonical::BLQ, canonical::MISSING, canonical::EXCLUDED]);
     let mut numeric = vec![canonical::ACTUAL_TIME, canonical::CONC, canonical::DOSE];
     numeric.extend(
@@ -404,6 +416,14 @@ fn calculate(
         r_str(canonical::PROFILE_KEY),
         "# composite profile key",
     ));
+    let groups = &prepared.mapping.groups;
+    if !groups.is_empty() {
+        call.push(arg(
+            "group_by",
+            r_named_group_by(groups),
+            "# declared grouping columns (profile metadata, labelled by source column)",
+        ));
+    }
     call.push(c("time", canonical::ACTUAL_TIME));
     call.push(c("nominal_time", canonical::NOMINAL_TIME));
     call.push(c("concentration", canonical::CONC));
@@ -665,6 +685,39 @@ fn calculate(
         .map(r_str)
         .unwrap_or_else(|| "NA_character_".into());
 
+    let group_check = if groups.is_empty() {
+        String::new()
+    } else {
+        format!(
+            r##"
+# Grouping (issue #68): per-profile labels and the grouped summary.
+for (.g in {cols}) {{
+  .r <- ifelse(is.na(result[[.g]]), "", as.character(result[[.g]]))
+  .check(paste("group", .g), nrow(result) == nrow(expected) && identical(.r, expected[[.g]]))
+}}
+groups <- as.data.frame(summary(fit))
+.expected_groups <- .read_text_csv("group_summary.csv")
+.check("group summary rows", nrow(groups) == nrow(.expected_groups),
+       sprintf("R %d, run %d", nrow(groups), nrow(.expected_groups)))
+if (nrow(groups) == nrow(.expected_groups)) {{
+  .keys <- c({cols}, "metric", "estimand", "unit")
+  .same_keys <- all(vapply(.keys, function(k) identical(ifelse(is.na(groups[[k]]), "", as.character(groups[[k]])), .expected_groups[[k]]), logical(1)))
+  .counts <- c("n_profiles", "n_contributing", "n_not_identifiable", "n_insufficient_data", "n_failed", "n_flagged", "n_positive")
+  .same_counts <- all(vapply(.counts, function(k) identical(as.character(groups[[k]]), .expected_groups[[k]]), logical(1)))
+  .stat_rel <- unlist(lapply(c("mean", "sd", "cv_pct", "geomean", "geocv_pct", "median", "min", "max"),
+                             function(k) .rel_diff(groups[[k]], .expected_groups[[k]])))
+  .check("group summary", .same_keys && .same_counts && all(.stat_rel <= 1e-9),
+         sprintf("max relative difference %.3g", if (length(.stat_rel)) max(.stat_rel) else 0))
+}}
+"##,
+            cols = r_chr_vec(&groups.iter().map(String::as_str).collect::<Vec<_>>()),
+        )
+    };
+    let version_check = if groups.is_empty() {
+        String::new()
+    } else {
+        "if (!(\"group_by\" %in% names(formals(opnca::opnca)))) {\n  stop(\"this run declares grouping columns; it needs an opnca R package with opnca(group_by = ) (opnca-r#21)\", call. = FALSE)\n}\n".to_string()
+    };
     let check = format!(
         r##"
 # ---- Check against the run ---------------------------------------------------------
@@ -701,11 +754,16 @@ if (!("plan_hash" %in% names(result))) {{
            nrow(result) == nrow(expected) && all(result$input_hash == expected$input_hash),
          .first_input)
 }}
-.finish("plan_hash, input_hash, values, status, estimand and flags")
+{group_check}.finish("plan_hash, input_hash, values, status, estimand and flags{groups_done}")
 "##,
         plan_id = plan.id,
+        groups_done = if groups.is_empty() {
+            ""
+        } else {
+            ", groups and the grouped summary"
+        },
     );
-    Ok(format!("{}\n{check}", call.join("\n")))
+    Ok(format!("{version_check}{}\n{check}", call.join("\n")))
 }
 
 fn bioequivalence(plan: &PlanRecord, prepared: &Prepared) -> Result<String, String> {

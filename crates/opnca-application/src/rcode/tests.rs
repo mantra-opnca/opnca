@@ -41,6 +41,7 @@ pub(super) fn mapping() -> Mapping {
         interval: None,
         units: Some(Units::CANONICAL),
         route_values: Default::default(),
+        groups: Vec::new(),
     }
 }
 

@@ -172,6 +172,9 @@ pub fn create_branch(
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct PairedRow {
     pub profile_key: String,
+    /// Grouping values of the profile (primary run's declared grouping columns).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub groups: BTreeMap<String, Option<String>>,
     pub metric: String,
     pub estimand: String,
     pub primary_value: Option<f64>,
@@ -194,6 +197,43 @@ pub struct MetricDeltaSummary {
     pub max_abs_rel_delta: Option<f64>,
 }
 
+impl MetricDeltaSummary {
+    fn new(metric: &str, estimand: &str) -> Self {
+        MetricDeltaSummary {
+            metric: metric.into(),
+            estimand: estimand.into(),
+            pairs: 0,
+            changed: 0,
+            status_flips: 0,
+            max_abs_rel_delta: None,
+        }
+    }
+
+    fn add(&mut self, r: &PairedRow) {
+        self.pairs += 1;
+        self.status_flips += usize::from(r.status_flip);
+        if r.abs_delta
+            .is_some_and(|d| d.abs() > 1e-12 * r.primary_value.unwrap_or(1.0).abs().max(1.0))
+            || r.status_flip
+        {
+            self.changed += 1;
+        }
+        if let Some(rel) = r.rel_delta {
+            self.max_abs_rel_delta = Some(self.max_abs_rel_delta.unwrap_or(0.0).max(rel.abs()));
+        }
+    }
+}
+
+/// Per-group, per-metric delta summary (issue #68): the same counts as
+/// [`MetricDeltaSummary`] within one tuple of the declared grouping columns.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct GroupDeltaSummary {
+    /// Group values by column; `null` for the missing group.
+    pub group: BTreeMap<String, Option<String>>,
+    #[serde(flatten)]
+    pub delta: MetricDeltaSummary,
+}
+
 /// A stored comparison.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Comparison {
@@ -208,6 +248,12 @@ pub struct Comparison {
     pub setting_changes: Vec<String>,
     pub population: Value,
     pub metrics: Vec<MetricDeltaSummary>,
+    /// Declared grouping columns of the primary run.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub group_columns: Vec<String>,
+    /// `metrics` within each group tuple, in the order of `group_columns`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub groups: Vec<GroupDeltaSummary>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bioequivalence: Option<Value>,
     /// Paired rows are in `comparison.csv` / `comparison.json`; this is the first 50.
@@ -216,13 +262,13 @@ pub struct Comparison {
     pub artifacts: Vec<crate::run::ArtifactDescriptor>,
 }
 
-fn results_of(ws: &Workspace, run: &RunRecord) -> AppResult<Vec<ResultRow>> {
+fn results_of(ws: &Workspace, run: &RunRecord) -> AppResult<ResultsDocument> {
     let p = jobs::artifact_path(ws, &run.id, "results.json")?;
     let doc: ResultsDocument = serde_json::from_slice(
         &std::fs::read(p).map_err(|e| sc_err(ErrorCode::Internal, e.to_string()))?,
     )
     .map_err(|e| sc_err(ErrorCode::Internal, e.to_string()))?;
-    Ok(doc.rows)
+    Ok(doc)
 }
 
 fn json_artifact(ws: &Workspace, run: &RunRecord, name: &str) -> AppResult<Value> {
@@ -278,8 +324,25 @@ pub fn compare(ws: &Workspace, primary_run: &str, branch_run: &str) -> AppResult
             "the runs use different analysis kinds",
         ));
     }
+    let docs = match pa.request.analysis {
+        AnalysisKind::Calculate => Some((results_of(ws, &a)?, results_of(ws, &b)?)),
+        _ => None,
+    };
+    let group_columns = docs
+        .as_ref()
+        .map(|(x, _)| x.group_columns.clone())
+        .unwrap_or_default();
     let setting_changes = {
         let mut c = plan::diff(&pa.resolved, &pb.resolved);
+        if let Some((x, y)) = &docs {
+            if x.group_columns != y.group_columns {
+                c.push(format!(
+                    "grouping columns: [{}] -> [{}] (per-group deltas use the primary run's)",
+                    x.group_columns.join(", "),
+                    y.group_columns.join(", ")
+                ));
+            }
+        }
         if pa.request.dataset != pb.request.dataset {
             c.push(format!(
                 "dataset: {} -> {} (exclusions added)",
@@ -304,21 +367,30 @@ pub fn compare(ws: &Workspace, primary_run: &str, branch_run: &str) -> AppResult
     match pa.request.analysis {
         AnalysisKind::Calculate => {
             let key = |r: &ResultRow| (r.profile_key.clone(), r.metric.clone(), r.estimand.clone());
-            let ra: BTreeMap<_, _> = results_of(ws, &a)?
-                .into_iter()
-                .map(|r| (key(&r), r))
+            let (da, db) = docs.clone().expect("calculate runs have results");
+            let groups_of: BTreeMap<String, BTreeMap<String, Option<String>>> = da
+                .rows
+                .iter()
+                .map(|r| (r.profile_key.clone(), r.groups.clone()))
                 .collect();
-            let rb: BTreeMap<_, _> = results_of(ws, &b)?
-                .into_iter()
-                .map(|r| (key(&r), r))
-                .collect();
+            let ra: BTreeMap<_, _> = da.rows.into_iter().map(|r| (key(&r), r)).collect();
+            let rb: BTreeMap<_, _> = db.rows.into_iter().map(|r| (key(&r), r)).collect();
             let keys: BTreeSet<_> = ra.keys().chain(rb.keys()).cloned().collect();
             for k in keys {
                 let x = ra.get(&k);
                 let y = rb.get(&k);
                 let (va, vb) = (x.and_then(|r| r.value), y.and_then(|r| r.value));
                 let abs = va.zip(vb).map(|(p, q)| q - p);
+                let groups = if group_columns.is_empty() {
+                    BTreeMap::new()
+                } else {
+                    groups_of.get(&k.0).cloned().unwrap_or_else(|| {
+                        // A profile only the branch has: primary columns, values unknown.
+                        group_columns.iter().map(|c| (c.clone(), None)).collect()
+                    })
+                };
                 rows.push(PairedRow {
+                    groups,
                     profile_key: k.0,
                     metric: k.1,
                     estimand: k.2,
@@ -373,51 +445,74 @@ pub fn compare(ws: &Workspace, primary_run: &str, branch_run: &str) -> AppResult
     }
 
     let mut summaries: BTreeMap<(String, String), MetricDeltaSummary> = BTreeMap::new();
+    // Group tuples keep first-seen order; metrics within a tuple are sorted as above.
+    let mut group_order: Vec<Vec<Option<String>>> = Vec::new();
+    let mut by_group: BTreeMap<(usize, String, String), MetricDeltaSummary> = BTreeMap::new();
     for r in &rows {
-        let s = summaries
+        summaries
             .entry((r.metric.clone(), r.estimand.clone()))
-            .or_insert(MetricDeltaSummary {
-                metric: r.metric.clone(),
-                estimand: r.estimand.clone(),
-                pairs: 0,
-                changed: 0,
-                status_flips: 0,
-                max_abs_rel_delta: None,
-            });
-        s.pairs += 1;
-        s.status_flips += usize::from(r.status_flip);
-        if r.abs_delta
-            .is_some_and(|d| d.abs() > 1e-12 * r.primary_value.unwrap_or(1.0).abs().max(1.0))
-            || r.status_flip
-        {
-            s.changed += 1;
-        }
-        if let Some(rel) = r.rel_delta {
-            s.max_abs_rel_delta = Some(s.max_abs_rel_delta.unwrap_or(0.0).max(rel.abs()));
+            .or_insert_with(|| MetricDeltaSummary::new(&r.metric, &r.estimand))
+            .add(r);
+        if !group_columns.is_empty() {
+            let tuple: Vec<Option<String>> = group_columns
+                .iter()
+                .map(|c| r.groups.get(c).cloned().flatten())
+                .collect();
+            let g = match group_order.iter().position(|t| *t == tuple) {
+                Some(g) => g,
+                None => {
+                    group_order.push(tuple);
+                    group_order.len() - 1
+                }
+            };
+            by_group
+                .entry((g, r.metric.clone(), r.estimand.clone()))
+                .or_insert_with(|| MetricDeltaSummary::new(&r.metric, &r.estimand))
+                .add(r);
         }
     }
+    let group_summaries: Vec<GroupDeltaSummary> = by_group
+        .into_iter()
+        .map(|((g, _, _), delta)| GroupDeltaSummary {
+            group: group_columns
+                .iter()
+                .cloned()
+                .zip(group_order[g].iter().cloned())
+                .collect(),
+            delta,
+        })
+        .collect();
 
     let (id, dir) = ws.create_object(ObjectKind::Comparison)?;
     let mut artifacts = Vec::new();
     let mut wtr = csv::Writer::from_writer(Vec::new());
     let e = |e: csv::Error| sc_err(ErrorCode::Internal, e.to_string());
-    wtr.write_record([
-        "PROFILE_KEY",
-        "METRIC",
-        "ESTIMAND",
-        "PRIMARY_VALUE",
-        "BRANCH_VALUE",
-        "ABS_DELTA",
-        "REL_DELTA",
-        "PRIMARY_STATUS",
-        "BRANCH_STATUS",
-        "STATUS_FLIP",
-    ])
-    .map_err(e)?;
+    let mut header: Vec<String> = vec!["PROFILE_KEY".into()];
+    header.extend(group_columns.iter().cloned());
+    header.extend(
+        [
+            "METRIC",
+            "ESTIMAND",
+            "PRIMARY_VALUE",
+            "BRANCH_VALUE",
+            "ABS_DELTA",
+            "REL_DELTA",
+            "PRIMARY_STATUS",
+            "BRANCH_STATUS",
+            "STATUS_FLIP",
+        ]
+        .map(String::from),
+    );
+    wtr.write_record(&header).map_err(e)?;
     let f = |x: Option<f64>| x.map(|v| format!("{v}")).unwrap_or_default();
     for r in &rows {
-        wtr.write_record([
-            r.profile_key.clone(),
+        let mut rec: Vec<String> = vec![r.profile_key.clone()];
+        rec.extend(
+            group_columns
+                .iter()
+                .map(|c| r.groups.get(c).cloned().flatten().unwrap_or_default()),
+        );
+        rec.extend([
             r.metric.clone(),
             r.estimand.clone(),
             f(r.primary_value),
@@ -427,8 +522,8 @@ pub fn compare(ws: &Workspace, primary_run: &str, branch_run: &str) -> AppResult
             r.primary_status.clone().unwrap_or_default(),
             r.branch_status.clone().unwrap_or_default(),
             r.status_flip.to_string(),
-        ])
-        .map_err(e)?;
+        ]);
+        wtr.write_record(&rec).map_err(e)?;
     }
     let bytes = wtr
         .into_inner()
@@ -456,6 +551,8 @@ pub fn compare(ws: &Workspace, primary_run: &str, branch_run: &str) -> AppResult
         setting_changes,
         population,
         metrics: summaries.into_values().collect(),
+        group_columns,
+        groups: group_summaries,
         bioequivalence: be_change,
         rows_preview: rows.iter().take(50).cloned().collect(),
         rows_total: rows.len(),

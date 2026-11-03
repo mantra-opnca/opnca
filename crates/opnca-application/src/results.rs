@@ -12,6 +12,9 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::error::{AppError, AppResult, ErrorCode, Stage};
+use opnca_io::grouping::{
+    is_quality_flagged, summarize as summarize_groups, GroupSummary, ProfileGroups, SummaryInput,
+};
 
 /// Results schema tag.
 pub const RESULTS_SCHEMA: &str = "opnca-mcp-results/v1";
@@ -98,6 +101,11 @@ pub struct ResultRow {
     /// sequence) from the dataset's profile map.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub identity: BTreeMap<String, String>,
+    /// Values of the dataset's declared grouping columns (issue #68), keyed by source
+    /// column name; `null` for a missing value. Separate from `identity`: a group is
+    /// metadata, never part of the profile key.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub groups: BTreeMap<String, Option<String>>,
     pub metric: String,
     pub estimand: String,
     /// `null` when the metric is not available; see `status` and `reason`.
@@ -140,6 +148,7 @@ pub fn to_rows(
     profile_ids: &[String],
     results: &[Vec<MetricResult>],
     identity: &BTreeMap<String, BTreeMap<String, String>>,
+    groups: &ProfileGroups,
 ) -> Vec<ResultRow> {
     let mut out = Vec::new();
     for (pid, rows) in profile_ids.iter().zip(results) {
@@ -148,6 +157,7 @@ pub fn to_rows(
             out.push(ResultRow {
                 profile_key: pid.clone(),
                 identity: identity.get(pid).cloned().unwrap_or_default(),
+                groups: groups.group_values(pid).0.into_iter().collect(),
                 metric: opnca_io::metric_id::token(r.metric).to_string(),
                 estimand: estimand_token(r.estimand).into(),
                 value: if r.status == ResultStatus::Ok {
@@ -205,6 +215,10 @@ pub struct RowFilter {
     /// Only rows carrying this flag.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub flag: Option<String>,
+    /// Only rows whose declared grouping column has one of these values (`null`
+    /// selects a missing value), for example `{"ARM": ["A"], "COHORT": ["1", "2"]}`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub groups: Option<BTreeMap<String, Vec<Option<String>>>>,
 }
 
 impl RowFilter {
@@ -220,7 +234,88 @@ impl RowFilter {
                 .flag
                 .as_ref()
                 .is_none_or(|f| r.flags.iter().any(|x| x == f))
+            && self.groups.as_ref().is_none_or(|g| {
+                g.iter().all(|(col, allowed)| {
+                    r.groups
+                        .get(col)
+                        .is_some_and(|v| allowed.iter().any(|a| a == v))
+                })
+            })
     }
+
+    /// Reject a group filter on a column the run did not declare (groups are never
+    /// inferred).
+    pub fn check_groups(&self, declared: &[String]) -> AppResult<()> {
+        for col in self.groups.iter().flat_map(|g| g.keys()) {
+            if !declared.iter().any(|d| d == col) {
+                return Err(AppError::new(
+                    ErrorCode::InvalidInput,
+                    Stage::Results,
+                    format!(
+                        "{col:?} is not a declared grouping column of this run (declared: {})",
+                        if declared.is_empty() {
+                            "none".to_string()
+                        } else {
+                            declared.join(", ")
+                        }
+                    ),
+                )
+                .field("filter.groups"));
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Rebuild the per-profile grouping table from result rows.
+pub fn groups_of_rows(rows: &[ResultRow], columns: &[String]) -> AppResult<ProfileGroups> {
+    let ids: Vec<&str> = rows.iter().map(|r| r.profile_key.as_str()).collect();
+    let values: Vec<Vec<Option<String>>> = columns
+        .iter()
+        .map(|c| {
+            rows.iter()
+                .map(|r| r.groups.get(c).cloned().flatten())
+                .collect()
+        })
+        .collect();
+    ProfileGroups::from_rows(&ids, columns, &values)
+        .map_err(|e| AppError::internal(Stage::Results, e.to_string()))
+}
+
+/// Grouped descriptive summary of result rows (the shared `opnca_io::grouping`
+/// implementation the CLI's `--group-summary` and the R package use). `by` must be a
+/// subset of `columns`, the run's declared grouping columns; `None` is all of them.
+pub fn group_summary(
+    rows: &[ResultRow],
+    columns: &[String],
+    by: Option<&[String]>,
+) -> AppResult<GroupSummary> {
+    let groups = groups_of_rows(rows, columns)?;
+    let inputs: Vec<SummaryInput> = rows
+        .iter()
+        .map(|r| {
+            let imputation = r.provenance.imputation.as_ref();
+            SummaryInput {
+                profile_id: r.profile_key.clone(),
+                metric: r.metric.clone(),
+                estimand: r.estimand.clone(),
+                unit: r.unit.clone(),
+                status: r.status.clone(),
+                value: r.value,
+                flagged: is_quality_flagged(&r.flags),
+                sensitivity_index: imputation
+                    .and_then(|i| i.get("sensitivity_index"))
+                    .and_then(serde_json::Value::as_u64)
+                    .map(|x| x as usize),
+                sensitivity_shift_log: imputation
+                    .and_then(|i| i.get("sensitivity_shift_log"))
+                    .and_then(serde_json::Value::as_f64),
+            }
+        })
+        .collect();
+    summarize_groups(&inputs, &groups, by).map_err(|e| {
+        AppError::new(ErrorCode::InvalidInput, Stage::Results, e.to_string()).field("group_by")
+    })
 }
 
 /// A page of rows.
@@ -389,7 +484,7 @@ mod tests {
         let header = rdr.headers().unwrap().clone();
         let col = |n: &str| header.iter().position(|h| h == n).unwrap();
         let csv_rows: Vec<_> = rdr.records().map(|r| r.unwrap()).collect();
-        let dto = to_rows(&ids, &results, &BTreeMap::new());
+        let dto = to_rows(&ids, &results, &BTreeMap::new(), &ProfileGroups::none());
         for (c, d) in csv_rows.iter().zip(&dto) {
             assert_eq!(&c[col("status")], d.status);
             assert_eq!(&c[col("estimand")], d.estimand);
@@ -426,7 +521,12 @@ mod tests {
                 Estimand::ModelAssisted,
             ),
         ]];
-        let dto = to_rows(&["P".into()], &results, &BTreeMap::new());
+        let dto = to_rows(
+            &["P".into()],
+            &results,
+            &BTreeMap::new(),
+            &ProfileGroups::none(),
+        );
         assert_eq!(dto[0].value, None);
         assert_eq!(dto[0].status, "failed");
         assert_eq!(dto[1].value, None, "unavailable metrics are never zero");

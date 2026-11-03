@@ -33,6 +33,7 @@ fn mapping(be: bool) -> Mapping {
         interval: None,
         units: Some(Units::CANONICAL),
         route_values: Default::default(),
+        groups: Vec::new(),
     }
 }
 
@@ -273,4 +274,112 @@ fn artifacts_are_tamper_evident() {
         artifact_path(&ws, &run.id, "../run.json").unwrap_err().code,
         ErrorCode::NotFound
     );
+}
+
+pub(crate) fn grouped_workspace() -> (tempfile::TempDir, Workspace, String) {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::copy(
+        repo("docs/assets/data/grouped_sample.csv"),
+        dir.path().join("data.csv"),
+    )
+    .unwrap();
+    let ws = Workspace::open(dir.path()).unwrap();
+    let raw = import(&ws, "data.csv", &DataLimits::default()).unwrap();
+    let actor = Actor {
+        label: "t".into(),
+        mechanism: "test".into(),
+        identity_verified: false,
+    };
+    let m = Mapping {
+        groups: vec!["COHORT".into(), "ARM".into(), "DOSE".into()],
+        ..mapping(false)
+    };
+    let ds = prepare(&ws, &raw.id, &m, &[], actor, false)
+        .unwrap()
+        .dataset
+        .unwrap();
+    (dir, ws, ds.id)
+}
+
+#[test]
+fn grouped_calculate_run_carries_labels_and_writes_the_summary() {
+    let (_d, ws, ds) = grouped_workspace();
+    let pl = plan_for(
+        &ws,
+        &ds,
+        AnalysisKind::Calculate,
+        &["cmax", "auclast", "lambda_z"],
+    );
+    let plan = crate::plan::load(&ws, &pl).unwrap();
+    assert_eq!(plan.group_columns, vec!["COHORT", "ARM", "DOSE"]);
+    let (run, _) = submit(&ws, &pl, None, RunOptions::default()).unwrap();
+    assert_eq!(execute(&ws, &run.id).unwrap(), RunState::Completed);
+    let r = load(&ws, &run.id).unwrap();
+    let names: Vec<&str> = r.artifacts.iter().map(|a| a.name.as_str()).collect();
+    assert!(
+        names.contains(&"group_summary.json") && names.contains(&"group_summary.csv"),
+        "{names:?}"
+    );
+    let summary = r.summary.as_ref().unwrap();
+    assert_eq!(
+        summary["group_columns"],
+        serde_json::json!(["COHORT", "ARM", "DOSE"])
+    );
+    assert_eq!(summary["groups"], serde_json::json!(6));
+
+    let doc: crate::run::ResultsDocument = serde_json::from_slice(
+        &std::fs::read(artifact_path(&ws, &run.id, "results.json").unwrap()).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(doc.group_columns, vec!["COHORT", "ARM", "DOSE"]);
+    let s07 = doc.rows.iter().find(|x| x.profile_key == "S07").unwrap();
+    assert_eq!(s07.groups["COHORT"].as_deref(), Some("2"));
+    assert_eq!(s07.groups["DOSE"].as_deref(), Some("20"));
+    assert!(
+        !s07.identity.keys().any(|k| k.starts_with("group")),
+        "{:?}",
+        s07.identity
+    );
+
+    let csv = std::fs::read_to_string(artifact_path(&ws, &run.id, "results.csv").unwrap()).unwrap();
+    assert!(csv.starts_with("profile_id,COHORT,ARM,DOSE,metric,"));
+    let gs =
+        std::fs::read_to_string(artifact_path(&ws, &run.id, "group_summary.csv").unwrap()).unwrap();
+    assert!(gs.starts_with("COHORT,ARM,DOSE,metric,estimand,"));
+    assert!(
+        gs.lines()
+            .any(|l| l.starts_with("1,A,10,cmax,observed_only,,,ng/mL,3,3,")),
+        "{gs}"
+    );
+
+    // The same summary from the shared implementation, for a subset in a new order.
+    let sub =
+        crate::results::group_summary(&doc.rows, &doc.group_columns, Some(&["DOSE".to_string()]))
+            .unwrap();
+    let cmax: Vec<_> = sub
+        .rows
+        .iter()
+        .filter(|x| x.metric == "cmax")
+        .map(|x| x.n_profiles)
+        .collect();
+    assert_eq!(cmax, vec![6, 3, 3]);
+    assert!(crate::results::group_summary(
+        &doc.rows,
+        &doc.group_columns,
+        Some(&["SITE".to_string()])
+    )
+    .is_err());
+
+    let script =
+        std::fs::read_to_string(artifact_path(&ws, &run.id, "analysis.R").unwrap()).unwrap();
+    assert!(
+        script.contains(
+            r#"group_by = c("COHORT" = "GROUP:COHORT", "ARM" = "GROUP:ARM", "DOSE" = "GROUP:DOSE")"#
+        ),
+        "{script}"
+    );
+    assert!(script.contains("group_summary.csv"));
+    let methods =
+        std::fs::read_to_string(artifact_path(&ws, &run.id, "methods.md").unwrap()).unwrap();
+    assert!(methods.contains("Grouping columns"));
 }

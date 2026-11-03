@@ -70,70 +70,51 @@ print(df_results)
 
 ---
 
-## Processing Large Simulation Panels & Retaining Metadata
+## Processing Large Simulation Panels, Composite Identity and Grouping
 
-In clinical trial simulations (or population PK simulations), thousands of concentration-time profiles are generated across multiple trial arms, simulation replicates, and demographic covariate subgroups.
+In clinical trial simulations (or population PK simulations), thousands of concentration-time profiles are generated across trial arms, simulation replicates and demographic subgroups. `opnca` evaluates the entire batch of profiles as whole-batch operators in a single call, so the R code does not loop over profiles.
 
-`opnca` evaluates the entire batch of profiles as whole-batch operators in a single call, so the R code does not loop over profiles. To preserve arbitrary profile-level metadata (e.g. `SIM_ID`, `ARM`, `AGE`, `WEIGHT`, `CL_TRUE`) and produce a wide profile-level summary tibble with NCA metrics as columns, the recipe below can be used:
+Two arguments describe such a panel without any manual key construction or joins. `id` accepts several identity columns, and the profile key is then built from them exactly as the MCP server builds `PROFILE_KEY` (the values joined with `|`, with `|` and `\\` escaped); the identity columns are returned beside `profile_id`. `group_by` selects any number of grouping columns, such as arm or dose, which are profile metadata rather than part of the key. Each grouping value must be constant within a profile, and a missing value (`NA` or blank) is kept as its own group with a message. Grouping never changes an estimate or a provenance hash.
 
 ```R
-library(dplyr)
-library(tidyr)
 library(opnca)
 
-# Example simulation dataset with design axes and subject covariates:
-sim_data <- tibble::tibble(
+sim_data <- data.frame(
   SIM_ID = rep(c(1, 2), each = 10),
   USUBJID = rep(c("S1", "S2", "S1", "S2"), each = 5),
   ARM = rep(c("Active", "Active", "Placebo", "Placebo"), each = 5),
-  AGE = rep(c(45, 52, 45, 52), each = 5),
-  WEIGHT = rep(c(72.5, 81.0, 72.5, 81.0), each = 5),
-  DOSE = rep(100, 20),
-  ROUTE = rep("extravascular", 20),
+  DOSE = rep(c(100, 100, 0, 0), each = 5),
+  ROUTE = "extravascular",
   ACTUAL_TIME = rep(c(0, 1, 2, 4, 8), 4),
   CONC = c(
     0, 12.4, 9.8, 4.2, 1.1,
     0, 15.1, 11.2, 5.0, 1.3,
-    0,  0.0,  0.0, 0.0, 0.0,
-    0,  0.0,  0.0, 0.0, 0.0
+    0, 11.8, 9.1, 4.0, 1.0,
+    0, 14.2, 10.7, 4.8, 1.2
   )
 )
 
-# 1. Create a composite unique profile ID if identified by multiple columns:
-sim_data <- sim_data %>%
-  mutate(profile_id = paste(SIM_ID, USUBJID, sep = "_"))
-
-# 2. Extract profile-level metadata/covariates to retain:
-profile_metadata <- sim_data %>%
-  distinct(profile_id, SIM_ID, USUBJID, ARM, AGE, WEIGHT, DOSE, ROUTE)
-
-# 3. Execute whole-batch NCA in a single call:
 fit <- opnca(
-  data = sim_data,
-  id = "profile_id",
-  time = "ACTUAL_TIME",
-  concentration = "CONC",
-  dose = "DOSE",
-  route = "ROUTE",
+  sim_data,
+  id = c("SIM_ID", "USUBJID"),
+  group_by = c("ARM", "DOSE"),
   metrics = c("cmax", "tmax", "auclast", "lambda_z", "half_life")
 )
 
-# 4. Pivot long-format NCA results to wide columns:
-nca_wide <- as.data.frame(fit) %>%
-  # When using model-assisted BLQ or imputation, filter to the primary estimand:
-  filter(is.na(estimand) | estimand == "observed_only") %>%
-  select(profile_id, metric, value) %>%
-  pivot_wider(names_from = metric, values_from = value)
+# Per-profile results: profile_id, SIM_ID, USUBJID, ARM, DOSE, metric, estimand, value, ...
+head(as.data.frame(fit))
 
-# 5. Join wide NCA columns back to the preserved simulation metadata:
-sim_profiles_with_nca <- profile_metadata %>%
-  left_join(nca_wide, by = "profile_id")
+# Descriptive statistics by the full ARM x DOSE tuple, per metric and estimand:
+summary(fit)
 
-print(sim_profiles_with_nca)
+# Or by any subset of the selected columns:
+summary(fit, by = "ARM")
 ```
 
-### Metadata Handling
-`opnca` decouples non-numerical metadata from the core tensor execution graph, so only numeric and boolean mask tensors cross the FFI boundary. Re-joining on the unique `profile_id` in R then leaves the choice of covariates and simulation columns to keep entirely to the user.
+`summary()` returns one row per group, metric, estimand, imputation sensitivity variant and unit, with `n_profiles`, `n_contributing` (status `ok` with a finite value, the only results in the statistics), the counts of every other status, and the mean, SD, CV%, geometric mean and CV% (strictly positive values only, counted in `n_positive`), median, minimum and maximum. Observed-only, model-assisted and multiple-imputation estimates are therefore never pooled. The statistics come from the same Rust implementation as `opnca calculate --group-summary` and the MCP server's grouped summaries.
+
+### Other Metadata
+Covariates that are not used for grouping (for example `AGE`, `WEIGHT` or a true simulation parameter such as `CL_TRUE`) are not passed to the engine, since only numeric and boolean mask tensors cross the FFI boundary. They can be joined to the results on `profile_id` with a standard tabular join when a wide table is needed.
 
 ---
 

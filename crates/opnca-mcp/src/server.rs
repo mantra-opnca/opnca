@@ -18,7 +18,7 @@ use opnca_application::export::{self, VerifyReport};
 use opnca_application::plan::{
     self, EvidenceIndex, Lineage, OutlierOptions, PlanRecord, PlanRequest, StudyContext,
 };
-use opnca_application::results::{paginate, Page, ResultRow, RowFilter};
+use opnca_application::results::{self, paginate, Page, ResultRow, RowFilter};
 use opnca_application::review::{self, ReviewRequest, Signoff};
 use opnca_application::run::{RunOptions, RunRecord};
 use opnca_application::scenario::{self, Branch, BranchRequest, Comparison};
@@ -247,6 +247,10 @@ pub enum OutputKind {
     Outliers,
     /// Model details of model-assisted runs.
     Model,
+    /// Grouped descriptive summary by the dataset's declared grouping columns (the
+    /// full tuple, or the `group_by` subset): profile counts, status counts and
+    /// statistics per group, metric, estimand, sensitivity variant and unit.
+    Groups,
 }
 
 /// `get_output` input.
@@ -257,9 +261,14 @@ pub struct GetOutputInput {
     pub run: String,
     /// What to return.
     pub kind: OutputKind,
-    /// Row filter (results only).
+    /// Row filter (results and groups; for groups it selects the rows summarised).
     #[serde(default)]
     pub filter: RowFilter,
+    /// Groups only: a subset of the run's declared grouping columns, in summary order
+    /// (default: all of them). Undeclared columns are rejected; groups are never
+    /// inferred from profile ids.
+    #[serde(default)]
+    pub group_by: Option<Vec<String>>,
     /// Page offset.
     #[serde(default)]
     pub offset: usize,
@@ -671,6 +680,7 @@ impl OpncaServer {
                     "outliers": "diagnostic-only screening: observation (tier 1), trajectory (tier 2), metric (tier 3), crossover deltas, LOTO and cohort-bias sensitivity",
                     "units": "inputs declare units (ng/mL, ug/mL, mg/L, ng/L, pg/mL; h, min, d; mg, ug, ng, g) and are converted to ng/mL, h, mg by an explicit convert_units transform; units are never inferred",
                     "time": "numeric elapsed time since dose; clock times, dates and time zones are rejected",
+                    "grouping": "declare any number of grouping columns (cohort, arm, dose, ...) in mapping.groups; they are profile metadata, validated constant within each profile (a blank or NA value is its own missing group), carried on every result row and summarised by get_output kind groups (full tuple or a group_by subset); they never change an estimate",
                     "not_available": ["c0", "tlag", "aucpartial", "urine metrics from CSV", "racc_auc from CSV", "continuous multi-dose segmentation", "manual terminal windows", "multi-analyte joins", "RSABE/joint BE/bootstrap", "custom crossover designs"],
                 }),
                 evidence: json!({
@@ -1029,9 +1039,11 @@ impl OpncaServer {
     }
 
     /// Read run output, paginated: results (filter by profile, metric, estimand,
-    /// status, flag), terminal fits, observation states, warnings, the secondary
+    /// status, flag or declared group values), grouped summaries by the declared
+    /// grouping columns, terminal fits, observation states, warnings, the secondary
     /// reference table, the BE document, the outlier screen or model details. Statuses,
-    /// flags and estimands are always kept.
+    /// flags and estimands are always kept; grouped summaries never pool estimands or
+    /// statuses.
     #[tool(annotations(read_only_hint = true))]
     async fn get_output(
         &self,
@@ -1047,11 +1059,26 @@ impl OpncaServer {
                 serde_json::from_slice(&std::fs::read(p).map_err(|e| AppError::internal(Stage::Results, e.to_string()))?)
                     .map_err(|e| AppError::internal(Stage::Results, e.to_string()))
             };
+            if input.group_by.is_some() && kind != OutputKind::Groups {
+                return Err(AppError::new(ErrorCode::InvalidInput, Stage::Results, "group_by applies to kind groups only").field("group_by"));
+            }
+            let results_doc = || -> AppResult<(Vec<String>, Vec<ResultRow>)> {
+                let doc = read("results.json")?;
+                let columns: Vec<String> = serde_json::from_value(doc.get("group_columns").cloned().unwrap_or(json!([]))).map_err(|e| AppError::internal(Stage::Results, e.to_string()))?;
+                let rows: Vec<ResultRow> = serde_json::from_value(doc["rows"].clone()).map_err(|e| AppError::internal(Stage::Results, e.to_string()))?;
+                input.filter.check_groups(&columns)?;
+                Ok((columns, rows))
+            };
             let items: Vec<Value> = match kind {
                 OutputKind::Results => {
-                    let doc = read("results.json")?;
-                    let rows: Vec<ResultRow> = serde_json::from_value(doc["rows"].clone()).map_err(|e| AppError::internal(Stage::Results, e.to_string()))?;
+                    let (_, rows) = results_doc()?;
                     rows.into_iter().filter(|r| input.filter.matches(r)).map(|r| serde_json::to_value(r).unwrap()).collect()
+                }
+                OutputKind::Groups => {
+                    let (columns, rows) = results_doc()?;
+                    let rows: Vec<ResultRow> = rows.into_iter().filter(|r| input.filter.matches(r)).collect();
+                    let summary = results::group_summary(&rows, &columns, input.group_by.as_deref())?;
+                    summary.rows.iter().map(|r| serde_json::to_value(r).unwrap()).collect()
                 }
                 OutputKind::Terminal => read("diagnostics.json")?["terminal"].as_array().cloned().unwrap_or_default(),
                 OutputKind::Observations => read("diagnostics.json")?["observations"].as_array().cloned().unwrap_or_default(),
@@ -1470,5 +1497,5 @@ impl ServerHandler for OpncaServer {
 /// Server instructions sent to clients.
 pub const INSTRUCTIONS: &str = "opnca: evidence-grounded, auditable noncompartmental analysis. \
 Workflow: capabilities -> import_dataset -> inspect_dataset (mapping with declared units) -> prepare_dataset (preview first) -> create_plan -> start_run -> get_run/get_output -> (screen_outliers, create_branch + compare_scenarios for sensitivity) -> export_run/verify_run; r_code gives a reproducing R script and ggplot2 recipes. \
-Rules: every number comes from the opnca engines, never compute or alter values yourself; report statuses, flags and estimands with every value; unavailable metrics have a status and reason, never substitute zero; model-assisted and multiple-imputation rows are separate estimands; outlier flags are diagnostic only; exclusions require create_branch with a reason and authority; never search settings or exclusions for a desired bioequivalence outcome; plans cannot be approved through this server (request_review; a human decides with `opnca review`). \
+Rules: every number comes from the opnca engines, never compute or alter values yourself; report statuses, flags and estimands with every value; unavailable metrics have a status and reason, never substitute zero; model-assisted and multiple-imputation rows are separate estimands; outlier flags are diagnostic only; grouping (cohort, arm, dose, ...) comes only from columns declared in mapping.groups: never infer a group from a profile id or subject code, and report grouped summaries per estimand and status without pooling them; exclusions require create_branch with a reason and authority; never search settings or exclusions for a desired bioequivalence outcome; plans cannot be approved through this server (request_review; a human decides with `opnca review`). \
 Evidence: cite claim ids from search_evidence/get_evidence; abstentions (context_needed, out_of_scope, no_supported_answer) are valid answers; unreviewed claims are drafts.";

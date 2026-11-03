@@ -43,7 +43,7 @@ impl OpncaServer {
         user(format!(
             "Prepare {} for noncompartmental analysis with opnca.\n\
              1. Ask me for the analysis purpose, study design, population, analyte/matrix, route, dose, dosing interval and units if they are not stated in the file; do not guess units from values.\n\
-             2. Call import_dataset, then inspect_dataset with a mapping (composite identity: subject plus period/analyte/occasion when present; declared units).\n\
+             2. Call import_dataset, then inspect_dataset with a mapping (composite identity: subject plus period/analyte/occasion when present; declared units). Declare grouping columns the user names (cohort, arm, dose, ...) in mapping.groups; never derive a group from the profile id or subject code.\n\
              3. Resolve every error issue with explicit transforms in prepare_dataset preview = true, explain each change to me, then prepare with preview = false.\n\
              4. Summarise the lineage (changes, exclusions with reasons and authorities) before planning.",
             a.path
@@ -72,7 +72,7 @@ impl OpncaServer {
     #[prompt(name = "report_run")]
     async fn report_run(&self, Parameters(a): Parameters<RunArg>) -> Vec<PromptMessage> {
         user(format!(
-            "Write a factual report of run {}: start from its methods.md artifact and the result rows, keep estimands separate, state signoff status exactly as recorded, list sensitivity branches as sensitivity analyses, cite evidence by claim id only, and end with export_run and verify_run results. Do not add clinical or regulatory conclusions that the server did not return.",
+            "Write a factual report of run {}: start from its methods.md artifact and the result rows, keep estimands separate (for grouped results use get_output kind groups and report each group's profile and status counts; never pool estimands or statuses across rows), state signoff status exactly as recorded, list sensitivity branches as sensitivity analyses, cite evidence by claim id only, and end with export_run and verify_run results. Do not add clinical or regulatory conclusions that the server did not return.",
             a.run
         ))
     }

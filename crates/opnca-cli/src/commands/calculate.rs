@@ -13,6 +13,7 @@ use opnca_policy::{
 };
 use serde_json::{json, Value};
 
+use opnca_io::grouping;
 use opnca_io::input::{self, CsvColumns};
 use opnca_io::output;
 
@@ -322,8 +323,18 @@ pub fn run_with_matches(args: CalculateArgs, matches: Option<&ArgMatches>) -> Re
         raw.interval = Some(vec![tau; raw.ids.len()]);
     }
 
+    // Grouping metadata is read on its own and never enters the batch, so it cannot
+    // change an estimate, `input_hash` or `plan_hash` (issue #68).
+    let groups = grouping::read_profile_groups(&args.input, &args.id_col, &args.group_cols)
+        .map_err(|e| e.to_string())?;
+    for line in groups.missing_notes() {
+        eprintln!("{line}");
+    }
+
     let out = run_calculation(&raw, &analysis).map_err(|e| e.to_string())?;
-    let envelope = output::to_envelope(&out.profile_ids, &out.results, &out.engine_label);
+    let envelope = output::to_envelope(&out.profile_ids, &out.results, &out.engine_label)
+        .with_groups(&groups)
+        .map_err(|e| e.to_string())?;
 
     let format = match &args.format {
         Some(f) => f.clone(),
@@ -352,6 +363,16 @@ pub fn run_with_matches(args: CalculateArgs, matches: Option<&ArgMatches>) -> Re
         eprintln!("warning: {warning}");
     }
 
+    let summary_path = match &args.group_summary {
+        Some(path) => {
+            let inputs = grouping::summary_inputs(&out.profile_ids, &out.results);
+            let summary = grouping::summarize(&inputs, &groups, None).map_err(|e| e.to_string())?;
+            grouping::write_group_summary(path, &summary).map_err(|e| e.to_string())?;
+            Some((path, summary.rows.len()))
+        }
+        None => None,
+    };
+
     println!(
         "wrote {} profile(s), {} requested metric(s), {} result variant row(s) to {}",
         out.profile_ids.len(),
@@ -359,6 +380,9 @@ pub fn run_with_matches(args: CalculateArgs, matches: Option<&ArgMatches>) -> Re
         out.row_count(),
         args.output.display()
     );
+    if let Some((path, rows)) = summary_path {
+        println!("wrote {rows} group summary row(s) to {}", path.display());
+    }
     Ok(())
 }
 

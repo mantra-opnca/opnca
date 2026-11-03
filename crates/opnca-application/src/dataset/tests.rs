@@ -30,6 +30,7 @@ fn mapping() -> Mapping {
         interval: None,
         units: Some(Units::CANONICAL),
         route_values: BTreeMap::new(),
+        groups: Vec::new(),
     }
 }
 
@@ -336,4 +337,93 @@ fn import_rejects_non_csv_and_oversize() {
         import(&ws, "b.csv", &tiny).unwrap_err().code,
         ErrorCode::ResourceLimit
     );
+}
+
+// ---- Grouping columns (issue #68) ----------------------------------------------------
+
+const GROUPED: &str = "ID,TIME,CONC,DOSE,ROUTE,COHORT,ARM\nA,0,0,100,po,1,X\nA,1,10,100.0,po,1,X\nB,0,0,100,po,1,Y\nB,1,12,100,po,1,Y\nC,0,0,200,po,2,NA\nC,1,20,200,po,2,NA\n";
+
+fn grouped_mapping() -> Mapping {
+    Mapping {
+        groups: vec!["COHORT".into(), "ARM".into(), "DOSE".into()],
+        ..mapping()
+    }
+}
+
+#[test]
+fn mapping_without_groups_keeps_its_digest_shape() {
+    let json = serde_json::to_string(&mapping()).unwrap();
+    assert!(!json.contains("groups"), "{json}");
+    assert_ne!(mapping().digest(), grouped_mapping().digest());
+}
+
+#[test]
+fn grouping_columns_are_prepared_as_profile_metadata() {
+    let (_d, ws, rec) = ws_with(GROUPED);
+    let i = inspect(&ws, &rec.id, Some(&grouped_mapping())).unwrap();
+    assert!(!i.blocking, "{:?}", i.issues);
+    // C's ARM is NA on every row: a warning, not an error.
+    let missing: Vec<_> = i
+        .issues
+        .iter()
+        .filter(|x| x.code == IssueCode::MissingGroupValue)
+        .collect();
+    assert_eq!(missing.len(), 1, "{:?}", i.issues);
+    assert_eq!(missing[0].severity, Severity::Warning);
+    assert_eq!(missing[0].profiles, vec!["C".to_string()]);
+
+    let p = prepare(&ws, &rec.id, &grouped_mapping(), &[], actor(), false).unwrap();
+    let ds = p.dataset.unwrap();
+    let map = profile_map(&ws, &ds.id).unwrap();
+    assert_eq!(map[0]["GROUP:COHORT"], "1");
+    assert_eq!(map[0]["GROUP:DOSE"], "100");
+    assert_eq!(map[2]["GROUP:ARM"], "", "missing is an empty cell");
+    assert!(!map[0].contains_key("COHORT"));
+    let canonical =
+        std::fs::read_to_string(dataset_file(&ws, &ds.id, "canonical.csv").unwrap()).unwrap();
+    let header = canonical.lines().next().unwrap();
+    assert!(
+        header.contains("GROUP:COHORT,GROUP:ARM,GROUP:DOSE"),
+        "{header}"
+    );
+    assert!(
+        header.contains(",DOSE,"),
+        "the dose role is kept beside its grouping copy"
+    );
+    // The engine input is unchanged by grouping.
+    let plain = prepare(&ws, &rec.id, &mapping(), &[], actor(), false).unwrap();
+    let a = load_prepared(&ws, &ds.id).unwrap().raw;
+    let b = load_prepared(&ws, &plain.dataset.unwrap().id).unwrap().raw;
+    assert_eq!(
+        (a.ids, a.concentration, a.dose),
+        (b.ids, b.concentration, b.dose)
+    );
+}
+
+#[test]
+fn inconsistent_and_invalid_grouping_columns() {
+    let csv = GROUPED.replace("A,1,10,100.0,po,1,X", "A,1,10,100.0,po,2,X");
+    let (_d, ws, rec) = ws_with(&csv);
+    let i = inspect(&ws, &rec.id, Some(&grouped_mapping())).unwrap();
+    assert!(i.blocking);
+    let bad = i
+        .issues
+        .iter()
+        .find(|x| x.code == IssueCode::InconsistentMetadata)
+        .expect("inconsistent grouping value");
+    assert_eq!(bad.columns, vec!["COHORT".to_string()]);
+    assert!(prepare(&ws, &rec.id, &grouped_mapping(), &[], actor(), false).is_err());
+
+    let (_d, ws, rec) = ws_with(GROUPED);
+    for groups in [vec!["SITE"], vec!["ARM", "ARM"], vec!["metric"]] {
+        let m = Mapping {
+            groups: groups.iter().map(|s| s.to_string()).collect(),
+            ..mapping()
+        };
+        assert_eq!(
+            inspect(&ws, &rec.id, Some(&m)).unwrap_err().code,
+            ErrorCode::InvalidMapping,
+            "{groups:?}"
+        );
+    }
 }

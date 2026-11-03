@@ -142,6 +142,18 @@ pub fn methods_markdown(
             .filter_map(|(r, c)| c.map(|c| format!("{r} = `{}`", md_cell(c))))
             .collect();
         let _ = writeln!(o, "- Columns: {}.", mapped.join(", "));
+        if !m.groups.is_empty() {
+            let cols: Vec<String> = m
+                .groups
+                .iter()
+                .map(|g| format!("`{}`", md_cell(g)))
+                .collect();
+            let _ = writeln!(
+                o,
+                "- Grouping columns (profile metadata, not part of the profile key): {}. Summaries use the full tuple; a blank or NA value is its own (missing) group. Grouping does not change any estimate.",
+                cols.join(", ")
+            );
+        }
         let d = p.declared_units;
         let _ = writeln!(
             o,

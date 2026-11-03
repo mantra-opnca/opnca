@@ -48,6 +48,7 @@ fn setup() -> (tempfile::TempDir, Workspace, String, String) {
         interval: None,
         units: Some(Units::CANONICAL),
         route_values: Default::default(),
+        groups: Vec::new(),
     };
     let actor = Actor {
         label: "t".into(),

@@ -238,6 +238,13 @@ pub struct Mapping {
     /// Extra route spellings (raw value -> canonical route).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub route_values: BTreeMap<String, RouteToken>,
+    /// Grouping columns (issue #68): profile metadata such as cohort, arm or dose, in
+    /// summary order. Not part of the profile key and never inferred from it; each value
+    /// must be constant within a profile, and a blank or `NA` value is kept as its own
+    /// (missing) group. A grouping column may also carry a role (for example DOSE).
+    /// Grouping never changes an estimate.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub groups: Vec<String>,
 }
 
 impl Mapping {
@@ -281,6 +288,14 @@ impl Mapping {
             }
         }
         cols
+    }
+
+    /// Header names of the grouping columns in the prepared files.
+    pub fn group_headers(&self) -> Vec<String> {
+        self.groups
+            .iter()
+            .map(|g| canonical::group_header(g))
+            .collect()
     }
 
     /// SHA-256 of the mapping's canonical JSON.
@@ -519,6 +534,8 @@ pub enum IssueCode {
     BlankConcentration,
     InvalidFlag,
     BlankRequiredValue,
+    /// A grouping column is blank or `NA` for a whole profile (kept as a missing group).
+    MissingGroupValue,
 }
 
 /// One inspection finding.
@@ -766,6 +783,8 @@ struct Row {
     missing: Option<String>,
     excluded: Option<String>,
     interval: Option<String>,
+    /// Raw (trimmed) values of the mapping's grouping columns, in order.
+    groups: Vec<String>,
 }
 
 fn col_index(header: &[String], name: &str, role: &str) -> AppResult<usize> {
@@ -818,6 +837,14 @@ fn rows_under(
     let missing = idx(&mapping.missing, "missing")?;
     let excluded = idx(&mapping.excluded, "excluded")?;
     let interval = idx(&mapping.interval, "interval")?;
+    opnca_io::grouping::check_group_column_names(&mapping.groups).map_err(|e| {
+        AppError::new(ErrorCode::InvalidMapping, Stage::Mapping, e.to_string()).field("groups")
+    })?;
+    let groups: Vec<usize> = mapping
+        .groups
+        .iter()
+        .map(|c| col_index(header, c, "groups"))
+        .collect::<AppResult<_>>()?;
     let get = |r: &csv::StringRecord, i: usize| r.get(i).unwrap_or_default().trim().to_string();
     Ok(records
         .iter()
@@ -838,18 +865,15 @@ fn rows_under(
             missing: missing.map(|c| get(r, c)),
             excluded: excluded.map(|c| get(r, c)),
             interval: interval.map(|c| get(r, c)),
+            groups: groups.iter().map(|&c| get(r, c)).collect(),
         })
         .collect())
 }
 
 /// Composite profile key. Identity values are joined with `|`; a literal `|` or `\` in a
-/// value is escaped with `\`.
+/// value is escaped with `\` (shared with the R interface's multi-column `id`).
 fn profile_key(identity: &[String]) -> String {
-    identity
-        .iter()
-        .map(|v| v.replace('\\', "\\\\").replace('|', "\\|"))
-        .collect::<Vec<_>>()
-        .join("|")
+    opnca_io::grouping::composite_profile_key(identity)
 }
 
 fn parse_flag(raw: &str) -> Option<bool> {
@@ -1365,6 +1389,25 @@ fn check_rows(
                 }
             }
         }
+        // Grouping columns: constant within the profile (after normalisation); a
+        // profile whose value is missing everywhere is its own (missing) group.
+        for (g, col) in mapping.groups.iter().enumerate() {
+            let distinct: BTreeSet<Option<String>> = rows
+                .iter()
+                .map(|r| opnca_io::grouping::normalize_group_value(&r.groups[g]))
+                .collect();
+            if distinct.len() > 1 {
+                for r in rows.iter() {
+                    b.add(IssueCode::InconsistentMetadata, Severity::Error, col, Some(r.source_row), Some(key),
+                        || format!("grouping column {col} differs within a profile; a grouping value must be constant within a profile"),
+                        Some("check the identity mapping (add study/period/analyte/occasion columns) or correct the source data"));
+                }
+            } else if distinct.iter().all(Option::is_none) {
+                b.add(IssueCode::MissingGroupValue, Severity::Warning, col, rows.first().map(|r| r.source_row), Some(key),
+                    || format!("grouping column {col} is blank or NA for the profile; it is reported as its own (missing) group"),
+                    None);
+            }
+        }
         // Duplicate times and input order.
         let mut seen: HashMap<String, usize> = HashMap::new();
         let mut last = f64::NEG_INFINITY;
@@ -1416,8 +1459,15 @@ fn check_rows(
 // Preparation
 // ---------------------------------------------------------------------------------------
 
-/// Identity values, treatment, sequence and row count of one profile.
-type ProfileRowInfo = (Vec<String>, Option<String>, Option<String>, usize);
+/// Identity values, treatment, sequence, row count and normalised grouping values of one
+/// profile.
+type ProfileRowInfo = (
+    Vec<String>,
+    Option<String>,
+    Option<String>,
+    usize,
+    Vec<Option<String>>,
+);
 
 /// Preview or result of a preparation.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -1459,6 +1509,14 @@ pub mod canonical {
     pub const EXCLUDED: &str = "EXCLUDED";
     pub const INTERVAL: &str = "INTERVAL";
     pub const SOURCE_ROW: &str = "SOURCE_ROW";
+    /// Prefix of a grouping column in `canonical.csv` and `profile_map.csv`, so a
+    /// grouping column never clashes with a canonical column (e.g. `GROUP:DOSE` keeps the
+    /// source dose label beside the converted `DOSE`).
+    pub const GROUP_PREFIX: &str = "GROUP:";
+
+    pub fn group_header(column: &str) -> String {
+        format!("{GROUP_PREFIX}{column}")
+    }
 }
 
 fn require_text(value: &str, what: &str, index: usize) -> AppResult<()> {
@@ -1843,6 +1901,8 @@ pub fn prepare(
         canonical::ROUTE,
     ]);
     header_out.extend(&present);
+    let group_headers = mapping.group_headers();
+    header_out.extend(group_headers.iter().map(String::as_str));
     header_out.extend([
         canonical::BLQ,
         canonical::MISSING,
@@ -1894,6 +1954,10 @@ pub fn prepare(
                 r.treatment.clone(),
                 r.sequence.clone(),
                 0,
+                r.groups
+                    .iter()
+                    .map(|v| opnca_io::grouping::normalize_group_value(v))
+                    .collect(),
             )
         });
         entry.3 += 1;
@@ -1914,6 +1978,9 @@ pub fn prepare(
                 canonical::LLOQ => norm_num(r.lloq.as_deref().unwrap_or_default()),
                 _ => norm_num(r.interval.as_deref().unwrap_or_default()),
             });
+        }
+        for v in &r.groups {
+            rec.push(opnca_io::grouping::normalize_group_value(v).unwrap_or_default());
         }
         rec.push(flag_text(&r.blq).into());
         rec.push(flag_text(&r.missing).into());
@@ -1939,13 +2006,16 @@ pub fn prepare(
     let mut pm = csv::Writer::from_writer(Vec::new());
     let mut pm_header = vec![canonical::PROFILE_KEY];
     pm_header.extend(&identity_cols);
-    pm_header.extend([canonical::TREATMENT, canonical::SEQUENCE, "ROWS"]);
+    pm_header.extend([canonical::TREATMENT, canonical::SEQUENCE]);
+    pm_header.extend(group_headers.iter().map(String::as_str));
+    pm_header.push("ROWS");
     pm.write_record(&pm_header).map_err(w)?;
-    for (key, (identity, trt, seq, n)) in &profile_rows {
+    for (key, (identity, trt, seq, n, groups)) in &profile_rows {
         let mut rec = vec![key.clone()];
         rec.extend(identity.iter().cloned());
         rec.push(trt.clone().unwrap_or_default());
         rec.push(seq.clone().unwrap_or_default());
+        rec.extend(groups.iter().map(|v| v.clone().unwrap_or_default()));
         rec.push(n.to_string());
         pm.write_record(&rec).map_err(w)?;
     }

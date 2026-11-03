@@ -133,6 +133,16 @@ or negative values, clock times or dates instead of elapsed time
 (`unsupported_time_format`), a missing dose (which is never read as zero) and unknown
 route spellings. An `error` blocks preparation until it is resolved.
 
+Grouping columns such as cohort, arm or dose are declared in the mapping as
+`"groups": ["COHORT", "ARM", "DOSE"]`, in summary order. They are profile metadata, not part
+of the profile key, and the server never infers them from a profile or subject identifier.
+Inspection reports a value that changes within a profile as `inconsistent_metadata`
+(an error) and a profile whose value is blank or `NA` throughout as `missing_group_value`
+(a warning; the profile forms its own missing group). Because the groups are part of the
+mapping, they are bound by the mapping, dataset and plan digests, so runs, sensitivity
+branches, bundles and offline replay all use the same selection. The prepared files carry
+them as `GROUP:<column>` columns, and the plan record lists them as `group_columns`.
+
 ### Prepare
 
 `prepare_dataset` applies the mapping and a list of declarative transforms. With
@@ -199,6 +209,32 @@ the `plan_hash` and `input_hash` that the CLI and the R package also report:
  "provenance": {"engine": "tensor", "backend": "ndarray-cpu", "plan_hash": "0c35b277…",
    "input_hash": "88d959c9…"}}
 ```
+
+When the dataset declares grouping columns, every row also carries `"groups"` (for example
+`{"ARM": "A", "COHORT": "1", "DOSE": "10"}`, with `null` for a missing value), separately
+from the identity values, and the filter accepts `"groups": {"ARM": ["A"]}`. The kind
+`groups` returns grouped descriptive statistics by the full tuple, or by a `group_by`
+subset in the requested order; an undeclared column is an error. Each summary row is
+specific to one group, metric, estimand, sensitivity variant and unit, and reports
+`n_profiles`, `n_contributing` and the counts of every other status beside the
+statistics, which come only from `ok` results:
+
+```json
+{"run": "run_…", "kind": "groups", "group_by": ["DOSE"], "filter": {"metrics": ["cmax"]}}
+```
+
+With `docs/assets/data/grouped_sample.csv` (twelve profiles, cohort 1 at 10 mg and cohort 2 at
+20 and 40 mg), the first row is:
+
+```json
+{"group": {"DOSE": "10"}, "metric": "cmax", "estimand": "observed_only", "unit": "ng/mL",
+ "n_profiles": 6, "n_contributing": 6, "n_not_identifiable": 0, "n_insufficient_data": 0,
+ "n_failed": 0, "n_flagged": 0, "n_positive": 6, "mean": 337.297, "geomean": 334.616…}
+```
+
+The same summary over the full tuple is stored as the `group_summary.json` and
+`group_summary.csv` artifacts, identical to `opnca calculate --group-summary` on the same
+data, and sensitivity comparisons add per-group deltas.
 
 A metric that cannot be estimated has `"value": null`, a non-`ok` status and a reason (for
 example that no terminal-phase regression met the selection rules); it is never zero.

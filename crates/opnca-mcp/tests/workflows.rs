@@ -1175,3 +1175,156 @@ async fn w12_r_scripts_and_ggplot_recipes_through_mcp() {
     }
     c.cancel().await.unwrap();
 }
+
+// W16 ------------------------------------------------------------------------------
+/// Grouping columns (issue #68): declared in the mapping, carried on result rows,
+/// summarised by `get_output kind=groups`, and equal to the CLI path
+/// (`opnca calculate --group-col ... --group-summary`) on the same file.
+#[tokio::test]
+async fn w16_declared_grouping_columns_and_grouped_summaries() {
+    let ws = workspace(&[("docs/assets/data/grouped_sample.csv", "g.csv")]);
+    let c = start(ws.path(), &[]).await;
+    let mut mapping = theoph_mapping();
+    mapping["groups"] = json!(["COHORT", "ARM", "DOSE"]);
+    let ds = prepared(&c, "g.csv", mapping).await;
+    let metrics = ["cmax", "auclast", "lambda_z"];
+    let (_, run) = plan_and_run(&c, json!({"dataset": ds, "metrics": metrics})).await;
+    let rid = run["id"].as_str().unwrap();
+    assert_eq!(
+        run["summary"]["group_columns"],
+        json!(["COHORT", "ARM", "DOSE"])
+    );
+
+    // Result rows carry the declared groups, separately from identity, and filter on them.
+    let page = ok(
+        &c,
+        "get_output",
+        json!({"run": rid, "kind": "results", "filter": {"groups": {"ARM": ["B"], "COHORT": ["2"]}, "metrics": ["cmax"]}}),
+    )
+    .await;
+    let items = page["page"]["items"].as_array().unwrap();
+    assert_eq!(items.len(), 3);
+    assert!(items
+        .iter()
+        .all(|r| r["groups"]["ARM"] == "B" && r["identity"].get("arm").is_none()));
+    fails(
+        &c,
+        "get_output",
+        json!({"run": rid, "kind": "results", "filter": {"groups": {"SITE": ["1"]}}}),
+        "invalid_input",
+    )
+    .await;
+
+    // Grouped summary over the full tuple.
+    let full = ok(
+        &c,
+        "get_output",
+        json!({"run": rid, "kind": "groups", "limit": 500}),
+    )
+    .await;
+    let rows = full["page"]["items"].as_array().unwrap().clone();
+    assert_eq!(rows.len(), 6 * metrics.len());
+    let cmax: Vec<&Value> = rows.iter().filter(|r| r["metric"] == "cmax").collect();
+    assert_eq!(
+        cmax.iter()
+            .map(|r| r["n_profiles"].as_u64().unwrap())
+            .sum::<u64>(),
+        12
+    );
+    assert_eq!(
+        cmax[0]["group"],
+        json!({"COHORT": "1", "ARM": "A", "DOSE": "10"})
+    );
+    assert!(rows.iter().all(|r| r["estimand"] == "observed_only"));
+
+    // A subset, in the requested order; undeclared columns are refused.
+    let sub = ok(&c, "get_output", json!({"run": rid, "kind": "groups", "group_by": ["DOSE"], "filter": {"metrics": ["cmax"]}})).await;
+    let sub = sub["page"]["items"].as_array().unwrap().clone();
+    let counts: Vec<_> = sub
+        .iter()
+        .map(|r| (r["group"]["DOSE"].clone(), r["n_profiles"].clone()))
+        .collect();
+    assert_eq!(
+        counts,
+        vec![
+            (json!("10"), json!(6)),
+            (json!("20"), json!(3)),
+            (json!("40"), json!(3))
+        ]
+    );
+    fails(
+        &c,
+        "get_output",
+        json!({"run": rid, "kind": "groups", "group_by": ["SUBJECT"]}),
+        "invalid_input",
+    )
+    .await;
+    fails(
+        &c,
+        "get_output",
+        json!({"run": rid, "kind": "results", "group_by": ["ARM"]}),
+        "invalid_input",
+    )
+    .await;
+
+    // The CLI path on the raw file gives the same groups, counts and statistics.
+    let raw = opnca_io::input::read_csv(
+        &repo("docs/assets/data/grouped_sample.csv"),
+        &Default::default(),
+    )
+    .unwrap();
+    let plan = opnca_application::resolve::resolve(&opnca_application::resolve::ResolveInput {
+        metrics: metrics.iter().map(|s| s.to_string()).collect(),
+        config: None,
+        cli: None,
+        request: None,
+    })
+    .unwrap();
+    let out =
+        opnca_application::execute::run_calculation(&raw, &plan.effective().unwrap()).unwrap();
+    let groups = opnca_io::grouping::read_profile_groups(
+        &repo("docs/assets/data/grouped_sample.csv"),
+        "USUBJID",
+        &["COHORT".into(), "ARM".into(), "DOSE".into()],
+    )
+    .unwrap();
+    let cli = opnca_io::grouping::summarize(
+        &opnca_io::grouping::summary_inputs(&out.profile_ids, &out.results),
+        &groups,
+        None,
+    )
+    .unwrap();
+    let cli = serde_json::to_value(&cli.rows).unwrap();
+    let cli = cli.as_array().unwrap();
+    assert_eq!(cli.len(), rows.len());
+    for (a, b) in cli.iter().zip(&rows) {
+        for k in [
+            "group",
+            "metric",
+            "estimand",
+            "unit",
+            "n_profiles",
+            "n_contributing",
+            "n_not_identifiable",
+            "n_failed",
+            "n_positive",
+        ] {
+            assert_eq!(a[k], b[k], "{k}: {a} vs {b}");
+        }
+        for k in ["mean", "sd", "geomean", "median", "min", "max"] {
+            match (a[k].as_f64(), b[k].as_f64()) {
+                (Some(x), Some(y)) => {
+                    assert!((x - y).abs() <= 1e-12 * x.abs().max(1.0), "{k}: {x} vs {y}")
+                }
+                (x, y) => assert_eq!(x, y, "{k}"),
+            }
+        }
+    }
+
+    // The R script and a spaghetti recipe coloured by a declared group.
+    let script = ok(&c, "r_code", json!({"run": rid, "kind": "script"})).await;
+    assert!(script["code"].as_str().unwrap().contains("group_by = c("));
+    let plot = ok(&c, "r_code", json!({"run": rid, "kind": "ggplot", "recipe": "spaghetti", "options": {"color_by": "ARM"}})).await;
+    assert!(plot["code"].as_str().unwrap().contains("GROUP:ARM"));
+    c.cancel().await.unwrap();
+}

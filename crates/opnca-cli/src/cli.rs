@@ -296,6 +296,11 @@ pub struct TensorsArgs {
     pub missing_col: Option<String>,
     #[arg(long)]
     pub excluded_col: Option<String>,
+    /// Grouping column (repeatable): profile metadata such as cohort, arm or dose,
+    /// recorded in the manifest beside the profile coordinate. Must be constant within
+    /// each profile; never part of any tensor.
+    #[arg(long = "group-col", value_name = "COLUMN")]
+    pub group_cols: Vec<String>,
     #[arg(long, value_enum, default_value = "zero")]
     pub blq_predose: BlqChoice,
     #[arg(long, value_enum, default_value = "exclude")]
@@ -342,6 +347,12 @@ pub struct CalculateArgs {
     /// Scalar dosing interval (tau) applied to every profile; enables steady-state metrics.
     #[arg(long)]
     pub tau: Option<f64>,
+    /// Grouping column (repeatable, e.g. `--group-col COHORT --group-col ARM`): profile
+    /// metadata carried into the results after `profile_id` and used by
+    /// `--group-summary`. Each value must be constant within a profile; a blank or `NA`
+    /// value is kept as its own (missing) group. Grouping never changes an estimate.
+    #[arg(long = "group-col", value_name = "COLUMN")]
+    pub group_cols: Vec<String>,
 
     #[arg(long, value_enum, default_value = "conventional")]
     pub blq_policy: BlqAnalysisChoice,
@@ -446,6 +457,12 @@ pub struct CalculateArgs {
     pub format: Option<String>,
     #[arg(long)]
     pub diagnostics: Option<PathBuf>,
+    /// Write descriptive statistics of every metric by the full tuple of `--group-col`
+    /// values (one overall group without them) to this `.csv` or `.json` file. Each
+    /// estimand, imputation sensitivity variant and unit is summarised separately;
+    /// only `ok` results contribute and every other status is counted.
+    #[arg(long, value_name = "PATH")]
+    pub group_summary: Option<PathBuf>,
 }
 
 #[derive(Clone, Copy, ValueEnum, Debug)]

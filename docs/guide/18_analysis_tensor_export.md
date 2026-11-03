@@ -76,6 +76,11 @@ BLQ and missingness policies, and per-profile observation-state counts. It also 
 which engine prepared the data and the SHA-256 of the input file. `data_basis` is always
 `"conventional"`.
 
+With `--group-col` (repeatable), the manifest also records `profile_groups`: the selected
+grouping columns and, for each profile in `profile_id` order, its values (`null` when
+missing). Grouping columns are profile metadata, so they label the rows but are never part
+of any tensor (see [Data Formats](03_data_formats.md)).
+
 Scientific tensors are `f64` (`<f8`) and masks are `bool` (`|b1`); nothing is down-cast
 implicitly, and the archive contains no pickled or object arrays.
 
