@@ -75,7 +75,8 @@ async fn w01_discovery_and_settings() {
         .unwrap()
         .values()
         .all(|v| v == "unavailable"));
-    assert!(cap["evidence"]["unreviewed"].as_u64().unwrap() >= 18);
+    // 36 implementation facts plus the 18 reviewed regulatory claims of bundle 2026.11.0.
+    assert!(cap["evidence"]["served_by_default"].as_u64().unwrap() >= 54);
     let e = ok(
         &c,
         "explain_setting",
@@ -786,19 +787,16 @@ async fn w13_evidence_outcomes_through_mcp() {
     let ws = workspace(&[]);
     let c = start(ws.path(), &[]).await;
     let full = json!({"purpose": "bioequivalence", "dosage_form": "oral_immediate_release", "route": "extravascular", "population": "human", "design": "crossover", "jurisdiction": "ich"});
-    let r = ok(&c, "search_evidence", json!({"query": "may extreme values or outliers be removed from the bioequivalence analysis", "context": full, "include_unreviewed": true})).await;
+    // Served by default once reviewed; gating of proposed claims is tested on a
+    // fixture corpus in opnca-evidence/tests/outcomes.rs.
+    let r = ok(&c, "search_evidence", json!({"query": "may extreme values or outliers be removed from the bioequivalence analysis", "context": full})).await;
     assert_eq!(r["outcome"], "supported", "{r:#}");
     assert!(r["hits"]
         .as_array()
         .unwrap()
         .iter()
         .any(|h| h["claim_id"] == "ich-m13a.2-2-1-1.extreme-values"
-            && h["review_state"] == "proposed"));
-    let r = ok(&c, "search_evidence", json!({"query": "may extreme values or outliers be removed from the bioequivalence analysis", "context": full})).await;
-    assert_ne!(
-        r["outcome"], "supported",
-        "unreviewed regulatory drafts are not served by default"
-    );
+            && h["review_state"] == "reviewed"));
     let mut iv = full.clone();
     iv["route"] = json!("intravenous_bolus");
     let r = ok(&c, "search_evidence", json!({"query": "may extreme values or outliers be removed from the bioequivalence analysis", "context": iv, "include_unreviewed": true})).await;

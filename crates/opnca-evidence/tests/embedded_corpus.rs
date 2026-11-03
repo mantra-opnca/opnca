@@ -70,20 +70,24 @@ fn every_claim_validates_and_facts_are_mechanical() {
             .join(&fact.source.section);
         assert!(path.is_file(), "{}: {}", fact.id, fact.source.section);
     }
-    // The regulatory drafts await human review and stay proposed.
+    // A served regulatory claim carries a recorded human review; none stores source text.
     for claim in corpus.claims() {
         if claim.claim_type == ClaimType::RegulatoryGuidance {
-            assert_eq!(claim.review.state, ReviewState::Proposed, "{}", claim.id);
             assert!(claim.source.excerpt.is_empty(), "{}", claim.id);
+            if claim.review.state.served_by_default() {
+                assert!(!claim.review.reviewer.is_empty(), "{}", claim.id);
+                assert!(!claim.review.reviewed_at.is_empty(), "{}", claim.id);
+                assert!(!claim.review.history.is_empty(), "{}", claim.id);
+            }
         }
     }
 }
 
 #[test]
-fn m13a_extreme_values_supported_only_when_unreviewed_requested() {
+fn m13a_extreme_values_supported_after_review() {
+    // Gating of proposed claims is tested on a fixture corpus in tests/outcomes.rs.
     let corpus = Corpus::embedded().unwrap();
-    let mut req = SearchRequest::new(M13A_OUTLIER_QUERY, be_oral_ir("extravascular"));
-    req.include_unreviewed = true;
+    let req = SearchRequest::new(M13A_OUTLIER_QUERY, be_oral_ir("extravascular"));
     let r = corpus.search(&req);
     assert_eq!(r.outcome, Outcome::Supported);
     let hit = r
@@ -92,21 +96,10 @@ fn m13a_extreme_values_supported_only_when_unreviewed_requested() {
         .find(|h| h.claim_id == "ich-m13a.2-2-1-1.extreme-values")
         .expect("cites the M13A extreme-values claim");
     assert_eq!(hit.applicability, ApplicabilityStatus::Applicable);
-    assert_eq!(hit.review_state, ReviewState::Proposed);
+    assert_eq!(hit.review_state, ReviewState::Reviewed);
     assert_eq!(hit.source_id, "ich-m13a-2024");
     assert_eq!(hit.locator.section, "2.2.1.1");
-    assert!(r.notes.iter().any(|n| n.contains("UNREVIEWED")));
-
-    req.include_unreviewed = false;
-    let r = corpus.search(&req);
-    assert!(
-        r.hits
-            .iter()
-            .all(|h| h.claim_type != ClaimType::RegulatoryGuidance),
-        "{:?}",
-        r.hits
-    );
-    assert_ne!(r.outcome, Outcome::Supported);
+    assert!(!r.notes.iter().any(|n| n.contains("UNREVIEWED")));
 }
 
 #[test]
@@ -179,7 +172,7 @@ fn get_returns_source_records_and_rejects_fabricated_ids() {
     assert_eq!(views[0].source.sha256.len(), 64);
     assert!(views[0].url.starts_with("https://database.ich.org/"));
     assert_eq!(views[0].locator.page, "10 (pdf p.14)");
-    assert!(!views[0].served_by_default);
+    assert!(views[0].served_by_default);
     assert!(matches!(
         corpus.get(&["ich-m13a.9-9-9.invented".into()]),
         Err(EvidenceError::UnknownClaim(_))

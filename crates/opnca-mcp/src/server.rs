@@ -678,7 +678,7 @@ impl OpncaServer {
                     "claims": inner.corpus.claims().count(),
                     "served_by_default": inner.corpus.claims().filter(|c| served(c.review.state)).count(),
                     "unreviewed": inner.corpus.claims().filter(|c| c.review.state == opnca_evidence::ReviewState::Proposed).count(),
-                    "note": "only verified_by_test, reviewed and published claims are served by default; drafted regulatory claims await human review",
+                    "note": "only verified_by_test, reviewed and published claims are served by default; proposed (unreviewed) claims are returned only with include_unreviewed, and labelled",
                 }),
                 matrix: input.include_matrix.then(capabilities::matrix),
             })

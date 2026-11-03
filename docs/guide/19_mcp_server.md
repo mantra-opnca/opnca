@@ -314,10 +314,11 @@ outcome is one of `supported`, `context_needed`, `conflict`, `out_of_scope`,
 returns claims by id with their source and locator, and an unknown id fails.
 
 Claims have a review state. Implementation facts about opnca's own defaults and limits
-are `verified_by_test`: a test checks each one against the code. Regulatory claims, drafted
-from ICH M13A, the FDA implementation of ICH M10 and the EMA adoption page, are
-`proposed` until a reviewer records a decision, and proposed claims are only shown when a
-search asks for them with `include_unreviewed`, labelled as drafts. The corpus is small
+are `verified_by_test`: a test checks each one against the code. Regulatory claims are
+drafted as `proposed` and served only after a reviewer records a decision. Until then they
+are shown only when a search asks for them with `include_unreviewed`, labelled as drafts.
+Evidence bundle 2026.11.0 contains 18 reviewed claims drawn from ICH M13A, the FDA
+issuance of ICH M10 and the EMA M13A page. Each applies to ICH, EU and US contexts. The corpus is small
 on purpose: it does not cover intravenous, modified-release, nonclinical or sparse-sampling
 applications, and a question outside its scope receives a limitation, not a general rule.
 Maintainers review claims and publish immutable bundle manifests with

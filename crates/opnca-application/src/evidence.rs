@@ -173,9 +173,11 @@ mod tests {
         assert_eq!(idx.digest, corpus.current_digest());
         for ids in idx.by_setting.values() {
             for id in ids {
+                let claim = corpus.claim(id).expect("indexed ids exist");
                 assert!(
-                    !id.starts_with("ich-") && !id.starts_with("fda-"),
-                    "proposed regulatory claim {id} indexed"
+                    claim.review.state.served_by_default(),
+                    "claim {id} indexed in state {:?}",
+                    claim.review.state
                 );
             }
         }
