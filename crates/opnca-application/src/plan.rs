@@ -363,7 +363,8 @@ fn render(v: &Value) -> String {
     }
 }
 
-fn diff(parent: &ResolvedPlan, child: &ResolvedPlan) -> Vec<String> {
+/// Human-readable differences between two resolved settings sets.
+pub fn diff(parent: &ResolvedPlan, child: &ResolvedPlan) -> Vec<String> {
     let mut out = Vec::new();
     if parent.metrics != child.metrics {
         out.push(format!(

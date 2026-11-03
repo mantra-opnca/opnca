@@ -24,6 +24,7 @@ pub mod diagnostics;
 pub mod error;
 pub mod evidence;
 pub mod execute;
+pub mod export;
 pub mod jobs;
 pub mod plan;
 pub mod rcode;
@@ -31,6 +32,7 @@ pub mod resolve;
 pub mod results;
 pub mod review;
 pub mod run;
+pub mod scenario;
 pub mod settings;
 pub mod store;
 

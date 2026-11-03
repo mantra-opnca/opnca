@@ -458,22 +458,22 @@ fn crossover_columns(present: &[String]) -> CrossoverCsvColumns {
     }
 }
 
-/// Canonical CSV without fully excluded profiles (they are outside the analysis
-/// population of BE and crossover screens). Returns the path and the dropped keys.
-fn drop_excluded_profiles(
+/// The analysis population of a BE (or crossover) analysis: the canonical CSV without
+/// fully excluded profiles and, for complete-block designs (2x2, Williams), without the
+/// remaining profiles of subjects left incomplete by those exclusions (they are not
+/// evaluable). Returns the path, the excluded profiles and the removed subjects.
+fn analysis_population(
     canonical_csv: &Path,
     out_dir: &Path,
-) -> AppResult<(PathBuf, Vec<String>)> {
+    complete_blocks: bool,
+) -> AppResult<(PathBuf, Vec<String>, Vec<String>)> {
     let mut reader = csv::Reader::from_path(canonical_csv).map_err(exec_err)?;
     let header = reader.headers().map_err(exec_err)?.clone();
-    let key = header
-        .iter()
-        .position(|h| h == canonical::PROFILE_KEY)
-        .unwrap();
-    let ex = header
-        .iter()
-        .position(|h| h == canonical::EXCLUDED)
-        .unwrap();
+    let col = |n: &str| header.iter().position(|h| h == n);
+    let key = col(canonical::PROFILE_KEY).unwrap();
+    let ex = col(canonical::EXCLUDED).unwrap();
+    let subj = col(canonical::SUBJECT);
+    let per = col(canonical::PERIOD);
     let rows: Vec<csv::StringRecord> = reader
         .records()
         .collect::<Result<_, _>>()
@@ -483,22 +483,41 @@ fn drop_excluded_profiles(
         let e = all_excluded.entry(r[key].to_string()).or_insert(true);
         *e &= &r[ex] == "true";
     }
-    let dropped: Vec<String> = all_excluded
+    let dropped: BTreeSet<String> = all_excluded
         .iter()
         .filter(|(_, &v)| v)
         .map(|(k, _)| k.clone())
         .collect();
+    let mut incomplete: Vec<String> = Vec::new();
+    if let (true, Some(s), Some(p)) = (complete_blocks, subj, per) {
+        let mut periods: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+        let mut all_periods = BTreeSet::new();
+        for r in &rows {
+            all_periods.insert(r[p].to_string());
+            if !dropped.contains(&r[key]) {
+                periods
+                    .entry(r[s].to_string())
+                    .or_default()
+                    .insert(r[p].to_string());
+            }
+        }
+        let had: BTreeSet<String> = rows.iter().map(|r| r[s].to_string()).collect();
+        for subject in had {
+            if periods.get(&subject).is_none_or(|ps| *ps != all_periods) {
+                incomplete.push(subject);
+            }
+        }
+    }
     let path = out_dir.join(".analysis_population.csv");
     let mut wtr = csv::Writer::from_path(&path).map_err(exec_err)?;
     wtr.write_record(&header).map_err(exec_err)?;
-    for r in rows
-        .iter()
-        .filter(|r| !dropped.iter().any(|d| d == &r[key]))
-    {
+    for r in rows.iter().filter(|r| {
+        !dropped.contains(&r[key]) && !subj.is_some_and(|s| incomplete.iter().any(|x| x == &r[s]))
+    }) {
         wtr.write_record(r).map_err(exec_err)?;
     }
     wtr.flush().map_err(exec_err)?;
-    Ok((path, dropped))
+    Ok((path, dropped.into_iter().collect(), incomplete))
 }
 
 fn run_be(
@@ -512,7 +531,11 @@ fn run_be(
     let metrics: Vec<MetricId> = a.metrics.clone();
     let present = dataset_present(canonical_csv)?;
     let cols = crossover_columns(&present);
-    let (path, dropped) = drop_excluded_profiles(canonical_csv, out_dir)?;
+    let complete_blocks = matches!(
+        be.design,
+        crate::plan::BeDesign::TwoByTwo | crate::plan::BeDesign::Williams
+    );
+    let (path, dropped, incomplete) = analysis_population(canonical_csv, out_dir, complete_blocks)?;
     let result = read_crossover_batch(&path, &cols, be.design.to_type());
     let _ = std::fs::remove_file(&path);
     let (batch, design) = result
@@ -597,10 +620,11 @@ fn run_be(
             "subjects": subjects.len(),
             "subjects_with_all_treatments": complete,
             "excluded_profiles": dropped,
+            "non_evaluable_subjects": incomplete,
         },
         "exposures": exposures,
         "decision_sensitivity": decision,
-        "note": "Average bioequivalence by TOST on log-transformed exposure; the 90% CI (for alpha = 0.05) must lie within the limits. Fully excluded profiles are outside the analysis population.",
+        "note": "Average bioequivalence by TOST on log-transformed exposure; the 90% CI (for alpha = 0.05) must lie within the limits. Fully excluded profiles are outside the analysis population; in complete-block designs (2x2, Williams) a subject left without all periods by exclusions is not evaluable and is removed (listed in non_evaluable_subjects).",
     });
     w.json("be.json", &doc, Sensitivity::SubjectLevel, "Bioequivalence summaries (GMR, CI, TOST p-value, intra-subject CV), analysis population and per-profile exposures.")?;
     w.put("be_summary.csv", "text/csv", bioequivalence_summaries_to_csv(&summaries).as_bytes(), Sensitivity::Aggregate,

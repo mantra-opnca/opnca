@@ -29,6 +29,7 @@ pub enum ObjectKind {
     Plan,
     Review,
     Run,
+    Comparison,
 }
 
 impl ObjectKind {
@@ -38,6 +39,7 @@ impl ObjectKind {
             Self::Plan => "pl",
             Self::Review => "rv",
             Self::Run => "run",
+            Self::Comparison => "cmp",
         }
     }
     fn dir(self) -> &'static str {
@@ -46,6 +48,7 @@ impl ObjectKind {
             Self::Plan => "plans",
             Self::Review => "reviews",
             Self::Run => "runs",
+            Self::Comparison => "comparisons",
         }
     }
     fn label(self) -> &'static str {
@@ -54,6 +57,7 @@ impl ObjectKind {
             Self::Plan => "plan",
             Self::Review => "review",
             Self::Run => "run",
+            Self::Comparison => "comparison",
         }
     }
 }
@@ -135,6 +139,7 @@ impl Workspace {
             "plans",
             "reviews",
             "runs",
+            "comparisons",
             "jobs",
             "idempotency",
             "evidence/private",
