@@ -21,7 +21,7 @@ excerpt = ""
 
 [applicability]
 purpose = ["bioanalysis"]
-jurisdiction = ["us"]
+jurisdiction = ["ich", "eu", "us"]
 
 [review]
 state = "proposed"

@@ -16,7 +16,7 @@ extraction_tool = "pdftotext 26.09.0 (poppler, -layout)"
 redistribution = "link_only"
 supersedes = []
 superseded_by = []
-notes = "25-page PDF. Printed page numbers start at the Introduction: printed page N = PDF page N+4 for the body (printed 1 = pdf p.5); title, history and TOC pages carry no or roman page numbers. Document history: Step 2 endorsement 20 December 2022; Step 4 endorsement 23 July 2024. Section 2.2 covers data analysis for non-replicate designs only; highly variable drugs, narrow therapeutic index drugs and complex designs are deferred to M13C (section 1.3). The ICH legal notice permits reproduction with acknowledgement, but the corpus stores no text from the document (link_only). US (FDA) adoption of M13A was not verified in this drafting pass and is therefore not recorded under adoption."
+notes = "25-page PDF. Printed page numbers start at the Introduction: printed page N = PDF page N+4 for the body (printed 1 = pdf p.5); title, history and TOC pages carry no or roman page numbers. Document history: Step 2 endorsement 20 December 2022; Step 4 endorsement 23 July 2024. Section 2.2 covers data analysis for non-replicate designs only; highly variable drugs, narrow therapeutic index drugs and complex designs are deferred to M13C (section 1.3). The ICH legal notice permits reproduction with acknowledgement, but the corpus stores no text from the document (link_only). Claims from this source apply to ICH, EU and US by maintainer decision (2026-11-03): M13A is treated as one harmonised guideline in every jurisdiction. A separate FDA adoption record has not been added."
 
 [[adoption]]
 jurisdiction = "eu"

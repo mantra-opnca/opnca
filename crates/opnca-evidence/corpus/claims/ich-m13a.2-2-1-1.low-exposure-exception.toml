@@ -25,7 +25,7 @@ dosage_form = ["oral_immediate_release"]
 route = ["extravascular"]
 population = ["human"]
 design = ["crossover", "parallel"]
-jurisdiction = ["ich", "eu"]
+jurisdiction = ["ich", "eu", "us"]
 
 [review]
 state = "proposed"

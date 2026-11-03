@@ -251,3 +251,11 @@ written from `crates/opnca-application/src/settings.rs` (`REGISTRY`),
 (`is_supported`) and `crates/opnca-io/src/input.rs` (fixed unit labels). Before handoff every
 check was executed once against that code with a throwaway harness (outside the repository),
 and all 36 passed. The permanent executor belongs in the `opnca-application` test suite.
+
+## Maintainer decisions (2026-11-03)
+
+- M13A and M10 are harmonised ICH guidelines. Every M13A and M10 claim applies to
+  `jurisdiction = ["ich", "eu", "us"]`, including the claims drawn from FDA or EMA pages.
+  This settles reviewer items 1 and 2 above.
+- The remaining drafting choices (BLQ scope and setting mapping, strength labels, design
+  applicability, the `purpose` mapping for M10 section 3.3.4) are accepted as drafted.

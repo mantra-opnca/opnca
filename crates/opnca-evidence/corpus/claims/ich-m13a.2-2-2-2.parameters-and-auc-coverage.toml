@@ -27,7 +27,7 @@ route = ["extravascular"]
 population = ["human"]
 regimen = ["single_dose"]
 design = ["crossover", "parallel"]
-jurisdiction = ["ich", "eu"]
+jurisdiction = ["ich", "eu", "us"]
 
 [review]
 state = "proposed"

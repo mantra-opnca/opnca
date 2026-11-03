@@ -22,7 +22,7 @@ excerpt = ""
 [applicability]
 purpose = ["bioanalysis"]
 population = ["human", "nonclinical"]
-jurisdiction = ["us"]
+jurisdiction = ["ich", "eu", "us"]
 
 [review]
 state = "proposed"
