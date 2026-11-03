@@ -1,0 +1,1 @@
+error: --exposure-engine apso only applies to --engine tensor (the reference engine has its own independent exposure implementation)

@@ -1,0 +1,10 @@
+schema_version = 1
+
+[engine]
+name = "tensor"
+
+[integration]
+method = "linear"
+
+[terminal]
+min_points = 3

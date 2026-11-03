@@ -1,0 +1,277 @@
+{
+  "schema_version": "opnca-analysis-tensors/v1",
+  "engine": "tensor",
+  "npz_file": "t.npz",
+  "input_file": "{ROOT}/docs/assets/data/cohort_sample.csv",
+  "input_sha256": "158f432ff1155bf1455ef712d2696b10261a1bf117d4a3732417d2c06aceb267",
+  "data_basis": "conventional",
+  "snapshots": [
+    {
+      "stage": "prepared",
+      "axes": [
+        {
+          "name": "profile",
+          "size": 6
+        },
+        {
+          "name": "time",
+          "size": 8
+        }
+      ],
+      "coordinates": {
+        "profile_id": [
+          "cohort-01",
+          "cohort-02",
+          "cohort-03",
+          "cohort-04",
+          "cohort-05",
+          "cohort-06"
+        ],
+        "time_index": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ]
+      },
+      "arrays": [
+        {
+          "name": "prepared__concentration",
+          "field": "concentration",
+          "dtype": "f64",
+          "numpy_dtype": "<f8",
+          "axes": [
+            "profile",
+            "time"
+          ],
+          "shape": [
+            6,
+            8
+          ]
+        },
+        {
+          "name": "prepared__actual_time",
+          "field": "actual_time",
+          "dtype": "f64",
+          "numpy_dtype": "<f8",
+          "axes": [
+            "profile",
+            "time"
+          ],
+          "shape": [
+            6,
+            8
+          ]
+        },
+        {
+          "name": "prepared__structural",
+          "field": "structural",
+          "dtype": "bool",
+          "numpy_dtype": "|b1",
+          "axes": [
+            "profile",
+            "time"
+          ],
+          "shape": [
+            6,
+            8
+          ]
+        },
+        {
+          "name": "prepared__observed",
+          "field": "observed",
+          "dtype": "bool",
+          "numpy_dtype": "|b1",
+          "axes": [
+            "profile",
+            "time"
+          ],
+          "shape": [
+            6,
+            8
+          ]
+        },
+        {
+          "name": "prepared__blq",
+          "field": "blq",
+          "dtype": "bool",
+          "numpy_dtype": "|b1",
+          "axes": [
+            "profile",
+            "time"
+          ],
+          "shape": [
+            6,
+            8
+          ]
+        },
+        {
+          "name": "prepared__missing",
+          "field": "missing",
+          "dtype": "bool",
+          "numpy_dtype": "|b1",
+          "axes": [
+            "profile",
+            "time"
+          ],
+          "shape": [
+            6,
+            8
+          ]
+        },
+        {
+          "name": "prepared__excluded",
+          "field": "excluded",
+          "dtype": "bool",
+          "numpy_dtype": "|b1",
+          "axes": [
+            "profile",
+            "time"
+          ],
+          "shape": [
+            6,
+            8
+          ]
+        },
+        {
+          "name": "prepared__usable",
+          "field": "usable",
+          "dtype": "bool",
+          "numpy_dtype": "|b1",
+          "axes": [
+            "profile",
+            "time"
+          ],
+          "shape": [
+            6,
+            8
+          ]
+        },
+        {
+          "name": "prepared__barrier",
+          "field": "barrier",
+          "dtype": "bool",
+          "numpy_dtype": "|b1",
+          "axes": [
+            "profile",
+            "time"
+          ],
+          "shape": [
+            6,
+            8
+          ]
+        },
+        {
+          "name": "prepared__blq_substituted",
+          "field": "blq_substituted",
+          "dtype": "bool",
+          "numpy_dtype": "|b1",
+          "axes": [
+            "profile",
+            "time"
+          ],
+          "shape": [
+            6,
+            8
+          ]
+        }
+      ],
+      "metadata": {
+        "units": {
+          "concentration": "ng/mL",
+          "time": "h",
+          "dose": "mg"
+        },
+        "layout": "DenseRectangular",
+        "route": [
+          "Extravascular",
+          "Extravascular",
+          "Extravascular",
+          "Extravascular",
+          "Extravascular",
+          "Extravascular"
+        ],
+        "dose": [
+          100.0,
+          100.0,
+          100.0,
+          100.0,
+          100.0,
+          100.0
+        ]
+      },
+      "policies": {
+        "blq_predose": "zero",
+        "blq_postdose": "exclude",
+        "blq_terminal": "exclude",
+        "missingness": "exclude-and-bridge"
+      },
+      "observation_provenance": [
+        {
+          "structural_cells": 0,
+          "missing_cells": 0,
+          "excluded_cells": 0,
+          "blq_cells": 0,
+          "blq_substituted_cells": 0,
+          "blq_excluded_cells": 0,
+          "bridged_gaps": 0,
+          "unbridged_gaps": 0
+        },
+        {
+          "structural_cells": 0,
+          "missing_cells": 0,
+          "excluded_cells": 0,
+          "blq_cells": 0,
+          "blq_substituted_cells": 0,
+          "blq_excluded_cells": 0,
+          "bridged_gaps": 0,
+          "unbridged_gaps": 0
+        },
+        {
+          "structural_cells": 0,
+          "missing_cells": 0,
+          "excluded_cells": 0,
+          "blq_cells": 0,
+          "blq_substituted_cells": 0,
+          "blq_excluded_cells": 0,
+          "bridged_gaps": 0,
+          "unbridged_gaps": 0
+        },
+        {
+          "structural_cells": 0,
+          "missing_cells": 0,
+          "excluded_cells": 0,
+          "blq_cells": 0,
+          "blq_substituted_cells": 0,
+          "blq_excluded_cells": 0,
+          "bridged_gaps": 0,
+          "unbridged_gaps": 0
+        },
+        {
+          "structural_cells": 0,
+          "missing_cells": 0,
+          "excluded_cells": 0,
+          "blq_cells": 0,
+          "blq_substituted_cells": 0,
+          "blq_excluded_cells": 0,
+          "bridged_gaps": 0,
+          "unbridged_gaps": 0
+        },
+        {
+          "structural_cells": 0,
+          "missing_cells": 0,
+          "excluded_cells": 0,
+          "blq_cells": 0,
+          "blq_substituted_cells": 0,
+          "blq_excluded_cells": 0,
+          "bridged_gaps": 0,
+          "unbridged_gaps": 0
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+schema_version = 1
+
+[engine]
+name = "tensor"
+
+[integration]
+method = "linear-up-log-down"
+
+[terminal]
+min_points = 3
+adjusted_r2_tolerance = 0.0001
+require_positive_lambda = true
+
+[memory]
+chunk_size = 2

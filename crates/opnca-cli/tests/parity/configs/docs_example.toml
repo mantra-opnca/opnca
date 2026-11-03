@@ -1,0 +1,27 @@
+schema_version = 1
+
+[engine]
+name = "tensor"
+
+[integration]
+method = "linear-up-log-down"
+bridge_missing = true
+actual_time_required = true
+aumc_linear_rule = "trapezoid-on-moment"
+iv_bolus_c0 = "back-extrapolate"
+
+[terminal]
+min_points = 3
+adjusted_r2_tolerance = 0.0001
+exclude_tmax = true
+require_positive_lambda = true
+min_adjusted_r2 = 0.85
+compatibility = "pknca"
+
+[blq]
+predose = "zero"
+postdose = "exclude"
+terminal = "exclude"
+
+[missingness]
+policy = "exclude-and-bridge"

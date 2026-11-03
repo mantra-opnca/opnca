@@ -1,0 +1,83 @@
+[
+  {
+    "candidates": [
+      {
+        "blq_count": 2,
+        "boundary_limited": false,
+        "converged": true,
+        "criterion_value": -28.160820393732074,
+        "insufficient_quantifiable_information": false,
+        "iterations": 11,
+        "lambda_z": 0.32228665191978945,
+        "log_likelihood": 17.534287836357105,
+        "observed_count": 8,
+        "ols_adjusted_r2": 0.9984387276001084,
+        "projected_gradient_norm": 0.00004164879350257158,
+        "selected": true,
+        "separation": false,
+        "sigma": 0.027029641557702103,
+        "slot": 0,
+        "start_index": 0
+      },
+      {
+        "blq_count": 2,
+        "boundary_limited": false,
+        "converged": true,
+        "criterion_value": -22.679445172553606,
+        "insufficient_quantifiable_information": false,
+        "iterations": 18,
+        "lambda_z": 0.3259837348958085,
+        "log_likelihood": 14.458884898796557,
+        "observed_count": 6,
+        "ols_adjusted_r2": 0.9980973563349096,
+        "projected_gradient_norm": 0.000012678828516974856,
+        "selected": false,
+        "separation": false,
+        "sigma": 0.021736699756919078,
+        "slot": 1,
+        "start_index": 2
+      },
+      {
+        "blq_count": 2,
+        "boundary_limited": false,
+        "converged": true,
+        "criterion_value": -24.227917234074628,
+        "insufficient_quantifiable_information": false,
+        "iterations": 14,
+        "lambda_z": 0.3191494286805747,
+        "log_likelihood": 15.409795483041643,
+        "observed_count": 7,
+        "ols_adjusted_r2": 0.9978925473907433,
+        "projected_gradient_norm": 0.00001895185519246702,
+        "selected": false,
+        "separation": false,
+        "sigma": 0.026765074725117473,
+        "slot": 2,
+        "start_index": 1
+      },
+      {
+        "blq_count": 2,
+        "boundary_limited": false,
+        "converged": true,
+        "criterion_value": -17.389334085979865,
+        "insufficient_quantifiable_information": false,
+        "iterations": 18,
+        "lambda_z": 0.324993359629027,
+        "log_likelihood": 11.613532266572902,
+        "observed_count": 5,
+        "ols_adjusted_r2": 0.9964595924675285,
+        "projected_gradient_norm": 0.00004504314253574999,
+        "selected": false,
+        "separation": false,
+        "sigma": 0.023714948664466932,
+        "slot": 3,
+        "start_index": 3
+      }
+    ],
+    "censoring_assumption": "independent left-censored normal residuals on log concentration at the reported per-cell LLOQ",
+    "model": "terminal-lognormal-tobit",
+    "profile_id": "S1",
+    "selected_slot": 0,
+    "selected_start_index": 0
+  }
+]

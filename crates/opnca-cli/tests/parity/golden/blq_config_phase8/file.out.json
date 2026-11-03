@@ -1,0 +1,215 @@
+{
+  "schema_version": "opnca-results/v4",
+  "engine": "tensor+censored-lognormal",
+  "profiles": [
+    {
+      "profile_id": "S1",
+      "results": [
+        {
+          "metric": "LambdaZ",
+          "estimand": "ObservedOnly",
+          "value": 0.32598372981836926,
+          "unit": "1/h",
+          "status": "Ok",
+          "flags": [],
+          "provenance": {
+            "engine": "tensor",
+            "backend": "ndarray-cpu",
+            "plan_hash": "62bc2411da77993b386849093b90f21474987e118cd63ceb8045e45942345da8",
+            "input_hash": "5aa02ecf5f9ac238c3df8644be5b1a9bfe630eaab5f67fa1da8713418e2e4dc9",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 0,
+              "excluded_cells": 0,
+              "blq_cells": 2,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 2,
+              "bridged_gaps": 0,
+              "unbridged_gaps": 0
+            }
+          }
+        },
+        {
+          "metric": "HalfLife",
+          "estimand": "ObservedOnly",
+          "value": 2.126324467009906,
+          "unit": "h",
+          "status": "Ok",
+          "flags": [],
+          "provenance": {
+            "engine": "tensor",
+            "backend": "ndarray-cpu",
+            "plan_hash": "62bc2411da77993b386849093b90f21474987e118cd63ceb8045e45942345da8",
+            "input_hash": "5aa02ecf5f9ac238c3df8644be5b1a9bfe630eaab5f67fa1da8713418e2e4dc9",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 0,
+              "excluded_cells": 0,
+              "blq_cells": 2,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 2,
+              "bridged_gaps": 0,
+              "unbridged_gaps": 0
+            }
+          }
+        },
+        {
+          "metric": "AucInfObs",
+          "estimand": "ObservedOnly",
+          "value": 62.431717749432565,
+          "unit": "ng/mL*h",
+          "status": "Ok",
+          "flags": [],
+          "provenance": {
+            "engine": "tensor",
+            "backend": "ndarray-cpu",
+            "plan_hash": "62bc2411da77993b386849093b90f21474987e118cd63ceb8045e45942345da8",
+            "input_hash": "5aa02ecf5f9ac238c3df8644be5b1a9bfe630eaab5f67fa1da8713418e2e4dc9",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 0,
+              "excluded_cells": 0,
+              "blq_cells": 2,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 2,
+              "bridged_gaps": 0,
+              "unbridged_gaps": 0
+            }
+          }
+        },
+        {
+          "metric": "LambdaZ",
+          "estimand": "ModelAssisted",
+          "value": 0.3191494286805747,
+          "unit": "1/h",
+          "status": "Ok",
+          "flags": [
+            "ModelAssistedEstimate",
+            "BlqCensoredLikelihood"
+          ],
+          "provenance": {
+            "engine": "tensor:censored-lognormal",
+            "backend": "ndarray-cpu",
+            "plan_hash": "62bc2411da77993b386849093b90f21474987e118cd63ceb8045e45942345da8",
+            "input_hash": "5aa02ecf5f9ac238c3df8644be5b1a9bfe630eaab5f67fa1da8713418e2e4dc9",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 0,
+              "excluded_cells": 0,
+              "blq_cells": 2,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 2,
+              "bridged_gaps": 0,
+              "unbridged_gaps": 0
+            },
+            "model": {
+              "model": "terminal-lognormal-tobit",
+              "censoring_assumption": "independent left-censored normal residuals on log concentration at the reported per-cell LLOQ",
+              "selection_criterion": "bic",
+              "selected_start_index": 1,
+              "observed_cells": 7,
+              "censored_cells": 2,
+              "converged": true,
+              "iterations": 14,
+              "projected_gradient_norm": 0.00001895185519246702,
+              "boundary_limited": false,
+              "separation": false,
+              "insufficient_quantifiable_information": false,
+              "sigma": 0.026765074725117473,
+              "log_likelihood": 15.409795483041643,
+              "criterion_value": -24.227917234074628
+            }
+          }
+        },
+        {
+          "metric": "HalfLife",
+          "estimand": "ModelAssisted",
+          "value": 2.171857814145397,
+          "unit": "h",
+          "status": "Ok",
+          "flags": [
+            "ModelAssistedEstimate",
+            "BlqCensoredLikelihood"
+          ],
+          "provenance": {
+            "engine": "tensor:censored-lognormal",
+            "backend": "ndarray-cpu",
+            "plan_hash": "62bc2411da77993b386849093b90f21474987e118cd63ceb8045e45942345da8",
+            "input_hash": "5aa02ecf5f9ac238c3df8644be5b1a9bfe630eaab5f67fa1da8713418e2e4dc9",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 0,
+              "excluded_cells": 0,
+              "blq_cells": 2,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 2,
+              "bridged_gaps": 0,
+              "unbridged_gaps": 0
+            },
+            "model": {
+              "model": "terminal-lognormal-tobit",
+              "censoring_assumption": "independent left-censored normal residuals on log concentration at the reported per-cell LLOQ",
+              "selection_criterion": "bic",
+              "selected_start_index": 1,
+              "observed_cells": 7,
+              "censored_cells": 2,
+              "converged": true,
+              "iterations": 14,
+              "projected_gradient_norm": 0.00001895185519246702,
+              "boundary_limited": false,
+              "separation": false,
+              "insufficient_quantifiable_information": false,
+              "sigma": 0.026765074725117473,
+              "log_likelihood": 15.409795483041643,
+              "criterion_value": -24.227917234074628
+            }
+          }
+        },
+        {
+          "metric": "AucInfObs",
+          "estimand": "ModelAssisted",
+          "value": 62.56940552812178,
+          "unit": "ng/mL*h",
+          "status": "Ok",
+          "flags": [
+            "ModelAssistedEstimate",
+            "BlqCensoredLikelihood"
+          ],
+          "provenance": {
+            "engine": "tensor:censored-lognormal",
+            "backend": "ndarray-cpu",
+            "plan_hash": "62bc2411da77993b386849093b90f21474987e118cd63ceb8045e45942345da8",
+            "input_hash": "5aa02ecf5f9ac238c3df8644be5b1a9bfe630eaab5f67fa1da8713418e2e4dc9",
+            "observations": {
+              "structural_cells": 0,
+              "missing_cells": 0,
+              "excluded_cells": 0,
+              "blq_cells": 2,
+              "blq_substituted_cells": 0,
+              "blq_excluded_cells": 2,
+              "bridged_gaps": 0,
+              "unbridged_gaps": 0
+            },
+            "model": {
+              "model": "terminal-lognormal-tobit",
+              "censoring_assumption": "independent left-censored normal residuals on log concentration at the reported per-cell LLOQ",
+              "selection_criterion": "bic",
+              "selected_start_index": 1,
+              "observed_cells": 7,
+              "censored_cells": 2,
+              "converged": true,
+              "iterations": 14,
+              "projected_gradient_norm": 0.00001895185519246702,
+              "boundary_limited": false,
+              "separation": false,
+              "insufficient_quantifiable_information": false,
+              "sigma": 0.026765074725117473,
+              "log_likelihood": 15.409795483041643,
+              "criterion_value": -24.227917234074628
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

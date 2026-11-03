@@ -1,0 +1,68 @@
+[
+  {
+    "half_life": 5.333124919567712,
+    "lambda_z": 0.12997017527504864,
+    "n_half_lives": 3.750146546655641,
+    "n_points": 4.0,
+    "pct_auc_extrapolated_obs": 4.781728574669473,
+    "profile_id": "cohort-01",
+    "selected": true,
+    "start_time": 4.0,
+    "terminal_span": 20.0
+  },
+  {
+    "half_life": 4.974231196382349,
+    "lambda_z": 0.13934760030134027,
+    "n_half_lives": 4.422794022119463,
+    "n_points": 5.0,
+    "pct_auc_extrapolated_obs": 3.786011337197179,
+    "profile_id": "cohort-02",
+    "selected": true,
+    "start_time": 2.0,
+    "terminal_span": 22.0
+  },
+  {
+    "half_life": 4.6211741762513565,
+    "lambda_z": 0.14999373625043025,
+    "n_half_lives": 3.462323511246446,
+    "n_points": 3.0,
+    "pct_auc_extrapolated_obs": 1.73025490010446,
+    "profile_id": "cohort-03",
+    "selected": true,
+    "start_time": 8.0,
+    "terminal_span": 16.0
+  },
+  {
+    "half_life": 4.344571409350952,
+    "lambda_z": 0.15954328177644028,
+    "n_half_lives": 5.06379063137246,
+    "n_points": 5.0,
+    "pct_auc_extrapolated_obs": 2.3490711651417406,
+    "profile_id": "cohort-04",
+    "selected": true,
+    "start_time": 2.0,
+    "terminal_span": 22.0
+  },
+  {
+    "half_life": 4.086585638112121,
+    "lambda_z": 0.16961523431579384,
+    "n_half_lives": 5.383467262945537,
+    "n_points": 5.0,
+    "pct_auc_extrapolated_obs": 1.850683718199382,
+    "profile_id": "cohort-05",
+    "selected": true,
+    "start_time": 2.0,
+    "terminal_span": 22.0
+  },
+  {
+    "half_life": 3.8576870732444877,
+    "lambda_z": 0.17967947306233356,
+    "n_half_lives": 5.702899064204556,
+    "n_points": 5.0,
+    "pct_auc_extrapolated_obs": 1.4578910196788282,
+    "profile_id": "cohort-06",
+    "selected": true,
+    "start_time": 2.0,
+    "terminal_span": 22.0
+  }
+]

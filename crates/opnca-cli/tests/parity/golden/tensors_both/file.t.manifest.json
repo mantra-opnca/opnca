@@ -1,0 +1,388 @@
+{
+  "schema_version": "opnca-analysis-tensors/v1",
+  "engine": "tensor",
+  "npz_file": "t.npz",
+  "input_file": "{ROOT}/validation/censoring/terminal_blq.csv",
+  "input_sha256": "2216ad75f58eeda027310c9470aa989048d0f2487526b856f2c2ce147a3fb307",
+  "data_basis": "conventional",
+  "snapshots": [
+    {
+      "stage": "input",
+      "axes": [
+        {
+          "name": "profile",
+          "size": 1
+        },
+        {
+          "name": "time",
+          "size": 10
+        }
+      ],
+      "coordinates": {
+        "profile_id": [
+          "S1"
+        ],
+        "time_index": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ]
+      },
+      "arrays": [
+        {
+          "name": "input__concentration",
+          "field": "concentration",
+          "dtype": "f64",
+          "numpy_dtype": "<f8",
+          "axes": [
+            "profile",
+            "time"
+          ],
+          "shape": [
+            1,
+            10
+          ]
+        },
+        {
+          "name": "input__actual_time",
+          "field": "actual_time",
+          "dtype": "f64",
+          "numpy_dtype": "<f8",
+          "axes": [
+            "profile",
+            "time"
+          ],
+          "shape": [
+            1,
+            10
+          ]
+        },
+        {
+          "name": "input__lloq",
+          "field": "lloq",
+          "dtype": "f64",
+          "numpy_dtype": "<f8",
+          "axes": [
+            "profile",
+            "time"
+          ],
+          "shape": [
+            1,
+            10
+          ]
+        },
+        {
+          "name": "input__structural",
+          "field": "structural",
+          "dtype": "bool",
+          "numpy_dtype": "|b1",
+          "axes": [
+            "profile",
+            "time"
+          ],
+          "shape": [
+            1,
+            10
+          ]
+        },
+        {
+          "name": "input__observed",
+          "field": "observed",
+          "dtype": "bool",
+          "numpy_dtype": "|b1",
+          "axes": [
+            "profile",
+            "time"
+          ],
+          "shape": [
+            1,
+            10
+          ]
+        },
+        {
+          "name": "input__blq",
+          "field": "blq",
+          "dtype": "bool",
+          "numpy_dtype": "|b1",
+          "axes": [
+            "profile",
+            "time"
+          ],
+          "shape": [
+            1,
+            10
+          ]
+        },
+        {
+          "name": "input__missing",
+          "field": "missing",
+          "dtype": "bool",
+          "numpy_dtype": "|b1",
+          "axes": [
+            "profile",
+            "time"
+          ],
+          "shape": [
+            1,
+            10
+          ]
+        },
+        {
+          "name": "input__excluded",
+          "field": "excluded",
+          "dtype": "bool",
+          "numpy_dtype": "|b1",
+          "axes": [
+            "profile",
+            "time"
+          ],
+          "shape": [
+            1,
+            10
+          ]
+        }
+      ],
+      "metadata": {
+        "units": {
+          "concentration": "ng/mL",
+          "time": "h",
+          "dose": "mg"
+        },
+        "layout": "DenseRectangular",
+        "route": [
+          "Extravascular"
+        ],
+        "dose": [
+          100.0
+        ]
+      },
+      "policies": null,
+      "observation_provenance": null
+    },
+    {
+      "stage": "prepared",
+      "axes": [
+        {
+          "name": "profile",
+          "size": 1
+        },
+        {
+          "name": "time",
+          "size": 10
+        }
+      ],
+      "coordinates": {
+        "profile_id": [
+          "S1"
+        ],
+        "time_index": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ]
+      },
+      "arrays": [
+        {
+          "name": "prepared__concentration",
+          "field": "concentration",
+          "dtype": "f64",
+          "numpy_dtype": "<f8",
+          "axes": [
+            "profile",
+            "time"
+          ],
+          "shape": [
+            1,
+            10
+          ]
+        },
+        {
+          "name": "prepared__actual_time",
+          "field": "actual_time",
+          "dtype": "f64",
+          "numpy_dtype": "<f8",
+          "axes": [
+            "profile",
+            "time"
+          ],
+          "shape": [
+            1,
+            10
+          ]
+        },
+        {
+          "name": "prepared__lloq",
+          "field": "lloq",
+          "dtype": "f64",
+          "numpy_dtype": "<f8",
+          "axes": [
+            "profile",
+            "time"
+          ],
+          "shape": [
+            1,
+            10
+          ]
+        },
+        {
+          "name": "prepared__structural",
+          "field": "structural",
+          "dtype": "bool",
+          "numpy_dtype": "|b1",
+          "axes": [
+            "profile",
+            "time"
+          ],
+          "shape": [
+            1,
+            10
+          ]
+        },
+        {
+          "name": "prepared__observed",
+          "field": "observed",
+          "dtype": "bool",
+          "numpy_dtype": "|b1",
+          "axes": [
+            "profile",
+            "time"
+          ],
+          "shape": [
+            1,
+            10
+          ]
+        },
+        {
+          "name": "prepared__blq",
+          "field": "blq",
+          "dtype": "bool",
+          "numpy_dtype": "|b1",
+          "axes": [
+            "profile",
+            "time"
+          ],
+          "shape": [
+            1,
+            10
+          ]
+        },
+        {
+          "name": "prepared__missing",
+          "field": "missing",
+          "dtype": "bool",
+          "numpy_dtype": "|b1",
+          "axes": [
+            "profile",
+            "time"
+          ],
+          "shape": [
+            1,
+            10
+          ]
+        },
+        {
+          "name": "prepared__excluded",
+          "field": "excluded",
+          "dtype": "bool",
+          "numpy_dtype": "|b1",
+          "axes": [
+            "profile",
+            "time"
+          ],
+          "shape": [
+            1,
+            10
+          ]
+        },
+        {
+          "name": "prepared__usable",
+          "field": "usable",
+          "dtype": "bool",
+          "numpy_dtype": "|b1",
+          "axes": [
+            "profile",
+            "time"
+          ],
+          "shape": [
+            1,
+            10
+          ]
+        },
+        {
+          "name": "prepared__barrier",
+          "field": "barrier",
+          "dtype": "bool",
+          "numpy_dtype": "|b1",
+          "axes": [
+            "profile",
+            "time"
+          ],
+          "shape": [
+            1,
+            10
+          ]
+        },
+        {
+          "name": "prepared__blq_substituted",
+          "field": "blq_substituted",
+          "dtype": "bool",
+          "numpy_dtype": "|b1",
+          "axes": [
+            "profile",
+            "time"
+          ],
+          "shape": [
+            1,
+            10
+          ]
+        }
+      ],
+      "metadata": {
+        "units": {
+          "concentration": "ng/mL",
+          "time": "h",
+          "dose": "mg"
+        },
+        "layout": "DenseRectangular",
+        "route": [
+          "Extravascular"
+        ],
+        "dose": [
+          100.0
+        ]
+      },
+      "policies": {
+        "blq_predose": "zero",
+        "blq_postdose": "exclude",
+        "blq_terminal": "exclude",
+        "missingness": "exclude-and-bridge"
+      },
+      "observation_provenance": [
+        {
+          "structural_cells": 0,
+          "missing_cells": 0,
+          "excluded_cells": 0,
+          "blq_cells": 2,
+          "blq_substituted_cells": 0,
+          "blq_excluded_cells": 2,
+          "bridged_gaps": 0,
+          "unbridged_gaps": 0
+        }
+      ]
+    }
+  ]
+}

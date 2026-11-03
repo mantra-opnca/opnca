@@ -1,0 +1,22 @@
+[
+  {
+    "blq_count": 0,
+    "boundary_limited": false,
+    "converged": true,
+    "impute_blq": false,
+    "iterations": 10,
+    "mean_log_concentration": 2.5134066193606657,
+    "model": "occasion-lognormal",
+    "nominal_occasion_index": 2,
+    "observed_count": 3,
+    "projected_gradient_norm": 0.000053829691839015936,
+    "replicate_tile_size": 4,
+    "replicates": 8,
+    "seed": 20260824,
+    "sensitivity_shifts_log": [
+      0.0
+    ],
+    "separation": false,
+    "sigma_log_concentration": 0.024893215881401917
+  }
+]
