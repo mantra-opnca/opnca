@@ -16,10 +16,14 @@
 
 #![deny(clippy::print_stdout, clippy::print_stderr)]
 
+pub mod capabilities;
 pub mod config;
+pub mod dataset;
 pub mod error;
 pub mod execute;
 pub mod resolve;
+pub mod results;
 pub mod settings;
+pub mod store;
 
 pub use error::{AppError, AppResult, ErrorCode, Notice, NoticeCode, Stage};
