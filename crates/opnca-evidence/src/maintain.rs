@@ -197,6 +197,13 @@ pub fn review_claim(corpus_dir: &Path, claim_id: &str, decision: ReviewDecision)
             message: "no [review] table header found".into(),
         }
     })?;
+    // Keep the file's own line endings (a Windows checkout may use CRLF), so a review
+    // changes only the [review] table.
+    let updated = if original.contains("\r\n") {
+        updated.replace("\r\n", "\n").replace('\n', "\r\n")
+    } else {
+        updated
+    };
     fs::write(&path, &updated).map_err(|e| EvidenceError::io(&path, e))?;
     match Corpus::from_dir(corpus_dir) {
         Ok(c) if c.claims.get(claim_id).map(|c| &c.review) == Some(&review) => Ok(()),
