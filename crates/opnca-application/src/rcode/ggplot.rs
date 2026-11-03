@@ -361,7 +361,7 @@ pts <- obs[obs$PROFILE_KEY %in% .shown & is.finite(obs$CONC_PREPARED) & obs$CONC
 pts$POINT <- factor(ifelse(pts$IN_TERMINAL, "selected terminal suffix", "other used sample"),
                     levels = c("selected terminal suffix", "other used sample"))
 .label <- setNames(rep("no terminal fit selected", length(.shown)), .shown)
-.label[.fits$PROFILE_KEY] <- sprintf("lambda_z %.4g 1/h, t1/2 %.3g h, adj. R2 %.4f",
+.label[.fits$PROFILE_KEY] <- sprintf("lambda_z %.4g 1/h, t1/2 %.3g h\nadj. R2 %.4f",
                                      .fits$LAMBDA_Z, .fits$HALF_LIFE, .fits$ADJ_R2)
 .facet <- function(k) factor(paste0(k, "\n", .label[k]), levels = paste0(.shown, "\n", .label[.shown]))
 pts$FACET <- .facet(pts$PROFILE_KEY)
