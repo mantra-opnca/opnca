@@ -14,6 +14,7 @@ import glob
 import json
 import math
 import os
+import re
 import statistics
 import tomllib
 
@@ -42,13 +43,43 @@ def fmt(x, spec):
     return "n/a" if x is None else format(x, spec)
 
 
+OPNCA_CALL = re.compile(r"\bopnca (calculate|bioequivalence|explain|outliers|tensors|run|evidence)\b|library\(opnca\)|opnca::")
+
+
+def tool_use(t):
+    """Whether the trial called opnca MCP tools, and whether it ran the opnca CLI or R package."""
+    out = {"mcp": False, "opnca": False}
+    path = os.path.join(t["_dir"], "transcript.jsonl")
+    if not os.path.exists(path):
+        return out
+    for line in open(path, errors="replace"):
+        try:
+            e = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if e.get("type") != "assistant":
+            continue
+        for c in e.get("message", {}).get("content", []):
+            if c.get("type") != "tool_use":
+                continue
+            if c.get("name", "").startswith("mcp__opnca__"):
+                out["mcp"] = True
+            elif OPNCA_CALL.search(json.dumps(c.get("input", {}))):
+                out["opnca"] = True
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("run_dir")
     ap.add_argument("--write", action="store_true")
     a = ap.parse_args()
     meta = json.load(open(os.path.join(a.run_dir, "run.json")))
-    trials = [json.load(open(p)) for p in sorted(glob.glob(os.path.join(a.run_dir, "*", "*", "t*", "trial.json")))]
+    trials = []
+    for p in sorted(glob.glob(os.path.join(a.run_dir, "*", "*", "t*", "trial.json"))):
+        t = json.load(open(p))
+        t["_dir"] = os.path.dirname(p)
+        trials.append(t)
     scenarios = {s["id"]: s for s in tomllib.load(open(os.path.join(HERE, "scenarios.toml"), "rb"))["scenario"]}
     arms = [x for x in ARMS if x in meta["arms"]]
     versions = sorted({t["claude_code_version"] for t in trials if t.get("claude_code_version")})
@@ -78,6 +109,23 @@ def main():
         L.append(f"| {ARM_LABEL[arm]} | {len(ts)} | {k} | {fmt(k / len(ts) if ts else None, '.0%')} "
                  f"({fmt(lo, '.0%')} to {fmt(hi, '.0%')}) | {fmt(score, '.2f')} | "
                  f"{fmt(med([t['agent_cost_usd'] for t in ts]), '.2f')} | {fmt(med([t['num_turns'] for t in ts]), '.0f')} | {fmt(dur, '.0f')} |")
+    L.append("")
+    L.append("## How the agents worked")
+    L.append("")
+    L.append("Counted from the transcripts: trials that called at least one opnca MCP tool, and trials that "
+             "ran the opnca CLI or loaded the opnca R package. Other trials computed the answer with code "
+             "the agent wrote itself.")
+    L.append("")
+    L.append("| Arm | Used MCP tools | Used opnca CLI or R package | Neither | Passed when neither |")
+    L.append("|---|---|---|---|---|")
+    for arm in arms:
+        ts = [t for t in trials if t["arm"] == arm and t["valid"]]
+        use = [tool_use(t) for t in ts]
+        mcp_n = sum(1 for u in use if u["mcp"])
+        cli_n = sum(1 for u in use if u["opnca"])
+        neither = [t for t, u in zip(ts, use) if not u["mcp"] and not u["opnca"]]
+        k = sum(1 for t in neither if t["grade"]["pass"])
+        L.append(f"| {ARM_LABEL[arm]} | {mcp_n} | {cli_n} | {len(neither)} | {k}/{len(neither)} |")
     L.append("")
     L.append("## Passes by scenario")
     L.append("")
@@ -125,6 +173,10 @@ def main():
         L.append("")
         for t in notes:
             L.append(f"- `{t['scenario']}` {t['arm']} t{t['trial']}: {', '.join(t['audit_notes'])}")
+    notes_path = os.path.join(HERE, "notes", f"{meta['run_id']}.md")
+    if os.path.exists(notes_path):
+        L.append("")
+        L.append(open(notes_path).read().rstrip())
     L.append("")
     L.append("## Limits")
     L.append("")

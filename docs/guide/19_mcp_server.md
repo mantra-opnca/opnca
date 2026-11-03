@@ -385,4 +385,21 @@ elapsed times since dose.
 A three-arm agent evaluation compares the server with the CLI and R package without
 the server, and with a general agent that has no opnca. The harness is in `evals/mcp/`
 (see its README for the arms, validity gates and graders). It is opt-in and uses model
-quota. When it has been run, its report is `validation/reports/mcp_agent_eval.md`.
+quota. Its report is `validation/reports/mcp_agent_eval.md`.
+
+The run of 2026-11-03 used `claude-sonnet-5` with 15 scenarios and 3 trials per scenario
+and arm. All 135 trials passed the isolation checks.
+
+| Arm | Passed |
+|---|---|
+| MCP server | 45 of 45 |
+| CLI and R package, no MCP | 44 of 45 |
+| No opnca | 43 of 45 |
+
+The prompts state the NCA method in full, so every arm can reach the right answer, and the
+pass rates are close. All three failures came from code the agent wrote itself: two used a
+log-down trapezoid that counted the interval width twice, and one omitted a factor of 1/2
+in the crossover standard error. Every trial that took its numbers from opnca passed. The
+MCP arm had the highest agent cost, because its tool definitions add about 34k tokens to
+every request. With 45 trials per arm, these counts describe the run and do not establish a
+difference between arms.

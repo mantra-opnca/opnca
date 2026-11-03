@@ -117,3 +117,7 @@ counts. With 3 trials per cell these are descriptive, not tests. Cost, turns and
 are the agent's, not opnca's computation, and say nothing about the tensor engine's
 performance. Because the prompts spell out every convention, the comparison is
 deliberately generous to the `generic` arm.
+
+The report also counts, per arm, how many trials used the MCP tools, the opnca CLI or R
+package, or neither. Hand-written notes for a run, such as the causes of its failures, go in
+`notes/<run-id>.md`, and `report.py` appends them to the report.
