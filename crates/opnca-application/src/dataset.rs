@@ -2023,7 +2023,12 @@ pub struct LoadedDataset {
 
 /// Column names of `canonical.csv` as `opnca-io` CSV columns.
 pub fn canonical_columns(prepared: &Prepared) -> CsvColumns {
-    let has = |c: &str| prepared.present.iter().any(|p| p == c);
+    columns_for(&prepared.present)
+}
+
+/// Canonical CSV columns given the optional columns present.
+pub fn columns_for(present: &[String]) -> CsvColumns {
+    let has = |c: &str| present.iter().any(|p| p == c);
     CsvColumns {
         id: canonical::PROFILE_KEY.into(),
         actual_time: canonical::ACTUAL_TIME.into(),

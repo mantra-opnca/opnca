@@ -99,7 +99,7 @@ pub enum Stage {
 }
 
 /// A structured, user-correctable error.
-#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct AppError {
     pub code: ErrorCode,
     pub stage: Stage,
