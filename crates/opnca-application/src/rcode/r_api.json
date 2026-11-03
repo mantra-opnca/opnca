@@ -14,10 +14,10 @@
     {
       "name": "opnca",
       "summary": "Run a tensor-native (or reference-engine) NCA calculation over a whole batch of concentration-time profiles.",
-      "signature": "opnca(data, id = \"USUBJID\", time = \"ACTUAL_TIME\", nominal_time = NULL, concentration = \"CONC\", dose = \"DOSE\", route = \"ROUTE\", infusion_duration = NULL, lloq = NULL, blq = NULL, missing = NULL, excluded = NULL, tau = NULL, blq_predose = \"zero\", blq_postdose = \"exclude\", blq_terminal = \"exclude\", missingness = c(\"exclude-and-bridge\", \"exclude-no-bridge\", \"multiple-imputation\"), model = blq_model(), imputation = imputation_model(), engine = c(\"tensor\", \"reference\"), reference_terminal = c(\"rolling\", \"refit\"), exposure_engine = c(\"fused\", \"blocked\"), integration = c(\"linear-up-log-down\", \"linear\", \"log-down\"), aumc_linear_rule = c(\"trapezoid-on-moment\", \"exact-piecewise-linear\"), iv_bolus_c0 = c(\"back-extrapolate\", \"none\"), metrics = c(\"cmax\", \"tmax\", \"auclast\", \"lambda_z\", \"half_life\"), terminal = terminal_rules(), route_require_identifiable_systemic_volume = TRUE, max_memory_mb = 512, chunk_size = NULL)",
+      "signature": "opnca(data, id = \"USUBJID\", time = \"ACTUAL_TIME\", nominal_time = NULL, concentration = \"CONC\", dose = \"DOSE\", route = \"ROUTE\", infusion_duration = NULL, lloq = NULL, blq = NULL, missing = NULL, excluded = NULL, tau = NULL, blq_predose = \"zero\", blq_postdose = \"exclude\", blq_terminal = \"exclude\", missingness = c(\"exclude-and-bridge\", \"exclude-no-bridge\", \"multiple-imputation\"), model = blq_model(), imputation = imputation_model(), engine = c(\"tensor\", \"reference\"), reference_terminal = c(\"rolling\", \"refit\"), exposure_engine = c(\"fused\", \"blocked\"), integration = c(\"linear-up-log-down\", \"linear\", \"log-down\"), aumc_linear_rule = c(\"trapezoid-on-moment\", \"exact-piecewise-linear\"), iv_bolus_c0 = c(\"back-extrapolate\", \"none\"), metrics = c(\"cmax\", \"tmax\", \"auclast\", \"lambda_z\", \"half_life\"), terminal = terminal_rules(), route_require_identifiable_systemic_volume = TRUE, max_memory_mb = 512, chunk_size = NULL, group_by = NULL)",
       "arguments": [
         {"name": "data", "default": null, "meaning": "Data frame with one row per observation."},
-        {"name": "id", "default": "\"USUBJID\"", "meaning": "Profile identifier column (one profile per id; build a composite key for multi-period data)."},
+        {"name": "id", "default": "\"USUBJID\"", "meaning": "Profile identifier column(s). Several columns (e.g. c(\"SIM_ID\", \"USUBJID\")) build the composite PROFILE_KEY (values joined with |, | and backslash escaped) and are returned after profile_id."},
         {"name": "time", "default": "\"ACTUAL_TIME\"", "meaning": "Actual elapsed time since dose column."},
         {"name": "nominal_time", "default": "NULL", "meaning": "Optional nominal time column; used only by scheduled-occasion analyses such as multiple imputation, never to replace actual time."},
         {"name": "concentration", "default": "\"CONC\"", "meaning": "Concentration column."},
@@ -45,9 +45,10 @@
         {"name": "terminal", "default": "terminal_rules()", "meaning": "A terminal_rules() object (terminal-phase selection)."},
         {"name": "route_require_identifiable_systemic_volume", "default": "TRUE", "meaning": "Report Vss only when the systemic volume is identifiable for the route."},
         {"name": "max_memory_mb", "default": "512", "meaning": "Working-memory target per chunk in MB; NULL, Inf or <= 0 for unlimited (one batch). Changes chunking (and the per-chunk input_hash), never values."},
-        {"name": "chunk_size", "default": "NULL", "meaning": "Optional explicit profiles-per-chunk override."}
+        {"name": "chunk_size", "default": "NULL", "meaning": "Optional explicit profiles-per-chunk override."},
+        {"name": "group_by", "default": "NULL", "meaning": "Grouping columns (profile metadata such as cohort, arm, dose; any number, in summary order; names relabel, e.g. c(COHORT = \"GROUP:COHORT\")). Values are returned as text after profile_id, must be constant within a profile (blank/NA is its own missing group) and never change an estimate or hash; summary(fit) summarises by their full combination."}
       ],
-      "returns": "An opnca_fit object (list with results and call_args); use as.data.frame(), diagnostics() or terminal_candidates().",
+      "returns": "An opnca_fit object (list with results, groups and call_args); use as.data.frame(), summary(), diagnostics() or terminal_candidates().",
       "result_columns": {
         "profile_id": "Profile identifier (the id column).",
         "metric": "Metric token.",
@@ -125,6 +126,7 @@
         "imputation.impute_blq / replicates / seed / replicate_tile_size / sensitivity_shifts / max_iterations": "imputation_model(impute_blq, replicates, seed, tile_size, sensitivity_shifts, max_iterations)",
         "memory.max_memory_mb": "max_memory_mb (null = NULL)",
         "memory.chunk_size": "chunk_size",
+        "mapping.groups": "group_by = c(COHORT = \"GROUP:COHORT\", ...) (the prepared files carry grouping columns as GROUP:<column>)",
         "dataset columns": "id = \"PROFILE_KEY\", time = \"ACTUAL_TIME\", concentration = \"CONC\", dose = \"DOSE\", route = \"ROUTE\", blq/missing/excluded = \"BLQ\"/\"MISSING\"/\"EXCLUDED\", lloq = \"LLOQ\", nominal_time = \"NOMINAL_TIME\", infusion_duration = \"INFUSION_DURATION\", tau = \"INTERVAL\""
       }
     },
@@ -187,6 +189,17 @@
         {"name": "...", "default": null, "meaning": "Unused."}
       ],
       "returns": "A data frame (see opnca result_columns)."
+    },
+    {
+      "name": "summary.opnca_fit",
+      "summary": "Grouped descriptive statistics by the full combination of the fit's group_by columns (one overall group without them), per metric, estimand, sensitivity variant and unit; the same implementation as opnca calculate --group-summary and get_output kind groups.",
+      "signature": "summary(object, by = NULL, ...)",
+      "arguments": [
+        {"name": "object", "default": null, "meaning": "An opnca_fit."},
+        {"name": "by", "default": "NULL", "meaning": "Optional subset of the group_by labels, in grouping order (default: all)."},
+        {"name": "...", "default": null, "meaning": "Unused."}
+      ],
+      "returns": "An opnca_group_summary data frame: the group columns, metric, estimand, sensitivity_index, sensitivity_shift_log, unit, n_profiles, n_contributing, n_not_identifiable, n_insufficient_data, n_failed, n_flagged, n_positive, mean, sd, cv_pct, geomean, geocv_pct, median, min, max. Only ok results with a finite value contribute; estimands are never pooled."
     },
     {
       "name": "diagnostics",

@@ -274,6 +274,60 @@ fn calculate_default_reproduces_in_r_and_plots() {
 }
 
 #[test]
+fn grouped_calculate_reproduces_labels_and_summary_in_r() {
+    // Grouping columns (opnca#68): the script passes group_by and checks the per-profile
+    // labels and the grouped summary against the run's group_summary.csv. One profile has
+    // no ARM, so the missing group is checked too.
+    let src = std::fs::read_to_string(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../docs/assets/data/grouped_sample.csv"),
+    )
+    .unwrap();
+    let edited: String = src
+        .lines()
+        .map(|l| {
+            if l.starts_with("S12,") {
+                format!("{},", l.trim_end_matches(",A").trim_end_matches(",B"))
+            } else {
+                l.to_string()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+        + "\n";
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("grouped.csv");
+    std::fs::write(&path, edited).unwrap();
+    let grouped = Mapping {
+        groups: vec!["COHORT".into(), "ARM".into(), "DOSE".into()],
+        ..mapping()
+    };
+    let fx = fixture_from(&path, grouped, vec![]);
+    let plan = make_plan(&fx, AnalysisKind::Calculate, METRICS, json!({}), None, None);
+    let (_, out) = run_copy(&fx, &plan);
+    let s = std::fs::read_to_string(out.path().join("analysis.R")).unwrap();
+    assert!(s.contains("group_by = c("), "{s}");
+    let summary = std::fs::read_to_string(out.path().join("group_summary.csv")).unwrap();
+    assert!(
+        summary.lines().any(|l| l.starts_with("2,,40,")),
+        "a missing ARM group:\n{summary}"
+    );
+    assert_script_passes("grouped calculate", out.path());
+    assert_recipes_plot(
+        "grouped calculate",
+        out.path(),
+        &plan,
+        &[(
+            Recipe::Spaghetti,
+            RecipeOptions {
+                color_by: Some("ARM".into()),
+                ..opts()
+            },
+        )],
+    );
+}
+
+#[test]
 fn calculate_with_unit_conversion_reproduces_input_hash() {
     // Converted values need up to 17 significant digits (e.g. 0.25 min = 0.004166666666666667 h):
     // R's parser must give the same doubles for input_hash to match.
