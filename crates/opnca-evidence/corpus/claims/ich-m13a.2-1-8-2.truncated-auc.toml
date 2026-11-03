@@ -28,8 +28,15 @@ regimen = ["single_dose"]
 jurisdiction = ["ich", "eu", "us"]
 
 [review]
-state = "proposed"
+state = "reviewed"
 drafted_by = "Claude (drafting assistant, issue #66)"
 drafted_at = "2026-11-02"
-reviewer = ""
-reviewed_at = ""
+reviewer = "John Prybylski"
+reviewed_at = "2026-11-03"
+
+[[review.history]]
+state = "reviewed"
+reviewer = "John Prybylski"
+date = "2026-11-03"
+revision = 1
+note = "Accepted as drafted; M13A and M10 apply to ich, eu and us"
