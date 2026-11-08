@@ -294,6 +294,7 @@ and leaves the result unchanged:
 ```R
 outlier_fit <- screen_outliers(study_data, scale = "log", group_by = "DOSE")
 outlier_fit$strata               # each comparison group and its profile count
+outlier_fit$strata_status        # per tier, metric and group: fitted or not, with its cutoff or mean
 outlier_fit$trajectory_outliers  # stratum, stratum_n_profiles and stratum_status columns
 ```
 

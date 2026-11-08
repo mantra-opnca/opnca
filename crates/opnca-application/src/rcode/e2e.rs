@@ -584,6 +584,33 @@ fn outlier_screen_reproduces_in_r_and_plots() {
     );
 }
 
+/// A grouped outlier plan (issue #72) reproduces in R with `screen_outliers(group_by = )`:
+/// the same flags, the same strata and the same stratum sizes as `outliers.json`.
+#[test]
+fn grouped_outlier_screen_reproduces_in_r() {
+    let fx = fixture(
+        "docs/assets/data/grouped_sample.csv",
+        Mapping {
+            groups: vec!["COHORT".into(), "ARM".into(), "DOSE".into()],
+            ..mapping()
+        },
+        vec![],
+    );
+    let plan = make_plan(
+        &fx,
+        AnalysisKind::Outliers,
+        &["auclast", "cmax"],
+        json!({}),
+        None,
+        Some(OutlierOptions {
+            group_by: Some(vec!["DOSE".into()]),
+            ..OutlierOptions::default()
+        }),
+    );
+    let (_, dir) = run_copy(&fx, &plan);
+    assert_script_passes("grouped outlier screening", dir.path());
+}
+
 #[test]
 fn scenario_deltas_plot_from_a_real_comparison() {
     let fx = fixture("docs/assets/data/be_2x2_sample.csv", be_mapping(), vec![]);
