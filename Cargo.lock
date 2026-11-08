@@ -4051,7 +4051,7 @@ checksum = "d6790f58c7ff633d8771f42965289203411a5e5c68388703c06e14f24770b41e"
 
 [[package]]
 name = "opnca-application"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "csv",
  "getrandom 0.3.4",
@@ -4077,14 +4077,14 @@ dependencies = [
 
 [[package]]
 name = "opnca-backend-api"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "opnca-policy",
 ]
 
 [[package]]
 name = "opnca-backend-ndarray"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "ndarray 0.17.2",
  "opnca-backend-api",
@@ -4094,7 +4094,7 @@ dependencies = [
 
 [[package]]
 name = "opnca-benches"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "criterion",
  "ndarray 0.17.2",
@@ -4113,7 +4113,7 @@ dependencies = [
 
 [[package]]
 name = "opnca-cli"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "clap",
  "csv",
@@ -4140,7 +4140,7 @@ dependencies = [
 
 [[package]]
 name = "opnca-evidence"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "schemars",
  "serde",
@@ -4153,7 +4153,7 @@ dependencies = [
 
 [[package]]
 name = "opnca-io"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "csv",
  "ndarray 0.17.2",
@@ -4178,7 +4178,7 @@ dependencies = [
 
 [[package]]
 name = "opnca-likelihood"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "ndarray 0.17.2",
  "opnca-types",
@@ -4189,7 +4189,7 @@ dependencies = [
 
 [[package]]
 name = "opnca-mcp"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "clap",
  "opnca-application",
@@ -4207,7 +4207,7 @@ dependencies = [
 
 [[package]]
 name = "opnca-metric-graph"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "ndarray 0.17.2",
  "opnca-backend-api",
@@ -4224,7 +4224,7 @@ dependencies = [
 
 [[package]]
 name = "opnca-ml"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "csv",
  "ndarray 0.17.2",
@@ -4246,7 +4246,7 @@ dependencies = [
 
 [[package]]
 name = "opnca-ml-research"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "burn",
  "burn-flex",
@@ -4265,7 +4265,7 @@ dependencies = [
 
 [[package]]
 name = "opnca-policy"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "opnca-types",
  "serde",
@@ -4274,7 +4274,7 @@ dependencies = [
 
 [[package]]
 name = "opnca-reference-engine"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "ndarray 0.17.2",
  "opnca-likelihood",
@@ -4285,7 +4285,7 @@ dependencies = [
 
 [[package]]
 name = "opnca-tensor-engine"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "ndarray 0.17.2",
  "opnca-backend-api",
@@ -4298,7 +4298,7 @@ dependencies = [
 
 [[package]]
 name = "opnca-types"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "ndarray 0.17.2",
  "serde",
@@ -4307,7 +4307,7 @@ dependencies = [
 
 [[package]]
 name = "opnca-validation"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "ndarray 0.17.2",
  "opnca-backend-api",
