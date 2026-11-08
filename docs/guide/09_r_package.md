@@ -286,6 +286,23 @@ loto_leverage <- outlier_fit$sensitivity_leverage
 cohort_bias <- outlier_fit$bias_sensitivity
 ```
 
+By default every cohort comparison pools all profiles. In an ascending-dose study, pass
+`group_by` to fit the cohort-relative checks (point fences, trajectory shape, parameter
+fences, cohort bias) within each group instead; `group_by = NULL` is the pooled default
+and leaves the result unchanged:
+
+```R
+outlier_fit <- screen_outliers(study_data, scale = "log", group_by = "DOSE")
+outlier_fit$strata               # each comparison group and its profile count
+outlier_fit$trajectory_outliers  # stratum, stratum_n_profiles and stratum_status columns
+```
+
+A group with fewer than 3 profiles is reported as not screened for trajectory shape (2 for
+cohort bias) and is never pooled into another group. Kinetic curvature is a within-profile
+check with a raw-scale threshold, so `group_by` does not change it; leave-one-timepoint-out
+sensitivity is also unchanged. See [Chapter 11, Comparing within
+groups]({{ '/guide/11_outlier_detection_and_sensitivity.html' | relative_url }}#comparing-within-groups).
+
 ---
 
 ## 7. Cohort Morphometry & Geodesic Manifold Reconstruction (`opnca_morphometry`)

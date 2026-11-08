@@ -238,7 +238,7 @@ pub fn methods_markdown(
     if let Some(x) = &plan.request.outliers {
         let _ = writeln!(
             o,
-            "- Outlier screening: scale {}, z-score {}, MAD {}, IQR multiplier {}, Dixon alpha {}, Grubbs alpha {}, maximum curvature {}, trajectory quantile {}{}. Screening never changes analysis membership.",
+            "- Outlier screening: scale {}, z-score {}, MAD {}, IQR multiplier {}, Dixon alpha {}, Grubbs alpha {}, maximum curvature {}, trajectory quantile {}{}{}. Screening never changes analysis membership.",
             serde_json::to_value(x.scale).ok().as_ref().map(render).unwrap_or_default(),
             x.zscore_threshold,
             x.mad_threshold,
@@ -249,6 +249,14 @@ pub fn methods_markdown(
             x.trajectory_quantile,
             x.crossover_design
                 .map(|d| format!(", crossover deltas ({})", d.token()))
+                .unwrap_or_default(),
+            x.group_by
+                .as_ref()
+                .filter(|g| !g.is_empty())
+                .map(|g| format!(
+                    ", cohort-relative checks fitted within strata defined by {} (kinetic curvature and leave-one-timepoint-out sensitivity are within-profile and not stratified)",
+                    g.join(", ")
+                ))
                 .unwrap_or_default()
         );
     }

@@ -180,6 +180,17 @@ Key implemented capabilities across the workspace:
   - Identity and Log scale screening with rigorous non-positive / BLQ exclusion rules.
   - Tier 5 design-independent cohort-mean sensitivity analysis alongside crossover
     GMR sensitivity.
+  - Group-aware comparisons (issue #72, R: opnca-r#55): `opnca outliers --group-col`, MCP
+    `outliers.group_by`, R `screen_outliers(group_by =)` fit the cohort-relative tiers
+    (1, 2, 3, 5) within each comparison stratum; unset is the pooled default with
+    byte-identical output. Tier 4 and `KineticCurvature` are within-profile and never
+    stratified (curvature keeps a raw-scale, dose-sensitive threshold). A stratum under
+    3 profiles (Tier 2) or 2 (Tier 5) gets an explicit status, never silently pooled.
+    One implementation of the strata: `opnca_io::grouping::ProfileGroups::stratum_map`
+    -> `opnca_types::StratumMap`; the tensor engine's `outliers_stratified` runs each
+    stratum as one whole batch through the pooled operators (not a per-profile loop) and
+    the reference engine has its own independent `outliers_stratified`. Crossover-delta
+    screening is pooled-only.
 - **Morphometry & Optimal Sampling Design**:
   - Information-geometric structural screening, robust initial parameter estimation,
     and SRVF shape-space trajectory analysis (`opnca morphometry`).

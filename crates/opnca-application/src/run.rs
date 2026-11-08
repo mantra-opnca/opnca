@@ -394,7 +394,7 @@ pub fn execute_into(
             summary
         }
         AnalysisKind::Bioequivalence => run_be(&mut w, plan, &a, &loaded.canonical_csv, out_dir)?,
-        AnalysisKind::Outliers => run_outliers(&mut w, plan, &a, &loaded, &srcrows)?,
+        AnalysisKind::Outliers => run_outliers(&mut w, plan, &a, &loaded, &srcrows, &groups)?,
     };
 
     // R script and methods.
@@ -758,9 +758,12 @@ fn run_outliers(
     a: &EffectiveAnalysis,
     loaded: &dataset::LoadedDataset,
     srcrows: &[usize],
+    groups: &opnca_io::grouping::ProfileGroups,
 ) -> AppResult<Value> {
     use opnca_reference_engine::outliers as ro;
+    use opnca_reference_engine::outliers_stratified as ros;
     use opnca_tensor_engine::outliers as to;
+    use opnca_tensor_engine::outliers_stratified as tos;
     let o = plan.request.outliers.clone().unwrap_or_default();
     let scale = match o.scale {
         crate::plan::OutlierScaleChoice::Identity => OutlierScale::Identity,
@@ -795,12 +798,65 @@ fn run_outliers(
         ),
     };
     let e = |s: String| AppError::new(ErrorCode::InvalidInput, Stage::Execution, s);
-    let obs = if is_tensor {
-        to::screen_observation_outliers(&batch, &rules, scale).map_err(e)?
-    } else {
-        ro::screen_observation_outliers_reference(&batch, &rules, scale)
+    // Comparison strata (issue #72). `None` is the pooled screen, whose output is unchanged.
+    let strata: Option<opnca_types::StratumMap> = match &o.group_by {
+        Some(cols) => {
+            if design.is_some() {
+                return Err(e(
+                    "group_by cannot be combined with crossover-delta screening".to_string(),
+                ));
+            }
+            let ids: Vec<&str> = batch
+                .metadata
+                .profile_ids
+                .iter()
+                .map(|p| p.0.as_str())
+                .collect();
+            Some(groups.stratum_map(&ids, Some(cols)).map_err(exec_err)?)
+        }
+        None => None,
     };
-    let traj = if batch.metadata.profile_ids.len() >= 3 {
+    let mut obs_strata = None;
+    let mut traj_strata = None;
+    let obs = match &strata {
+        Some(sm) => {
+            let r = if is_tensor {
+                tos::screen_observation_outliers_stratified(&batch, &rules, scale, sm).map_err(e)?
+            } else {
+                ros::screen_observation_outliers_stratified_reference(&batch, &rules, scale, sm)
+                    .map_err(e)?
+            };
+            obs_strata = Some(r.strata);
+            r.report
+        }
+        None if is_tensor => to::screen_observation_outliers(&batch, &rules, scale).map_err(e)?,
+        None => ro::screen_observation_outliers_reference(&batch, &rules, scale),
+    };
+    let traj = if let Some(sm) = &strata {
+        let r = if is_tensor {
+            tos::detect_trajectory_outliers_stratified(
+                &tensor,
+                &batch,
+                o.trajectory_quantile,
+                scale,
+                &exposure,
+                sm,
+            )
+            .map_err(e)?
+        } else {
+            ros::detect_trajectory_outliers_stratified_reference(
+                &reference,
+                &batch,
+                o.trajectory_quantile,
+                scale,
+                &exposure,
+                sm,
+            )
+            .map_err(e)?
+        };
+        traj_strata = Some(r.strata);
+        Some(r.report)
+    } else if batch.metadata.profile_ids.len() >= 3 {
         Some(if is_tensor {
             to::detect_trajectory_outliers(&tensor, &batch, o.trajectory_quantile, scale, &exposure)
                 .map_err(e)?
@@ -818,6 +874,7 @@ fn run_outliers(
         None
     };
     let mut metric_reports = Vec::new();
+    let mut grouped_metric_reports = Vec::new();
     let mut loto = Vec::new();
     let mut bias = Vec::new();
     let mut crossover = Vec::new();
@@ -828,19 +885,43 @@ fn run_outliers(
             reference.profile_metric_values(&batch, m, &exposure)
         }
         .map_err(e)?;
-        metric_reports.push(if is_tensor {
-            to::screen_metric_outliers(&vals, &batch.metadata.profile_ids, m, &rules, scale)
+        if let Some(sm) = &strata {
+            grouped_metric_reports.push(if is_tensor {
+                tos::screen_metric_outliers_stratified(
+                    &vals,
+                    &batch.metadata.profile_ids,
+                    m,
+                    &rules,
+                    scale,
+                    sm,
+                )
                 .map_err(e)?
+            } else {
+                ros::screen_metric_outliers_stratified_reference(
+                    &vals,
+                    &batch.metadata.profile_ids,
+                    m,
+                    &rules,
+                    scale,
+                    sm,
+                )
+                .map_err(e)?
+            });
         } else {
-            ro::screen_metric_outliers_reference(
-                &vals,
-                &batch.metadata.profile_ids,
-                m,
-                &rules,
-                scale,
-            )
-            .map_err(e)?
-        });
+            metric_reports.push(if is_tensor {
+                to::screen_metric_outliers(&vals, &batch.metadata.profile_ids, m, &rules, scale)
+                    .map_err(e)?
+            } else {
+                ro::screen_metric_outliers_reference(
+                    &vals,
+                    &batch.metadata.profile_ids,
+                    m,
+                    &rules,
+                    scale,
+                )
+                .map_err(e)?
+            });
+        }
         if let (Some(d), true) = (&design, matches!(m, MetricId::AucLast | MetricId::Cmax)) {
             crossover.push(if is_tensor {
                 to::screen_crossover_delta_outliers(&tensor, &batch, d, m, &rules, &exposure)
@@ -864,7 +945,39 @@ fn run_outliers(
                 "max_leverage_time_indices": r.max_leverage_time_indices,
             }));
         }
-        if o.bias_sensitivity && m != MetricId::Clast && batch.metadata.profile_ids.len() >= 2 {
+        if let (Some(sm), true) = (&strata, o.bias_sensitivity && m != MetricId::Clast) {
+            let r = if is_tensor {
+                tos::compute_cohort_mean_sensitivity_stratified(&tensor, &batch, m, &exposure, sm)
+                    .map_err(e)?
+            } else {
+                ros::compute_cohort_mean_sensitivity_stratified_reference(
+                    &reference, &batch, m, &exposure, sm,
+                )
+                .map_err(e)?
+            };
+            bias.push(json!({
+                "metric": opnca_io::metric_id::token(m),
+                "mean_kind": format!("{:?}", r.mean_kind),
+                "strata": r.strata.iter().map(|st| json!({
+                    "stratum": sm.labels[st.stratum],
+                    "n_profiles": st.n_profiles,
+                    "status": st.status.name(),
+                    "status_detail": st.status.describe(),
+                    "cohort_mean": st.cohort_mean,
+                    "top_influential_samples": r.top_influential_samples.iter()
+                        .filter(|x| sm.profile_stratum[x.profile_index] == st.stratum)
+                        .take(10)
+                        .map(|x| json!({
+                            "profile_id": x.profile_id.0, "actual_time": x.actual_time,
+                            "concentration": x.concentration, "d_mean_d_conc": x.d_gmr_d_conc,
+                        }))
+                        .collect::<Vec<_>>(),
+                })).collect::<Vec<_>>(),
+            }));
+        } else if o.bias_sensitivity
+            && m != MetricId::Clast
+            && batch.metadata.profile_ids.len() >= 2
+        {
             let r = if is_tensor {
                 to::compute_cohort_mean_sensitivity(&tensor, &batch, m, &exposure).map_err(e)?
             } else {
@@ -894,7 +1007,7 @@ fn run_outliers(
     } else {
         BTreeMap::new()
     };
-    let observation_triggers: Vec<Value> = obs
+    let mut observation_triggers: Vec<Value> = obs
         .triggers
         .iter()
         .map(|t| json!({
@@ -908,20 +1021,65 @@ fn run_outliers(
             "source_row": rows_by_cell.get(&(t.profile_id.0.clone(), format!("{}", t.actual_time))),
         }))
         .collect();
-    let trajectory: Option<Value> = traj.as_ref().map(|t| json!({
+    if let Some(sm) = &strata {
+        let sizes = sm.sizes();
+        for (v, t) in observation_triggers.iter_mut().zip(&obs.triggers) {
+            let st = sm.profile_stratum[t.profile_index];
+            v["stratum"] = json!(sm.labels[st]);
+            v["stratum_n_profiles"] = json!(sizes[st]);
+        }
+    }
+    let mut trajectory: Option<Value> = traj.as_ref().map(|t| json!({
         "tier": 2,
         "quantile": o.trajectory_quantile,
         "flagged_profiles": batch.metadata.profile_ids.iter().zip(&t.flagged_profiles).filter(|(_, f)| **f).map(|(p, _)| p.0.clone()).collect::<Vec<_>>(),
         "mahalanobis_distance": batch.metadata.profile_ids.iter().zip(&t.mahalanobis_distance).map(|(p, d)| json!({"profile_id": p.0, "distance": d.is_finite().then_some(*d)})).collect::<Vec<_>>(),
     }));
-    let metric_json: Vec<Value> = metric_reports.iter().map(|r| json!({
+    if let (Some(tv), Some(ts), Some(sm)) = (trajectory.as_mut(), &traj_strata, &strata) {
+        tv["strata"] = json!(ts
+            .iter()
+            .map(|st| json!({
+                "stratum": sm.labels[st.stratum],
+                "n_profiles": st.n_profiles,
+                "status": st.status.name(),
+                "status_detail": st.status.describe(),
+                "cutoff": st.cutoff,
+            }))
+            .collect::<Vec<_>>());
+    }
+    let metric_json: Vec<Value> = match &strata {
+        Some(sm) => grouped_metric_reports
+            .iter()
+            .map(|r| {
+                let sizes = sm.sizes();
+                json!({
+                    "tier": 3,
+                    "metric": opnca_io::metric_id::token(r.metric),
+                    "flagged_profiles": r.triggers.iter().map(|t| t.profile_id.0.clone()).collect::<BTreeSet<_>>(),
+                    "triggers": r.triggers.iter().map(|t| {
+                        let st = sm.profile_stratum[t.profile_index];
+                        json!({"profile_id": t.profile_id.0, "value": t.value, "rule": t.rule, "test_statistic": t.test_statistic, "threshold": t.threshold, "stratum": sm.labels[st], "stratum_n_profiles": sizes[st]})
+                    }).collect::<Vec<_>>(),
+                    "clean_mean": Value::Null,
+                    "clean_sd": Value::Null,
+                    "strata": r.strata.iter().map(|st| json!({
+                        "stratum": sm.labels[st.stratum],
+                        "n_profiles": st.n_profiles,
+                        "clean_mean": st.clean_mean.is_finite().then_some(st.clean_mean),
+                        "clean_sd": st.clean_sd.is_finite().then_some(st.clean_sd),
+                    })).collect::<Vec<_>>(),
+                })
+            })
+            .collect(),
+        None => metric_reports.iter().map(|r| json!({
         "tier": 3,
         "metric": opnca_io::metric_id::token(r.metric),
         "flagged_profiles": r.triggers.iter().map(|t| t.profile_id.0.clone()).collect::<BTreeSet<_>>(),
         "triggers": r.triggers.iter().map(|t| json!({"profile_id": t.profile_id.0, "value": t.value, "rule": t.rule, "test_statistic": t.test_statistic, "threshold": t.threshold})).collect::<Vec<_>>(),
         "clean_mean": r.clean_mean.is_finite().then_some(r.clean_mean),
         "clean_sd": r.clean_sd.is_finite().then_some(r.clean_sd),
-    })).collect();
+    })).collect(),
+    };
     let crossover_json: Vec<Value> = crossover.iter().map(|r| json!({
         "tier": "crossover_delta",
         "metric": opnca_io::metric_id::token(r.metric),
@@ -929,7 +1087,7 @@ fn run_outliers(
         "triggers": r.triggers.iter().map(|t| json!({"profile_id": t.profile_id.0, "value": t.value, "rule": t.rule, "test_statistic": t.test_statistic, "threshold": t.threshold})).collect::<Vec<_>>(),
     })).collect();
     let rule_names: Vec<String> = rules.iter().map(|r| format!("{r:?}")).collect();
-    let doc = json!({
+    let mut doc = json!({
         "schema_version": "opnca-outliers/v1",
         "plan_id": plan.id,
         "dataset_digest": plan.dataset_digest,
@@ -953,13 +1111,48 @@ fn run_outliers(
         "membership_changed": false,
         "interpretation": "Flags identify statistically unusual values or influential observations. They are not evidence of a data error, do not justify exclusion by themselves (statistical extremeness alone is not a sufficient exclusion rationale in BE under ICH M13A), and do not imply assay reanalysis. Any exclusion requires an explicit sensitivity branch with a documented reason and authority.",
     });
+    if let Some(sm) = &strata {
+        let sizes = sm.sizes();
+        doc["group_by"] = json!(o.group_by);
+        doc["comparison_strata"] = json!(sm
+            .labels
+            .iter()
+            .enumerate()
+            .map(|(i, label)| json!({
+                "index": i,
+                "label": label,
+                "key": sm.columns.iter().zip(&sm.keys[i]).map(|(c, v)| (c.clone(), json!(v))).collect::<serde_json::Map<_, _>>(),
+                "n_profiles": sizes[i],
+            }))
+            .collect::<Vec<_>>());
+        doc["multiplicity_note"] = json!(format!(
+            "{} rules are applied to every cell within each of {} comparison stratum/strata ({} profiles in all) and to {} metric(s); with many tests some flags are expected by chance. No multiplicity adjustment is applied. A stratum below a tier's minimum profile count is reported as not screened for that tier, not pooled into another stratum.",
+            rules.len(), sm.n_strata(), batch.metadata.profile_ids.len(), a.metrics.len()
+        ));
+        doc["comparison_note"] = json!("Cohort-relative checks (point fences, trajectory shape, parameter fences, cohort bias) are fitted within each stratum. Kinetic curvature uses a raw-scale threshold on each profile's own second difference, so it is dose/scale sensitive and grouping does not normalise it; leave-one-timepoint-out sensitivity is also within-profile. Counts: `observation.triggers` lists rule triggers (one per rule per cell); `observation_flagged_points` counts distinct flagged cells.");
+        doc["observation"]["strata"] = json!(obs_strata.as_ref().map(|v| v
+            .iter()
+            .map(|st| json!({
+                "stratum": sm.labels[st.stratum],
+                "n_profiles": st.n_profiles,
+                "max_occasion_cohort": st.max_occasion_cohort,
+            }))
+            .collect::<Vec<_>>()));
+    }
     w.json("outliers.json", &doc, Sensitivity::SubjectLevel, "Diagnostic-only outlier screen (tiers 1-3, crossover deltas, LOTO and cohort-bias sensitivity). Never changes membership.")?;
-    Ok(json!({
+    let mut summary = json!({
         "observation_flags": doc["observation"]["triggers"].as_array().map(|a| a.len()),
         "trajectory_flagged": doc["trajectory"]["flagged_profiles"].clone(),
         "metric_flagged": metric_json.iter().map(|m| json!({"metric": m["metric"], "profiles": m["flagged_profiles"]})).collect::<Vec<_>>(),
         "membership_changed": false,
-    }))
+    });
+    if let Some(sm) = &strata {
+        summary["group_by"] = json!(o.group_by);
+        summary["comparison_strata"] = json!(sm.labels);
+        // `observation_flags` counts rule triggers; this counts distinct flagged cells.
+        summary["observation_flagged_points"] = json!(obs.flags_per_profile.iter().sum::<usize>());
+    }
+    Ok(summary)
 }
 
 /// Label of a run from its plan.

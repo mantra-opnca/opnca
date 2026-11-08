@@ -383,3 +383,181 @@ fn grouped_calculate_run_carries_labels_and_writes_the_summary() {
         std::fs::read_to_string(artifact_path(&ws, &run.id, "methods.md").unwrap()).unwrap();
     assert!(methods.contains("Grouping columns"));
 }
+
+fn outlier_plan_with(ws: &Workspace, ds: &str, options: OutlierOptions) -> String {
+    let req = PlanRequest {
+        dataset: ds.into(),
+        analysis: AnalysisKind::Outliers,
+        metrics: vec!["auclast".into(), "cmax".into()],
+        settings: Default::default(),
+        bioequivalence: None,
+        outliers: Some(options),
+        context: StudyContext::default(),
+        purpose: PlanPurpose::Exploratory,
+        protocol_reference: None,
+    };
+    crate::plan::create(
+        ws,
+        &req,
+        Governance::Exploration,
+        &EvidenceIndex::default(),
+        Lineage::default(),
+        true,
+    )
+    .unwrap()
+    .id
+}
+
+fn outliers_doc(ws: &Workspace, run_id: &str) -> serde_json::Value {
+    serde_json::from_slice(
+        &std::fs::read(artifact_path(ws, run_id, "outliers.json").unwrap()).unwrap(),
+    )
+    .unwrap()
+}
+
+#[test]
+fn grouped_outlier_run_names_the_strata_and_labels_every_flag() {
+    let (_d, ws, ds) = grouped_workspace();
+    let pl = outlier_plan_with(
+        &ws,
+        &ds,
+        OutlierOptions {
+            group_by: Some(vec!["DOSE".into()]),
+            ..OutlierOptions::default()
+        },
+    );
+    let (run, _) = submit(&ws, &pl, None, RunOptions::default()).unwrap();
+    assert_eq!(
+        execute(&ws, &run.id).unwrap(),
+        RunState::Completed,
+        "{:?}",
+        load(&ws, &run.id).unwrap().error
+    );
+    let doc = outliers_doc(&ws, &run.id);
+
+    assert_eq!(doc["group_by"], serde_json::json!(["DOSE"]));
+    let strata = doc["comparison_strata"].as_array().unwrap();
+    let sizes: Vec<u64> = strata
+        .iter()
+        .map(|s| s["n_profiles"].as_u64().unwrap())
+        .collect();
+    assert_eq!(sizes, vec![6, 3, 3]);
+    assert_eq!(strata[0]["label"], "DOSE=10");
+    assert_eq!(strata[0]["key"], serde_json::json!({"DOSE": "10"}));
+
+    let triggers = doc["observation"]["triggers"].as_array().unwrap();
+    assert!(!triggers.is_empty());
+    for t in triggers {
+        let label = t["stratum"].as_str().unwrap();
+        let n = t["stratum_n_profiles"].as_u64().unwrap();
+        assert!(
+            matches!((label, n), ("DOSE=10", 6) | ("DOSE=20", 3) | ("DOSE=40", 3)),
+            "{t}"
+        );
+    }
+    assert_eq!(doc["observation"]["strata"].as_array().unwrap().len(), 3);
+
+    let traj = &doc["trajectory"];
+    assert_eq!(traj["strata"].as_array().unwrap().len(), 3);
+    assert!(traj["strata"][0]["status"] == "computed");
+    assert!(traj["strata"][0]["cutoff"].as_f64().is_some());
+
+    for m in doc["metric"].as_array().unwrap() {
+        assert_eq!(m["strata"].as_array().unwrap().len(), 3);
+        assert!(m["clean_mean"].is_null(), "no pooled mean in a grouped run");
+        for t in m["triggers"].as_array().unwrap() {
+            assert!(t["stratum"].as_str().unwrap().starts_with("DOSE="));
+        }
+    }
+    for b in doc["cohort_bias_sensitivity"].as_array().unwrap() {
+        let st = b["strata"].as_array().unwrap();
+        assert_eq!(st.len(), 3);
+        assert!(st
+            .iter()
+            .all(|s| s["status"] == "computed" && s["cohort_mean"].is_number()));
+    }
+    assert!(doc["multiplicity_note"]
+        .as_str()
+        .unwrap()
+        .contains("comparison stratum"));
+    assert!(doc["comparison_note"]
+        .as_str()
+        .unwrap()
+        .contains("dose/scale sensitive"));
+    assert_eq!(doc["membership_changed"], serde_json::json!(false));
+
+    // The run summary counts rule triggers and, separately, distinct flagged points.
+    let s = load(&ws, &run.id).unwrap().summary.unwrap();
+    assert_eq!(s["group_by"], serde_json::json!(["DOSE"]));
+    assert!(
+        s["observation_flags"].as_u64().unwrap()
+            >= s["observation_flagged_points"].as_u64().unwrap()
+    );
+}
+
+#[test]
+fn small_strata_are_reported_as_not_screened_in_a_run() {
+    // COHORT x ARM gives four strata of three profiles; COHORT x ARM x DOSE gives six strata
+    // of at most two profiles, below the 3-profile minimum for trajectory screening.
+    let (_d, ws, ds) = grouped_workspace();
+    let pl = outlier_plan_with(
+        &ws,
+        &ds,
+        OutlierOptions {
+            group_by: Some(vec!["COHORT".into(), "ARM".into(), "DOSE".into()]),
+            ..OutlierOptions::default()
+        },
+    );
+    let (run, _) = submit(&ws, &pl, None, RunOptions::default()).unwrap();
+    assert_eq!(execute(&ws, &run.id).unwrap(), RunState::Completed);
+    let doc = outliers_doc(&ws, &run.id);
+    let traj = doc["trajectory"]["strata"].as_array().unwrap();
+    assert!(!traj.is_empty());
+    for s in traj {
+        let n = s["n_profiles"].as_u64().unwrap();
+        if n < 3 {
+            assert_eq!(s["status"], "insufficient_profiles", "{s}");
+            assert!(s["cutoff"].is_null());
+        }
+    }
+    assert!(traj.iter().any(|s| s["status"] == "insufficient_profiles"));
+    // The profiles with no distance are exactly the members of the skipped strata, and none of
+    // them is flagged: a skipped stratum is "not screened", never "clean" and never pooled.
+    let skipped: usize = traj
+        .iter()
+        .filter(|s| s["status"] == "insufficient_profiles")
+        .map(|s| s["n_profiles"].as_u64().unwrap() as usize)
+        .sum();
+    let unscreened: Vec<&str> = doc["trajectory"]["mahalanobis_distance"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|d| d["distance"].is_null())
+        .map(|d| d["profile_id"].as_str().unwrap())
+        .collect();
+    assert_eq!(unscreened.len(), skipped);
+    assert!(doc["trajectory"]["flagged_profiles"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|f| !unscreened.contains(&f.as_str().unwrap())));
+}
+
+#[test]
+fn ungrouped_outlier_run_output_has_no_grouping_keys() {
+    let (_d, ws, ds) = grouped_workspace();
+    let pl = outlier_plan_with(&ws, &ds, OutlierOptions::default());
+    let (run, _) = submit(&ws, &pl, None, RunOptions::default()).unwrap();
+    assert_eq!(execute(&ws, &run.id).unwrap(), RunState::Completed);
+    let doc = outliers_doc(&ws, &run.id);
+    for key in ["group_by", "comparison_strata", "comparison_note"] {
+        assert!(
+            doc.get(key).is_none(),
+            "pooled outliers.json must not have {key}"
+        );
+    }
+    assert!(doc["observation"].get("strata").is_none());
+    assert!(doc["observation"]["triggers"][0].get("stratum").is_none());
+    let s = load(&ws, &run.id).unwrap().summary.unwrap();
+    assert!(s.get("group_by").is_none() && s.get("observation_flagged_points").is_none());
+}

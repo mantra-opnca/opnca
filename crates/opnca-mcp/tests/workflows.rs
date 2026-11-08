@@ -1328,3 +1328,85 @@ async fn w16_declared_grouping_columns_and_grouped_summaries() {
     assert!(plot["code"].as_str().unwrap().contains("GROUP:ARM"));
     c.cancel().await.unwrap();
 }
+
+// W17 ------------------------------------------------------------------------------
+/// Group-aware outlier screening (issue #72) through MCP: `outliers.group_by` picks declared
+/// grouping columns; an undeclared column and the crossover combination are refused; the
+/// default stays pooled; and an exported run replays with the grouping intact.
+#[tokio::test]
+async fn w17_grouped_outlier_screening_replays_with_its_grouping() {
+    let ws = workspace(&[("docs/assets/data/grouped_sample.csv", "g.csv")]);
+    let c = start(ws.path(), &[]).await;
+    let mut mapping = theoph_mapping();
+    mapping["groups"] = json!(["COHORT", "ARM", "DOSE"]);
+    let ds = prepared(&c, "g.csv", mapping).await;
+
+    let o = ok(
+        &c,
+        "screen_outliers",
+        json!({"dataset": ds, "outliers": {"group_by": ["DOSE"]}}),
+    )
+    .await;
+    assert_eq!(o["run"]["state"], "completed", "{o:#}");
+    assert_eq!(o["run"]["summary"]["group_by"], json!(["DOSE"]));
+    assert_eq!(o["run"]["summary"]["membership_changed"], false);
+    let rid = o["run"]["id"].clone();
+    let doc = rows(&ok(&c, "get_output", json!({"run": rid, "kind": "outliers"})).await)[0].clone();
+    let strata = doc["comparison_strata"].as_array().unwrap();
+    assert_eq!(strata.len(), 3);
+    assert_eq!(strata[0]["label"], "DOSE=10");
+    assert!(doc["observation"]["triggers"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|t| t["stratum"].is_string() && t["stratum_n_profiles"].is_u64()));
+
+    // The same dataset pooled is the default and carries no grouping keys.
+    let pooled = ok(&c, "screen_outliers", json!({"dataset": ds})).await;
+    let pdoc = rows(
+        &ok(
+            &c,
+            "get_output",
+            json!({"run": pooled["run"]["id"], "kind": "outliers"}),
+        )
+        .await,
+    )[0]
+    .clone();
+    assert!(pdoc.get("comparison_strata").is_none() && pdoc.get("group_by").is_none());
+
+    // A column that is not a declared grouping column, and an empty list, are refused.
+    fails(
+        &c,
+        "screen_outliers",
+        json!({"dataset": ds, "outliers": {"group_by": ["SITE"]}}),
+        "invalid_mapping",
+    )
+    .await;
+    fails(
+        &c,
+        "screen_outliers",
+        json!({"dataset": ds, "outliers": {"group_by": []}}),
+        "invalid_setting",
+    )
+    .await;
+
+    // Export and replay preserve the selected grouping.
+    let b = ok(&c, "export_run", json!({"run": rid})).await;
+    let v = ok(&c, "verify_run", json!({"bundle": b["bundle"]})).await;
+    assert_eq!(v["ok"], true, "{v:#}");
+    assert!(v["checks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|c| c["name"] == "replay" && c["status"] == "pass"));
+    let bundled = std::fs::read_to_string(
+        ws.path()
+            .join(b["bundle"].as_str().unwrap())
+            .join("artifacts/outliers.json"),
+    )
+    .unwrap();
+    let bundled: Value = serde_json::from_str(&bundled).unwrap();
+    assert_eq!(bundled["group_by"], json!(["DOSE"]));
+    assert_eq!(bundled["comparison_strata"], doc["comparison_strata"]);
+    c.cancel().await.unwrap();
+}

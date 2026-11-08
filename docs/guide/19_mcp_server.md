@@ -268,6 +268,15 @@ sensitivity). The output names the tier, scale, rule, thresholds and original ro
 that many tests were applied, and states that a flag is not evidence of an error. A
 screen never changes which data are analysed.
 
+By default the cohort-relative tiers compare across the whole dataset. In an ascending-dose
+study set `outliers.group_by` to columns declared in `mapping.groups` (for example
+`["DOSE"]`) to fit them within each group instead. Each flag then carries its group label
+and the group's profile count, a group below a tier's minimum profile count is reported as
+not screened (never pooled), and the group selection is part of the plan, so an exported run
+replays with the same grouping. Kinetic curvature and leave-one-time-point-out sensitivity
+are within-profile and unaffected, and `group_by` cannot be combined with
+`outliers.crossover_design`.
+
 Excluding data, or changing a setting after the fact, is done with `create_branch`, which
 creates a plan with purpose `sensitivity` linked to its primary plan. Exclusions need a
 reason and an authority for every row or profile, and the branch re-prepares the raw data

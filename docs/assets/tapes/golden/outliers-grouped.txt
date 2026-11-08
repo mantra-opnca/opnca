@@ -1,0 +1,694 @@
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ opnca outliers --input docs/assets/data/grouped_sample.csv --group-col DOSE --metrics auclast,cmax --max-curvature 0 --bi
+as-sensitivity false --format table
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ opnca outliers --input docs/assets/data/grouped_sample.csv --group-col DOSE --metrics auclast,cmax --max-curvature 0 --bi
+as-sensitivity false --format table
+================================================================================
+COMPARISON STRATA: DOSE (3 stratum/strata)
+================================================================================
+  DOSE=10                             6 profile(s)
+  DOSE=20                             3 profile(s)
+  DOSE=40                             3 profile(s)
+Cohort-relative checks (point fences, trajectory shape, parameter fences, cohort bias)
+are fitted within each stratum. Kinetic curvature and leave-one-timepoint-out
+sensitivity are within-profile and unaffected by strata.
+
+================================================================================
+OBSERVATION OUTLIER SCREENING: 8 flagged point(s) from 17 rule trigger(s) across 12 profile(s)
+================================================================================
+profile_id   stratum                    time       conc rule                  statistic    threshold
+----------------------------------------------------------------------------------------------------
+S05          DOSE=10                   0.500   155.0870 TukeyIqr(multiplier=1.5)       0.4266       1.5000
+S05          DOSE=10                   1.000   229.7160 TukeyIqr(multiplier=1.5)       0.2847       1.5000
+S01          DOSE=10                   6.000   270.0030 TukeyIqr(multiplier=1.5)       0.3720       1.5000
+S01          DOSE=10                   8.000   212.6810 TukeyIqr(multiplier=1.5)       0.7211       1.5000
+S01          DOSE=10                  12.000   131.6260 TukeyIqr(multiplier=1.5)       0.3610       1.5000
+S01          DOSE=10                   6.000   270.0030 DixonsQ(alpha=0.05)       0.5806       0.5600
+S01          DOSE=10                   8.000   212.6810 DixonsQ(alpha=0.05)       0.6099       0.5600
+S01          DOSE=10                   8.000   212.6810 Grubbs(alpha=0.05)       1.8257       1.8213
+S09          DOSE=20                   1.000   480.5160 RobustMad(threshold=3)      29.1069       3.0000
+S09          DOSE=20                   1.000   480.5160 DixonsQ(alpha=0.05)       0.9774       0.9410
+S09          DOSE=20                   1.000   480.5160 Grubbs(alpha=0.05)       1.1545       1.1410
+S10          DOSE=40                   1.000  1050.7480 RobustMad(threshold=3)      10.8467       3.0000
+S11          DOSE=40                   6.000   813.0940 RobustMad(threshold=3)      20.9696       3.0000
+S10          DOSE=40                   1.000  1050.7480 DixonsQ(alpha=0.05)       0.9415       0.9410
+S11          DOSE=40                   6.000   813.0940 DixonsQ(alpha=0.05)       0.9688       0.9410
+S10          DOSE=40                   1.000  1050.7480 Grubbs(alpha=0.05)       1.1531       1.1410
+S11          DOSE=40                   6.000   813.0940 Grubbs(alpha=0.05)       1.1543       1.1410
+================================================================================
+
+================================================================================
+TRAJECTORY OUTLIER DETECTION (Mahalanobis Distance > 0.90 quantile within each stratum, scale=Identity)
+================================================================================
+DOSE=10 (n = 6): cutoff 2.0412; flagged (N = 1): ["S01"]
+DOSE=20 (n = 3): cutoff 1.1547; flagged (N = 1): ["S09"]
+DOSE=40 (n = 3): cutoff 1.1547; flagged (N = 1): ["S11"]
+================================================================================
+
+METRIC OUTLIERS (auclast): 2 profile(s) flagged
+  DOSE=10 (n = 6): Clean Mean = 2984.8467, SD = 516.4266
+  DOSE=20 (n = 3): Clean Mean = 4838.8064, SD = 938.3204
+  DOSE=40 (n = 3): Clean Mean = 9963.1314, SD = 1253.3125
+  - Profile: S01          | Stratum: DOSE=10            | Value: 3870.9719 | Rule: TukeyIqr(multiplier=1.5) | Stat: 0.3009
+(Thresh: 1.5000)
+  - Profile: S11          | Stratum: DOSE=40            | Value: 11405.8330 | Rule: RobustMad(threshold=3) | Stat: 7.0534 (
+Thresh: 3.0000)
+  - Profile: S11          | Stratum: DOSE=40            | Value: 11405.8330 | Rule: Grubbs(alpha=0.05) | Stat: 1.1511 (Thre
+sh: 1.1410)
+
+METRIC OUTLIERS (cmax): 0 profile(s) flagged
+  DOSE=10 (n = 6): Clean Mean = 337.2970, SD = 45.7898
+  DOSE=20 (n = 3): Clean Mean = 626.8073, SD = 78.8303
+  DOSE=40 (n = 3): Clean Mean = 1326.2173, SD = 198.8858
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ opnca outliers --input docs/assets/data/grouped_sample.csv --group-col DOSE --metrics auclast,cmax --max-curvature 0 --bi
+as-sensitivity false --format table
+================================================================================
+COMPARISON STRATA: DOSE (3 stratum/strata)
+================================================================================
+  DOSE=10                             6 profile(s)
+  DOSE=20                             3 profile(s)
+  DOSE=40                             3 profile(s)
+Cohort-relative checks (point fences, trajectory shape, parameter fences, cohort bias)
+are fitted within each stratum. Kinetic curvature and leave-one-timepoint-out
+sensitivity are within-profile and unaffected by strata.
+
+================================================================================
+OBSERVATION OUTLIER SCREENING: 8 flagged point(s) from 17 rule trigger(s) across 12 profile(s)
+================================================================================
+profile_id   stratum                    time       conc rule                  statistic    threshold
+----------------------------------------------------------------------------------------------------
+S05          DOSE=10                   0.500   155.0870 TukeyIqr(multiplier=1.5)       0.4266       1.5000
+S05          DOSE=10                   1.000   229.7160 TukeyIqr(multiplier=1.5)       0.2847       1.5000
+S01          DOSE=10                   6.000   270.0030 TukeyIqr(multiplier=1.5)       0.3720       1.5000
+S01          DOSE=10                   8.000   212.6810 TukeyIqr(multiplier=1.5)       0.7211       1.5000
+S01          DOSE=10                  12.000   131.6260 TukeyIqr(multiplier=1.5)       0.3610       1.5000
+S01          DOSE=10                   6.000   270.0030 DixonsQ(alpha=0.05)       0.5806       0.5600
+S01          DOSE=10                   8.000   212.6810 DixonsQ(alpha=0.05)       0.6099       0.5600
+S01          DOSE=10                   8.000   212.6810 Grubbs(alpha=0.05)       1.8257       1.8213
+S09          DOSE=20                   1.000   480.5160 RobustMad(threshold=3)      29.1069       3.0000
+S09          DOSE=20                   1.000   480.5160 DixonsQ(alpha=0.05)       0.9774       0.9410
+S09          DOSE=20                   1.000   480.5160 Grubbs(alpha=0.05)       1.1545       1.1410
+S10          DOSE=40                   1.000  1050.7480 RobustMad(threshold=3)      10.8467       3.0000
+S11          DOSE=40                   6.000   813.0940 RobustMad(threshold=3)      20.9696       3.0000
+S10          DOSE=40                   1.000  1050.7480 DixonsQ(alpha=0.05)       0.9415       0.9410
+S11          DOSE=40                   6.000   813.0940 DixonsQ(alpha=0.05)       0.9688       0.9410
+S10          DOSE=40                   1.000  1050.7480 Grubbs(alpha=0.05)       1.1531       1.1410
+S11          DOSE=40                   6.000   813.0940 Grubbs(alpha=0.05)       1.1543       1.1410
+================================================================================
+
+================================================================================
+TRAJECTORY OUTLIER DETECTION (Mahalanobis Distance > 0.90 quantile within each stratum, scale=Identity)
+================================================================================
+DOSE=10 (n = 6): cutoff 2.0412; flagged (N = 1): ["S01"]
+DOSE=20 (n = 3): cutoff 1.1547; flagged (N = 1): ["S09"]
+DOSE=40 (n = 3): cutoff 1.1547; flagged (N = 1): ["S11"]
+================================================================================
+
+METRIC OUTLIERS (auclast): 2 profile(s) flagged
+  DOSE=10 (n = 6): Clean Mean = 2984.8467, SD = 516.4266
+  DOSE=20 (n = 3): Clean Mean = 4838.8064, SD = 938.3204
+  DOSE=40 (n = 3): Clean Mean = 9963.1314, SD = 1253.3125
+  - Profile: S01          | Stratum: DOSE=10            | Value: 3870.9719 | Rule: TukeyIqr(multiplier=1.5) | Stat: 0.3009
+(Thresh: 1.5000)
+  - Profile: S11          | Stratum: DOSE=40            | Value: 11405.8330 | Rule: RobustMad(threshold=3) | Stat: 7.0534 (
+Thresh: 3.0000)
+  - Profile: S11          | Stratum: DOSE=40            | Value: 11405.8330 | Rule: Grubbs(alpha=0.05) | Stat: 1.1511 (Thre
+sh: 1.1410)
+
+METRIC OUTLIERS (cmax): 0 profile(s) flagged
+  DOSE=10 (n = 6): Clean Mean = 337.2970, SD = 45.7898
+  DOSE=20 (n = 3): Clean Mean = 626.8073, SD = 78.8303
+  DOSE=40 (n = 3): Clean Mean = 1326.2173, SD = 198.8858
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────

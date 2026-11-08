@@ -695,3 +695,65 @@ fn r_api_catalogue() {
     let err = r_api(Some("nope")).unwrap_err();
     assert!(err.contains("screen_outliers"));
 }
+
+#[test]
+fn grouped_outlier_script_and_methods_state_the_comparison_strata() {
+    let fx = fixture(
+        "docs/assets/data/grouped_sample.csv",
+        Mapping {
+            groups: vec!["COHORT".into(), "DOSE".into()],
+            ..mapping()
+        },
+        vec![],
+    );
+    let ds = dataset_of(&fx);
+    let make = |group_by: Option<Vec<String>>| {
+        make_plan(
+            &fx,
+            AnalysisKind::Outliers,
+            &["auclast", "cmax"],
+            json!({}),
+            None,
+            Some(OutlierOptions {
+                group_by,
+                ..OutlierOptions::default()
+            }),
+        )
+    };
+
+    let grouped = make(Some(vec!["DOSE".into()]));
+    let s = script(&grouped, &ds, None).unwrap();
+    // Only the selected column, labelled by its source name, goes to R.
+    assert!(s.contains("group_by = c(\"DOSE\" = \"GROUP:DOSE\")"), "{s}");
+    assert!(!s.contains("\"COHORT\" = \"GROUP:COHORT\""));
+    // An R package that predates the argument fails with an explanation, not a bare error.
+    assert!(s.contains("\"group_by\" %in% names(formals(opnca::screen_outliers))"));
+    assert!(s.contains("opnca-r#55"));
+    // Trajectory screening is attempted in every stratum, and the strata are cross-checked.
+    assert!(s.contains(".run_trajectory <- TRUE"));
+    assert!(!s.contains(">= 3L"));
+    assert!(s.contains("comparison strata"));
+
+    let pooled = make(None);
+    let p = script(&pooled, &ds, None).unwrap();
+    for absent in ["group_by", "comparison strata", "screen_outliers))"] {
+        assert!(
+            !p.contains(absent),
+            "pooled script must not contain {absent:?}"
+        );
+    }
+    assert!(p.contains(".run_trajectory <- length(unique(data$PROFILE_KEY)) >= 3L"));
+
+    let signoff = Signoff {
+        status: "absent".into(),
+        review_id: None,
+        mismatches: vec![],
+        required: false,
+        identity_verified: false,
+    };
+    let build = crate::build_info::current();
+    let m = methods_markdown(&grouped, &ds, &signoff, build);
+    assert!(m.contains("strata defined by DOSE"), "{m}");
+    assert!(m.contains("not stratified"));
+    assert!(!methods_markdown(&pooled, &ds, &signoff, build).contains("strata defined by"));
+}

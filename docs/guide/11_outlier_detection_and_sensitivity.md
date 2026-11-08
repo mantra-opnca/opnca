@@ -40,14 +40,16 @@ Point-level screening evaluates concentration observations across subjects at ea
 3. `TukeyIqr { multiplier }`:
    Non-parametric boxplot fences: $C_{i,p,t} < Q_1 - k \cdot \text{IQR}$ or $C_{i,p,t} > Q_3 + k \cdot \text{IQR}$ (standard $k = 1.5$ for outliers, $k = 3.0$ for extreme anomalies).
 4. `DixonsQ { alpha }`:
-   Dixon's Q-test for small sample cohorts ($N \in [3, 30]$), testing whether the gap between the extreme observation and its nearest neighbor is statistically improbable ($Q = \frac{|x_n - x_{n-1}|}{x_n - x_1} > Q_{\text{crit}}$).
+   Dixon's Q-test for small sample cohorts ($N \in [3, 30]$), testing whether the gap between the extreme observation and its nearest neighbor is statistically improbable ($Q = \frac{|x_n - x_{n-1}|}{x_n - x_1} > Q_{\text{crit}}$). Critical values are tabulated for $N \le 20$ at $\alpha$ of about 0.01, 0.05 and 0.10; for $20 < N \le 30$ a single fixed approximation per level is used.
 5. `Grubbs { alpha }`:
    Maximum studentized residual test for detecting a single significant outlier in normally distributed blood concentrations.
 6. `KineticCurvature { max_curvature }`:
-   Evaluates discrete acceleration / second differences along the actual time axis:
-   $$\Delta^2 C_{i,p,t} = \frac{C_{t+1} - C_t}{t_{t+1} - t_t} - \frac{C_t - C_{t-1}}{t_t - t_{t-1}}$$
+   Evaluates the second difference of a point and its two neighbors along the actual time axis, scaled by the squared half-span between the neighbors:
+   $$\kappa_{i,p,t} = \frac{\left| C_{t+1} - 2 C_t + C_{t-1} \right|}{\left( \tfrac{1}{2}(t_{t+1} - t_{t-1}) \right)^2}$$
    Identifies physically implausible concentration spikes that violate terminal monoexponential decay, even when the absolute value is within population cross-sectional bounds.
    Under `OutlierScale::Log`, the curvature is evaluated on $\ln C$ instead, which expresses it relative to the expected log-linear terminal decline.
+
+   **This rule is not cohort-relative and not normalized.** It looks at one profile at a time and compares its own second difference with a fixed threshold in the units of the screening scale. On the identity scale the statistic grows in proportion to the concentration level, so one `max_curvature` value cannot suit profiles whose doses differ by an order of magnitude: in an ascending-dose study the higher dose levels exceed it at the absorption phase simply because their concentrations are larger. Grouping (see [Comparing within groups](#comparing-within-groups)) does **not** change this rule, because it has no comparator group. Under the log scale the statistic no longer scales with dose, which is the usual reason to use `--scale log` for dose-ranging data; disabling the rule (`--max-curvature 0` on the CLI, `max_curvature = NULL` in R) is the other option. A normalized-curvature method would be a separate, separately validated scientific policy.
 
 ### Running Point Screening
 
@@ -77,7 +79,7 @@ Individual points may fall within the cutoffs of their own time points while the
 
 $$D_{M}(C_i) = \sqrt{(C_i - \bar{C})^T (\Sigma + \lambda I)^{-1} (C_i - \bar{C})}$$
 
-where $\Sigma$ is the sample covariance matrix and $\lambda = 10^{-6} \text{Tr}(\Sigma)/T$ provides Tikhonov regularization against collinear sampling times. A point that cannot be transformed under `Log` scale (a true zero or BLQ) contributes zero deviation, as if it sat exactly at the trajectory mean, so it does not participate in the covariance sum.
+where $\Sigma$ is the sample covariance matrix (estimated pairwise, so a missing cell does not drop the whole profile) and $\lambda = 10^{-4}$ is a fixed ridge added to its diagonal as Tikhonov regularization against collinear sampling times. A profile is flagged when its distance exceeds the linear-interpolated `--trajectory-quantile` quantile of the cohort's own distances, so by construction about the top $(1 - q)$ share of any cohort is flagged, whatever the data look like. Treat the Tier 2 flag as a ranking aid for review, not as a test with a stated error rate. A point that cannot be transformed under `Log` scale (a true zero or BLQ) contributes zero deviation, as if it sat exactly at the trajectory mean, so it does not participate in the covariance sum.
 
 ```rust
 use opnca_backend_ndarray::NdarrayBackend;
@@ -209,6 +211,83 @@ Like Tiers 1-3, this tier respects the BLQ, missing and excluded masks of the ba
 
 ---
 
+## Comparing within groups
+
+By default every cohort comparison pools all profiles in the file. In an ascending-dose study that compares a 10 mg profile with a 40 mg profile at the same sampling time, so the point fences, the trajectory shape, the parameter fences and the cohort bias summary describe the whole dose range as if it were one population. Selecting one or more **comparison columns** fits those checks separately within each group instead. Pooled analysis remains the default, and with no column selected the output is unchanged.
+
+| Check | Fitted within each group? | Why |
+|---|---|---|
+| Tier 1 point fences (Z-score, MAD, Tukey IQR, Dixon, Grubbs) | Yes, at each sampling occasion | Cohort-relative |
+| Tier 2 trajectory shape (Mahalanobis) | Yes: mean trajectory, covariance and flag cutoff per group | Cohort-relative |
+| Tier 3 parameter fences (AUClast, Cmax, ...) | Yes: mean, SD, median, MAD, quartiles per group | Cohort-relative |
+| Tier 5 cohort bias sensitivity | Yes: each group has its own mean and its own $1/N$ | Cohort-relative |
+| Kinetic curvature | No | Within-profile; no comparator group |
+| Tier 4 leave-one-timepoint-out | No | Within-profile; identical to the pooled values |
+| Crossover-delta screening | Not supported | Compares each subject across periods; refused together with `--group-col` |
+
+Actual sampling times and the observation-state masks are used as they are, so nothing is remapped to nominal times. Grouping never changes an NCA estimate, a result flag or an integration rule.
+
+### Defining the groups
+
+Any number of columns can be selected; the tuple of their values defines the group, so `--group-col COHORT --group-col ARM` compares within each cohort-by-arm cell. The grouping rules are those of [grouping columns](03_data_formats.html): each value must be constant within a profile (otherwise the command stops and names the profile), `NA` or a blank value is kept as its own `(missing)` group rather than dropped or merged, and numbers are normalised so `10` and `10.0` are one group. A profile is never silently moved into another group.
+
+Each group is labelled by its tuple, for example `DOSE=10` or `COHORT=1, ARM=A`, and every flag, status and sensitivity row carries that label (`stratum`) and the group's profile count (`stratum_n_profiles`). The profile identity in each row (`profile_id`, `profile_index`) is the same as in a pooled run, so an exclusion decision keys to the same profile either way.
+
+### Groups that are too small
+
+A group is never pooled into another to make it large enough. Each tier states what it could not do:
+
+| Tier | Minimum profiles in the group | What you see when it is not met |
+|---|---|---|
+| Tier 2 trajectory shape | 3 | `insufficient_profiles` status; the group's profiles have an empty distance and are not flagged |
+| Tier 5 cohort bias | 2 | `insufficient_profiles` status; no cohort mean for the group |
+| Tier 5, geometric-mean metric | every profile has a finite, positive exposure | `exposure_not_quantifiable` status for that group only; the other groups are still computed (a pooled run stops instead) |
+| Tier 1 and Tier 3 | per rule and occasion (Z-score and MAD 2, Grubbs 3, Dixon 3 to 30, Tukey IQR 4) | the rule is skipped at that occasion; the group's largest occasion cohort is reported as `max_occasion_cohort` so you can see which rules could run |
+
+A skipped group is **not a clean group**: it was not screened by that tier. The table output says "not screened", and the machine-readable outputs carry the status.
+
+Small groups are statistically weak even when they are screened. A Grubbs or Dixon test on three values flags a modest deviation, and the Tier 2 cutoff is a quantile of the group's own distances, so a group of three always has its farthest profile flagged at the default `--trajectory-quantile 0.90`. Treat flags from groups of fewer than about six profiles as prompts to look at the data, not as findings.
+
+### Counting flags
+
+Three different counts appear in the outputs and they are not interchangeable:
+
+- a **flagged point** is one distinct (profile, sampling occasion) cell;
+- a **rule trigger** is one rule firing on a cell, so a cell flagged by three rules is one flagged point and three rule triggers (the detail rows list triggers);
+- a **flagged profile** is one distinct profile.
+
+The grouped table header reads "N flagged point(s) from M rule trigger(s)". In the application's run summary `observation_flags` counts rule triggers and `observation_flagged_points` (present when grouped) counts distinct cells. The pooled table header counts flagged points, as it always has.
+
+### Usage
+
+```bash
+# Within each dose level; a composite grouping uses several columns:
+opnca outliers --input study.csv --scale log --group-col DOSE
+opnca outliers --input study.csv --group-col COHORT --group-col ARM --format json
+```
+
+```rust
+use opnca_io::grouping::read_profile_groups;
+use opnca_tensor_engine::outliers_stratified::screen_observation_outliers_stratified;
+
+let groups = read_profile_groups(path, "USUBJID", &["DOSE".to_string()])?;
+let ids: Vec<&str> = batch.metadata.profile_ids.iter().map(|p| p.0.as_str()).collect();
+let strata = groups.stratum_map(&ids, Some(&["DOSE".to_string()]))?;
+let report = screen_observation_outliers_stratified(&batch, &rules, OutlierScale::Log, &strata)?;
+for s in &report.strata {
+    println!("{}: {} profiles", strata.labels[s.stratum], s.n_profiles);
+}
+```
+
+<details>
+<summary>🎬 Watch a live run</summary>
+<img src="{{ '/assets/img/outliers-grouped.gif' | relative_url }}" alt="Terminal recording of opnca outliers comparing within dose levels: three comparison groups, flags labelled with their group, and per-group trajectory and parameter statistics." width="700" loading="lazy">
+</details>
+
+Each stratified operator takes a whole stratum as one batch and runs the same batch-wide operator that the pooled screen uses, then writes the results back at the profiles' global indices; there is no loop over individual profiles. The independent `reference` engine has a stratified counterpart of each operator and the two are differentially tested, including the one-group case against the pooled result.
+
+---
+
 ## Practical Execution: CLI & R Interface
 
 Screening does not require writing Rust code or recompiling crates, since both the CLI and the R package provide the full multi-tiered screening.
@@ -237,6 +316,9 @@ opnca outliers \
 
 # Export detailed screening reports as JSON or CSV:
 opnca outliers --input clinical_study.csv --format json --output outlier_audit.json
+
+# Compare within each dose level instead of across the whole file:
+opnca outliers --input clinical_study.csv --group-col DOSE
 ```
 
 `--scale` defaults to `identity`, and `--scale log` screens Tiers 1-3 on log-concentration and log-metric values instead. `--blq-col`, `--missing-col`, `--excluded-col` and `--lloq-col` supply the same BLQ/missingness columns as the rest of the CLI (`calculate`, `morphometry`, ...). When they are omitted, every observed point is treated as usable.

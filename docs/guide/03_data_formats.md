@@ -97,6 +97,8 @@ Study groupings such as cohort, arm or dose level are a different thing: they de
 
 The selected values are written after `profile_id` in the per-profile results, and grouped summaries use the full tuple of selected values (for example `COHORT x ARM x DOSE`). A grouped summary row is keyed by the group tuple, metric, estimand, imputation sensitivity variant and unit, so observed-only, model-assisted and multiple-imputation results are never pooled. Only results with status `ok` and a finite value contribute to the statistics (`n`, mean, SD, CV%, geometric mean and CV% over strictly positive values, median, minimum, maximum); every other status is counted in its own column (`n_not_identifiable`, `n_insufficient_data`, `n_failed`), together with `n_profiles`, `n_contributing`, `n_flagged` and `n_positive`. An `ok` result without a finite value is counted as failed. The CLI, the MCP server and the R package compute these summaries with the same implementation (`opnca_io::grouping`), so their group labels, counts and values agree.
 
+Grouping columns also select the comparison groups of outlier screening: `opnca outliers --group-col DOSE` (and `screen_outliers(group_by = )` in R, `outliers.group_by` over MCP) fits the cohort-relative outlier checks within each group instead of across the whole file; see [Outlier Detection, Comparing within groups]({{ '/guide/11_outlier_detection_and_sensitivity.html' | relative_url }}#comparing-within-groups). It uses the same validation, missing-group and composite-key rules described above.
+
 Other profile-level metadata that is not used for grouping (demographic covariates, true simulation parameters such as `CL_TRUE`) can still be joined to the results on `profile_id` with a standard tabular join.
 
 ---

@@ -922,12 +922,27 @@ if (nrow(result) == nrow(expected)) {{
 fn outliers(plan: &PlanRecord, prepared: &Prepared) -> Result<String, String> {
     let s = Settings(&plan.resolved);
     let o = plan.request.outliers.clone().unwrap_or_default();
-    let mut call = vec![
-        "# Trajectory screening needs at least 3 profiles; the run skips it otherwise.".to_string(),
-        ".run_trajectory <- length(unique(data$PROFILE_KEY)) >= 3L".to_string(),
-        "screen <- opnca::screen_outliers(".to_string(),
-        "  data,".to_string(),
-    ];
+    let group_by = o.group_by.as_ref().filter(|g| !g.is_empty());
+    let mut call = Vec::new();
+    if group_by.is_some() {
+        call.push(
+            "if (!(\"group_by\" %in% names(formals(opnca::screen_outliers)))) {\n  stop(\"this run compares within groups (outliers.group_by); it needs an opnca R package with screen_outliers(group_by = ) (opnca-r#55)\", call. = FALSE)\n}"
+                .to_string(),
+        );
+        call.push(
+            "# Grouped: trajectory screening is attempted in every stratum; a stratum under 3 profiles\n# is reported as not screened (the run does the same), not pooled."
+                .to_string(),
+        );
+        call.push(".run_trajectory <- TRUE".to_string());
+    } else {
+        call.push(
+            "# Trajectory screening needs at least 3 profiles; the run skips it otherwise."
+                .to_string(),
+        );
+        call.push(".run_trajectory <- length(unique(data$PROFILE_KEY)) >= 3L".to_string());
+    }
+    call.push("screen <- opnca::screen_outliers(".to_string());
+    call.push("  data,".to_string());
     call.push(arg("id", r_str(canonical::PROFILE_KEY), ""));
     call.push(arg("time", r_str(canonical::ACTUAL_TIME), ""));
     call.push(arg("concentration", r_str(canonical::CONC), ""));
@@ -937,6 +952,13 @@ fn outliers(plan: &PlanRecord, prepared: &Prepared) -> Result<String, String> {
     call.push(arg("blq_col", r_str(canonical::BLQ), ""));
     call.push(arg("missing_col", r_str(canonical::MISSING), ""));
     call.push(arg("excluded_col", r_str(canonical::EXCLUDED), ""));
+    if let Some(cols) = group_by {
+        call.push(arg(
+            "group_by",
+            r_named_group_by(cols),
+            "# outliers.group_by (compare within groups; labelled by source column)",
+        ));
+    }
     for (name, key) in [
         ("integration", "integration.method"),
         ("iv_bolus_c0", "integration.iv_bolus_c0"),
@@ -1049,9 +1071,30 @@ if (.run_trajectory) {{
   vapply(m$triggers, function(t) .met_key(m$metric, t$profile_id, t$rule), character(1)))))
 if (is.null(.mk_e)) .mk_e <- character(0)
 .check("tier 3 metric flags", identical(.mk_r, .mk_e), sprintf("R %d, run %d", length(.mk_r), length(.mk_e)))
-.finish("tier 1-3 flags and tier 1 statistics")
+{strata_check}.finish("tier 1-3 flags and tier 1 statistics{strata_done}")
 "##,
         plan_id = plan.id,
+        strata_check = if group_by.is_some() {
+            r##"# Comparison strata (issue #72): the same groups, with the same profile counts.
+.strata_r <- screen$strata
+.strata_e <- run$comparison_strata
+.lab_r <- if (is.null(.strata_r)) character(0) else as.character(.strata_r$stratum)
+.lab_e <- vapply(.strata_e, function(s) s$label, character(1))
+.check("comparison strata", identical(sort(.lab_r), sort(.lab_e)), sprintf("R %d, run %d", length(.lab_r), length(.lab_e)))
+if (identical(sort(.lab_r), sort(.lab_e))) {
+  .n_r <- setNames(as.integer(.strata_r$n_profiles), .lab_r)[sort(.lab_e)]
+  .n_e <- setNames(vapply(.strata_e, function(s) as.integer(s$n_profiles), integer(1)), .lab_e)[sort(.lab_e)]
+  .check("comparison stratum sizes", identical(.n_r, .n_e))
+}
+"##
+        } else {
+            ""
+        },
+        strata_done = if group_by.is_some() {
+            ", comparison strata"
+        } else {
+            ""
+        },
     );
     Ok(format!("{}\n{check}", call.join("\n")))
 }

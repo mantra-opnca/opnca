@@ -394,13 +394,14 @@ opnca outliers --input <FILE> [OPTIONS]
 | `--blq-col <COL>` | `None` | Optional below-limit-of-quantification (boolean) column. |
 | `--missing-col <COL>` | `None` | Optional missing-observation (boolean) column. |
 | `--excluded-col <COL>` | `None` | Optional analytical-exclusion (boolean) column. |
+| `--group-col <NAME>` | `None` | Comparison-group column (repeatable). The cohort-relative checks (Tier 1 point fences, Tier 2 trajectory shape, Tier 3 parameter fences, Tier 5 cohort bias) are fitted separately within each group (the tuple of values) instead of across the whole file. Each value must be constant within a profile; a blank or `NA` value is its own (missing) group. A group under 3 profiles is reported as not screened for trajectory shape (2 for cohort bias), never pooled. Kinetic curvature and Tier 4 are within-profile and unchanged. Output rows gain `stratum` and `stratum_n_profiles`, and a per-group status table is added. Rejected together with `--period-col`/`--treatment-col`. See [Outlier Detection, Comparing within groups](11_outlier_detection_and_sensitivity.md#comparing-within-groups). |
 | `--scale <SCALE>` | `identity` | Scale for Tier 1/2/3 screening statistics: `identity` or `log`. Under `log`, a non-positive (true zero or BLQ) point is excluded from that run's fence-fitting, never flagged. |
 | `--zscore-threshold <VAL>` | `3.0` | Standard deviation fence threshold ($Z$-score). |
 | `--mad-threshold <VAL>` | `3.0` | Median Absolute Deviation robust fence multiplier. |
 | `--iqr-multiplier <VAL>` | `1.5` | Tukey boxplot interquartile range multiplier. |
 | `--dixon-alpha <VAL>` | `0.05` | Dixon $Q$-test significance alpha level. |
 | `--grubbs-alpha <VAL>` | `0.05` | Grubbs maximum studentized residual test alpha. |
-| `--max-curvature <VAL>` | `50.0` | Discrete acceleration / kinetic curvature cutoff ($\Delta^2 C/\Delta t^2$). |
+| `--max-curvature <VAL>` | `50.0` | Kinetic curvature cutoff on each profile's own second difference, in the units of the screening scale. It is a fixed raw-scale threshold, so it is dose/scale sensitive and `--group-col` does not normalize it (use `--scale log` or `0` to disable). |
 | `--trajectory-quantile <VAL>` | `0.90` | Regularized Mahalanobis distance quantile threshold for whole curves. |
 | `--metrics <METRICS>` | `auclast,cmax` | Comma-separated list of metrics to screen across profiles (`auclast`, `cmax`, `clast`, `tmax`; `aucinf_obs`/`lambda_z` are rejected). Crossover-delta screening covers `auclast`/`cmax`; LOTO and bias sensitivity cover `auclast`/`cmax`/`tmax`. |
 | `--integration <RULE>` | `linear-up-log-down` | AUC integration rule for every AUC-based quantity (metric screen, crossover deltas, LOTO swing/impacts, derivatives), shared with `calculate`. |

@@ -303,3 +303,131 @@ fn tampered_plan_is_rejected() {
     std::fs::write(&path, text).unwrap();
     assert_eq!(load(&ws, &p.id).unwrap_err().code, ErrorCode::PlanMismatch);
 }
+
+// ---- group-aware outlier screening (issue #72) ----
+
+const GROUPED_CSV: &str = "ID,TIME,CONC,DOSE,ROUTE,ARM,PERIOD,TREATMENT\nA,0,0,100,po,X,1,R\nA,1,10,100,po,X,1,R\nA,2,8,100,po,X,1,R\nA,4,4.1,100,po,X,1,R\nB,0,0,100,po,Y,1,T\nB,1,12,100,po,Y,1,T\nB,2,9,100,po,Y,1,T\nB,4,5,100,po,Y,1,T\n";
+
+/// A prepared dataset that declares `ARM` as its only grouping column.
+fn grouped_setup() -> (tempfile::TempDir, Workspace, String) {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("pk.csv"), GROUPED_CSV).unwrap();
+    let ws = Workspace::open(dir.path()).unwrap();
+    let raw = import(&ws, "pk.csv", &DataLimits::default()).unwrap();
+    let m = Mapping {
+        subject: "ID".into(),
+        study: None,
+        period: Some("PERIOD".into()),
+        analyte: None,
+        occasion: None,
+        treatment: Some("TREATMENT".into()),
+        sequence: None,
+        time: "TIME".into(),
+        concentration: "CONC".into(),
+        dose: Some("DOSE".into()),
+        route: Some("ROUTE".into()),
+        nominal_time: None,
+        infusion_duration: None,
+        lloq: None,
+        blq: None,
+        missing: None,
+        excluded: None,
+        interval: None,
+        units: Some(Units::CANONICAL),
+        route_values: Default::default(),
+        groups: vec!["ARM".into()],
+    };
+    let actor = Actor {
+        label: "t".into(),
+        mechanism: "test".into(),
+        identity_verified: false,
+    };
+    let ds = prepare(&ws, &raw.id, &m, &[], actor, false)
+        .unwrap()
+        .dataset
+        .unwrap();
+    (dir, ws, ds.id)
+}
+
+fn outlier_plan(
+    ws: &Workspace,
+    ds: &str,
+    group_by: Option<&[&str]>,
+    crossover: Option<BeDesign>,
+) -> Result<PlanRecord, crate::error::AppError> {
+    let mut r = request(ds, &[]);
+    r.analysis = AnalysisKind::Outliers;
+    r.outliers = Some(OutlierOptions {
+        group_by: group_by.map(|g| g.iter().map(|c| c.to_string()).collect()),
+        crossover_design: crossover,
+        ..OutlierOptions::default()
+    });
+    create(
+        ws,
+        &r,
+        Governance::Exploration,
+        &EvidenceIndex::default(),
+        Lineage::default(),
+        true,
+    )
+}
+
+#[test]
+fn outlier_group_by_must_name_declared_grouping_columns_once() {
+    let (_d, ws, ds) = grouped_setup();
+    let ok = outlier_plan(&ws, &ds, Some(&["ARM"]), None).unwrap();
+    assert_eq!(
+        ok.request.outliers.as_ref().unwrap().group_by,
+        Some(vec!["ARM".to_string()])
+    );
+
+    let undeclared = outlier_plan(&ws, &ds, Some(&["DOSE"]), None).unwrap_err();
+    assert_eq!(undeclared.code, ErrorCode::InvalidMapping);
+    assert!(
+        undeclared
+            .message
+            .contains("declared in mapping.groups: ARM"),
+        "{}",
+        undeclared.message
+    );
+
+    let empty = outlier_plan(&ws, &ds, Some(&[]), None).unwrap_err();
+    assert_eq!(empty.code, ErrorCode::InvalidSetting);
+
+    let twice = outlier_plan(&ws, &ds, Some(&["ARM", "ARM"]), None).unwrap_err();
+    assert_eq!(twice.code, ErrorCode::InvalidSetting);
+}
+
+#[test]
+fn outlier_group_by_needs_a_dataset_that_declares_grouping_columns() {
+    let (_d, ws, ds) = setup();
+    let err = outlier_plan(&ws, &ds, Some(&["ARM"]), None).unwrap_err();
+    assert_eq!(err.code, ErrorCode::InvalidMapping);
+    assert!(err.message.contains("none"), "{}", err.message);
+}
+
+#[test]
+fn outlier_group_by_cannot_be_combined_with_crossover_delta_screening() {
+    let (_d, ws, ds) = grouped_setup();
+    // Each alone is fine on this dataset...
+    outlier_plan(&ws, &ds, None, Some(BeDesign::TwoByTwo)).unwrap();
+    outlier_plan(&ws, &ds, Some(&["ARM"]), None).unwrap();
+    // ...together they are not.
+    let err = outlier_plan(&ws, &ds, Some(&["ARM"]), Some(BeDesign::TwoByTwo)).unwrap_err();
+    assert_eq!(err.code, ErrorCode::UnsupportedCapability);
+    assert!(err.message.contains("crossover"), "{}", err.message);
+}
+
+#[test]
+fn group_by_is_part_of_the_plan_identity_and_absent_when_unset() {
+    // Unset: the serialized options (which the plan digest hashes) have no `group_by` key, so
+    // plans made before the option existed keep their digests.
+    let v = serde_json::to_value(OutlierOptions::default()).unwrap();
+    assert!(v.get("group_by").is_none(), "{v}");
+
+    let (_d, ws, ds) = grouped_setup();
+    let pooled = outlier_plan(&ws, &ds, None, None).unwrap();
+    let grouped = outlier_plan(&ws, &ds, Some(&["ARM"]), None).unwrap();
+    assert_ne!(pooled.id, grouped.id, "a grouped plan is a different plan");
+    assert_eq!(grouped.group_columns, vec!["ARM".to_string()]);
+}

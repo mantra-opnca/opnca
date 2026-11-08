@@ -164,6 +164,15 @@ pub struct OutlierOptions {
     /// Also screen within-subject crossover deltas (needs period and treatment).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub crossover_design: Option<BeDesign>,
+    /// Compare within strata: columns from the dataset's declared grouping columns
+    /// (`mapping.groups`; a dose-role column declared there is eligible). The cohort-relative
+    /// checks (point fences, trajectory shape, parameter fences, cohort bias) are then fitted
+    /// separately within each stratum; the tuple of values defines the stratum, and a missing
+    /// value is its own stratum. Unset (the default) compares across the whole dataset.
+    /// Kinetic curvature and leave-one-timepoint-out sensitivity are within-profile and
+    /// unaffected. Not available together with `crossover_design`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group_by: Option<Vec<String>>,
 }
 
 impl Default for OutlierOptions {
@@ -526,6 +535,50 @@ pub fn create(
                     }
                 }
                 let o = req.outliers.clone().unwrap_or_default();
+                if let Some(group_by) = &o.group_by {
+                    let declared = &prepared.mapping.groups;
+                    if group_by.is_empty() {
+                        return Err(plan_err(
+                            ErrorCode::InvalidSetting,
+                            "group_by must name at least one declared grouping column; omit it to \
+                             compare across the whole dataset",
+                        )
+                        .field("outliers.group_by"));
+                    }
+                    let mut seen = BTreeSet::new();
+                    for column in group_by {
+                        if !seen.insert(column.as_str()) {
+                            return Err(plan_err(
+                                ErrorCode::InvalidSetting,
+                                format!("group_by lists {column:?} more than once"),
+                            )
+                            .field("outliers.group_by"));
+                        }
+                        if !declared.contains(column) {
+                            return Err(plan_err(
+                                ErrorCode::InvalidMapping,
+                                format!(
+                                    "group_by column {column:?} is not a declared grouping column \
+                                     (declared in mapping.groups: {})",
+                                    if declared.is_empty() {
+                                        "none".to_string()
+                                    } else {
+                                        declared.join(", ")
+                                    }
+                                ),
+                            )
+                            .field("outliers.group_by"));
+                        }
+                    }
+                    if o.crossover_design.is_some() {
+                        return Err(plan_err(
+                            ErrorCode::UnsupportedCapability,
+                            "group_by cannot be combined with crossover_design: crossover-delta \
+                             screening compares each subject across periods and has no grouped form",
+                        )
+                        .field("outliers.group_by"));
+                    }
+                }
                 if !(o.trajectory_quantile > 0.0 && o.trajectory_quantile < 1.0) {
                     return Err(plan_err(
                         ErrorCode::InvalidSetting,
