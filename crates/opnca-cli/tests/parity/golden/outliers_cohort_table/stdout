@@ -1,0 +1,52 @@
+================================================================================
+OBSERVATION OUTLIER SCREENING: 8 flagged point(s) across 6 profile(s)
+================================================================================
+profile_id       time       conc rule                  statistic    threshold
+----------------------------------------------------------------------------
+cohort-03       4.000   265.0560 RobustMad(threshold=3)      29.5186       3.0000
+cohort-03       4.000   265.0560 TukeyIqr(multiplier=1.5)      23.0111       1.5000
+cohort-03       4.000   265.0560 DixonsQ(alpha=0.05)       0.9475       0.5600
+cohort-03       4.000   265.0560 Grubbs(alpha=0.05)       2.0387       1.8213
+cohort-01       0.500    59.0750 KineticCurvature(max_curvature=50)     159.7880      50.0000
+cohort-02       0.500    61.0650 KineticCurvature(max_curvature=50)     170.9160      50.0000
+cohort-03       0.500    62.0390 KineticCurvature(max_curvature=50)     179.2480      50.0000
+cohort-03       2.000    77.9310 KineticCurvature(max_curvature=50)      83.7600      50.0000
+cohort-04       0.500    63.8450 KineticCurvature(max_curvature=50)     190.0080      50.0000
+cohort-05       0.500    64.6010 KineticCurvature(max_curvature=50)     197.6400      50.0000
+cohort-06       0.500    66.2420 KineticCurvature(max_curvature=50)     207.9680      50.0000
+================================================================================
+
+================================================================================
+TRAJECTORY OUTLIER DETECTION (Mahalanobis Distance > 0.90 quantile, scale=Identity)
+================================================================================
+Flagged Profiles (N = 1): ["cohort-03"]
+================================================================================
+
+METRIC OUTLIERS (auclast): 1 subject(s) flagged | Clean Mean = 706.0988, SD = 210.3790
+  - Profile: cohort-03    | Value: 1110.9557 | Rule: RobustMad(threshold=3) | Stat: 3.9561 (Thresh: 3.0000)
+  - Profile: cohort-03    | Value: 1110.9557 | Rule: TukeyIqr(multiplier=1.5) | Stat: 1.3440 (Thresh: 1.5000)
+  - Profile: cohort-03    | Value: 1110.9557 | Rule: DixonsQ(alpha=0.05) | Stat: 0.6750 (Thresh: 0.5600)
+  - Profile: cohort-03    | Value: 1110.9557 | Rule: Grubbs(alpha=0.05) | Stat: 1.9244 (Thresh: 1.8213)
+
+METRIC OUTLIERS (cmax): 1 subject(s) flagged | Clean Mean = 110.9447, SD = 75.4994
+  - Profile: cohort-03    | Value: 265.0560 | Rule: RobustMad(threshold=3) | Stat: 356.0897 (Thresh: 3.0000)
+  - Profile: cohort-03    | Value: 265.0560 | Rule: TukeyIqr(multiplier=1.5) | Stat: 322.4934 (Thresh: 1.5000)
+  - Profile: cohort-03    | Value: 265.0560 | Rule: DixonsQ(alpha=0.05) | Stat: 0.9961 (Thresh: 0.5600)
+  - Profile: cohort-03    | Value: 265.0560 | Rule: Grubbs(alpha=0.05) | Stat: 2.0412 (Thresh: 1.8213)
+
+================================================================================
+COHORT BIAS SENSITIVITY (design-independent; no crossover contrast required)
+================================================================================
+Metric: auclast    | Mean Kind: Geometric | Cohort Mean = 684.4403
+  - Profile: cohort-06    | t = 24.000 | C = 1.4380 | d(mean)/d(C) = 2.988989
+  - Profile: cohort-05    | t = 24.000 | C = 1.8150 | d(mean)/d(C) = 2.695338
+  - Profile: cohort-04    | t = 24.000 | C = 2.3250 | d(mean)/d(C) = 2.391117
+  - Profile: cohort-02    | t = 24.000 | C = 3.7570 | d(mean)/d(C) = 1.901071
+  - Profile: cohort-01    | t = 24.000 | C = 4.7400 | d(mean)/d(C) = 1.703091
+Metric: cmax       | Mean Kind: Geometric | Cohort Mean = 97.8022
+  - Profile: cohort-02    | t = 2.000 | C = 79.7730 | d(mean)/d(C) = 0.204334
+  - Profile: cohort-05    | t = 1.000 | C = 79.7920 | d(mean)/d(C) = 0.204286
+  - Profile: cohort-04    | t = 1.000 | C = 80.1880 | d(mean)/d(C) = 0.203277
+  - Profile: cohort-01    | t = 2.000 | C = 80.3670 | d(mean)/d(C) = 0.202824
+  - Profile: cohort-06    | t = 1.000 | C = 80.4920 | d(mean)/d(C) = 0.202509
+================================================================================

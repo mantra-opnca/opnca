@@ -10,6 +10,9 @@
 //! Intentional, CHANGELOG-recorded re-blesses: `explain_theoph` (issue #66: `explain` now
 //! gives every candidate's rejection reasons and the production selection).
 //!
+//! The `outliers_*` cases were added for issue #72 and captured from the binary before
+//! group-aware screening, so the pooled (no `--group-col`) output stays byte-compatible.
+//!
 //! Re-bless only for an intentional, CHANGELOG-recorded change:
 //! `OPNCA_PARITY_BLESS=1 cargo test -p opnca-cli --test cli_parity`.
 
@@ -49,6 +52,13 @@ const CASES: &[(&str, &str)] = &[
     ("tensors_config_conventional", "tensors --input {ROOT}/docs/assets/data/cohort_sample.csv --config {ROOT}/crates/opnca-cli/tests/parity/configs/docs_example.toml --stage prepared --output {TMP}/t.npz"),
     ("err_nonpositive_tau", "calculate --input {ROOT}/docs/assets/data/theoph_sample.csv --tau=0 --metrics auctau --output {TMP}/out.csv"),
     ("explain_theoph", "explain --input {ROOT}/docs/assets/data/theoph_sample.csv --profile 1 --metric lambda_z --show candidate-table,selection-rules,quality-flags"),
+    // Pooled `opnca outliers` output (issue #72 pins it before group-aware screening is added,
+    // so the pooled path is checkable as byte-compatible).
+    ("outliers_cohort_table", "outliers --input {ROOT}/docs/assets/data/cohort_sample.csv --metrics auclast,cmax"),
+    ("outliers_cohort_csv", "outliers --input {ROOT}/docs/assets/data/cohort_sample.csv --metrics auclast,cmax --format csv"),
+    ("outliers_cohort_json", "outliers --input {ROOT}/docs/assets/data/cohort_sample.csv --metrics auclast,cmax --format json"),
+    ("outliers_cohort_log_csv", "outliers --input {ROOT}/docs/assets/data/cohort_sample.csv --metrics auclast,cmax --scale log --format csv"),
+    ("outliers_cohort_reference_csv", "outliers --input {ROOT}/docs/assets/data/cohort_sample.csv --metrics auclast,cmax --engine reference --format csv"),
 ];
 
 /// Canonical path without the Windows verbatim prefix (`\\?\`), under which `/` in
