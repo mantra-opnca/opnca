@@ -12,6 +12,7 @@ pub mod mcp;
 pub mod metabolite;
 pub mod morphometry;
 pub mod outliers;
+pub mod outliers_grouped;
 pub mod review;
 pub mod run_bundle;
 pub mod sampling_design;

@@ -60,6 +60,15 @@ pub fn run(args: OutlierArgs) -> Result<(), String> {
         })
         .collect::<Result<_, _>>()?;
 
+    if !args.group_cols.is_empty() && args.period_col.is_some() && args.treatment_col.is_some() {
+        return Err(
+            "--group-col cannot be combined with --period-col/--treatment-col: crossover-delta \
+             screening compares each subject across periods and has no grouped form; run it \
+             without --group-col (pooled), or drop the crossover columns to compare within groups"
+                .into(),
+        );
+    }
+
     let scale: OutlierScale = args.scale.into();
     let exposure = exposure_spec(&args.exposure)?;
     let tensor = TensorEngine::new(NdarrayBackend);
@@ -124,6 +133,14 @@ pub fn run(args: OutlierArgs) -> Result<(), String> {
             let b = batch_from_columns(&raw).map_err(|e| e.to_string())?;
             (b, None)
         };
+
+    // Group-aware screening (issue #72) is a separate path, so the pooled output below is
+    // unchanged whenever no --group-col is given.
+    if !args.group_cols.is_empty() {
+        return crate::commands::outliers_grouped::run(
+            &args, &batch, &rules, scale, &exposure, &metrics,
+        );
+    }
 
     // 1. Observation outlier screening
     let obs_report: ObservationOutlierReport = match args.engine {
@@ -369,7 +386,7 @@ pub fn run(args: OutlierArgs) -> Result<(), String> {
     Ok(())
 }
 
-fn write_output(path: &Path, content: &str) -> Result<(), String> {
+pub(crate) fn write_output(path: &Path, content: &str) -> Result<(), String> {
     if let Some(parent) = path.parent() {
         if !parent.as_os_str().is_empty() {
             fs::create_dir_all(parent).map_err(|e| {

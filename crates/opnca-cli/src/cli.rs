@@ -938,6 +938,16 @@ pub struct OutlierArgs {
     pub missing_col: Option<String>,
     #[arg(long)]
     pub excluded_col: Option<String>,
+    /// Comparison-group column (repeatable, e.g. `--group-col DOSE`): fit the cohort-relative
+    /// checks (point fences, trajectory shape, parameter fences, cohort bias) separately
+    /// within each group, instead of across the whole file. Each value must be constant
+    /// within a profile; a blank or `NA` value is kept as its own (missing) group. A group
+    /// with fewer than 3 profiles is reported as not screened for trajectory shape (2 for
+    /// cohort bias), never pooled into another group. Kinetic curvature and
+    /// leave-one-timepoint-out sensitivity are within-profile and unaffected. Not supported
+    /// together with `--period-col`/`--treatment-col` (crossover-delta screening).
+    #[arg(long = "group-col", value_name = "COLUMN")]
+    pub group_cols: Vec<String>,
     #[command(flatten)]
     pub exposure: ExposureOptions,
 
