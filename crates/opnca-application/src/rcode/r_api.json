@@ -5,7 +5,7 @@
   "source": "bindings/r submodule (opnca-r 83fc2f3): R/opnca.R, R/tensors.R, R/data_conventions.R, R/app.R",
   "note": "Curated from the R sources and roxygen documentation; argument names and defaults are checked against formals() by a drift test. Defaults are given exactly as R deparses them; null means the argument has no default. Every analysis function makes one batch-level call into the Rust core (no R-side loop over profiles). The package is for research use; see ?opnca, section 'Intended use'.",
   "conventions": {
-    "units": "The engine is unit-agnostic, but opnca's labels assume concentration ng/mL, time h, dose mg; an MCP run's data.csv is always in those units.",
+    "units": "The engine is unit-agnostic. Unit labels default to concentration ng/mL, time h, dose mg and can be declared with units = opnca_units(); they are labels only and nothing is converted, so the data must already be in one consistent unit per role. An MCP run's data.csv is always in ng/mL, h and mg.",
     "state_columns": "blq, missing and excluded name logical columns (as.logical is applied); an MCP run's data.csv stores them as the strings \"true\"/\"false\", so convert with == \"true\".",
     "route": "Every profile needs a route column value: iv-bolus (iv, intravenous-bolus, bolus), iv-infusion (infusion, intravenous-infusion), extravascular (ev, po, oral); case-insensitive, '-', '_' and spaces ignored.",
     "estimands": "Rows carry an estimand column: observed_only, model_assisted (censored-lognormal terminal fit) or multiple_imputation. These are different estimands; filter on estimand before summarising and never pool them."
@@ -14,7 +14,7 @@
     {
       "name": "opnca",
       "summary": "Run a tensor-native (or reference-engine) NCA calculation over a whole batch of concentration-time profiles.",
-      "signature": "opnca(data, id = \"USUBJID\", time = \"ACTUAL_TIME\", nominal_time = NULL, concentration = \"CONC\", dose = \"DOSE\", route = \"ROUTE\", infusion_duration = NULL, lloq = NULL, blq = NULL, missing = NULL, excluded = NULL, tau = NULL, blq_predose = \"zero\", blq_postdose = \"exclude\", blq_terminal = \"exclude\", missingness = c(\"exclude-and-bridge\", \"exclude-no-bridge\", \"multiple-imputation\"), model = blq_model(), imputation = imputation_model(), engine = c(\"tensor\", \"reference\"), reference_terminal = c(\"rolling\", \"refit\"), exposure_engine = c(\"fused\", \"blocked\"), integration = c(\"linear-up-log-down\", \"linear\", \"log-down\"), aumc_linear_rule = c(\"trapezoid-on-moment\", \"exact-piecewise-linear\"), iv_bolus_c0 = c(\"back-extrapolate\", \"none\"), metrics = c(\"cmax\", \"tmax\", \"auclast\", \"lambda_z\", \"half_life\"), terminal = terminal_rules(), route_require_identifiable_systemic_volume = TRUE, max_memory_mb = 512, chunk_size = NULL, group_by = NULL)",
+      "signature": "opnca(data, id = \"USUBJID\", time = \"ACTUAL_TIME\", nominal_time = NULL, concentration = \"CONC\", dose = \"DOSE\", route = \"ROUTE\", infusion_duration = NULL, lloq = NULL, blq = NULL, missing = NULL, excluded = NULL, tau = NULL, blq_predose = \"zero\", blq_postdose = \"exclude\", blq_terminal = \"exclude\", missingness = c(\"exclude-and-bridge\", \"exclude-no-bridge\", \"multiple-imputation\"), model = blq_model(), imputation = imputation_model(), engine = c(\"tensor\", \"reference\"), reference_terminal = c(\"rolling\", \"refit\"), exposure_engine = c(\"fused\", \"blocked\"), integration = c(\"linear-up-log-down\", \"linear\", \"log-down\"), aumc_linear_rule = c(\"trapezoid-on-moment\", \"exact-piecewise-linear\"), iv_bolus_c0 = c(\"back-extrapolate\", \"none\"), metrics = c(\"cmax\", \"tmax\", \"auclast\", \"lambda_z\", \"half_life\"), terminal = terminal_rules(), route_require_identifiable_systemic_volume = TRUE, max_memory_mb = 512, chunk_size = NULL, group_by = NULL, units = opnca_units())",
       "arguments": [
         {"name": "data", "default": null, "meaning": "Data frame with one row per observation."},
         {"name": "id", "default": "\"USUBJID\"", "meaning": "Profile identifier column(s). Several columns (e.g. c(\"SIM_ID\", \"USUBJID\")) build the composite PROFILE_KEY (values joined with |, | and backslash escaped) and are returned after profile_id."},
@@ -46,7 +46,8 @@
         {"name": "route_require_identifiable_systemic_volume", "default": "TRUE", "meaning": "Report Vss only when the systemic volume is identifiable for the route."},
         {"name": "max_memory_mb", "default": "512", "meaning": "Working-memory target per chunk in MB; NULL, Inf or <= 0 for unlimited (one batch). Changes chunking (and the per-chunk input_hash), never values."},
         {"name": "chunk_size", "default": "NULL", "meaning": "Optional explicit profiles-per-chunk override."},
-        {"name": "group_by", "default": "NULL", "meaning": "Grouping columns (profile metadata such as cohort, arm, dose; any number, in summary order; names relabel, e.g. c(COHORT = \"GROUP:COHORT\")). Values are returned as text after profile_id, must be constant within a profile (blank/NA is its own missing group) and never change an estimate or hash; summary(fit) summarises by their full combination."}
+        {"name": "group_by", "default": "NULL", "meaning": "Grouping columns (profile metadata such as cohort, arm, dose; any number, in summary order; names relabel, e.g. c(COHORT = \"GROUP:COHORT\")). Values are returned as text after profile_id, must be constant within a profile (blank/NA is its own missing group) and never change an estimate or hash; summary(fit) summarises by their full combination."},
+        {"name": "units", "default": "opnca_units()", "meaning": "Unit labels (an opnca_units() object): the concentration, time and dose words shown in the unit column. Labels only: nothing is converted or rescaled, so supply every value in one consistent unit per role. Changing only the labels changes input_hash, never an estimate or plan_hash. An MCP run's data.csv is always ng/mL, h and mg."}
       ],
       "returns": "An opnca_fit object (list with results, groups and call_args); use as.data.frame(), summary(), diagnostics() or terminal_candidates().",
       "result_columns": {
@@ -54,7 +55,7 @@
         "metric": "Metric token.",
         "estimand": "observed_only, model_assisted or multiple_imputation.",
         "value": "Estimate (NaN when status is not ok).",
-        "unit": "Unit label (ng/mL, h, mg based).",
+        "unit": "Unit label composed from the declared concentration, time and dose labels (default ng/mL, h, mg based).",
         "status": "ok, not_identifiable, insufficient_data, ... (why a value is unavailable).",
         "flags": "Quality flags joined by ';' (e.g. c0_back_extrapolated, missing_segment_bridged).",
         "engine": "Engine label (tensor, reference:rolling, tensor+censored-lognormal, ...).",
@@ -222,7 +223,7 @@
     {
       "name": "validate_engines",
       "summary": "Cross-check the tensor and reference engines on the user's own batch across every supported metric.",
-      "signature": "validate_engines(data, id = \"USUBJID\", time = \"ACTUAL_TIME\", concentration = \"CONC\", dose = \"DOSE\", route = \"ROUTE\", lloq = NULL, engines = c(\"tensor\", \"reference\"), compatibility = \"pknca\")",
+      "signature": "validate_engines(data, id = \"USUBJID\", time = \"ACTUAL_TIME\", concentration = \"CONC\", dose = \"DOSE\", route = \"ROUTE\", lloq = NULL, engines = c(\"tensor\", \"reference\"), compatibility = \"pknca\", units = opnca_units())",
       "arguments": [
         {"name": "data", "default": null, "meaning": "Data frame as for opnca()."},
         {"name": "id", "default": "\"USUBJID\"", "meaning": "Profile identifier column."},
@@ -232,14 +233,15 @@
         {"name": "route", "default": "\"ROUTE\"", "meaning": "Route column."},
         {"name": "lloq", "default": "NULL", "meaning": "Optional LLOQ column."},
         {"name": "engines", "default": "c(\"tensor\", \"reference\")", "meaning": "Interface parity only; both engines are always compared."},
-        {"name": "compatibility", "default": "\"pknca\"", "meaning": "Terminal compatibility mode."}
+        {"name": "compatibility", "default": "\"pknca\"", "meaning": "Terminal compatibility mode."},
+        {"name": "units", "default": "opnca_units()", "meaning": "Unit labels (an opnca_units() object): the concentration, time and dose words shown in the unit column. Labels only: nothing is converted or rescaled, so supply every value in one consistent unit per role. Changing only the labels changes input_hash, never an estimate or plan_hash. An MCP run's data.csv is always ng/mL, h and mg."}
       ],
       "returns": "A data frame of per-profile, per-metric values from both engines with an agree column."
     },
     {
       "name": "opnca_bioequivalence",
       "summary": "Average bioequivalence (TOST) and the difference-from-zero test on canonical or custom crossover/parallel designs.",
-      "signature": "opnca_bioequivalence(data, id = \"USUBJID\", time = \"ACTUAL_TIME\", concentration = \"CONC\", dose = \"DOSE\", route = \"ROUTE\", period = \"PERIOD\", treatment = \"TREATMENT\", sequence = NULL, subject = NULL, design = c(\"2x2\", \"2x4\", \"parallel\", \"williams\"), design_file = NULL, test_treatments = NULL, metrics = c(\"auclast\", \"cmax\"), alpha = 0.05, lower_limit = 0.8, upper_limit = 1.25, rba_alpha = 0.05, joint = FALSE, bootstrap = FALSE, bootstrap_replicates = 1000L, bootstrap_seed = 20260824, sensitivity = FALSE, lloq = NULL, blq = NULL, missing = NULL, excluded = NULL, blq_predose = \"zero\", blq_postdose = \"exclude\", blq_terminal = \"exclude\", missingness = c(\"exclude-and-bridge\", \"exclude-no-bridge\"), integration = c(\"linear-up-log-down\", \"linear\", \"log-down\"), iv_bolus_c0 = c(\"back-extrapolate\", \"none\"), engine = c(\"tensor\", \"reference\"))",
+      "signature": "opnca_bioequivalence(data, id = \"USUBJID\", time = \"ACTUAL_TIME\", concentration = \"CONC\", dose = \"DOSE\", route = \"ROUTE\", period = \"PERIOD\", treatment = \"TREATMENT\", sequence = NULL, subject = NULL, design = c(\"2x2\", \"2x4\", \"parallel\", \"williams\"), design_file = NULL, test_treatments = NULL, metrics = c(\"auclast\", \"cmax\"), alpha = 0.05, lower_limit = 0.8, upper_limit = 1.25, rba_alpha = 0.05, joint = FALSE, bootstrap = FALSE, bootstrap_replicates = 1000L, bootstrap_seed = 20260824, sensitivity = FALSE, lloq = NULL, blq = NULL, missing = NULL, excluded = NULL, blq_predose = \"zero\", blq_postdose = \"exclude\", blq_terminal = \"exclude\", missingness = c(\"exclude-and-bridge\", \"exclude-no-bridge\"), integration = c(\"linear-up-log-down\", \"linear\", \"log-down\"), iv_bolus_c0 = c(\"back-extrapolate\", \"none\"), engine = c(\"tensor\", \"reference\"), units = opnca_units())",
       "arguments": [
         {"name": "data", "default": null, "meaning": "Data frame of observations."},
         {"name": "id", "default": "\"USUBJID\"", "meaning": "Profile (or subject) identifier; a composite id_P<period> is built when ids repeat across periods."},
@@ -274,7 +276,8 @@
         {"name": "missingness", "default": "c(\"exclude-and-bridge\", \"exclude-no-bridge\")", "meaning": "Missing-sample handling (no multiple imputation)."},
         {"name": "integration", "default": "c(\"linear-up-log-down\", \"linear\", \"log-down\")", "meaning": "AUC rule for auclast, as in opnca()."},
         {"name": "iv_bolus_c0", "default": "c(\"back-extrapolate\", \"none\")", "meaning": "IV-bolus leading area, as in opnca()."},
-        {"name": "engine", "default": "c(\"tensor\", \"reference\")", "meaning": "Engine for per-profile exposure."}
+        {"name": "engine", "default": "c(\"tensor\", \"reference\")", "meaning": "Engine for per-profile exposure."},
+        {"name": "units", "default": "opnca_units()", "meaning": "Unit labels (an opnca_units() object): the concentration, time and dose words shown in the unit column. Labels only: nothing is converted or rescaled, so supply every value in one consistent unit per role. Changing only the labels changes input_hash, never an estimate or plan_hash. An MCP run's data.csv is always ng/mL, h and mg."}
       ],
       "returns": "An opnca_be object: summaries (metric, reference_treatment, test_treatment, gmr, log_diff, se_log_diff, ci_lower, ci_upper, intra_subject_cv, total_error_variance, df, p_value_tost, is_be_regulatory, rsabe_applicable, rsabe_passed, rba_alpha, rba_ci_lower, rba_ci_upper, p_value_difference, is_significantly_different), joint, bootstrap, sensitivity.",
       "mcp_mapping": {"bioequivalence.design": "design", "bioequivalence.alpha": "alpha", "bioequivalence.lower_limit": "lower_limit", "bioequivalence.upper_limit": "upper_limit", "bioequivalence.rba_alpha": "rba_alpha", "bioequivalence.decision_sensitivity": "sensitivity", "engine.name": "engine", "integration.method": "integration", "integration.iv_bolus_c0": "iv_bolus_c0", "blq.*": "blq_predose / blq_postdose / blq_terminal", "missingness.policy": "missingness", "analysis population": "an MCP BE run first drops fully excluded profiles and, for 2x2 and Williams designs, subjects without every period; the generated analysis.R applies the same filter before calling this function"}
@@ -297,7 +300,7 @@
     {
       "name": "screen_outliers",
       "summary": "Multi-tier diagnostic outlier screening (observation, trajectory, metric, LOTO and cohort-bias sensitivity). Never changes analysis membership.",
-      "signature": "screen_outliers(data, id = \"USUBJID\", time = \"ACTUAL_TIME\", concentration = \"CONC\", dose = \"DOSE\", route = \"ROUTE\", lloq_col = NULL, blq_col = NULL, missing_col = NULL, excluded_col = NULL, integration = c(\"linear-up-log-down\", \"linear\", \"log-down\"), iv_bolus_c0 = c(\"back-extrapolate\", \"none\"), blq_predose = \"zero\", blq_postdose = \"exclude\", blq_terminal = \"exclude\", missingness = c(\"exclude-and-bridge\", \"exclude-no-bridge\"), scale = c(\"identity\", \"log\"), rules = point_outlier_rules(), trajectory_quantile = 0.9, metrics = c(\"auclast\", \"cmax\"), run_observation = TRUE, run_trajectory = TRUE, run_metric = TRUE, loto_sensitivity = TRUE, bias_sensitivity = TRUE, engine = c(\"tensor\", \"reference\"))",
+      "signature": "screen_outliers(data, id = \"USUBJID\", time = \"ACTUAL_TIME\", concentration = \"CONC\", dose = \"DOSE\", route = \"ROUTE\", lloq_col = NULL, blq_col = NULL, missing_col = NULL, excluded_col = NULL, integration = c(\"linear-up-log-down\", \"linear\", \"log-down\"), iv_bolus_c0 = c(\"back-extrapolate\", \"none\"), blq_predose = \"zero\", blq_postdose = \"exclude\", blq_terminal = \"exclude\", missingness = c(\"exclude-and-bridge\", \"exclude-no-bridge\"), scale = c(\"identity\", \"log\"), rules = point_outlier_rules(), trajectory_quantile = 0.9, metrics = c(\"auclast\", \"cmax\"), run_observation = TRUE, run_trajectory = TRUE, run_metric = TRUE, loto_sensitivity = TRUE, bias_sensitivity = TRUE, engine = c(\"tensor\", \"reference\"), units = opnca_units())",
       "arguments": [
         {"name": "data", "default": null, "meaning": "Data frame of observations."},
         {"name": "id", "default": "\"USUBJID\"", "meaning": "Profile identifier column."},
@@ -324,7 +327,8 @@
         {"name": "run_metric", "default": "TRUE", "meaning": "Run tier 3."},
         {"name": "loto_sensitivity", "default": "TRUE", "meaning": "Leave-one-timepoint-out sensitivity."},
         {"name": "bias_sensitivity", "default": "TRUE", "meaning": "Cohort geometric/arithmetic mean sensitivity."},
-        {"name": "engine", "default": "c(\"tensor\", \"reference\")", "meaning": "Engine."}
+        {"name": "engine", "default": "c(\"tensor\", \"reference\")", "meaning": "Engine."},
+        {"name": "units", "default": "opnca_units()", "meaning": "Unit labels (an opnca_units() object): the concentration, time and dose words shown in the unit column. Labels only: nothing is converted or rescaled, so supply every value in one consistent unit per role. Changing only the labels changes input_hash, never an estimate or plan_hash. An MCP run's data.csv is always ng/mL, h and mg."}
       ],
       "returns": "An opnca_outliers object: observation_outliers, trajectory_outliers, metric_outliers, sensitivity_leverage, bias_sensitivity. Flags are diagnostics, not data errors.",
       "mcp_mapping": {"outliers.scale": "scale", "outliers.*_threshold / iqr_multiplier / *_alpha / max_curvature": "rules = point_outlier_rules(...)", "outliers.trajectory_quantile": "trajectory_quantile", "outliers.loto_sensitivity": "loto_sensitivity", "outliers.bias_sensitivity": "bias_sensitivity", "outliers.crossover_design": "no R equivalent (crossover-delta screening is CLI/MCP only)"}
@@ -332,7 +336,7 @@
     {
       "name": "opnca_tensors",
       "summary": "Export the aligned analysis tensors (input and policy-prepared stages) of a batch.",
-      "signature": "opnca_tensors(data, id = \"USUBJID\", time = \"ACTUAL_TIME\", nominal_time = NULL, concentration = \"CONC\", dose = \"DOSE\", route = \"ROUTE\", lloq = NULL, blq = NULL, missing = NULL, excluded = NULL, blq_predose = \"zero\", blq_postdose = \"exclude\", blq_terminal = \"exclude\", missingness = c(\"exclude-and-bridge\", \"exclude-no-bridge\"), engine = c(\"tensor\", \"reference\"), stage = c(\"both\", \"input\", \"prepared\"), fields = NULL, output = NULL)",
+      "signature": "opnca_tensors(data, id = \"USUBJID\", time = \"ACTUAL_TIME\", nominal_time = NULL, concentration = \"CONC\", dose = \"DOSE\", route = \"ROUTE\", lloq = NULL, blq = NULL, missing = NULL, excluded = NULL, blq_predose = \"zero\", blq_postdose = \"exclude\", blq_terminal = \"exclude\", missingness = c(\"exclude-and-bridge\", \"exclude-no-bridge\"), engine = c(\"tensor\", \"reference\"), stage = c(\"both\", \"input\", \"prepared\"), fields = NULL, output = NULL, units = opnca_units())",
       "arguments": [
         {"name": "data", "default": null, "meaning": "Data frame of observations."},
         {"name": "id", "default": "\"USUBJID\"", "meaning": "Profile identifier column."},
@@ -352,7 +356,8 @@
         {"name": "engine", "default": "c(\"tensor\", \"reference\")", "meaning": "Engine applying the policies."},
         {"name": "stage", "default": "c(\"both\", \"input\", \"prepared\")", "meaning": "Which snapshot(s)."},
         {"name": "fields", "default": "NULL", "meaning": "Optional subset of tensor/mask fields."},
-        {"name": "output", "default": "NULL", "meaning": "Optional .npz path for a portable export plus manifest."}
+        {"name": "output", "default": "NULL", "meaning": "Optional .npz path for a portable export plus manifest."},
+        {"name": "units", "default": "opnca_units()", "meaning": "Unit labels (an opnca_units() object): the concentration, time and dose words shown in the unit column. Labels only: nothing is converted or rescaled, so supply every value in one consistent unit per role. Changing only the labels changes input_hash, never an estimate or plan_hash. An MCP run's data.csv is always ng/mL, h and mg."}
       ],
       "returns": "An opnca_analysis_tensors object (axes, coordinates, tensors, masks, metadata); conventional observed-only data only."
     },
@@ -376,14 +381,27 @@
       "returns": "A named list of opnca() column arguments; warns for unmatched required roles."
     },
     {
+      "name": "opnca_units",
+      "summary": "Declare the concentration, time and dose labels of a calculation (labels only; nothing is converted).",
+      "signature": "opnca_units(concentration = \"ng/mL\", time = \"h\", dose = \"mg\")",
+      "arguments": [
+        {"name": "concentration", "default": "\"ng/mL\"", "meaning": "Label for concentration values: one string, trimmed, not empty, no control characters, at most 64 characters; case and Unicode kept."},
+        {"name": "time", "default": "\"h\"", "meaning": "Label for time values."},
+        {"name": "dose", "default": "\"mg\"", "meaning": "Label for dose values."}
+      ],
+      "returns": "An opnca_units object, passed as the units argument of opnca() and the other analysis functions."
+    },
+    {
       "name": "opnca_app",
       "summary": "Launch the local, loopback-only interactive app (browse profiles, build an opnca() call, morphometry and FIM views).",
-      "signature": "opnca_app(data = NULL, host = \"127.0.0.1\", port = 0L, browse = interactive())",
+      "signature": "opnca_app(data = NULL, host = \"127.0.0.1\", port = 0L, browse = interactive(), base_path = NULL, allowed_hosts = NULL)",
       "arguments": [
         {"name": "data", "default": "NULL", "meaning": "Optional data frame (defaults to the bundled theoph_sample.csv)."},
         {"name": "host", "default": "\"127.0.0.1\"", "meaning": "Loopback host (127.0.0.1 or localhost)."},
         {"name": "port", "default": "0L", "meaning": "Port, or 0 for a free ephemeral port."},
-        {"name": "browse", "default": "interactive()", "meaning": "Open the app once ready."}
+        {"name": "browse", "default": "interactive()", "meaning": "Open the app once ready."},
+        {"name": "base_path", "default": "NULL", "meaning": "Path a reverse proxy exposes the app under."},
+        {"name": "allowed_hosts", "default": "NULL", "meaning": "Extra Host header values to accept."}
       ],
       "returns": "An OpncaAppSession; stop it with stop_opnca_app()."
     },
