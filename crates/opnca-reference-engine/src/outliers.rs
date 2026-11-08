@@ -623,12 +623,9 @@ pub fn detect_trajectory_outliers_reference(
 
     let mut sorted = mahalanobis_distance.clone();
     sorted.sort_by(|a, b| a.partial_cmp(b).unwrap());
-    let cutoff = if sorted.is_empty() {
-        0.0
-    } else {
-        let idx = ((sorted.len() - 1) as f64 * threshold_quantile).round() as usize;
-        sorted[idx.min(sorted.len() - 1)]
-    };
+    // Linear-interpolated quantile (the same definition Tier 1 IQR and Tier 3 use). A rounded
+    // order statistic here agreed with the tensor engine only when (n - 1) * q is an integer.
+    let cutoff = quantile_ref(&sorted, threshold_quantile);
     let flagged_profiles: Vec<bool> = mahalanobis_distance.iter().map(|&d| d > cutoff).collect();
 
     // LOTO max AUC swing under the exposure policy, by brute-force recomputation.

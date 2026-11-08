@@ -21,6 +21,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The evidence claim `opnca.limit.csv-units-fixed` (revision 2) now states that the direct CSV labels default to `ng/mL`, `h` and `mg` and can be declared; it was rewritten rather than retired. Evidence bundle `2026.11.0` is immutable and still carries revision 1.
 - Selecting no grouping column leaves every output unchanged (the 31 pinned CLI parity cases are byte-identical), and selecting one never changes an estimate, `plan_hash` or `input_hash`.
 
+### Fixed
+
+- Tier 2 trajectory screening in the `reference` engine now takes its flag cutoff as the linear-interpolated quantile of the cohort's Mahalanobis distances, the definition the tensor engine (and the reference engine's own Tier 1 IQR and Tier 3 fences) already used. It previously took a rounded order statistic, so the two engines agreed only when `(n - 1) * q` was an integer; at the default `--trajectory-quantile 0.90` and six profiles they disagreed. The tensor engine's output is unchanged, and so is the reference engine's wherever `(n - 1) * q` is an integer. The pinned `outliers_cohort_reference_csv` parity golden was re-blessed for this (one line: `cohort-03` is now flagged, as in the tensor engine). This is groundwork for group-aware outlier screening (issue #72), where small strata make the difference routine.
+
 ## [0.2.0] - 2026-11-03
 
 ### Added
