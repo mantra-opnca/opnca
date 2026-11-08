@@ -144,7 +144,11 @@ pub struct Units {
 }
 
 impl Units {
-    /// The units every result is labelled with (the engines' unit labels).
+    /// The canonical units the application/MCP workflow converts every dataset to with the
+    /// explicit `convert_units` transform before calculation, and so the labels its results
+    /// carry. This is a verified conversion target from a closed vocabulary. It is separate
+    /// from the free-text display labels a direct CLI/R caller may declare for
+    /// already-scaled input (`opnca_types::UnitSpecification`), which are never converted.
     pub const CANONICAL: Units = Units {
         concentration: ConcentrationUnit::NgPerMl,
         time: TimeUnit::Hour,

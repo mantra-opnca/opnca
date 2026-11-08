@@ -14,6 +14,8 @@ use opnca_application::config::load_config_layer;
 use opnca_application::resolve::{resolve, Layer, LayerKind, ResolveInput};
 
 pub fn run(args: TensorsArgs) -> Result<(), String> {
+    // Input metadata, validated before any file is read; never a scientific setting.
+    let units = args.units.to_spec()?;
     let (blq, missingness) = policies(&args)?;
 
     let stages: &[TensorStage] = match args.stage {
@@ -47,7 +49,7 @@ pub fn run(args: TensorsArgs) -> Result<(), String> {
     for line in groups.missing_notes() {
         eprintln!("{line}");
     }
-    let batch = input::batch_from_columns(&raw).map_err(|e| e.to_string())?;
+    let batch = input::batch_from_columns_with_units(&raw, &units).map_err(|e| e.to_string())?;
 
     let engine = match args.engine {
         EngineChoice::Tensor => SnapshotEngine::Tensor,

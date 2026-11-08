@@ -1,9 +1,9 @@
 id = "opnca.limit.csv-units-fixed"
-revision = 1
+revision = 2
 type = "implementation_fact"
 strength = "method"
-statement = "When opnca builds a calculation batch from CSV columns it labels units as ng/mL for concentration, h for time and mg for dose; these labels are fixed in the ingestion code, not read from the data, so data must already be in those units for the reported unit labels to be correct."
-tags = ["units", "csv", "ingestion", "concentration_units", "dose_units", "time_units", "limitation"]
+statement = "When opnca builds a calculation batch from CSV columns it labels concentration, time and dose with ng/mL, h and mg unless the caller declares other labels (direct CLI `--concentration-unit`, `--time-unit`, `--dose-unit`; R `opnca_units()`). The labels are opaque display text: they are not read from the data, not parsed, not converted and not checked for dimensional validity, and the numeric values are never rescaled, so the data must already be in one consistent unit per role for the reported unit labels, and derived units such as clearance and volume, to be correct. The application and MCP path is separate: it converts declared source units to ng/mL, h and mg explicitly before calculation."
+tags = ["units", "csv", "ingestion", "concentration_units", "dose_units", "time_units", "unit_labels", "limitation"]
 exceptions = []
 conflicts = []
 related = []
@@ -14,13 +14,13 @@ settings = []
 [implementation_check]
 kind = "documented_limit"
 path = "crates/opnca-io/src/input.rs"
-needle = "concentration: \"ng/mL\".into(),"
+needle = "pub fn batch_from_columns_with_units("
 
 [source]
 id = "opnca-repo"
 section = "crates/opnca-io/src/input.rs"
 page = ""
-paragraph = "UnitSpecification in the batch builder"
+paragraph = "batch_from_columns_with_units and the default UnitSpecification (issue #71)"
 excerpt = ""
 
 [review]

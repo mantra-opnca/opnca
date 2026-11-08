@@ -11,7 +11,7 @@ use opnca_io::input::RawColumns;
 use opnca_policy::MissingnessPolicy;
 use opnca_reference_engine::ReferenceEngine;
 use opnca_tensor_engine::TensorEngine;
-use opnca_types::{BatchInput, MetricResult};
+use opnca_types::{BatchInput, MetricResult, UnitSpecification};
 use serde_json::{json, Value};
 
 use crate::error::{AppError, AppResult, Stage};
@@ -71,8 +71,21 @@ fn exec_err(e: impl std::fmt::Display) -> AppError {
     AppError::internal(Stage::Execution, e.to_string())
 }
 
-/// Run the calculation over the whole raw input.
+/// Run the calculation over the whole raw input, labelled with the default units
+/// (`ng/mL`, `h`, `mg`). The application/MCP path always runs on canonical data (after
+/// the explicit `convert_units` transform), so it uses this wrapper.
 pub fn run_calculation(raw: &RawColumns, a: &EffectiveAnalysis) -> AppResult<CalculationOutput> {
+    run_calculation_with_units(raw, a, &UnitSpecification::default())
+}
+
+/// Run the calculation over the whole raw input, labelling results with caller-declared
+/// `units` (issue #71). The labels are display/provenance metadata only: they never reach
+/// a scientific setting, so `plan_hash` and every estimate are unchanged.
+pub fn run_calculation_with_units(
+    raw: &RawColumns,
+    a: &EffectiveAnalysis,
+    units: &UnitSpecification,
+) -> AppResult<CalculationOutput> {
     let results = match a.engine {
         EngineSpec::Tensor { exposure } => {
             let engine = TensorEngine::new(NdarrayBackend);
@@ -80,6 +93,7 @@ pub fn run_calculation(raw: &RawColumns, a: &EffectiveAnalysis) -> AppResult<Cal
                 (Some(policy), _) => gather::gather_tensor_imputed_chunked(
                     &engine,
                     raw,
+                    units,
                     &a.metrics,
                     &a.integration,
                     &a.terminal,
@@ -92,6 +106,7 @@ pub fn run_calculation(raw: &RawColumns, a: &EffectiveAnalysis) -> AppResult<Cal
                 (None, Some(policy)) => gather::gather_tensor_censored_chunked(
                     &engine,
                     raw,
+                    units,
                     &a.metrics,
                     &a.integration,
                     &a.terminal,
@@ -104,6 +119,7 @@ pub fn run_calculation(raw: &RawColumns, a: &EffectiveAnalysis) -> AppResult<Cal
                 (None, None) => gather::gather_tensor_chunked_with_strategy(
                     &engine,
                     raw,
+                    units,
                     &a.metrics,
                     &a.integration,
                     &a.terminal,
@@ -122,6 +138,7 @@ pub fn run_calculation(raw: &RawColumns, a: &EffectiveAnalysis) -> AppResult<Cal
             gather::gather_reference_chunked(
                 &engine,
                 raw,
+                units,
                 &a.metrics,
                 &a.integration,
                 &a.terminal,

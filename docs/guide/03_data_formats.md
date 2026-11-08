@@ -17,7 +17,7 @@ nav_order: 3
 | Subject Identifier | `USUBJID` | Yes | String / Integer | Unique identifier for each subject or profile occasion. |
 | Actual Time | `ACTUAL_TIME` | Yes | Float (`f64`) | Actual blood collection elapsed time from dosing (e.g. hours). |
 | Nominal Time | `NOMINAL_TIME` | Optional | Float (`f64`) | Protocol-scheduled collection time (for grouping/diagnostics). |
-| Concentration | `CONC` | Yes | Float (`f64`) | Measured analyte concentration (e.g. $\text{ng/mL}, \mu\text{g/mL}$). |
+| Concentration | `CONC` | Yes | Float (`f64`) | Measured analyte concentration, in one consistent unit (labelled `ng/mL` unless you declare another label; see [Units](#units-are-labels-only)). |
 | Dose Amount | `DOSE` | Yes* | Float (`f64`) | Administered dose amount (required for clearance, volume, dose-norm). |
 | Administration Route | `ROUTE` | Yes* | String | Required. `iv-bolus`, `iv-infusion`, or `extravascular`; aliases in the table below. Read from each profile's first row. |
 | Infusion Duration | `INF_DUR` | Optional | Float (`f64`) | Duration of IV infusion (required for $V_{ss}$ under IV infusion). |
@@ -28,6 +28,16 @@ nav_order: 3
 | Dosing Interval | `TAU` | Optional | Float (`f64`) | Dosing interval $\tau$ (select with `--interval-col`, or use `--tau`); enables steady-state metrics. Each profile is one interval, time measured from its dose. |
 
 \*`DOSE` and `ROUTE` are required when calculating dose-dependent metrics ($CL, V_z, V_{ss}$, dose-normalized $C_{\max}$/$AUC$), whereas exposure-only metrics ($C_{\max}, T_{\max}, AUC_{\text{last}}$) can be calculated without dose values.
+
+### Units are labels only
+
+The CSV has no unit columns. Concentrations, times and doses are read as plain numbers, and the unit labels on the results are declared by you (`--concentration-unit`, `--time-unit`, `--dose-unit`; `units = opnca_units(...)` in R), defaulting to `ng/mL`, `h` and `mg`. opnca does not read units from column names, values or a unit column, does not convert anything, and does not rescale a value.
+
+- Supply every value of a role in one consistent unit. If a source has a unit column with several values (for example ADaM `PCSTRESU`), convert or normalise the data before calling opnca; the first value is never picked silently.
+- The label is free text: trimmed, non-empty, no control characters or newlines, at most 64 characters, case and Unicode (such as `µg/L`) kept as typed. It is not canonicalised and not checked for dimensional validity.
+- Derived labels are composed from your three labels (AUC `C*T`, clearance `D/(C*T)`, volume `D/C`, and so on), so clearance, volume, renal clearance and dose-normalised metrics are only dimensionally meaningful when your dose and concentration conventions are physically compatible (for example a mass dose with a mass concentration). A mixed mass and molar pairing may be intentional; opnca labels the resulting ratio faithfully and does not correct it.
+- Labels are input metadata, not a scientific setting. Changing only the labels leaves every estimate and the `plan_hash` unchanged and changes the `input_hash`.
+- The MCP server is different: it accepts a small closed set of declared source units and converts them to `ng/mL`, `h` and `mg` with an explicit `convert_units` step.
 
 ### Time origin and IV-bolus profiles
 

@@ -217,6 +217,20 @@ Key implemented capabilities across the workspace:
   - Grouping never enters `RawColumns`/`BatchMetadata`, so estimates, `plan_hash` and
     `input_hash` are unchanged; output is byte-identical when no column is selected.
 
+- **Caller-declared unit labels (issue #71, R: opnca-r#32)**:
+  - Direct calculations can declare concentration, time and dose labels instead of the fixed
+    `ng/mL`, `h`, `mg`: `calculate`/`tensors`/`explain --concentration-unit/--time-unit/--dose-unit`,
+    R `units = opnca_units(...)`, app settings. Labels only: no UCUM, no inference from columns or
+    values, no rescaling, no per-row units; one label per role per batch. One shared validator
+    (`opnca_types::validate_unit_label`: trimmed, non-empty, no control characters, at most 64
+    characters, case/Unicode kept).
+  - `opnca_io::input::batch_from_columns_with_units` (and an explicit `UnitSpecification` argument on
+    the chunked gather functions) carries them to `BatchMetadata.units`; `batch_from_columns` keeps
+    the defaults. Units are input metadata, not `AnalysisSettings`: label-only changes change
+    `input_hash`, never an estimate or `plan_hash`. `unit_for` composes every derived label.
+  - The application/MCP `Mapping.units` / `Units::CANONICAL` / `convert_units` contract (a closed
+    set of declared source units with verified conversion) is separate and unchanged.
+
 - **MCP Server & Application Service (issue #66)**:
   - `opnca-application`: the protocol-independent service shared by the CLI and the MCP
     server (one settings registry/resolver for CLI flags, TOML v1/v2 and MCP requests;

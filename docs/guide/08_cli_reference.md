@@ -81,6 +81,44 @@ opnca calculate --input <FILE> --metrics <LIST> --output <FILE> [OPTIONS]
 | `--tau <HOURS>` | `None` | Scalar dosing interval applied to every profile. Enables steady-state metrics. Conflicts with `--interval-col`. |
 | `--group-col <NAME>` | `None` | Grouping column (repeatable): profile metadata such as cohort, arm or dose, written after `profile_id` in the results and used by `--group-summary`. Each value must be constant within a profile; a blank or `NA` value is its own (missing) group. Grouping never changes an estimate or a provenance hash. See [Data Formats](03_data_formats.md). |
 
+### Unit Label Flags
+
+| Flag | Default | Description |
+| :--- | :---: | :--- |
+| `--concentration-unit <LABEL>` | `ng/mL` | Label for concentration values. |
+| `--time-unit <LABEL>` | `h` | Label for time values. |
+| `--dose-unit <LABEL>` | `mg` | Label for dose values. |
+
+These declare the units your input is already in; they are labels only. opnca does not
+convert, parse or check them, never infers them from column names or values, and never
+rescales a number. You are responsible for supplying every value of a role in one
+consistent unit, and for making the dose and concentration conventions compatible before
+you interpret clearance, volume or dose-normalised metrics (opnca labels the ratio faithfully and does not correct it). If your source has a unit column with
+more than one value, convert the data first.
+
+Labels are trimmed, must not be empty, must not contain control characters or newlines, and
+may be at most 64 characters. Case and Unicode (such as `µ`) are kept as typed. An invalid
+label stops the command before any file is read, and the error names the flag.
+
+```bash
+opnca calculate --input study.csv --metrics cmax,auclast,lambda_z,cl_f --output out.csv \
+  --concentration-unit "nmol/L" --time-unit day --dose-unit "µg/kg"
+# unit column: nmol/L, nmol/L*day, 1/day, µg/kg/(nmol/L*day)
+```
+
+Derived labels are composed from the three you declare (`C` concentration, `T` time, `D` dose):
+concentration metrics `C`; time metrics `T`; AUC `C*T`; AUMC `C*T^2`; $\lambda_z$ `1/T`;
+clearance `D/(C*T)`; volume `D/C`; dose-normalised $C_{\max}$ `C/D` and AUC `C*T/D`;
+percentages `%`; dimensionless ratios empty. Urine amount excreted is labelled with the dose
+label; the three-label model does not validate urine concentration or volume dimensions.
+
+Units are input metadata, not a scientific setting. They are not part of the configuration
+file or the analysis settings, so changing only the labels leaves every estimate and the
+`plan_hash` unchanged and changes the `input_hash`. The flags are accepted by `calculate`,
+`tensors` and `explain`. `bioequivalence`, `outliers` and `morphometry` take no unit flags
+because their output carries no unit labels. The MCP server is separate: it converts declared
+source units to `ng/mL`, `h` and `mg` with an explicit `convert_units` step.
+
 ### Terminal Slope Selection Flags
 
 | Flag | Default | Description |
@@ -133,7 +171,9 @@ candidate was not selected for one profile. It reads the same columns and accept
 BLQ, missingness, integration and terminal options as `calculate`
 (`--nominal-time-col`, `--lloq-col`, `--blq-col`, `--missing-col`, `--excluded-col`,
 `--blq-predose|postdose|terminal`, `--missing-policy`, `--integration` and the
-`--terminal-*` flags), so the profile is prepared exactly as in a calculation.
+`--terminal-*` flags), so the profile is prepared exactly as in a calculation. It also accepts the unit label flags
+(`--concentration-unit`, `--time-unit`, `--dose-unit`) so one command line works across
+`calculate`, `tensors` and `explain`; `explain` itself prints no unit text.
 
 ```bash
 opnca explain \
@@ -728,6 +768,7 @@ opnca tensors --input <FILE> [--output analysis-tensors.npz] [--stage input|prep
 | `--nominal-time-col`, `--lloq-col`, `--blq-col`, `--missing-col`, `--excluded-col` | `None` | Optional columns, as in `calculate`. |
 | `--blq-predose`, `--blq-postdose`, `--blq-terminal` | `zero` / `exclude` / `exclude` | Deterministic BLQ rules (`exclude`, `zero`, `half-lloq`, `lloq-over-sqrt2`). |
 | `--missing-policy <POLICY>` | `exclude-and-bridge` | `exclude-and-bridge` or `exclude-no-bridge`. |
+| `--concentration-unit`, `--time-unit`, `--dose-unit` | `ng/mL` / `h` / `mg` | Unit labels recorded in the manifest (`metadata.units`); labels only, no conversion. See [Unit Label Flags](#unit-label-flags). |
 
 ---
 

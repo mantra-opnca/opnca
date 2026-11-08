@@ -118,6 +118,6 @@ Every computation in `opnca` is driven by a serialized, self-describing [`Execut
 - Route identifiability constraints.
 
 Every output row embeds a SHA-256 `plan_hash` of the serialized plan and an `input_hash`
-of the input batch. The first identifies the scientific configuration and the second the
+of the input batch (which includes the declared unit labels, so the same numbers labelled with different units have different `input_hash` values and the same `plan_hash`). The first identifies the scientific configuration and the second the
 data it was applied to; software and toolchain metadata are handled separately by
 reproducibility bundles.

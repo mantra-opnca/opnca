@@ -71,7 +71,7 @@ error rather than a silent omission. The export is a single batch (it does not u
 An array container does not know what its axes mean, so the manifest records, per
 snapshot: the schema version (`opnca-analysis-tensors/v1`), ordered axes and sizes
 (`profile`, `time`), coordinates (`profile_id` in row order, `time_index`), each array's
-name, dtype, NumPy dtype, axes and shape, units, layout, per-profile route and dose, the
+name, dtype, NumPy dtype, axes and shape, units (the declared concentration, time and dose labels in `metadata.units`; default `ng/mL`, `h`, `mg`, set with `--concentration-unit`, `--time-unit` and `--dose-unit`; labels only, nothing is rescaled), layout, per-profile route and dose, the
 BLQ and missingness policies, and per-profile observation-state counts. It also records
 which engine prepared the data and the SHA-256 of the input file. `data_basis` is always
 `"conventional"`.

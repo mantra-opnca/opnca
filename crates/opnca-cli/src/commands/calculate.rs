@@ -5,7 +5,7 @@
 use clap::parser::ValueSource;
 use clap::{ArgMatches, Parser, ValueEnum};
 use opnca_application::config::load_config_layer;
-use opnca_application::execute::{legacy_diagnostics, run_calculation};
+use opnca_application::execute::{legacy_diagnostics, run_calculation_with_units};
 use opnca_application::resolve::{parse_metrics, resolve, Layer, LayerKind, ResolveInput};
 use opnca_policy::{
     BlqPolicy, BlqSubstitution, ExposureSpec, IntegrationMethod, IntegrationPolicy,
@@ -282,6 +282,10 @@ pub fn run(args: CalculateArgs) -> Result<(), String> {
 }
 
 pub fn run_with_matches(args: CalculateArgs, matches: Option<&ArgMatches>) -> Result<(), String> {
+    // Unit labels are input metadata: validated once, before any work, and never part of
+    // the analysis settings (so they cannot move `plan_hash`).
+    let units = args.units.to_spec()?;
+
     parse_metrics(&args.metrics).map_err(|e| e.to_string())?;
     let config = args
         .config
@@ -331,7 +335,7 @@ pub fn run_with_matches(args: CalculateArgs, matches: Option<&ArgMatches>) -> Re
         eprintln!("{line}");
     }
 
-    let out = run_calculation(&raw, &analysis).map_err(|e| e.to_string())?;
+    let out = run_calculation_with_units(&raw, &analysis, &units).map_err(|e| e.to_string())?;
     let envelope = output::to_envelope(&out.profile_ids, &out.results, &out.engine_label)
         .with_groups(&groups)
         .map_err(|e| e.to_string())?;
@@ -353,7 +357,8 @@ pub fn run_with_matches(args: CalculateArgs, matches: Option<&ArgMatches>) -> Re
     }
 
     if let Some(diag_path) = &args.diagnostics {
-        let diag_batch = input::batch_from_columns(&raw).map_err(|e| e.to_string())?;
+        let diag_batch =
+            input::batch_from_columns_with_units(&raw, &units).map_err(|e| e.to_string())?;
         let entries = legacy_diagnostics(&diag_batch, &analysis).map_err(|e| e.to_string())?;
         let json = serde_json::to_string_pretty(&entries).map_err(|e| e.to_string())?;
         std::fs::write(diag_path, json).map_err(|e| e.to_string())?;

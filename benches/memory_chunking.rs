@@ -125,6 +125,7 @@ fn bench_memory_chunking(c: &mut Criterion) {
                     gather::gather_tensor_chunked(
                         &engine,
                         input_cols,
+                        &Default::default(),
                         &metrics,
                         &integration,
                         &terminal,
@@ -148,6 +149,7 @@ fn bench_memory_chunking(c: &mut Criterion) {
                     gather::gather_tensor_chunked(
                         &engine,
                         input_cols,
+                        &Default::default(),
                         &metrics,
                         &integration,
                         &terminal,
@@ -171,6 +173,7 @@ fn bench_memory_chunking(c: &mut Criterion) {
                     gather::gather_tensor_chunked(
                         &engine,
                         input_cols,
+                        &Default::default(),
                         &metrics,
                         &integration,
                         &terminal,
@@ -194,6 +197,7 @@ fn bench_memory_chunking(c: &mut Criterion) {
                     gather::gather_tensor_chunked(
                         &engine,
                         input_cols,
+                        &Default::default(),
                         &metrics,
                         &integration,
                         &terminal,

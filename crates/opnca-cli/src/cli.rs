@@ -301,6 +301,8 @@ pub struct TensorsArgs {
     /// each profile; never part of any tensor.
     #[arg(long = "group-col", value_name = "COLUMN")]
     pub group_cols: Vec<String>,
+    #[command(flatten)]
+    pub units: UnitOptions,
     #[arg(long, value_enum, default_value = "zero")]
     pub blq_predose: BlqChoice,
     #[arg(long, value_enum, default_value = "exclude")]
@@ -353,6 +355,8 @@ pub struct CalculateArgs {
     /// value is kept as its own (missing) group. Grouping never changes an estimate.
     #[arg(long = "group-col", value_name = "COLUMN")]
     pub group_cols: Vec<String>,
+    #[command(flatten)]
+    pub units: UnitOptions,
 
     #[arg(long, value_enum, default_value = "conventional")]
     pub blq_policy: BlqAnalysisChoice,
@@ -623,6 +627,8 @@ pub struct ExplainArgs {
     /// Output format: `text` (default) or `json`.
     #[arg(long, default_value = "text", value_parser = ["text", "json"])]
     pub format: String,
+    #[command(flatten)]
+    pub units: UnitOptions,
     #[arg(long, default_value = "USUBJID")]
     pub id_col: String,
     #[arg(long, default_value = "ACTUAL_TIME")]
@@ -741,6 +747,63 @@ pub enum OutputFormatChoice {
     Table,
     Csv,
     Json,
+}
+
+// Plain comments on purpose: a doc comment on a flattened `Args` struct would replace the
+// `about` text of every command that flattens it.
+// Caller-declared unit labels for the direct CSV path (`calculate`, `tensors`, `explain`).
+//
+// The labels are display/provenance metadata only: opnca does not parse, convert or
+// check them, never infers them from column names or values, and never rescales an input.
+// Supply every value of a role in one consistent unit; clearance, volume and dose-normalised
+// metrics are only dimensionally meaningful when the dose and concentration conventions are
+// compatible. Units are input metadata, not a scientific setting: they change `input_hash`
+// but never an estimate or `plan_hash`.
+#[derive(Args, Debug, Clone)]
+pub struct UnitOptions {
+    /// Label for concentration values (free text, e.g. `ng/mL`, `µg/L`, `nmol/L`). Labels only;
+    /// the values are not converted.
+    #[arg(
+        long = "concentration-unit",
+        value_name = "LABEL",
+        default_value = opnca_types::DEFAULT_CONCENTRATION_UNIT
+    )]
+    pub concentration_unit: String,
+    /// Label for time values (free text, e.g. `h`, `min`, `day`). Labels only.
+    #[arg(
+        long = "time-unit",
+        value_name = "LABEL",
+        default_value = opnca_types::DEFAULT_TIME_UNIT
+    )]
+    pub time_unit: String,
+    /// Label for dose values (free text, e.g. `mg`, `µg`, `mg/kg`). Labels only.
+    #[arg(
+        long = "dose-unit",
+        value_name = "LABEL",
+        default_value = opnca_types::DEFAULT_DOSE_UNIT
+    )]
+    pub dose_unit: String,
+}
+
+impl UnitOptions {
+    /// Validate the three labels with the shared rule (`opnca_types::validate_unit_label`)
+    /// and build the specification, naming the offending flag on failure.
+    pub fn to_spec(&self) -> Result<opnca_types::UnitSpecification, String> {
+        let check = |flag: &str, label: &str| {
+            opnca_types::validate_unit_label(label).map_err(|reason| {
+                format!(
+                    "{flag}: the unit label {reason}. Unit labels are free text shown next to \
+                     results (for example `ng/mL`, `µg/L`, `h`, `day`, `mg/kg`); they are not \
+                     parsed or converted"
+                )
+            })
+        };
+        Ok(opnca_types::UnitSpecification {
+            concentration: check("--concentration-unit", &self.concentration_unit)?,
+            time: check("--time-unit", &self.time_unit)?,
+            dose: check("--dose-unit", &self.dose_unit)?,
+        })
+    }
 }
 
 /// Exposure-calculation policy shared by the analyses that consume per-profile exposure

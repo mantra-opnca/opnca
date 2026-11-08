@@ -29,6 +29,9 @@ fn tok<T: ValueEnum>(v: T) -> Value {
 }
 
 pub fn run(args: ExplainArgs) -> Result<(), String> {
+    // Input metadata, validated before any file is read. `explain` prints no unit text, but
+    // it accepts the same labels as `calculate`/`tensors` so one command line works for all.
+    let units = args.units.to_spec()?;
     let columns = CsvColumns {
         id: args.id_col.clone(),
         actual_time: args.time_col.clone(),
@@ -106,7 +109,7 @@ pub fn run(args: ExplainArgs) -> Result<(), String> {
         return Err("explain covers the conventional (observed-only) terminal fit; multiple imputation is not supported here".into());
     }
 
-    let batch = input::batch_from_columns(&raw).map_err(|e| e.to_string())?;
+    let batch = input::batch_from_columns_with_units(&raw, &units).map_err(|e| e.to_string())?;
     let profile_index = batch
         .metadata
         .profile_ids

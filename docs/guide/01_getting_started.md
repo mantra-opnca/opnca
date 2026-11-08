@@ -113,6 +113,15 @@ profile_id,metric,estimand,value,unit,status,flags,engine,backend,structural_cel
 1,cl_f,observed_only,0.018712371761595816,mg/(ng/mL*h),ok,,tensor,ndarray-cpu,0,0,0,0,0,0,0,0,,...
 ```
 
+If your data are in other (internally consistent) units, declare them so the results are labelled correctly. The values are not converted; only the `unit` column changes:
+
+```bash
+opnca calculate --input data.csv --metrics cmax,auclast,cl_f --output results.csv \
+  --concentration-unit "nmol/L" --time-unit day --dose-unit "µg/kg"
+```
+
+The `unit` column then reads `nmol/L`, `nmol/L*day` and `µg/kg/(nmol/L*day)`. See [Data Formats]({{ '/guide/03_data_formats.html' | relative_url }}) for the rules and for what the labels do not do.
+
 ---
 
 ## Explaining Terminal Slope Selection

@@ -147,8 +147,8 @@ them as `GROUP:<column>` columns, and the plan record lists them as `group_colum
 
 `prepare_dataset` applies the mapping and a list of declarative transforms. With
 `"preview": true` it reports the changes and the remaining issues and stores nothing.
-The vocabulary is bounded: `convert_units` (to ng/mL, h and mg, the units every result is
-labelled with), `set_constant` (for example a protocol dose), `exclude_rows` and
+The vocabulary is bounded: `convert_units` (to ng/mL, h and mg, the units every result in this workflow is
+labelled with; this verified conversion from a closed set of declared source units is separate from the free-text unit labels of the direct CLI, which never convert), `set_constant` (for example a protocol dose), `exclude_rows` and
 `exclude_profiles` (each with a reason and an authority such as a protocol section),
 `resolve_duplicate_times`, `recode_route` and `drop_nonfinite_as_missing`. Excluded rows
 stay in the dataset with their `EXCLUDED` state set, and every change records the source
