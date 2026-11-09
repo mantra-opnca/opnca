@@ -131,6 +131,15 @@ pub fn run(args: OutlierArgs) -> Result<(), String> {
             };
             let raw = read_csv(&args.input, &cols).map_err(|e| e.to_string())?;
             let b = batch_from_columns(&raw).map_err(|e| e.to_string())?;
+            // A profile that is excluded entirely contributes no data and no cohort
+            // denominator; it is reported and left out of the cohort-relative screens.
+            let (b, skipped) = b.without_fully_excluded_profiles();
+            if !skipped.is_empty() {
+                eprintln!(
+                    "note: {} fully excluded profile(s) left out of the screen",
+                    skipped.len()
+                );
+            }
             (b, None)
         };
 

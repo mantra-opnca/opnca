@@ -1311,6 +1311,9 @@ fn check_rows(
                             || "dose recorded as 0; dose-normalised and clearance metrics will not be estimable".into(), None);
                     }
                 }
+                // An excluded row is out of the analysis, so a blank dose, duration, LLOQ or
+                // interval on it blocks nothing; the engines read them from retained rows.
+                Num::Blank if is_excluded => {}
                 Num::Blank if required => b.add(
                     code_blank,
                     Severity::Error,
@@ -1334,6 +1337,8 @@ fn check_rows(
         }
         if let Some(raw) = &row.route {
             match route_of(raw) {
+                // A route on an excluded row neither counts nor blocks (see above).
+                _ if is_excluded => {}
                 Some(t) => *stats.routes.entry(t.token().to_string()).or_default() += 1,
                 None => b.add(
                     IssueCode::UnknownRoute,
@@ -1362,6 +1367,17 @@ fn check_rows(
     for key in &order {
         let rows = &by_profile[key];
         counts.push(rows.len());
+        // Metadata consistency is judged on the retained (non-excluded) rows only: an
+        // excluded row (a predose record, a withdrawn sample, a profile left out of the
+        // analysis) is allowed to carry blank or different metadata, and the engines read a
+        // profile's dose and route from its retained rows. A fully excluded profile has no
+        // metadata to agree.
+        let retained: Vec<&Row> = rows
+            .iter()
+            .copied()
+            .filter(|r| !r.excluded.as_deref().and_then(parse_flag).unwrap_or(false))
+            .collect();
+        let consistency_rows = &retained;
         // Metadata consistency.
         for (name, get) in [
             (
@@ -1384,9 +1400,9 @@ fn check_rows(
                 })
             };
             let distinct: BTreeSet<Option<String>> =
-                rows.iter().map(|r| normalise(get(r))).collect();
+                consistency_rows.iter().map(|r| normalise(get(r))).collect();
             if distinct.len() > 1 {
-                for r in rows.iter() {
+                for r in consistency_rows.iter() {
                     b.add(IssueCode::InconsistentMetadata, Severity::Error, name, Some(r.source_row), Some(key),
                         || format!("{name} differs within a profile; per-profile metadata must be constant"),
                         Some("check the identity mapping (add period/analyte/occasion columns) or correct the source data"));

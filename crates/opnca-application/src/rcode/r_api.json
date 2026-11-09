@@ -28,7 +28,7 @@
         {"name": "blq", "default": "NULL", "meaning": "Optional logical BLQ state column."},
         {"name": "missing", "default": "NULL", "meaning": "Optional logical missing-sample state column."},
         {"name": "excluded", "default": "NULL", "meaning": "Optional logical excluded-observation state column (treated as absent)."},
-        {"name": "tau", "default": "NULL", "meaning": "Dosing interval for steady-state metrics: a single positive number or the name of a per-row column (a profile's interval is its first row's)."},
+        {"name": "tau", "default": "NULL", "meaning": "Dosing interval for steady-state metrics: a single positive number or the name of a per-row column (a profile's interval is read from its first retained, non-excluded row)."},
         {"name": "blq_predose", "default": "\"zero\"", "meaning": "Rule for BLQ samples at or before the dose: exclude, zero, half-lloq or lloq-over-sqrt2."},
         {"name": "blq_postdose", "default": "\"exclude\"", "meaning": "Rule for BLQ samples between the dose and the last quantifiable sample."},
         {"name": "blq_terminal", "default": "\"exclude\"", "meaning": "Rule for BLQ samples after the last quantifiable sample."},

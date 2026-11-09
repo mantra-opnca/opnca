@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-11-09
+
+Core changes behind opnca-r#60 (ADaM-style tables that keep predose, BLQ, missing and excluded rows).
+
+### Fixed
+
+- Per-profile metadata no longer comes from an excluded row. `opnca_io::input::batch_from_columns_with_units` read dose, route, infusion duration and dosing interval from a profile's earliest row before applying the excluded mask, so an excluded predose row with a blank or invalid route or dose blocked a retained profile or supplied its dose. They are now read from the profile's first retained (non-excluded) row, in time order. As before, only that row is read: a profile whose rows state different values is still reported by the application's `inconsistent_metadata` check and the R app QC (both now judge retained rows only), not rejected by the batch builder, so existing analyses of such data are unchanged. A profile with no excluded rows is read exactly as before. A blank dose, infusion duration, interval, LLOQ or concentration on an *excluded* row is accepted by `read_csv` and the crossover reader instead of failing the file; the same blank on a retained row is still an error. The same rule applies to the application's `inconsistent_metadata` and route checks (`opnca-application::dataset`) and to subject, period, treatment and sequence in the crossover reader, so an excluded row cannot define a period.
+- A profile whose every sampled cell is excluded is reported by both engines as `insufficient_data` with the `no_quantifiable_observation` flag on every metric (the flag existed but was never emitted), and is left out of the cohort-relative screens (`opnca outliers`, `opnca morphometry`, application outlier runs) through `BatchInput::without_fully_excluded_profiles`, so it neither fails them nor counts in a cohort denominator. Outlier screening also ignores non-finite metric values instead of panicking while sorting them.
+
+### Added
+
+- `opnca_io::input::batch_from_columns_resolved` and `ProfileResolution`, which report whether a profile was fully excluded and which row its metadata came from; `batch_from_columns_with_units` delegates to it.
+- Observation states for FIM fitting in `opnca-ml`: `FimObservation`, `ObservationState` (quantified, BLQ, missing, excluded), `PredosePolicy` (omit by default, or error) and `FimAccounting`, with `FimProfile::from_observations`. Excluded and missing rows are dropped, retained predose rows are omitted and counted (never moved to t = 0 or fitted as postdose data), a BLQ row is kept as a censored observation at the profile LLOQ, and a BLQ row with no LLOQ is an error rather than an LLOQ/2 guess. `FimProfile` has a new optional `lloq` that replaces the configured LLOQ for that profile in the lognormal model, so profiles measured with different LLOQs can be fitted together; `None` keeps the previous behaviour. The physical model still requires nonnegative times and a positive dose.
+- `opnca-cli` test `cli_excluded_rows` and unit tests for each of the above. The 31 pinned CLI parity goldens are unchanged.
+
+### Changed
+
+- The data-format guide and CLI reference describe the retained-row rule instead of "the first row".
+- Not changed: the `opnca fim` CLI reader still takes the cohort's first positive dose and has no excluded, BLQ or missing columns; use the R interface for those.
+
 ## [0.3.0] - 2026-11-08
 
 ### Added

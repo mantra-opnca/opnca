@@ -65,6 +65,14 @@ pub fn run(args: MorphometryArgs) -> Result<(), String> {
 
     let raw = read_csv(&args.input, &cols).map_err(|e| format!("CSV error: {e}"))?;
     let batch = batch_from_columns(&raw).map_err(|e| format!("Batch construction error: {e}"))?;
+    // A fully excluded profile contributes no curve and no cohort denominator.
+    let (batch, skipped) = batch.without_fully_excluded_profiles();
+    if !skipped.is_empty() {
+        eprintln!(
+            "note: {} fully excluded profile(s) left out of the morphometry run",
+            skipped.len()
+        );
+    }
     let n_profiles = batch.metadata.profile_ids.len();
 
     let config = CohortMorphometryConfig {

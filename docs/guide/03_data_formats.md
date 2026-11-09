@@ -19,7 +19,7 @@ nav_order: 3
 | Nominal Time | `NOMINAL_TIME` | Optional | Float (`f64`) | Protocol-scheduled collection time (for grouping/diagnostics). |
 | Concentration | `CONC` | Yes | Float (`f64`) | Measured analyte concentration, in one consistent unit (labelled `ng/mL` unless you declare another label; see [Units](#units-are-labels-only)). |
 | Dose Amount | `DOSE` | Yes* | Float (`f64`) | Administered dose amount (required for clearance, volume, dose-norm). |
-| Administration Route | `ROUTE` | Yes* | String | Required. `iv-bolus`, `iv-infusion`, or `extravascular`; aliases in the table below. Read from each profile's first row. |
+| Administration Route | `ROUTE` | Yes* | String | Required. `iv-bolus`, `iv-infusion`, or `extravascular`; aliases in the table below. Read from each profile's first retained (non-excluded) row. |
 | Infusion Duration | `INF_DUR` | Optional | Float (`f64`) | Duration of IV infusion (required for $V_{ss}$ under IV infusion). |
 | Quantification Limit | `LLOQ` | Optional | Float (`f64`) | Lower Limit of Quantification. |
 | BLQ Indicator | `BLQ` | Optional | Boolean / Integer | `1` or `true` if observation is below LLOQ. |
@@ -45,7 +45,7 @@ The CSV has no unit columns. Concentrations, times and doses are read as plain n
 
 ### Route values
 
-`ROUTE` is read from each profile's first row (after sorting by time). Matching ignores case and `-`, `_` and spaces; a blank or unrecognised value is an error naming the profile and row, never a default.
+`ROUTE`, `DOSE`, the infusion duration and the dosing interval are read from each profile's first *retained* row: the first row, in time order, that is not flagged in the excluded column. A row flagged as excluded may leave them blank or different (a predose record, or a profile left out of the analysis) without blocking or changing its profile, and a profile whose rows are all excluded is reported as insufficient data (`no_quantifiable_observation`) and left out of cohort-relative screens. Only that first retained row is read; the application's metadata check reports a profile whose retained rows state different values. Matching ignores case and `-`, `_` and spaces; a blank or unrecognised route on that row is an error naming the profile and row, never a default.
 
 | Route | Accepted values |
 | :--- | :--- |

@@ -113,7 +113,7 @@ the code still "works":
 ## Current stage: Project status & mature capabilities
 
 All planned developmental phases (Phases 0–10 from spec §15) have been completed, verified,
-and consolidated. The codebase is at v0.2.0 and mature for production release.
+and consolidated. The codebase is at v0.3.1 and mature for production release.
 
 Key implemented capabilities across the workspace:
 
@@ -218,6 +218,18 @@ Key implemented capabilities across the workspace:
   - R Package: `bindings/r` extendr package providing native R functions over the Rust core.
   - Documentation: Just-the-docs Jekyll documentation site on GitHub Pages with executable
     guides and VHS-recorded terminal demo tapes.
+
+- **Excluded, predose and undosed rows (R: opnca-r#60)**:
+  - A profile's dose, route, infusion duration and interval are read from its first *retained*
+    (non-excluded) row, never an excluded one; an excluded row may leave them blank. Only that
+    row is read (the application's `inconsistent_metadata` check and the R app QC report
+    profiles whose retained rows differ). A fully excluded profile is `insufficient_data` +
+    `no_quantifiable_observation` in both engines and is skipped by cohort-relative screens
+    (`BatchInput::without_fully_excluded_profiles`). Output is unchanged when nothing is
+    excluded (`batch_from_columns_resolved` reports the resolution).
+  - FIM fitting takes observation states (`FimProfile::from_observations`): excluded/missing
+    rows dropped, predose rows omitted and counted (never clamped to t = 0), BLQ censored at a
+    per-profile LLOQ, never an assumed LLOQ.
 
 - **Grouping columns (issue #68, R: opnca-r#21)**:
   - Arbitrary grouping columns (cohort, arm, dose, ...) are profile metadata, separate from

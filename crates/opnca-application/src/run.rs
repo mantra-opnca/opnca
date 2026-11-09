@@ -793,7 +793,12 @@ fn run_outliers(
             (b, Some(s))
         }
         None => (
-            opnca_io::input::batch_from_columns(&loaded.raw).map_err(exec_err)?,
+            // A fully excluded profile contributes no data and no cohort denominator, so it
+            // is left out of the cohort-relative screens rather than failing them.
+            opnca_io::input::batch_from_columns(&loaded.raw)
+                .map_err(exec_err)?
+                .without_fully_excluded_profiles()
+                .0,
             None,
         ),
     };

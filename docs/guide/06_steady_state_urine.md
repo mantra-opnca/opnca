@@ -12,7 +12,7 @@ In multiple-dose pharmacokinetic studies, noncompartmental parameters are evalua
 
 ### Supplying $\tau$
 
-Steady-state metrics run only when a dosing interval is supplied. Pass a per-row column with `--interval-col TAU` (the first row of each profile is used), or a single value for every profile with `--tau 12`; the two flags are mutually exclusive. Without either, the steady-state metrics (AUC$_\tau$, $C_{\text{avg},ss}$, fluctuation, swing, peak/trough ratio, $R_{ac}$) are reported as not identifiable.
+Steady-state metrics run only when a dosing interval is supplied. Pass a per-row column with `--interval-col TAU` (read from each profile's first retained, non-excluded row), or a single value for every profile with `--tau 12`; the two flags are mutually exclusive. Without either, the steady-state metrics (AUC$_\tau$, $C_{\text{avg},ss}$, fluctuation, swing, peak/trough ratio, $R_{ac}$) are reported as not identifiable.
 
 Each input profile is taken to be one dosing interval at steady state, with time measured from that interval's dose. A longer multi-dose profile is not segmented into intervals.
 

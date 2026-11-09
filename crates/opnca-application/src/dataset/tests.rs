@@ -155,6 +155,38 @@ fn inconsistent_metadata_is_blocking() {
 }
 
 #[test]
+fn excluded_rows_cannot_block_or_define_a_profiles_metadata() {
+    // A: excluded predose row with blank dose/route. B: fully excluded, undosed, no route.
+    // C: ordinary. None of this may block the dataset.
+    let csv = "ID,TIME,CONC,DOSE,ROUTE,EX\n\
+               A,-0.25,0,,,1\nA,1,10,100,po,0\nA,2,8,100,po,0\n\
+               B,0,0,,,1\nB,1,0,,,1\n\
+               C,0,9,50,iv,0\nC,1,5,50,iv,0\n";
+    let (_d, ws, rec) = ws_with(csv);
+    let mut m = mapping();
+    m.excluded = Some("EX".into());
+    let i = inspect(&ws, &rec.id, Some(&m)).unwrap();
+    assert!(!i.blocking, "{:?}", i.issues);
+    assert!(i
+        .issues
+        .iter()
+        .all(|x| x.code != IssueCode::InconsistentMetadata));
+
+    // Without the mapping the same rows are retained, so the blank dose and route block.
+    let i = inspect(&ws, &rec.id, Some(&mapping())).unwrap();
+    assert!(i.blocking);
+
+    // A conflict among retained rows still blocks, even with exclusions mapped.
+    let csv = "ID,TIME,CONC,DOSE,ROUTE,EX\nA,-0.25,0,,,1\nA,1,10,100,po,0\nA,2,8,200,po,0\n";
+    let (_d, ws, rec) = ws_with(csv);
+    let i = inspect(&ws, &rec.id, Some(&m)).unwrap();
+    assert!(i
+        .issues
+        .iter()
+        .any(|x| x.code == IssueCode::InconsistentMetadata));
+}
+
+#[test]
 fn blq_zero_missing_and_padding_are_distinct() {
     let csv = "ID,TIME,CONC,DOSE,ROUTE,BLQ,MISS\nA,0,0,100,po,0,0\nA,1,10,100,po,0,0\nA,2,0,100,po,0,0\nA,4,,100,po,1,0\nA,6,,100,po,0,1\nA,8,,100,po,0,0\nA,9,3,100,po,1,1\n";
     let (_d, ws, rec) = ws_with(csv);

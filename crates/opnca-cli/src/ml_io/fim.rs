@@ -269,6 +269,7 @@ pub fn read_fim_profiles(
             concentrations,
             dose,
             administration,
+            lloq: None,
         };
         profile.validate().map_err(|e| IoError::InvalidValue {
             column: "data".into(),

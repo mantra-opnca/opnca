@@ -72,12 +72,12 @@ opnca calculate --input <FILE> --metrics <LIST> --output <FILE> [OPTIONS]
 | `--nominal-time-col <NAME>` | `None` | Nominal sampling time column name. |
 | `--conc-col <NAME>` | `CONC` | Concentration column name. |
 | `--dose-col <NAME>` | `DOSE` | Dose column name. |
-| `--route-col <NAME>` | `ROUTE` | Administration route column name. Required values per profile's first row; see [Route values](03_data_formats.md#route-values). |
+| `--route-col <NAME>` | `ROUTE` | Administration route column name. Required values per profile, read from its first retained (non-excluded) row; see [Route values](03_data_formats.md#route-values). |
 | `--lloq-col <NAME>` | `None` | Lower Limit of Quantification column name. |
 | `--blq-col <NAME>` | `None` | BLQ indicator column name. |
 | `--missing-col <NAME>` | `None` | Missing sample indicator column name. |
 | `--excluded-col <NAME>` | `None` | Excluded sample indicator column name. |
-| `--interval-col <NAME>` | `None` | Per-row dosing interval (tau) column; first row per profile is used. Enables steady-state metrics. Conflicts with `--tau`. |
+| `--interval-col <NAME>` | `None` | Per-row dosing interval (tau) column; read from each profile's first retained (non-excluded) row. Enables steady-state metrics. Conflicts with `--tau`. |
 | `--tau <HOURS>` | `None` | Scalar dosing interval applied to every profile. Enables steady-state metrics. Conflicts with `--interval-col`. |
 | `--group-col <NAME>` | `None` | Grouping column (repeatable): profile metadata such as cohort, arm or dose, written after `profile_id` in the results and used by `--group-summary`. Each value must be constant within a profile; a blank or `NA` value is its own (missing) group. Grouping never changes an estimate or a provenance hash. See [Data Formats](03_data_formats.md). |
 
