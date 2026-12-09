@@ -325,8 +325,8 @@ pub fn model_mode_data_problem(
     let flag = |v: &Option<Vec<bool>>, i: usize| v.as_ref().is_some_and(|f| f[i]);
     // Index rows by profile to classify BLQ cells as the engine does.
     let mut by_profile: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
-    for i in 0..raw.ids.len() {
-        by_profile.entry(raw.ids[i].as_str()).or_default().push(i);
+    for (i, id) in raw.ids.iter().enumerate() {
+        by_profile.entry(id.as_str()).or_default().push(i);
     }
     let mut bad: Vec<&str> = Vec::new();
     for (id, mut rows) in by_profile {

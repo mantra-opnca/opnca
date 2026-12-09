@@ -538,13 +538,11 @@ fn tier3_grouped_tensor_and_reference_agree_and_use_stratum_statistics() {
             &strata,
         )
         .unwrap();
-        for s in 0..strata.n_strata() {
+        assert_eq!(g.strata.len(), strata.n_strata());
+        for (s, stratum) in g.strata.iter().enumerate() {
             let own: Vec<f64> = strata.members(s).iter().map(|&p| values[p]).collect();
             let mean = own.iter().sum::<f64>() / own.len() as f64;
-            assert!(
-                close(g.strata[s].clean_mean, mean, 1e-9),
-                "stratum {s} mean"
-            );
+            assert!(close(stratum.clean_mean, mean, 1e-9), "stratum {s} mean");
         }
     }
 }
