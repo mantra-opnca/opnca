@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - CI's clippy jobs (`clippy` and `mcp feature`) pass again on Rust 1.100, whose `needless_range_loop` lint flagged an index loop in `opnca-application`'s capability check and in the stratified outlier differential test. The test now also asserts that the stratified result has one entry per stratum before comparing them.
+- CI's R jobs (`R and default-CLI isolation`, `R integration`) fetch opnca-r without the `OPNCA_R_TOKEN` secret, now that opnca-r is public, and no longer skip when the secret is missing.
 
 ### Changed
 
