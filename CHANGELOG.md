@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The CI, release and Pages workflows run on GitHub-hosted runners (`ubuntu-24.04`, `macos-15`, `windows-2025`) and `actions/checkout`, instead of Blacksmith's runners and `useblacksmith/checkout`, now that the repository is public.
 - `scripts/sync_r_crates.sh` ends with a reminder to regenerate opnca-r's `inst/AUTHORS` (the vendored crates' authors and licenses, which opnca-r's release build now checks against `Cargo.lock`) when a re-sync changes `bindings/r/src/rust/Cargo.lock`. `CLAUDE.md` and `AGENTS.md` describe the R package's CRAN packaging in place of the old "standalone R distribution is deferred" limitation (opnca-r#12).
 
 ## [0.3.1] - 2026-11-09
