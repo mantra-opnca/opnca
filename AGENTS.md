@@ -287,8 +287,13 @@ Key implemented capabilities across the workspace:
   unconditionally) and `deterministic_reduction`; `DiagnosticPolicy::include_terminal_candidates`
   and `include_rejection_reasons` (diagnostics are gathered unconditionally). Documented in
   `opnca-policy/src/lib.rs`.
-- **Standalone R package distribution**: `bindings/r/` currently installs in-tree from
-  monorepo source; portable CRAN-style packaging with vendored Rust crates is deferred.
+- **R package on CRAN**: `bindings/r/` (opnca-r) builds standalone from its own synced copy
+  of the crates (`scripts/sync_r_crates.sh`). `tools/build_release_packages.sh` there makes the
+  vendored source package (`src/rust/vendor.tar.xz`, `--locked --offline -j 2`) that goes to
+  CRAN; opnca-r's `cran-check.yaml` checks that tarball as CRAN does (r-devel, `--as-cran
+  --run-donttest`, manual, NOTE allowlist in `.github/cran-expected-notes.txt`). After a
+  re-sync that changes `Cargo.lock`, regenerate `inst/AUTHORS` with `tools/vendor-authors.R`;
+  the release build fails while it is stale. Submission itself is manual (opnca-r#12).
 
 ## Workflow & contribution guidelines
 
