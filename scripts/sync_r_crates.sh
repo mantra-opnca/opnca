@@ -84,3 +84,5 @@ else
 fi
 
 echo "Crate sync complete!"
+echo "If bindings/r/src/rust/Cargo.lock changed, run 'Rscript tools/vendor-authors.R' in bindings/r"
+echo "and commit inst/AUTHORS: opnca-r's release build fails while it lists other crates."
