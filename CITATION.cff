@@ -9,6 +9,14 @@ authors:
 repository-code: "https://github.com/mantra-opnca/opnca"
 url: "https://mantra-opnca.github.io/opnca/"
 license: Apache-2.0
+doi: 10.5281/zenodo.25209795
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.25209795
+    description: "Concept DOI: all versions, resolves to the latest release"
+  - type: doi
+    value: 10.5281/zenodo.25209796
+    description: "Version DOI for v0.3.2"
 version: 0.3.2
 date-released: "2026-12-14"
 keywords:
