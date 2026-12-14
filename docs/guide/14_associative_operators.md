@@ -10,10 +10,8 @@ nav_order: 14
 
 Every exposure and terminal-slope computation in earlier chapters is, underneath, an
 instance of the same algebraic pattern, an ordered associative merge over
-concentration-time observations. The
-[Associative Pharmacokinetic Summary Operators (APSO)]({{ '/opnca_associative_pharmacokinetic_operators.html' | relative_url }})
-companion document formalizes that pattern, and this chapter describes the part of it that
-is implemented.
+concentration-time observations. This chapter describes the implemented Associative
+Pharmacokinetic Summary Operators (APSO), which make that pattern explicit.
 
 The summaries give the same metrics through different execution patterns. Points can be
 ingested one at a time, an edit to a single point is corrected without rebuilding the
@@ -48,7 +46,7 @@ answer is expected in each case. The test suite checks this directly.
 
 The subtle part is the bridge. When two blocks merge, the AUC and AUMC contribution of the
 gap between the last point of the left block and the first point of the right block (the
-"2-cocycle bridge" in the terminology of the companion document) is computed once, in
+bridge term) is computed once, in
 `calculate_bridge`. It uses the same stable `phi1`/`phi2` log-integration helpers as the
 ordinary exposure kernel, and the same `IntegrationPolicy.aumc_linear_rule` for the
 linear-segment first moment (trapezoid on the sampled `(t, t·C)` points by default, exact
@@ -123,8 +121,11 @@ rebuild grows with profile length; the measured comparison is reported in the
 
 ## 4. Multi-Dose Occasion Segmentation
 
-`segmented_scan_profile`/`segmented_scan_batch` apply the semiring reset scan
-`(a, f_a) ⋆ (b, f_b)` from §21 of the companion document. An `occasion_starts` boolean
+`segmented_scan_profile`/`segmented_scan_batch` apply a reset scan. Each element
+pairs a summary with a start flag, and the operator
+`(a, f_a) ⋆ (b, f_b) = (f_b ? b : a ⊕ b, f_a ∨ f_b)` keeps merging summaries until it meets a
+flagged element, where it starts again from that element. The operator stays associative, so the
+scan can be split and recombined like the other APSO merges. An `occasion_starts` boolean
 array marks where a new dosing interval begins, and the scan emits one completed
 `ApsoExposureSummary` per occasion, resetting the running merge at each marked start
 instead of accumulating across the whole multi-dose profile:

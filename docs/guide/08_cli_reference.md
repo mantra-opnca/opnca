@@ -135,7 +135,7 @@ source units to `ng/mL`, `h` and `mg` with an explicit `convert_units` step.
 
 | Flag | Default | Description |
 | :--- | :---: | :--- |
-| `--blq-policy <MODE>` | `conventional` | Terminal-phase BLQ handling: `conventional` (deterministic substitution) or `censored-lognormal` (model-assisted censored MLE, spec §8.4-§8.7). |
+| `--blq-policy <MODE>` | `conventional` | Terminal-phase BLQ handling: `conventional` (deterministic substitution) or `censored-lognormal` (model-assisted censored MLE; see [BLQ and missing data](07_blq_and_missing.html#2-model-assisted-censored-terminal-likelihood)). |
 | `--blq-predose <MODE>` | `zero` | `exclude`, `zero`, `half-lloq`, or `lloq-over-sqrt2`. |
 | `--blq-postdose <MODE>` | `exclude` | Same choices, applied to non-terminal postdose BLQ. |
 | `--blq-terminal <MODE>` | `exclude` | Same choices, applied to terminal-phase BLQ. |

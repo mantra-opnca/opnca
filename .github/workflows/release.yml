@@ -15,13 +15,13 @@ permissions:
 
 jobs:
   prepare:
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.version.outputs.version }}
       tag: ${{ steps.version.outputs.tag }}
       release_exists: ${{ steps.check.outputs.release_exists }}
     steps:
-      - uses: useblacksmith/checkout@v1
+      - uses: actions/checkout@v6
         with:
           fetch-depth: 0
 
@@ -75,19 +75,19 @@ jobs:
           # target triples.
           # Linux: a static musl binary, so it runs on any x86_64 Linux regardless of
           # the system glibc (a glibc build only runs on glibc >= the build host's).
-          - os: blacksmith-4vcpu-ubuntu-2404
+          - os: ubuntu-24.04
             target: x86_64-unknown-linux-musl
             asset_os: linux
             asset_arch: amd64
-          - os: blacksmith-6vcpu-macos-15
+          - os: macos-15
             target: x86_64-apple-darwin
             asset_os: darwin
             asset_arch: amd64
-          - os: blacksmith-6vcpu-macos-15
+          - os: macos-15
             target: aarch64-apple-darwin
             asset_os: darwin
             asset_arch: arm64
-          - os: blacksmith-4vcpu-windows-2025
+          - os: windows-2025
             target: x86_64-pc-windows-msvc
             asset_os: windows
             asset_arch: amd64
@@ -137,9 +137,9 @@ jobs:
 
   publish:
     needs: [prepare, build]
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     steps:
-      - uses: useblacksmith/checkout@v1
+      - uses: actions/checkout@v6
         with:
           fetch-depth: 0
       - uses: actions/download-artifact@v4

@@ -2,8 +2,7 @@
 layout: default
 title: "Information Geometry & Manifolds"
 description: "Differential geometry and Riemannian optimization research for smooth NCA estimand submanifolds."
-parent: "Specifications & Theory"
-nav_order: 3
+nav_exclude: true
 ---
 
 # Differential geometry and Riemannian optimization research

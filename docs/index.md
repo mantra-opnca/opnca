@@ -62,13 +62,3 @@ metabolite/unbound features are research modules and have narrower validation ev
 | [15. Research modules]({{ '/guide/15_regulatory_research_modules.html' | relative_url }}) | Experimental C-QTc, dose-proportionality, and metabolite/unbound workflows. |
 | [16. FIM compartmental analysis]({{ '/guide/16_fim_compartmental_analysis.html' | relative_url }}) | Information-geometric FIM diagnostics and base model identification. |
 | [17. Optimal sampling design]({{ '/guide/17_optimal_sampling_design.html' | relative_url }}) | Propose sampling times from prior PK expectations, N, and exposure-metric weights. |
-
-## Technical background
-
-The [tensor-native specification]({{ '/opnca_tensor_native_specification.html' | relative_url }})
-defines the scientific and execution contracts. The
-[APSO companion]({{ '/opnca_associative_pharmacokinetic_operators.html' | relative_url }})
-develops ordered associative summaries, and the
-[information-geometry report]({{ '/opnca_information_geometry_research.html' | relative_url }})
-documents the optional geometric research modules. These documents are technical
-references rather than setup prerequisites.

@@ -34,7 +34,8 @@ The software is provided "as is", without warranty of any kind, express or impli
   results; it compiles to an empty stub unless explicitly opted into and is not
   used by production code.
 
-The project is under active development and currently reports version `0.2.0`.
+The project is under active development; see the
+[releases](https://github.com/mantra-opnca/opnca/releases) for the current version.
 Model-assisted results are labeled separately from observed-only estimates, and
 the default numerical backend is CPU `f64` via `ndarray`.
 
