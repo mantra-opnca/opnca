@@ -2,8 +2,7 @@
 layout: default
 title: "Associative PK Summary Operators"
 description: "Companion research: Ordered associative merge operators, 2-cocycle exposure bridging, and segment-tree scan theory."
-parent: "Specifications & Theory"
-nav_order: 2
+nav_exclude: true
 ---
 
 # Associative Pharmacokinetic Summary Operators

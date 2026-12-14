@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+title: "opnca: Batch Tensor Noncompartmental Pharmacokinetic Analysis in Rust"
+message: "If you use opnca in your research, please cite it using the metadata below."
+type: software
+authors:
+  - given-names: John
+    family-names: Prybylski
+    email: jprybylski@gmail.com
+repository-code: "https://github.com/mantra-opnca/opnca"
+url: "https://mantra-opnca.github.io/opnca/"
+license: Apache-2.0
+version: 0.3.2
+date-released: "2026-12-14"
+keywords:
+  - pharmacometrics
+  - pharmacokinetics
+  - noncompartmental analysis
+  - NCA
+  - bioequivalence
+  - Rust

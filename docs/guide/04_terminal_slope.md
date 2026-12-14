@@ -79,7 +79,7 @@ flowchart TB
     style SCAN fill:#dcfce7,stroke:#16a34a
 ```
 
-Every raw time position yields its terminal-suffix candidate as a by-product of one backward pass over the profile, whereas the naive approach shown first repeats the full fit for every candidate suffix. This is the linear (rather than naively quadratic) terminal-candidate generation described in §7 of the specification. The benchmark suite compares it under three conditions (`reference:refit`, `reference:rolling` and `tensor`) so that the mathematical reformulation can be separated from the effect of tensor execution.
+Every raw time position yields its terminal-suffix candidate as a by-product of one backward pass over the profile, whereas the naive approach shown first repeats the full fit for every candidate suffix. Terminal-candidate generation is therefore linear in the number of samples rather than naively quadratic. The benchmark suite compares it under three conditions (`reference:refit`, `reference:rolling` and `tensor`) so that the mathematical reformulation can be separated from the effect of tensor execution.
 
 ---
 

@@ -7,15 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-14
+
+### Added
+
+- A root `CITATION.cff`, so GitHub shows a "Cite this repository" entry and Zenodo can archive this release and mint a software DOI (#73). The DOI is added to `CITATION.cff` and `README.md` once it exists. The R package (opnca-r) is unchanged by this release.
+
+### Changed
+
+- The documentation site no longer sends readers to the development specification or the research companions (#60). The home page "Technical background" section, the footer's "Formal Specification" link and the "Specifications & Theory" sidebar section are gone; the pages remain in the repository and at their URLs. Guide chapters 2, 4, 5, 8 and 14 no longer cite specification sections: the explanations stand on their own, and the censored-likelihood BLQ policy links to the BLQ and missing-data chapter.
+- `README.md` points to the releases page instead of a hard-coded, outdated version number.
+- The CI, release and Pages workflows run on GitHub-hosted runners (`ubuntu-24.04`, `macos-15`, `windows-2025`) and `actions/checkout`, instead of Blacksmith's runners and `useblacksmith/checkout`, now that the repository is public.
+- `scripts/sync_r_crates.sh` ends with a reminder to regenerate opnca-r's `inst/AUTHORS` (the vendored crates' authors and licenses, which opnca-r's release build now checks against `Cargo.lock`) when a re-sync changes `bindings/r/src/rust/Cargo.lock`. `CLAUDE.md` and `AGENTS.md` describe the R package's CRAN packaging in place of the old "standalone R distribution is deferred" limitation (opnca-r#12).
+
 ### Fixed
 
 - CI's clippy jobs (`clippy` and `mcp feature`) pass again on Rust 1.100, whose `needless_range_loop` lint flagged an index loop in `opnca-application`'s capability check and in the stratified outlier differential test. The test now also asserts that the stratified result has one entry per stratum before comparing them.
 - CI's R jobs (`R and default-CLI isolation`, `R integration`) fetch opnca-r without the `OPNCA_R_TOKEN` secret, now that opnca-r is public, and no longer skip when the secret is missing.
-
-### Changed
-
-- The CI, release and Pages workflows run on GitHub-hosted runners (`ubuntu-24.04`, `macos-15`, `windows-2025`) and `actions/checkout`, instead of Blacksmith's runners and `useblacksmith/checkout`, now that the repository is public.
-- `scripts/sync_r_crates.sh` ends with a reminder to regenerate opnca-r's `inst/AUTHORS` (the vendored crates' authors and licenses, which opnca-r's release build now checks against `Cargo.lock`) when a re-sync changes `bindings/r/src/rust/Cargo.lock`. `CLAUDE.md` and `AGENTS.md` describe the R package's CRAN packaging in place of the old "standalone R distribution is deferred" limitation (opnca-r#12).
 
 ## [0.3.1] - 2026-11-09
 

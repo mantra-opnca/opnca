@@ -78,7 +78,7 @@ includes two independently implemented scientific engines. They share public typ
 and permitted low-level numerical helpers, but not the NCA algorithm implementations.
 
 ### 1. `TensorEngine` (Production Engine)
-- Trait: Operates against the [`FusedNcaKernels`]({{ '/opnca_tensor_native_specification.html#114-fused-kernel-trait' | relative_url }}) backend contract.
+- Trait: Operates against the `FusedNcaKernels` backend contract.
 - Contract: no outer loop over individual profiles; reductions, scans and gathers operate across the entire batch.
 - Default backend: `NdarrayBackend` (`opnca-backend-ndarray`), using 64-bit floating-point arrays (`f64`) on CPU.
 
@@ -110,7 +110,7 @@ In the standard 2D batch engine, axes are flattened into an $N \times T$ rectang
 
 ## Declarative Execution Plans
 
-Every computation in `opnca` is driven by a serialized, self-describing [`ExecutionPlan`]({{ '/opnca_tensor_native_specification.html#116-policy-and-execution-plan-types' | relative_url }}). An execution plan defines:
+Every computation in `opnca` is driven by a serialized, self-describing `ExecutionPlan`. An execution plan defines:
 - The requested metric list (`Cmax`, `AucLast`, `LambdaZ`, `Cl`, etc.).
 - Exposure integration policy (linear vs linear-up/log-down).
 - Terminal slope selection rules (PKNCA vs sign-first, minimum points, $R^2_{\text{adj}}$ tolerance).
