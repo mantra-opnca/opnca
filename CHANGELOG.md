@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- A root `CITATION.cff`, so GitHub shows a "Cite this repository" entry and Zenodo can archive this release and mint a software DOI (#73). The DOI is added to `CITATION.cff` and `README.md` once it exists. The R package (opnca-r) is unchanged by this release.
+- A root `CITATION.cff`, so GitHub shows a "Cite this repository" entry and Zenodo archives this release with a software DOI (#73). The concept DOI [10.5281/zenodo.25209795](https://doi.org/10.5281/zenodo.25209795) (all versions) and the v0.3.2 version DOI 10.5281/zenodo.25209796 are recorded in `CITATION.cff`, and `README.md` has a DOI badge and a Citation section. The R package (opnca-r) is unchanged by this release.
 
 ### Changed
 

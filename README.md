@@ -1,5 +1,7 @@
 # opnca
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25209795.svg)](https://doi.org/10.5281/zenodo.25209795)
+
 `opnca` is a Rust implementation of pharmacokinetic noncompartmental analysis
 (NCA). It evaluates whole batches through tensor operations over concentration,
 actual sampling time, observation state, dose, route, and related metadata.
@@ -82,3 +84,11 @@ cargo fmt --check
 `reproducibility/reproduce_all.sh` regenerates the principal validation and benchmark
 reports. Some external comparator fixtures additionally require R and their named R
 packages.
+
+## Citation
+
+If you use `opnca` in your research, please cite it. The concept DOI
+[10.5281/zenodo.25209795](https://doi.org/10.5281/zenodo.25209795) always resolves to
+the latest release; each release also has its own version DOI on Zenodo, for citing
+the exact version you used. [`CITATION.cff`](CITATION.cff) holds the full metadata,
+and GitHub's "Cite this repository" button formats it.
