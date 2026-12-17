@@ -78,17 +78,18 @@ Primary clearance and volume metrics depend on the route of administration and t
 
 ```mermaid
 flowchart TB
+    %% Subgraph nodes have no edges between them: "direction LR" stacks them vertically (TB would lay them out in one wide row).
     ROUTE["Dosing Route"]
 
     subgraph IV["Intravenous (IV) — Systemic Bioavailability F = 1"]
-        direction TB
+        direction LR
         IV_CL["Systemic Clearance (CL):<br/>CL = Dose / AUC_inf"]
         IV_VZ["Apparent Volume (Vz):<br/>Vz = CL / λz"]
         IV_VSS["Steady-State Volume (Vss):<br/>Vss = CL · MRT_system"]
     end
 
     subgraph EXTRA["Extravascular (Oral, SC) — Systemic Bioavailability F < 1"]
-        direction TB
+        direction LR
         EX_CL["Apparent Clearance (CL/F):<br/>CL/F = Dose / AUC_inf"]
         EX_VZ["Apparent Volume (Vz/F):<br/>Vz/F = (CL/F) / λz"]
         EX_VSS["Systemic Vss:<br/>NOT IDENTIFIABLE (Rejected)"]
