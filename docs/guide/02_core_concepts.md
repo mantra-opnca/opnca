@@ -32,7 +32,7 @@ $$\mathcal{F}_\theta: (C, A, M, D, Q) \longrightarrow (Y, G)$$
 Where:
 - $C \in \mathbb{R}^{N \times T}$: Concentration tensor.
 - $A \in \mathbb{R}^{N \times T}$: Actual sampling time tensor.
-- $M \in \{0, 1\}^{N \times T \times K}$: Orthogonal observation-state mask tensors (`observed`, `blq`, `missing`, `excluded`, `structural`).
+- $M \in \lbrace 0, 1\rbrace^{N \times T \times K}$: Orthogonal observation-state mask tensors (`observed`, `blq`, `missing`, `excluded`, `structural`).
 - $D$: Dose, route, and interval metadata.
 - $Q$: Lower limit of quantification ($LLOQ$) metadata.
 - $Y$: Calculated PK parameter values.

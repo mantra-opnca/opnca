@@ -64,10 +64,11 @@ To evaluate whether the linear Fisher Information approximation is reliable for 
 
 ```mermaid
 flowchart LR
+    %% Subgraph nodes have no edges between them: "direction LR" stacks them vertically (TB would lay them out in one wide row).
     ROUTE["Route<br/>(IV / Infusion / Oral)"] --> DISP
 
     subgraph DISP["Disposition"]
-        direction TB
+        direction LR
         D1["1-Compartment"]
         D2["2-Compartment"]
         D3["3-Compartment"]
@@ -76,7 +77,7 @@ flowchart LR
     DISP --> ELIM
 
     subgraph ELIM["Elimination / EHR"]
-        direction TB
+        direction LR
         E1["Linear Clearance"]
         E2["Michaelis-Menten"]
         E3["Mass-Balanced EHR"]
@@ -85,7 +86,7 @@ flowchart LR
     ELIM --> OUT["Output"]
 
     subgraph ABS["Oral Absorption (route must be oral)"]
-        direction TB
+        direction LR
         A1["First-Order / Lagged"]
         A2["Zero-Order / Mixed Zero-First"]
         A3["Parallel / Saturable (MM)"]

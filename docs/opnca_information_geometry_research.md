@@ -20,7 +20,7 @@ concentrations, sampling schedules, or structural parameters. Selection boundari
 ties, clipping, and other nonsmooth events still require explicit treatment.
 
 However, optimizing across these spaces in continuous domain workflows faces fundamental geometric bottlenecks when treated with naive Euclidean gradient descent:
-1. **The Sampling Simplex Geometry**: The space of valid sampling schedules $\Omega = \{ \mathbf{t} \in \mathbb{R}^K \mid 0 = t_0 < t_1 < \dots < t_K < t_{K+1} = \tau \}$ is a bounded, open convex simplex. Euclidean steps frequently cause point collisions ($t_k \approx t_{k+1}$) or boundary violations requiring ad-hoc clipping heuristics.
+1. **The Sampling Simplex Geometry**: The space of valid sampling schedules $\Omega = \lbrace \mathbf{t} \in \mathbb{R}^K \mid 0 = t_0 < t_1 < \dots < t_K < t_{K+1} = \tau \rbrace$ is a bounded, open convex simplex. Euclidean steps frequently cause point collisions ($t_k \approx t_{k+1}$) or boundary violations requiring ad-hoc clipping heuristics.
 2. **Ill-Conditioned Parameter Scales**: Pharmacokinetic parameters span disparate physical scales ($V \sim 10^3\text{--}10^5\text{ mL}$ vs $k_a \sim 0.1\text{--}1.0\text{ h}^{-1}$), causing Euclidean steepest descent to oscillate with extreme condition numbers.
 3. **Statistical Manifold Curvature**: Asymptotic normality and delta-method approximations in NCA and bioequivalence (TOST) break down when the expectation manifold possesses severe intrinsic non-linear curvature.
 
@@ -111,7 +111,7 @@ model and sampling schedule; those properties remain empirical diagnostics.
 
 ### 3.1 Tangent and Normal Decomposition of Acceleration
 
-Consider the expectation surface $S = \{ \boldsymbol{\mu}(\boldsymbol{\theta}) \in \mathbb{R}^K \mid \boldsymbol{\theta} \in \Theta \}$.
+Consider the expectation surface $S = \lbrace \boldsymbol{\mu}(\boldsymbol{\theta}) \in \mathbb{R}^K \mid \boldsymbol{\theta} \in \Theta \rbrace$.
 - The tangent space $T_{\boldsymbol{\mu}} S$ is spanned by the $P$ columns of the Jacobian $J = \left[ \frac{\partial \mu(t_k)}{\partial \theta_i} \right] \in \mathbb{R}^{K \times P}$.
 - The orthogonal projection matrix onto the tangent space is $P_T = J (J^T J)^{-1} J^T \in \mathbb{R}^{K \times K}$.
 - The normal projection matrix is $P_N = I_K - P_T$.

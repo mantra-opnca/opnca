@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Garbled inline math on the documentation site. kramdown read pairs of `_` inside `$…$` as emphasis, which split the formula on the Steady State page ("Supplying τ") and on three lines of the tensor-native specification. It also dropped the backslash from `\{`/`\}`, so set braces vanished in Core Concepts and the information-geometry companion. The underscores are now escaped as `\_`, following the convention in the terminal-slope chapter, and the braces use `\lbrace`/`\rbrace`.
+- Two Mermaid diagrams were shrunk to an illegible 23–39% of their width: the compartmental model grammar (FIM chapter) and the route identifiability chart (Exposure and PK). Each subgraph now stacks its nodes vertically, so both diagrams fit the content column at a readable size.
+
 ## [0.3.2] - 2026-12-14
 
 ### Added

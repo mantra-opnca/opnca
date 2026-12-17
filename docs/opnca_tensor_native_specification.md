@@ -569,7 +569,7 @@ Other piecewise-integral metrics can be added by defining a segment kernel and t
 
 ### 5.8 IV-bolus segment from the dose time
 
-Time is elapsed from dosing, so the dose time is $A=0$. For an intravenous-bolus profile whose first usable sample is at $A_1>0$ (no sample at the dose time), integration that starts at that sample omits $\int_0^{A_1}C\,dt$; $\mathrm{AUC}_{\mathrm{last}}$, $\mathrm{AUMC}_{\mathrm{last}}$, $\mathrm{AUC}_\infty$ and everything derived from them ($CL$, $V_z$, $V_{ss}$, $MRT$, percent extrapolated) would then be biased (area low, $CL$ and volumes high) with nothing in the output to say so.
+Time is elapsed from dosing, so the dose time is $A=0$. For an intravenous-bolus profile whose first usable sample is at $A\_1>0$ (no sample at the dose time), integration that starts at that sample omits $\int\_0^{A\_1}C\,dt$; $\mathrm{AUC}\_{\mathrm{last}}$, $\mathrm{AUMC}\_{\mathrm{last}}$, $\mathrm{AUC}\_\infty$ and everything derived from them ($CL$, $V\_z$, $V\_{ss}$, $MRT$, percent extrapolated) would then be biased (area low, $CL$ and volumes high) with nothing in the output to say so.
 
 The default policy (`iv_bolus_c0 = back-extrapolate`) estimates $C_0$ log-linearly from the first two usable samples $(A_1,C_1)$, $(A_2,C_2)$ when $A_2>A_1>0$ and $C_1>C_2>0$:
 
@@ -587,7 +587,7 @@ Outcomes are explicit per profile and carried as quality flags on every metric d
 | Gap, policy `back-extrapolate`, $C_0$ estimable | added | `C0BackExtrapolated` |
 | Gap, policy `none`, or $C_0$ not estimable (fewer than two samples, $A_2\le A_1$, $C_2\le 0$, $C_1\le C_2$) | omitted | `LeadingAreaMissing` |
 
-Values remain numeric with status `ok`; the flag is the discriminator and a CLI/R warning names every `LeadingAreaMissing` profile. The extrapolation is a model-based extrapolation of observed data in the same sense as the $\mathrm{AUC}_\infty$ tail, so the estimand remains `ObservedOnly` and the flag distinguishes it; it is not a likelihood-based or imputed estimate. The sensitivity quantities used by bioequivalence decision sensitivity and outlier leave-one-timepoint-out include the leading segment, including the chain rule through $C_0$ and re-estimation of $C_0$ when either of the first two samples is removed. Not covered: steady-state/partial-interval metrics that integrate from the dose time through the partial-AUC path ($\mathrm{AUC}_\tau$, $C_{\mathrm{avg,ss}}$, $R_{\mathrm{ac}}$) are not extended and carry `LeadingAreaMissing` for such profiles; $C_0$ and $T_{\mathrm{lag}}$ remain unsupported metrics.
+Values remain numeric with status `ok`; the flag is the discriminator and a CLI/R warning names every `LeadingAreaMissing` profile. The extrapolation is a model-based extrapolation of observed data in the same sense as the $\mathrm{AUC}\_\infty$ tail, so the estimand remains `ObservedOnly` and the flag distinguishes it; it is not a likelihood-based or imputed estimate. The sensitivity quantities used by bioequivalence decision sensitivity and outlier leave-one-timepoint-out include the leading segment, including the chain rule through $C\_0$ and re-estimation of $C\_0$ when either of the first two samples is removed. Not covered: steady-state/partial-interval metrics that integrate from the dose time through the partial-AUC path ($\mathrm{AUC}\_\tau$, $C\_{\mathrm{avg,ss}}$, $R\_{\mathrm{ac}}$) are not extended and carry `LeadingAreaMissing` for such profiles; $C\_0$ and $T\_{\mathrm{lag}}$ remain unsupported metrics.
 
 ---
 
@@ -659,7 +659,7 @@ $$
 \frac{V_z}{F}=\frac d{\lambda_z\mathrm{AUC}_\infty}.
 $$
 
-For an IV bolus without a dose-time sample, $\mathrm{AUC}_\infty$ includes the back-extrapolated dose-time segment of §5.8 by default, and $CL$, $V_z$, $V_{ss}$ carry `C0BackExtrapolated` (or `LeadingAreaMissing` when it could not be added).
+For an IV bolus without a dose-time sample, $\mathrm{AUC}\_\infty$ includes the back-extrapolated dose-time segment of §5.8 by default, and $CL$, $V\_z$, $V\_{ss}$ carry `C0BackExtrapolated` (or `LeadingAreaMissing` when it could not be added).
 
 The uncorrected residence ratio is
 
